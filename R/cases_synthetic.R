@@ -1888,8 +1888,16 @@ episodic_synthetic_generated_outbreaks <- function(n,
     at <- where[assigned, , drop = FALSE]
     shape <- stats::runif(2, 1, 3)
     days <- onset + floor(duration * stats::rbeta(n_cases, shape[1], shape[2]))
-    age_mean <- switch(setting, hospital = 65, ltc = 84, community = 40)
-    age_sd <- switch(setting, hospital = 20, ltc = 7, community = 25)
+    age_mean <- switch(setting,
+      hospital = 65,
+      ltc = 84,
+      community = 40
+    )
+    age_sd <- switch(setting,
+      hospital = 20,
+      ltc = 7,
+      community = 25
+    )
     frame <- episodic_synthetic_case_rows(
       patient_key = sprintf("PT-GEN-%03d-%03d", i, seq_len(n_cases)),
       sample_date = days,

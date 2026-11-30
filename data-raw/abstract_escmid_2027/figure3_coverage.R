@@ -22,7 +22,6 @@ style <- episodic_style(file.path(script_dir, "..", "..", "inst", "config", "epi
 
 args <- commandArgs(trailingOnly = TRUE)
 results_dir <- if (length(args) >= 1) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
-out_png <- if (length(args) >= 2) path.expand(args[[2]]) else file.path(script_dir, "figure3_coverage_0.25.0.png")
 
 read_required <- function(file) {
   path <- file.path(results_dir, file)
@@ -30,79 +29,60 @@ read_required <- function(file) {
   utils::read.csv(path, stringsAsFactors = FALSE)
 }
 
+# Named after the package version of the study that produced the numbers,
+# so a figure drawn from a later study never overwrites an earlier one.
+meta <- read_required("study_meta.csv")
+study_version <- meta$value[meta$key == "package_version"]
+out_png <- if (length(args) >= 2) {
+  path.expand(args[[2]])
+} else {
+  file.path(script_dir, sprintf("figure3_coverage_%s.png", study_version))
+}
+source(file.path(script_dir, "strategies.R"))
+
 outbreaks <- read_required("outbreaks.csv")
 summary_df <- read_required("summary.csv")
 
-strategies <- data.frame(
-  scenario = c("main", "comparator_shewhart", "comparator_same_place_14", "comparator_same_place_7"),
-  label = c("EpiSODIC", "Shewhart", "Same-place\n3 in 14 days", "Same-place\n3 in 7 days"),
-  stringsAsFactors = FALSE
-)
 missing <- setdiff(strategies$scenario, outbreaks$scenario)
 if (length(missing)) stop("results hold no scenario called: ", paste(missing, collapse = ", "), call. = FALSE)
 
-# Ordered by how large the outbreak is, so the row reads from one case to
-# a regional wave and the gaps fall at the two ends.
-types <- data.frame(
-  outbreak_id = c("RARE", "WARD", "LTC", "PS", "PROP", "WAVE"),
-  heading = c(
-    "Invasive\nmeningococcal\ndisease",
-    "Ward\ncluster",
-    "Nursing home\noutbreak",
-    "Point\nsource",
-    "Propagated\noutbreak",
-    "Regional\nwave"
-  ),
-  stringsAsFactors = FALSE
-)
+# Columns are outbreak sizes, from the smallest the generator draws to
+# the largest, so the row reads from below every rule's threshold to well
+# past it, and the total closes the row. Functional checks are not in the
+# generated design, but are excluded by name should one appear.
+size_breaks <- c(2, 3, 5, 10, 20, 61)
+size_labels <- c("2 cases", "3-4 cases", "5-9 cases", "10-19 cases", "20-60 cases")
 
 d <- outbreaks[outbreaks$scenario %in% strategies$scenario, ]
+d <- d[!(as.logical(d$functional_check) %in% TRUE), ]
 d$detected <- as.logical(d$detected)
+d$size <- cut(d$n_cases, size_breaks, labels = size_labels, right = FALSE)
+if (anyNA(d$size)) stop("an outbreak size falls outside the bins", call. = FALSE)
 
-cases <- vapply(
-  types$outbreak_id,
-  function(id) stats::median(d$n_cases[d$scenario == "main" & d$outbreak_id == id]),
-  numeric(1)
-)
-types$heading <- sprintf(
-  "%s\n%s",
-  types$heading,
-  ifelse(cases == 1, "1 case", sprintf("%g cases", cases))
-)
+outbreaks_total <- sum(d$scenario == "main")
+seeds_total <- length(unique(d$seed[d$scenario == "main"]))
+total_label <- sprintf("All sizes\n%d outbreaks", outbreaks_total)
 
 coverage <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
-  do.call(rbind, lapply(seq_len(nrow(types)), function(j) {
-    rows <- d[d$scenario == strategies$scenario[[i]] & d$outbreak_id == types$outbreak_id[[j]], ]
-    if (nrow(rows) == 0) stop("no outbreaks for a strategy and type", call. = FALSE)
+  rows_i <- d[d$scenario == strategies$scenario[[i]], ]
+  if (nrow(rows_i) != outbreaks_total) {
+    stop("strategies were not measured on the same outbreaks", call. = FALSE)
+  }
+  do.call(rbind, lapply(c(size_labels, total_label), function(bin) {
+    rows <- if (bin == total_label) rows_i else rows_i[rows_i$size == bin, ]
     data.frame(
       strategy = strategies$label[[i]],
-      type = types$heading[[j]],
+      type = bin,
       found = sum(rows$detected),
       total = nrow(rows),
-      share = sum(rows$detected) / nrow(rows),
+      share = if (nrow(rows) == 0) NA_real_ else sum(rows$detected) / nrow(rows),
       stringsAsFactors = FALSE
     )
   }))
 }))
-# The bottom line in the same picture: an empty level leaves a gap, so
-# the total reads as a summary of the row rather than a seventh type.
-totals <- do.call(rbind, lapply(split(coverage, coverage$strategy), function(x) {
-  data.frame(
-    strategy = x$strategy[[1]],
-    type = "All types\n120 outbreaks",
-    found = sum(x$found),
-    total = sum(x$total),
-    share = sum(x$found) / sum(x$total),
-    stringsAsFactors = FALSE
-  )
-}))
-coverage <- rbind(coverage, totals)
 
 coverage$strategy <- factor(coverage$strategy, levels = rev(strategies$label))
-coverage$type <- factor(
-  coverage$type,
-  levels = c(types$heading, " ", "All types\n120 outbreaks")
-)
+coverage$type <- factor(coverage$type, levels = c(size_labels, " ", total_label))
 coverage$shown <- sprintf("%d/%d", coverage$found, coverage$total)
 
 # One weekly run's output, split by whether the cluster was real. The run
@@ -145,13 +125,16 @@ panel_a <- ggplot(coverage, aes(x = type, y = strategy, fill = share)) +
     aes(label = shown, colour = share > 0.55),
     size = 3.2, fontface = "bold", show.legend = FALSE
   ) +
-  scale_fill_gradient(low = style$primary_tint, high = blue, limits = c(0, 1)) +
+  scale_fill_gradient(low = style$primary_tint, high = blue, limits = c(0, 1), na.value = style$bg_subtle) +
   scale_colour_manual(values = c(`TRUE` = style$surface, `FALSE` = style$muted)) +
   scale_x_discrete(position = "top", expand = c(0, 0), drop = FALSE) +
   scale_y_discrete(expand = c(0, 0)) +
   labs(
-    title = "Which kinds of outbreak each strategy finds",
-    subtitle = "Outbreaks detected out of 20 seeds, from a single case to a regional wave",
+    title = "Which outbreaks each strategy finds, by size",
+    subtitle = sprintf(
+      "Generated outbreaks detected, %d seeds.\nMatched on case sets, recall and precision each at least %s",
+      seeds_total, meta$value[meta$key == "min_recall"]
+    ),
     x = NULL, y = NULL
   ) +
   base +
@@ -180,7 +163,7 @@ panel_b <- ggplot(workload, aes(x = per_run, y = strategy, fill = kind)) +
   scale_x_continuous(expand = expansion(mult = c(0, 0.16))) +
   labs(
     title = "What one weekly run puts in front of the epidemiologist",
-    subtitle = "Clusters opened per run, across 520 runs",
+    subtitle = sprintf("Clusters opened per run, across %d runs", runs),
     x = "Clusters per weekly run", y = NULL
   ) +
   base +
@@ -203,9 +186,8 @@ ragg::agg_png(out_png, width = 1000, height = 1000, units = "px", res = 140, bac
 print(figure)
 invisible(dev.off())
 
-meta <- read_required("study_meta.csv")
 cat(sprintf(
   "wrote %s (1000 x 1000 px) from package version %s, %d runs\n",
-  out_png, meta$value[meta$key == "package_version"], runs
+  out_png, study_version, runs
 ))
 print(coverage[, c("strategy", "type", "shown")], row.names = FALSE)

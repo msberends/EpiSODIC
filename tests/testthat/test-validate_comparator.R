@@ -156,7 +156,11 @@ test_that("EARS C1, C2 and C3 alarm where surveillance::earsC() does", {
       utils::modifyList(series_params, list(alpha = alpha)),
       1L
     )
-    first <- switch(method, C1 = 8, C2 = 10, C3 = 12)
+    first <- switch(method,
+      C1 = 8,
+      C2 = 10,
+      C3 = 12
+    )
     for (s in seq_len(4)) {
       sts <- surveillance::sts(observed = counts[s, ], frequency = 52)
       theirs <- surveillance::earsC(sts, control = list(method = method, alpha = alpha))

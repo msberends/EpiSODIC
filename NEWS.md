@@ -12,6 +12,13 @@
 - The Info screen reports a palette name that names nothing, a circular one, a key of the earlier flat format with where it now lives, and an `ink` or `muted` too light to read
 - `episodic_validate_detection()` and `episodic_validate_comparator()` replay their seeds over the workers of any `future::plan()`, with results identical to a sequential run
 - `episodic_validate_combine()` combines replicates of one design measured separately into the result one call over all their seeds returns
+- `episodic_synthetic_cases()` gains `generated_outbreaks`: outbreaks drawn from a generative model that encodes no detector's trigger condition
+- `episodic_synthetic_cases()` gains `baseline` (overdispersion, trend, holiday dips, a second winter wave) and `geography` (a second, metropolitan region)
+- The ground truth describes every outbreak by its setting, size, duration, places, institutions and excess over its baseline, and flags functional checks such as RARE
+- Validation results carry every run's raw detections, so reconciliation is ablated from the same replay: alarms per outbreak and false alarms per run, with and without
+- The validation summary reports each detector alone at each lattice level, unreconciled
+- `episodic_validate_comparator()` gains EARS C1 to C3, CUSUM and the space-time permutation scan statistic, and runs the weekly-count methods at every lattice level
+- The validation study reports sensitivity as curves over the outbreak design, predictive value by seeding density, and robustness to other baselines and a second region
 
 ## Changed
 
@@ -20,6 +27,10 @@
 - SARS-CoV-2 ships with `mem_mode` `yes`, since its several waves a year keep it below the automatic seasonality test
 - The Activity screen names the account a detection run ran as beside the host it ran on
 - The validation study runs every replicate of every scenario in one pool of forked workers (`EPISODIC_VALIDATION_WORKERS`), and caches and resumes per replicate
+- Proportions in validation results carry an exact binomial (Clopper-Pearson) interval instead of a Wilson interval
+- False alarms in validation results are a rate per 1,000 stream-weeks, the stream-weeks still stated in `denominator`
+- The validation study's headline is measured on generated outbreaks; the six reference shapes are a scenario of their own and RARE is reported apart as a functional check
+- The validation study runs 34 seeds, so its 204 seeded outbreaks let a pooled proportion carry one decimal
 
 ## Fixed
 

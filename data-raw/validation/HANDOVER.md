@@ -10,22 +10,31 @@ tuned after seeing a result.
 
 > [!WARNING]
 > **This document describes the study run against EpiSODIC 0.17.0 in
-> September 2026, and has not yet been rewritten for the study that
-> replaced it.** The CSVs in `results/` were re-run against 0.25.0 on
-> 18 November 2026, after the scale boundary, the lattice suppression
-> change, the bounded re-runs and the MEM rework, so every number below
-> is superseded by the file beside it.
+> September 2026, and has not been rewritten for the studies that
+> replaced it.** Every number in it is superseded by the CSVs in
+> `results/`, and from 0.26.0 the design is superseded as well (issues
+> #98, #90, #91):
 >
-> Two conclusions reversed, not only the figures. MEM found nothing of
-> its own in 0.17.0 and removing it cost no sensitivity; in 0.25.0
-> removing it costs thirteen seasonal waves. Farrington cost five points
-> of sensitivity when removed in 0.17.0 and costs none in 0.25.0. Section
-> 4.4 argues the first of those at length and is now wrong about it.
+> - The headline is measured on outbreaks drawn from a generative model
+>   that encodes no detector's trigger condition, six per history over
+>   34 seeds (204 outbreaks), and sensitivity is reported as curves over
+>   size, duration, spread and excess. The six reference shapes this
+>   document describes are now a scenario of their own, and RARE is a
+>   functional check, not part of any pooled sensitivity.
+> - False alarms are per 1,000 stream-weeks, PPV is quoted beside the
+>   seeding density that produced it, and proportions carry exact
+>   binomial (Clopper-Pearson) intervals rather than Wilson intervals.
+> - Reconciliation is ablated from the same replay, each detector is
+>   reported alone per lattice level, and the comparators include EARS
+>   C1 to C3, CUSUM and a space-time permutation scan at every level.
+> - Alternative baselines and a second synthetic region test what the
+>   generator shares with the detectors.
 >
-> Section 2 (design), section 5 (what is wrong with this) and section 7
-> (what was deliberately not done) are about the harness rather than a
-> particular run, and still hold. Section 3 and section 4 are a record of
-> one superseded run.
+> `data-raw/validation/README.md` describes the current design and
+> `vignette("detection-validation")` the harness. Section 5 (what is
+> wrong with this) and section 7 (what was deliberately not done) are
+> partly answered by the redesign; sections 3 and 4 are a record of one
+> superseded run.
 
 ---
 
