@@ -28,13 +28,25 @@
 # measurement of "none of them" and would be averaged into the summary as
 # though it were one.
 
-#' Wilson score interval for a binomial proportion
+#' Exact binomial (Clopper-Pearson) interval for a proportion
 #'
 #' The interval to quote for a proportion out of a small denominator, and
-#' most of these denominators are small: six outbreaks a seed, and one
-#' per seed once the sensitivity is broken down by shape. The normal
-#' approximation gives intervals that run past 0 and 1 there, and the
-#' Wilson interval does not.
+#' most of these denominators are small and many of the estimates sit at
+#' or near 0 or 1. The normal approximation runs past both bounds there.
+#' The Wilson score interval does not, and has the better coverage on
+#' average over the parameter space, but it gets there by being narrower
+#' than nominal at some proportions. Clopper-Pearson inverts the two
+#' one-sided binomial tests, so its coverage is at least nominal at every
+#' proportion: it is the conservative choice, and these intervals are
+#' read as evidence by people who did not run the study, where an
+#' interval that cannot overstate precision is worth its width. It is
+#' also the binomial counterpart of the exact Poisson interval the rates
+#' beside it carry (`episodic_poisson_ci()`), so one table is built on
+#' one philosophy.
+#'
+#' Computed from beta quantiles, which is what [stats::binom.test()]
+#' reports: the lower bound is 0 when `x` is 0 and the upper bound is 1
+#' when `x` is `n`.
 #'
 #' @param x Number of successes.
 #' @param n Number of trials.
@@ -44,18 +56,23 @@
 #'   not a proportion of zero.
 #' @keywords internal
 #' @noRd
-episodic_wilson_ci <- function(x, n, conf_level = 0.95) {
+episodic_clopper_pearson_ci <- function(x, n, conf_level = 0.95) {
   x <- as.numeric(x)
   n <- as.numeric(n)
-  z <- stats::qnorm(1 - (1 - conf_level) / 2)
-  estimate <- ifelse(n > 0, x / n, NA_real_)
-  centre <- (x + z^2 / 2) / (n + z^2)
-  half <- z / (n + z^2) * sqrt(x * (n - x) / n + z^2 / 4)
-  list(
-    estimate = estimate,
-    lower = ifelse(n > 0, pmax(0, centre - half), NA_real_),
-    upper = ifelse(n > 0, pmin(1, centre + half), NA_real_)
-  )
+  alpha <- 1 - conf_level
+  has_trials <- !is.na(n) & n > 0
+  estimate <- ifelse(has_trials, x / n, NA_real_)
+  # qbeta() with a shape of zero warns and returns NaN, so the bounds at
+  # 0 and n are set directly rather than computed and overwritten.
+  lower <- rep(NA_real_, length(x))
+  upper <- rep(NA_real_, length(x))
+  inner_low <- has_trials & x > 0
+  inner_high <- has_trials & x < n
+  lower[has_trials & x == 0] <- 0
+  upper[has_trials & x == n] <- 1
+  lower[inner_low] <- stats::qbeta(alpha / 2, x[inner_low], n[inner_low] - x[inner_low] + 1)
+  upper[inner_high] <- stats::qbeta(1 - alpha / 2, x[inner_high] + 1, n[inner_high] - x[inner_high])
+  list(estimate = estimate, lower = lower, upper = upper)
 }
 
 #' Exact Poisson interval for a count over an exposure
@@ -207,7 +224,7 @@ episodic_validation_auc <- function(score, positive) {
 #' @param positive `TRUE` for a true positive.
 #' @param breaks Bin edges over the score's range.
 #' @return One row per bin with `bin`, `n`, `mean_score`, `observed` and
-#'   a Wilson interval on `observed`. Bins with no clusters in them are
+#'   a Clopper-Pearson interval on `observed`. Bins with no clusters in them are
 #'   returned with `n = 0` and `NA` elsewhere, never with an observed
 #'   rate of zero.
 #' @keywords internal
@@ -234,7 +251,7 @@ episodic_validation_calibration <- function(score,
     },
     numeric(1)
   )
-  ci <- episodic_wilson_ci(x, n)
+  ci <- episodic_clopper_pearson_ci(x, n)
   data.frame(
     bin = levels_bin,
     n = as.integer(n),
@@ -276,7 +293,7 @@ episodic_validation_summary_empty <- function() {
 #' Both are reported because they answer different questions and neither
 #' subsumes the other. The median across seeds says what a typical
 #' realisation looks like, which is what "seeds are the replicates" asks
-#' for; the pooled proportion with its Wilson interval says how precisely
+#' for; the pooled proportion with its exact binomial interval says how precisely
 #' the whole study pins the number down.
 #'
 #' The across-seed distribution is withheld when every seed contributed a
@@ -300,7 +317,7 @@ episodic_validation_proportion_row <- function(metric,
   quartiles <- episodic_validation_quartiles(
     if (degenerate) numeric(0) else per_seed
   )
-  pooled <- episodic_wilson_ci(sum(numerator), sum(denominator))
+  pooled <- episodic_clopper_pearson_ci(sum(numerator), sum(denominator))
   data.frame(
     metric = metric,
     group_type = group_type,
@@ -314,7 +331,7 @@ episodic_validation_proportion_row <- function(metric,
     estimate = pooled$estimate,
     ci_low = pooled$lower,
     ci_high = pooled$upper,
-    interval = "wilson",
+    interval = "clopper-pearson",
     unit = unit,
     stringsAsFactors = FALSE
   )
