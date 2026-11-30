@@ -90,6 +90,18 @@
 #' run by the test suite, by `R CMD check`, or by anything a user
 #' installs.
 #'
+#' @section Running replicates in parallel:
+#'
+#' Seeds are independent replicates, each with its own database. With
+#' `future.apply` installed they are mapped over whatever
+#' `future::plan()` is set, so `future::plan("multicore", workers = 8)`
+#' replays eight seeds at once. The result is identical to a sequential
+#' run. The default plan is sequential. Under `pkgload::load_all()` use
+#' a forking plan: workers that start a fresh R session would load an
+#' installed EpiSODIC instead, and that is an error rather than a result.
+#' Replicates measured separately combine with
+#' [episodic_validate_combine()].
+#'
 #' @param seeds RNG seeds to replicate over. Seeds are the replicates:
 #'   one realisation of a stochastic generator is an anecdote, so the
 #'   summary reports medians and interquartile ranges across them.
@@ -253,7 +265,7 @@ episodic_validate_detection <- function(seeds = 1,
   )
   generate_from <- min(run_dates) - round(history_years * 365)
 
-  replicates <- lapply(seeds, function(seed) {
+  replicates <- episodic_validation_lapply(seeds, function(seed) {
     episodic_validation_replicate(
       seed = seed,
       generate_from = generate_from,

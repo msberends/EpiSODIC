@@ -20,18 +20,12 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Matthijs S. Berends \email{m.berends@umcg.nl}
+\strong{Maintainer}: Matthijs S. Berends \email{m.berends@umcg.nl} (\href{https://orcid.org/0000-0001-7620-1800}{ORCID})
 
 Authors:
 \itemize{
-  \item Matthijs S. Berends \email{m.berends@umcg.nl}
-  \item T. Maarten Homburg
-}
-
-Other contributors:
-\itemize{
-  \item University Medical Center Groningen (\href{https://ror.org/03cv38k47}{ROR}) [copyright holder, funder]
-  \item Certe Medical Diagnostics & Advice Foundation (\href{https://ror.org/04m8g8w48}{ROR}) [copyright holder, funder]
+  \item Matthijs S. Berends \email{m.berends@umcg.nl} (\href{https://orcid.org/0000-0001-7620-1800}{ORCID})
+  \item T. Maarten Homburg (\href{https://orcid.org/0000-0002-3295-4656}{ORCID})
 }
 
 }

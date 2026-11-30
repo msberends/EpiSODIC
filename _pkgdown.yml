@@ -102,6 +102,7 @@ reference:
   - episodic_validate_detection
   - episodic_validate_comparator
   - episodic_validate_rethreshold
+  - episodic_validate_combine
 
 - title: Import and export data with partner instances
   desc: >

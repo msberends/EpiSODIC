@@ -34,7 +34,7 @@
 #
 #   Rscript data-raw/validation/run_study.R
 #
-# or, for a five-minute smoke test that exercises every scenario at a
+# or, for a smoke test of a few minutes that exercises every scenario at a
 # fraction of the size:
 #
 #   EPISODIC_VALIDATION_QUICK=true Rscript data-raw/validation/run_study.R
@@ -104,8 +104,12 @@ raw_dir <- file.path(results_dir, "raw")
 dir.create(raw_dir, recursive = TRUE, showWarnings = FALSE)
 
 started <- Sys.time()
+# To stderr, which is unbuffered and which forked workers share with
+# this session: a replicate's line appears in the log the moment it
+# finishes, not when its worker's captured output is relayed.
 say <- function(...) {
   cat(
+    file = stderr(),
     format(Sys.time(), "%H:%M:%S"),
     sprintf("[%6.1f min] ", as.numeric(Sys.time() - started, units = "mins")),
     ..., "\n",
@@ -177,82 +181,35 @@ if (fits) {
 
 # --------------------------------------------------------------------
 # The scenarios
+#
+# Every scenario is declared first and run afterwards. A scenario is a
+# set of replicates, one per seed, each with its own generated history
+# and its own throwaway database, so the replicates of the whole study
+# go into one pool of workers rather than one scenario at a time: a
+# five-seed scenario would otherwise hold five workers busy and leave
+# the rest idle. episodic_validate_combine() puts each scenario's
+# replicates back together into exactly the result one call over all
+# its seeds returns.
 # --------------------------------------------------------------------
-cached_scenario <- function(name) {
-  path <- file.path(raw_dir, paste0(name, ".rds"))
-  if (fresh || !file.exists(path)) {
-    return(NULL)
-  }
-  say("scenario '", name, "' reused from ", path)
-  readRDS(path)
+specs <- list()
+declare <- function(name, fun, seeds, ...) {
+  specs[[name]] <<- list(name = name, fun = fun, seeds = seeds, args = list(...))
 }
 
-run_scenario <- function(name, ...) {
-  cached <- cached_scenario(name)
-  if (!is.null(cached)) {
-    return(cached)
-  }
-  say("scenario '", name, "' starting")
-  t0 <- Sys.time()
-  result <- episodic_validate_detection(
-    end_date = study$end_date,
-    history_years = study$history_years,
-    evaluation_weeks = study$evaluation_weeks,
-    min_recall = study$min_recall,
-    min_precision = study$min_precision,
-    outbreak_offsets = offsets,
-    ...
-  )
-  say(
-    "scenario '", name, "' done in ",
-    round(as.numeric(Sys.time() - t0, units = "mins"), 1), " min"
-  )
-  saveRDS(result, file.path(raw_dir, paste0(name, ".rds")))
-  result
-}
-
-run_comparator <- function(name, method, ...) {
-  cached <- cached_scenario(name)
-  if (!is.null(cached)) {
-    return(cached)
-  }
-  say("comparator '", name, "' starting")
-  result <- episodic_validate_comparator(
-    method = method,
-    seeds = study$seeds,
-    end_date = study$end_date,
-    history_years = study$history_years,
-    evaluation_weeks = study$evaluation_weeks,
-    min_recall = study$min_recall,
-    min_precision = study$min_precision,
-    outbreak_offsets = offsets,
-    ...
-  )
-  saveRDS(result, file.path(raw_dir, paste0(name, ".rds")))
-  result
-}
-
-scenarios <- list()
-
-scenarios$main <- run_scenario("main", seeds = study$seeds)
+declare("main", "detection", study$seeds)
 
 # The negative control: the same endemic history with nothing seeded in
 # it. On seeded data every "false" alarm might be a real cluster the
 # generator produced by chance, so this is the only clean specificity
 # measurement available.
-scenarios$negative_control <- run_scenario(
-  "negative_control",
-  seeds = study$seeds,
-  outbreaks = FALSE
-)
+declare("negative_control", "detection", study$seeds, outbreaks = FALSE)
 
 # Drop-one. Which detector fired first answers "who got there first",
 # not "what does each channel add": two detectors may both find an
 # outbreak, and the loser looks worthless until you remove the winner.
 for (dropped in episodic_validation_detectors()) {
-  scenarios[[paste0("drop_", dropped)]] <- run_scenario(
-    paste0("drop_", dropped),
-    seeds = study$seeds,
+  declare(
+    paste0("drop_", dropped), "detection", study$seeds,
     detectors = setdiff(episodic_validation_detectors(), dropped)
   )
 }
@@ -262,40 +219,28 @@ for (dropped in episodic_validation_detectors()) {
 # what `same_place` itself is configured to do. Reporting only the
 # tighter one would make the comparator look weak for a reason that has
 # nothing to do with it being naive, and a reviewer would say so.
-scenarios$comparator_same_place_7 <- run_comparator(
-  "comparator_same_place_7",
-  "same_place",
-  n_cases = 3,
-  k_days = 7
+declare(
+  "comparator_same_place_7", "comparator", study$seeds,
+  method = "same_place", n_cases = 3, k_days = 7
 )
-scenarios$comparator_same_place_14 <- run_comparator(
-  "comparator_same_place_14",
-  "same_place",
-  n_cases = 3,
-  k_days = 14
+declare(
+  "comparator_same_place_14", "comparator", study$seeds,
+  method = "same_place", n_cases = 3, k_days = 14
 )
-scenarios$comparator_shewhart <- run_comparator(
-  "comparator_shewhart",
-  "shewhart"
-)
+declare("comparator_shewhart", "comparator", study$seeds, method = "shewhart")
 
 # And the same rules on a history with nothing seeded in it, so their
 # alarm rate can be read next to EpiSODIC's own negative control rather
 # than only next to its seeded one.
-scenarios$comparator_same_place_14_control <- run_comparator(
-  "comparator_same_place_14_control",
-  "same_place",
-  n_cases = 3,
-  k_days = 14,
-  outbreaks = FALSE
+declare(
+  "comparator_same_place_14_control", "comparator", study$seeds,
+  method = "same_place", n_cases = 3, k_days = 14, outbreaks = FALSE
 )
-scenarios$comparator_shewhart_control <- run_comparator(
-  "comparator_shewhart_control",
-  "shewhart",
-  outbreaks = FALSE
+declare(
+  "comparator_shewhart_control", "comparator", study$seeds,
+  method = "shewhart", outbreaks = FALSE
 )
 
-# --------------------------------------------------------------------
 # The alarm burden
 #
 # Lattice suppression removes restatements of one signal; it does nothing
@@ -303,13 +248,10 @@ scenarios$comparator_shewhart_control <- run_comparator(
 # watched. Each copy is another eight endemic pathogens with nothing
 # seeded in them, watched exactly as the originals are, so every alarm
 # raised is a false one and the growth is the burden itself.
-# --------------------------------------------------------------------
 for (copies in study$pathogen_copies) {
-  scenarios[[paste0("burden_pathogens_x", copies)]] <- run_scenario(
-    paste0("burden_pathogens_x", copies),
-    seeds = study$burden_seeds,
-    outbreaks = FALSE,
-    pathogen_copies = copies
+  declare(
+    paste0("burden_pathogens_x", copies), "detection", study$burden_seeds,
+    outbreaks = FALSE, pathogen_copies = copies
   )
 }
 
@@ -317,26 +259,20 @@ for (copies in study$pathogen_copies) {
 # until the next one completes, and with results still arriving each
 # retest sees a little more of it. Weekly and nightly over the same
 # delayed histories: the difference is what the retesting costs.
-scenarios$burden_delay_weekly <- run_scenario(
-  "burden_delay_weekly",
-  seeds = study$burden_seeds,
-  outbreaks = FALSE,
-  reporting_delay_days = study$reporting_delay_days
+declare(
+  "burden_delay_weekly", "detection", study$burden_seeds,
+  outbreaks = FALSE, reporting_delay_days = study$reporting_delay_days
 )
-scenarios$burden_delay_nightly <- run_scenario(
-  "burden_delay_nightly",
-  seeds = study$burden_seeds,
-  outbreaks = FALSE,
-  reporting_delay_days = study$reporting_delay_days,
+declare(
+  "burden_delay_nightly", "detection", study$burden_seeds,
+  outbreaks = FALSE, reporting_delay_days = study$reporting_delay_days,
   run_interval_days = 1L
 )
 
-# --------------------------------------------------------------------
 # The operating-point sweep: sensitivity against false alarms per
 # stream-week, which is how this literature presents an aberration
 # detector. A sweep for the paper, presented as a curve. It is not a
 # licence to move the shipped defaults.
-# --------------------------------------------------------------------
 #
 # The shipped configuration is one point, run once, and belongs to both
 # curves: it is farrington alpha 0.05 and same_place 3-in-14 at the same
@@ -380,14 +316,151 @@ operating_points <- list(
     config = list(same_place = list(default_n_cases = 3, default_k_days = 7))
   )
 )
-sweep <- list()
 for (point in operating_points) {
-  key <- paste0("sweep_", point$key)
-  sweep[[key]] <- run_scenario(
-    key,
-    seeds = study$sweep_seeds,
+  declare(
+    paste0("sweep_", point$key), "detection", study$sweep_seeds,
     config = point$config
   )
+}
+
+# --------------------------------------------------------------------
+# Running them
+# --------------------------------------------------------------------
+# Workers: EPISODIC_VALIDATION_WORKERS, or every core this process may
+# use. Each worker is a fork of this session, which is what keeps the
+# pkgload::load_all() copy of EpiSODIC in every worker; a plan that
+# starts fresh R sessions would load an installed EpiSODIC instead,
+# and episodic_validation_lapply() refuses that. A replicate at study
+# size peaks at about 0.6 GB, so the memory to allow is roughly 0.6 GB
+# per worker.
+workers <- Sys.getenv("EPISODIC_VALIDATION_WORKERS", unset = "")
+workers <- if (nzchar(workers)) {
+  suppressWarnings(as.integer(workers))
+} else {
+  parallelly::availableCores()
+}
+if (length(workers) != 1 || is.na(workers) || workers < 1) {
+  stop(
+    "EPISODIC_VALIDATION_WORKERS must be a whole number of at least 1.",
+    call. = FALSE
+  )
+}
+if (workers > 1 && !parallelly::supportsMulticore()) {
+  stop(
+    "Running replicates in parallel here needs forked workers, which this ",
+    "platform or session does not support. Set ",
+    "EPISODIC_VALIDATION_WORKERS=1 to run sequentially.",
+    call. = FALSE
+  )
+}
+if (workers > 1) {
+  future::plan("multicore", workers = workers)
+} else {
+  future::plan("sequential")
+}
+say("workers: ", workers)
+
+# The cache is two levels deep: each finished replicate under
+# results/raw/units/<scenario>/, and each combined scenario beside it as
+# before. An interruption loses only the replicates that were running.
+unit_path <- function(name, seed) {
+  file.path(raw_dir, "units", name, paste0("seed_", seed, ".rds"))
+}
+scenario_path <- function(name) file.path(raw_dir, paste0(name, ".rds"))
+
+# Written to a temporary name and renamed, so a replicate killed while
+# saving leaves no file the cache would take for a finished one.
+save_rds_atomic <- function(object, path) {
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  partial <- paste0(path, ".partial")
+  saveRDS(object, partial)
+  if (!file.rename(partial, path)) {
+    stop("Could not move ", partial, " to ", path, ".", call. = FALSE)
+  }
+  invisible(path)
+}
+
+pending <- Filter(
+  function(spec) fresh || !file.exists(scenario_path(spec$name)),
+  specs
+)
+for (spec in specs) {
+  if (!spec$name %in% names(pending)) {
+    say("scenario '", spec$name, "' reused from ", scenario_path(spec$name))
+  }
+}
+units <- unlist(lapply(pending, function(spec) {
+  lapply(spec$seeds, function(seed) list(name = spec$name, seed = seed))
+}), recursive = FALSE, use.names = FALSE)
+units <- Filter(
+  function(u) fresh || !file.exists(unit_path(u$name, u$seed)),
+  units
+)
+
+# Longest first, so the slowest replicates do not start last and hold
+# the study open with every other worker idle. Relative cost only, from
+# a timed run: a replicate costs about its number of pathogen copies
+# times its number of runs, and a comparator, which replays no detection
+# run, next to nothing.
+unit_cost <- function(u) {
+  spec <- specs[[u$name]]
+  if (spec$fun == "comparator") {
+    return(0)
+  }
+  copies <- if (is.null(spec$args$pathogen_copies)) 1 else spec$args$pathogen_copies
+  interval <- if (is.null(spec$args$run_interval_days)) 7 else spec$args$run_interval_days
+  copies * 7 / interval
+}
+units <- units[order(-vapply(units, unit_cost, numeric(1)))]
+unit_paths <- vapply(units, function(u) unit_path(u$name, u$seed), character(1))
+say(length(units), " replicate(s) to run, over ", length(pending), " scenario(s)")
+
+run_unit <- function(u) {
+  spec <- specs[[u$name]]
+  t0 <- Sys.time()
+  common <- list(
+    seeds = u$seed,
+    end_date = study$end_date,
+    history_years = study$history_years,
+    evaluation_weeks = study$evaluation_weeks,
+    min_recall = study$min_recall,
+    min_precision = study$min_precision,
+    outbreak_offsets = offsets
+  )
+  fun <- switch(spec$fun,
+    detection = episodic_validate_detection,
+    comparator = episodic_validate_comparator
+  )
+  result <- do.call(fun, c(common, spec$args))
+  save_rds_atomic(result, unit_path(u$name, u$seed))
+  say(
+    "replicate '", u$name, "' seed ", u$seed, " done in ",
+    round(as.numeric(Sys.time() - t0, units = "mins"), 1), " min (",
+    sum(file.exists(unit_paths)), " of ", length(units), ")"
+  )
+  NULL
+}
+invisible(episodic_validation_lapply(units, run_unit))
+future::plan("sequential")
+
+combined <- lapply(specs, function(spec) {
+  if (!spec$name %in% names(pending)) {
+    return(readRDS(scenario_path(spec$name)))
+  }
+  result <- episodic_validate_combine(lapply(
+    spec$seeds,
+    function(seed) readRDS(unit_path(spec$name, seed))
+  ))
+  save_rds_atomic(result, scenario_path(spec$name))
+  say("scenario '", spec$name, "' combined from ", length(spec$seeds), " replicate(s)")
+  result
+})
+
+is_sweep <- startsWith(names(combined), "sweep_")
+scenarios <- combined[!is_sweep]
+sweep <- combined[is_sweep]
+for (point in operating_points) {
+  key <- paste0("sweep_", point$key)
   attr(sweep[[key]], "label") <- point$label
   attr(sweep[[key]], "dimension") <- point$dimension
 }

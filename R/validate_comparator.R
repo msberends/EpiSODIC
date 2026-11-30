@@ -101,7 +101,7 @@ episodic_validate_comparator <- function(method = c("same_place", "shewhart"),
     sd_multiplier = sd_multiplier
   )
 
-  replicates <- lapply(seeds, function(seed) {
+  replicates <- episodic_validation_lapply(seeds, function(seed) {
     episodic_validation_comparator_replicate(
       method = method,
       params = params,

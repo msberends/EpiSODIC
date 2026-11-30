@@ -21,23 +21,40 @@ From the package root:
 Rscript data-raw/validation/run_study.R
 ```
 
-Roughly three hours on a modern laptop: twenty seeds by twenty-six weekly
-runs, each of which refits Farrington for every eligible stream, times
-six detection scenarios, plus a six-point operating-curve sweep at five
-seeds. The five comparator runs are arithmetic over the same generated
-data and take seconds. Check the wall clock before raising the seed
+Every replicate, one seed of one scenario, generates its own history and
+replays it against a throwaway database of its own, so the replicates of
+the whole study run in one pool of forked workers, longest first. One
+worker per core by default; set `EPISODIC_VALIDATION_WORKERS` to use
+fewer, or `1` to run sequentially. A replicate at study size peaks at
+about 0.6 GB, so allow roughly 0.6 GB per worker. The results are
+identical to a sequential run: each replicate seeds itself and touches
+nothing another one uses.
+
+Run sequentially, the study takes about five hours (twenty seeds by
+twenty-six weekly runs times six detection scenarios, the alarm-burden
+scenarios at five seeds, and a six-point operating-curve sweep at five
+seeds). In parallel it is bounded by its slowest replicate, the
+eight-fold pathogen burden at about ten minutes, and by the total work
+divided over the workers. Check the wall clock before raising the seed
 count.
+
+The workers are forks of the session that ran `pkgload::load_all()`,
+which is what gives each of them the code being measured. A plan that
+starts fresh R sessions would load an installed EpiSODIC instead, and is
+refused.
 
 The naive same-place rule is run at both three-in-seven and
 three-in-fourteen days. Reporting only the tighter setting would make the
 comparator look weak for a reason that has nothing to do with it being
 naive: `same_place` itself is configured for fourteen.
 
-Each scenario's full result is cached under `results/raw/` and reused if
-it is already there, so an interrupted run resumes rather than starting
-over. **The cache knows nothing about the code that produced it**: change
-anything under `R/` and the scenarios that exercise it must be re-run.
-Delete `results/raw/`, or:
+Each replicate is cached under `results/raw/units/<scenario>/` as soon
+as it finishes, and each scenario, combined from its replicates with
+`episodic_validate_combine()`, under `results/raw/`. Both are reused if
+already there, so an interrupted run loses only the replicates that were
+running. **The cache knows nothing about the code that produced it**:
+change anything under `R/` and the scenarios that exercise it must be
+re-run. Delete `results/raw/`, or:
 
 ```bash
 EPISODIC_VALIDATION_FRESH=true Rscript data-raw/validation/run_study.R
@@ -47,7 +64,7 @@ which ignores the cache entirely. The committed CSVs must always be
 reproducible by a fresh run, and a fresh run is what settles any
 disagreement.
 
-For a five-minute smoke test that exercises every scenario at a fraction
+For a smoke test of a few minutes that exercises every scenario at a fraction
 of the size:
 
 ```bash

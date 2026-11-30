@@ -208,6 +208,20 @@ run by the test suite, by \verb{R CMD check}, or by anything a user
 installs.
 }
 
+\section{Running replicates in parallel}{
+
+
+Seeds are independent replicates, each with its own database. With
+\code{future.apply} installed they are mapped over whatever
+\code{future::plan()} is set, so \code{future::plan("multicore", workers = 8)}
+replays eight seeds at once. The result is identical to a sequential
+run. The default plan is sequential. Under \code{pkgload::load_all()} use
+a forking plan: workers that start a fresh R session would load an
+installed EpiSODIC instead, and that is an error rather than a result.
+Replicates measured separately combine with
+\code{\link[=episodic_validate_combine]{episodic_validate_combine()}}.
+}
+
 \examples{
 \donttest{
 result <- episodic_validate_detection()

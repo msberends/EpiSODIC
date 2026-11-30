@@ -10,6 +10,8 @@
 - Every colour written as text is darkened to 4.5:1 against its background, and every chart line and mark lifted to 3:1, whatever the palette
 - The palette derives `<role>_text` and `<role>_on` for the brand and status roles, as list entries and CSS custom properties
 - The Info screen reports a palette name that names nothing, a circular one, a key of the earlier flat format with where it now lives, and an `ink` or `muted` too light to read
+- `episodic_validate_detection()` and `episodic_validate_comparator()` replay their seeds over the workers of any `future::plan()`, with results identical to a sequential run
+- `episodic_validate_combine()` combines replicates of one design measured separately into the result one call over all their seeds returns
 
 ## Changed
 
@@ -17,6 +19,7 @@
 - `episodic_palette()` returns components as `<group>_<key>` entries and no longer returns the `*_dark` and `primary_light` entries
 - SARS-CoV-2 ships with `mem_mode` `yes`, since its several waves a year keep it below the automatic seasonality test
 - The Activity screen names the account a detection run ran as beside the host it ran on
+- The validation study runs every replicate of every scenario in one pool of forked workers (`EPISODIC_VALIDATION_WORKERS`), and caches and resumes per replicate
 
 ## Fixed
 
