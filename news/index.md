@@ -513,9 +513,8 @@
   case-free colour
 - A map’s frame no longer extends past the reference geometry by more
   than its minimum margin, so a widespread cluster’s map fills its box
-- [`devtools::load_all()`](https://devtools.r-lib.org/reference/load_all.html)
-  no longer replaces the session’s `EPISODIC_CONFIG` with the test
-  suite’s configuration
+- `devtools::load_all()` no longer replaces the session’s
+  `EPISODIC_CONFIG` with the test suite’s configuration
 
 ## EpiSODIC 0.20.6
 
