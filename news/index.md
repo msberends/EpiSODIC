@@ -23,6 +23,15 @@
 - The Info screen reports a palette name that names nothing, a circular
   one, a key of the earlier flat format with where it now lives, and an
   `ink` or `muted` too light to read
+- [`episodic_validate_detection()`](https://msberends.github.io/EpiSODIC/reference/episodic_validate_detection.md)
+  and
+  [`episodic_validate_comparator()`](https://msberends.github.io/EpiSODIC/reference/episodic_validate_comparator.md)
+  replay their seeds over the workers of any
+  [`future::plan()`](https://future.futureverse.org/reference/plan.html),
+  with results identical to a sequential run
+- [`episodic_validate_combine()`](https://msberends.github.io/EpiSODIC/reference/episodic_validate_combine.md)
+  combines replicates of one design measured separately into the result
+  one call over all their seeds returns
 
 ### Changed
 
@@ -37,6 +46,9 @@
   keep it below the automatic seasonality test
 - The Activity screen names the account a detection run ran as beside
   the host it ran on
+- The validation study runs every replicate of every scenario in one
+  pool of forked workers (`EPISODIC_VALIDATION_WORKERS`), and caches and
+  resumes per replicate
 
 ### Fixed
 
@@ -513,8 +525,9 @@
   case-free colour
 - A map’s frame no longer extends past the reference geometry by more
   than its minimum margin, so a widespread cluster’s map fills its box
-- `devtools::load_all()` no longer replaces the session’s
-  `EPISODIC_CONFIG` with the test suite’s configuration
+- [`devtools::load_all()`](https://devtools.r-lib.org/reference/load_all.html)
+  no longer replaces the session’s `EPISODIC_CONFIG` with the test
+  suite’s configuration
 
 ## EpiSODIC 0.20.6
 

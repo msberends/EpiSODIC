@@ -229,6 +229,8 @@ your board’s own verdicts.
   : Measure a Trivial Rule Against the Same Known Truth
 - [`episodic_validate_rethreshold()`](https://msberends.github.io/EpiSODIC/reference/episodic_validate_rethreshold.md)
   : Re-Match a Validation Result at Different Thresholds
+- [`episodic_validate_combine()`](https://msberends.github.io/EpiSODIC/reference/episodic_validate_combine.md)
+  : Combine Validation Results Measured Over Different Seeds
 
 ## Import and export data with partner instances
 

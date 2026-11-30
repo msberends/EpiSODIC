@@ -241,11 +241,13 @@ to fit against, and one seed is one realisation.</p>
 <p>The study itself is <code>data-raw/validation/run_study.R</code>:
 twenty seeds by twenty-six weekly runs, four years of history, a
 negative control, a drop-one analysis for each of the four detectors,
-two comparators and an operating-point sweep. It takes hours, it writes
-its results to <code>data-raw/validation/results/</code> as CSV with the
-package version and <code>config_hash</code> on every row, and it ships
-with nothing - <code>data-raw/</code> is in <code>.Rbuildignore</code>,
-so none of it is in the built package, none of it runs under
+two comparators and an operating-point sweep. It takes hours on one core
+and minutes over many (it runs every replicate in a pool of forked
+workers), it writes its results to
+<code>data-raw/validation/results/</code> as CSV with the package
+version and <code>config_hash</code> on every row, and it ships with
+nothing - <code>data-raw/</code> is in <code>.Rbuildignore</code>, so
+none of it is in the built package, none of it runs under
 <code>R CMD check</code>, and none of it is reachable from an installed
 EpiSODIC.</p>
 <p>If a number it produces is unflattering, that is a finding. Tuning

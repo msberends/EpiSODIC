@@ -25,17 +25,11 @@ Useful links:
 ## Author
 
 **Maintainer**: Matthijs S. Berends <m.berends@umcg.nl>
+([ORCID](https://orcid.org/0000-0001-7620-1800))
 
 Authors:
 
 - Matthijs S. Berends <m.berends@umcg.nl>
+  ([ORCID](https://orcid.org/0000-0001-7620-1800))
 
-- T. Maarten Homburg
-
-Other contributors:
-
-- University Medical Center Groningen ([ROR](https://ror.org/03cv38k47))
-  \[copyright holder, funder\]
-
-- Certe Medical Diagnostics & Advice Foundation
-  ([ROR](https://ror.org/04m8g8w48)) \[copyright holder, funder\]
+- T. Maarten Homburg ([ORCID](https://orcid.org/0000-0002-3295-4656))

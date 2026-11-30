@@ -300,6 +300,21 @@ run by the test suite, by <code>R CMD check</code>, or by anything a user
 installs.</p>
     </div>
     <div class="section level2">
+    <h2 id="running-replicates-in-parallel">Running replicates in parallel<a class="anchor" aria-label="anchor" href="#running-replicates-in-parallel"></a></h2>
+
+
+
+<p>Seeds are independent replicates, each with its own database. With
+<code>future.apply</code> installed they are mapped over whatever
+<code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code> is set, so <code>future::plan("multicore", workers = 8)</code>
+replays eight seeds at once. The result is identical to a sequential
+run. The default plan is sequential. Under <code><a href="https://pkgload.r-lib.org/reference/load_all.html" class="external-link">pkgload::load_all()</a></code> use
+a forking plan: workers that start a fresh R session would load an
+installed EpiSODIC instead, and that is an error rather than a result.
+Replicates measured separately combine with
+<code><a href="episodic_validate_combine.html">episodic_validate_combine()</a></code>.</p>
+    </div>
+    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="episodic_synthetic_ground_truth.html">episodic_synthetic_ground_truth()</a></code> for what is being
 measured against, and <code><a href="episodic_run_cron.html">episodic_run_cron()</a></code> for the detection run

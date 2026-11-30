@@ -250,6 +250,20 @@ report nothing, and one seed is one realisation. The study lives in
 `data-raw/validation/`, is measured in minutes to hours, and is not run
 by the test suite, by `R CMD check`, or by anything a user installs.
 
+## Running replicates in parallel
+
+Seeds are independent replicates, each with its own database. With
+`future.apply` installed they are mapped over whatever
+[`future::plan()`](https://future.futureverse.org/reference/plan.html)
+is set, so `future::plan("multicore", workers = 8)` replays eight seeds
+at once. The result is identical to a sequential run. The default plan
+is sequential. Under
+[`pkgload::load_all()`](https://pkgload.r-lib.org/reference/load_all.html)
+use a forking plan: workers that start a fresh R session would load an
+installed EpiSODIC instead, and that is an error rather than a result.
+Replicates measured separately combine with
+[`episodic_validate_combine()`](https://msberends.github.io/EpiSODIC/reference/episodic_validate_combine.md).
+
 ## See also
 
 [`episodic_synthetic_ground_truth()`](https://msberends.github.io/EpiSODIC/reference/episodic_synthetic_ground_truth.md)

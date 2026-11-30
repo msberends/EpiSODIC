@@ -204,12 +204,13 @@ to fit against, and one seed is one realisation.
 The study itself is `data-raw/validation/run_study.R`: twenty seeds by
 twenty-six weekly runs, four years of history, a negative control, a
 drop-one analysis for each of the four detectors, two comparators and an
-operating-point sweep. It takes hours, it writes its results to
-`data-raw/validation/results/` as CSV with the package version and
-`config_hash` on every row, and it ships with nothing - `data-raw/` is
-in `.Rbuildignore`, so none of it is in the built package, none of it
-runs under `R CMD check`, and none of it is reachable from an installed
-EpiSODIC.
+operating-point sweep. It takes hours on one core and minutes over many
+(it runs every replicate in a pool of forked workers), it writes its
+results to `data-raw/validation/results/` as CSV with the package
+version and `config_hash` on every row, and it ships with nothing -
+`data-raw/` is in `.Rbuildignore`, so none of it is in the built
+package, none of it runs under `R CMD check`, and none of it is
+reachable from an installed EpiSODIC.
 
 If a number it produces is unflattering, that is a finding. Tuning the
 shipped defaults until it looks better and then quoting it would be
