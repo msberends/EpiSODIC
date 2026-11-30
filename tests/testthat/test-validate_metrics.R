@@ -176,3 +176,39 @@ test_that("a value row with nothing measurable reports NA, not zero", {
   expect_true(is.na(row$median))
   expect_equal(row$n_seeds, 0L)
 })
+
+test_that("a sensitivity curve bins outbreaks along an axis and keeps empty bins empty", {
+  outbreaks <- data.frame(
+    seed = c(1, 1, 2, 2, 3, 3),
+    detected = c(TRUE, FALSE, TRUE, TRUE, TRUE, FALSE),
+    n_cases = c(2, 2, 8, 12, 40, NA),
+    setting = c("ltc", "ltc", "hospital", "hospital", "community", "ltc"),
+    functional_check = c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
+    stringsAsFactors = FALSE
+  )
+  curve <- episodic_validation_sensitivity_curve(outbreaks, "n_cases", c(2, 3, 10, 20, 61))
+  expect_equal(curve$n, c(2L, 1L, 1L, 1L))
+  expect_equal(curve$n_detected, c(1L, 1L, 1L, 1L))
+  expect_equal(curve$estimate, c(0.5, 1, 1, 1))
+  expect_equal(curve$interval, rep("clopper-pearson", 4))
+  # The outbreak whose size is unknown is in no bin, not in the smallest.
+  expect_equal(sum(curve$n), 5L)
+
+  sparse <- episodic_validation_sensitivity_curve(outbreaks, "n_cases", c(100, 200, 300))
+  expect_equal(sparse$n, c(0L, 0L))
+  expect_true(all(is.na(sparse$estimate)))
+
+  by_setting <- episodic_validation_sensitivity_curve(outbreaks, "setting")
+  expect_equal(by_setting$bin, c("community", "hospital", "ltc"))
+  expect_equal(by_setting$n, c(1L, 2L, 3L))
+  expect_true(all(is.na(by_setting$lower)))
+
+  outbreaks$functional_check[3] <- TRUE
+  expect_equal(sum(episodic_validation_sensitivity_curve(outbreaks, "setting")$n), 5L)
+  expect_error(episodic_validation_sensitivity_curve(outbreaks, "n_cases", 5), "breaks")
+})
+
+test_that("a percentage carries the decimals its denominator supports", {
+  digits <- episodic_validation_percent_digits(c(10, 20, 120, 198, 200, 204, 1999, 2000, NA))
+  expect_equal(digits, c(NA, 0L, 0L, 0L, 1L, 1L, 1L, 2L, NA))
+})

@@ -38,10 +38,21 @@
 #'   `stream_weeks`, `weeks`, `n_farrington_tests`,
 #'   `n_farrington_detections`, `farrington_expected_false_alarms`,
 #'   `n_clusters_new`, `n_clusters_new_visible`.
+#' @param detections The raw detections of every run, classified by
+#'   `episodic_validation_detection_rows()`, with a `seed` column; `NULL`
+#'   for none, in which case the unreconciled rows are left out rather
+#'   than reported as zero alarms.
+#' @param stream_levels Streams watched per (seed, run, level):
+#'   `seed`, `run_date`, `level`, `stream_weeks`. `NULL` leaves out the
+#'   rows that need a per-level denominator.
 #' @return A data frame in `episodic_validation_summary_empty()`'s shape.
 #' @keywords internal
 #' @noRd
-episodic_validation_summarise <- function(outbreaks, clusters, runs) {
+episodic_validation_summarise <- function(outbreaks,
+                                          clusters,
+                                          runs,
+                                          detections = NULL,
+                                          stream_levels = NULL) {
   seeds <- sort(unique(runs$seed))
   rows <- list()
   add <- function(row) {
@@ -72,6 +83,21 @@ episodic_validation_summarise <- function(outbreaks, clusters, runs) {
     per_seed(outbreaks, function(d) sum(d$detected)),
     per_seed(outbreaks, nrow)
   ))
+  # An outbreak a rule finds by definition (one case of an organism it
+  # alarms on at one case) is a check that the rule works, not a trial
+  # of whether detection does: the pooled proportion is given without
+  # it too, so it can be quoted without it.
+  checks <- outbreaks$functional_check %in% TRUE
+  if (any(checks)) {
+    trials <- outbreaks[!checks, , drop = FALSE]
+    add(episodic_validation_proportion_row(
+      "sensitivity",
+      "overall",
+      "all outbreaks except functional checks",
+      per_seed(trials, function(d) sum(d$detected)),
+      per_seed(trials, nrow)
+    ))
+  }
   for (id in sort(unique(outbreaks$outbreak_id))) {
     mine <- outbreaks[outbreaks$outbreak_id == id, , drop = FALSE]
     add(episodic_validation_proportion_row(
@@ -154,7 +180,8 @@ episodic_validation_summarise <- function(outbreaks, clusters, runs) {
         sum(!d$true_positive & d$first_detector %in% detector)
       }),
       stream_weeks,
-      unit = "per stream-week"
+      unit = "per 1,000 stream-weeks",
+      scale = 1000
     ))
   }
   # What Farrington's own significance level promises, beside what it
@@ -192,7 +219,8 @@ episodic_validation_summarise <- function(outbreaks, clusters, runs) {
     "all clusters raised",
     per_seed(counted, function(d) sum(!d$true_positive)),
     stream_weeks,
-    unit = "per stream-week"
+    unit = "per 1,000 stream-weeks",
+    scale = 1000
   ))
   add(episodic_validation_rate_row(
     "false_alarms",
@@ -200,7 +228,8 @@ episodic_validation_summarise <- function(outbreaks, clusters, runs) {
     "clusters left after lattice suppression",
     per_seed(visible, function(d) sum(!d$true_positive)),
     stream_weeks,
-    unit = "per stream-week"
+    unit = "per 1,000 stream-weeks",
+    scale = 1000
   ))
   add(episodic_validation_rate_row(
     "alarms",
@@ -208,7 +237,8 @@ episodic_validation_summarise <- function(outbreaks, clusters, runs) {
     "all clusters raised",
     per_seed(counted, nrow),
     stream_weeks,
-    unit = "per stream-week"
+    unit = "per 1,000 stream-weeks",
+    scale = 1000
   ))
 
   add(episodic_validation_value_row(
@@ -422,6 +452,105 @@ episodic_validation_summarise <- function(outbreaks, clusters, runs) {
     counted$priority_score[!counted$true_positive],
     unit = "score"
   ))
+
+  # ------------------------------------------------------------------
+  # 6. Reconciliation, ablated
+  # The same replay, read twice: as the clusters reconciliation made of
+  # it, and as every raw detection of every run counted as an alarm of
+  # its own. "One outbreak, one cluster" is the claim, and alarms per
+  # seeded outbreak and false alarms per run, with and without, are its
+  # measurement.
+  n_runs <- per_seed(runs, nrow)
+  add(episodic_validation_rate_row(
+    "alarms_per_outbreak",
+    "reconciliation",
+    "with reconciliation (clusters)",
+    per_seed(outbreaks, function(d) sum(d$n_clusters_attributable)),
+    per_seed(outbreaks, nrow),
+    unit = "per outbreak"
+  ))
+  add(episodic_validation_rate_row(
+    "false_alarms",
+    "reconciliation",
+    "with reconciliation (clusters), per run",
+    per_seed(counted, function(d) sum(!d$true_positive)),
+    n_runs,
+    unit = "per run"
+  ))
+  if (!is.null(detections)) {
+    add(episodic_validation_rate_row(
+      "alarms_per_outbreak",
+      "reconciliation",
+      "without reconciliation (raw detections)",
+      per_seed(outbreaks, function(d) sum(d$n_alarms_unreconciled)),
+      per_seed(outbreaks, nrow),
+      unit = "per outbreak"
+    ))
+    add(episodic_validation_rate_row(
+      "false_alarms",
+      "reconciliation",
+      "without reconciliation (raw detections), per run",
+      per_seed(detections, function(d) sum(!d$true_positive)),
+      n_runs,
+      unit = "per run"
+    ))
+    add(episodic_validation_rate_row(
+      "false_alarms",
+      "reconciliation",
+      "without reconciliation (raw detections)",
+      per_seed(detections, function(d) sum(!d$true_positive)),
+      stream_weeks,
+      unit = "per 1,000 stream-weeks",
+      scale = 1000
+    ))
+    add(episodic_validation_proportion_row(
+      "sensitivity",
+      "reconciliation",
+      "without reconciliation: at least one true raw alarm",
+      per_seed(outbreaks, function(d) sum(d$n_alarms_unreconciled > 0)),
+      per_seed(outbreaks, nrow)
+    ))
+    # Each detector alone, at each level, unreconciled: what the method
+    # finds before the lattice and reconciliation have done anything with
+    # it. Detectors do not see each other's output, so one replay with
+    # all of them on gives each one's raw detections as it would alone.
+    combos <- unique(detections[, c("detector", "level"), drop = FALSE])
+    combos <- combos[order(combos$detector, combos$level), , drop = FALSE]
+    for (i in seq_len(nrow(combos))) {
+      detector <- combos$detector[i]
+      level <- combos$level[i]
+      label <- paste(detector, level, sep = ": ")
+      mine <- detections[
+        detections$detector == detector & detections$level %in% level, ,
+        drop = FALSE
+      ]
+      add(episodic_validation_proportion_row(
+        "sensitivity",
+        "detector_level_unreconciled",
+        label,
+        per_seed(outbreaks, function(d) {
+          found <- mine$outbreak_id[mine$true_positive & mine$seed == d$seed[1]]
+          sum(d$outbreak_id %in% found)
+        }),
+        per_seed(outbreaks, nrow)
+      ))
+      if (!is.null(stream_levels)) {
+        exposure <- per_seed(
+          stream_levels[stream_levels$level %in% level, , drop = FALSE],
+          function(d) sum(d$stream_weeks)
+        )
+        add(episodic_validation_rate_row(
+          "false_alarms",
+          "detector_level_unreconciled",
+          label,
+          per_seed(mine, function(d) sum(!d$true_positive)),
+          exposure,
+          unit = "per 1,000 stream-weeks",
+          scale = 1000
+        ))
+      }
+    }
+  }
 
   out <- do.call(rbind, rows)
   rownames(out) <- NULL

@@ -341,6 +341,14 @@ episodic_validation_outbreak_rows <- function(overlap,
       },
       n_clusters_attributable = length(attributable),
       n_clusters_touching = length(touching),
+      design = episodic_validation_truth_value(ob, "design", NA_character_),
+      functional_check = episodic_validation_truth_value(ob, "functional_check", FALSE),
+      setting = episodic_validation_truth_value(ob, "setting", NA_character_),
+      n_places = episodic_validation_truth_value(ob, "n_places", NA_integer_),
+      n_institutions = episodic_validation_truth_value(ob, "n_institutions", NA_integer_),
+      duration_days = episodic_validation_truth_value(ob, "duration_days", NA_real_),
+      excess_catchment = episodic_validation_truth_value(ob, "excess_catchment", NA_real_),
+      excess_local = episodic_validation_truth_value(ob, "excess_local", NA_real_),
       stringsAsFactors = FALSE
     )
   })
@@ -407,8 +415,29 @@ episodic_validation_outbreak_rows_empty <- function() {
     share_remaining = numeric(0),
     n_clusters_attributable = integer(0),
     n_clusters_touching = integer(0),
+    design = character(0),
+    functional_check = logical(0),
+    setting = character(0),
+    n_places = integer(0),
+    n_institutions = integer(0),
+    duration_days = numeric(0),
+    excess_catchment = numeric(0),
+    excess_local = numeric(0),
     stringsAsFactors = FALSE
   )
+}
+
+#' One descriptive column of a truth row, or what stands for it
+#'
+#' A truth table written by hand, as the matching tests write them, need
+#' not carry the generator's descriptive columns. `functional_check`
+#' falls back to `FALSE`, since an outbreak nobody marked as a functional
+#' check is an ordinary one; every other column to `NA`, since its value
+#' is unknown, not zero.
+#' @keywords internal
+#' @noRd
+episodic_validation_truth_value <- function(ob, column, missing) {
+  if (column %in% names(ob)) ob[[column]][1] else missing
 }
 
 #' One row per cluster raised: true positive or false alarm
@@ -489,4 +518,110 @@ episodic_validation_require_columns <- function(x, columns, what) {
     )
   }
   invisible(TRUE)
+}
+
+#' One row per raw detection: whose cases it raised an alarm on
+#'
+#' The unreconciled view of a replay. Every detection a run reports is
+#' counted as an alarm of its own, as it would be with no reconciliation,
+#' no lattice suppression and nothing carried from one run to the next:
+#' the same outbreak detected on four streams over five runs is twenty
+#' alarms. Detections do not depend on cluster state, so this is read
+#' from the same replay as the reconciled result and costs no second
+#' run.
+#'
+#' A raw detection is attributed to the seeded outbreak holding the
+#' largest share of its own cases, and is a true alarm when that share is
+#' at least `min_precision`, which is the rule a cluster is held to. There
+#' is no recall rule for it: a weekly detection of a three-month outbreak
+#' holds a week of it, and that is a correct alarm, not a partial one.
+#'
+#' @param detections One row per raw detection: `detection_id`,
+#'   `run_date`, `detector`, `level`, `pathogen`, `n_cases`.
+#' @param overlap `episodic_validation_overlap()` over the detections'
+#'   case sets, with the detection id in `cluster_id`.
+#' @param min_precision The share of a detection's own cases that must
+#'   belong to one outbreak.
+#' @return `detections` with `outbreak_id`, `n_overlap`, `precision`,
+#'   `recall_full` and `true_positive` added. A detection holding no seeded
+#'   case has precision 0, a measurement; one holding no case at all has
+#'   precision `NA` and is not a true alarm.
+#' @keywords internal
+#' @noRd
+episodic_validation_detection_rows <- function(detections,
+                                               overlap,
+                                               min_precision = 0.5) {
+  episodic_validation_require_columns(
+    detections,
+    c("detection_id", "run_date", "detector", "level", "pathogen", "n_cases"),
+    "detections"
+  )
+  n <- nrow(detections)
+  detections$outbreak_id <- rep(NA_character_, n)
+  detections$n_overlap <- rep(0L, n)
+  detections$precision <- rep(0, n)
+  detections$recall_full <- rep(NA_real_, n)
+  if (n > 0 && nrow(overlap) > 0) {
+    overlap <- overlap[order(overlap$cluster_id, -overlap$precision, overlap$outbreak_id), ]
+    best <- overlap[!duplicated(overlap$cluster_id), , drop = FALSE]
+    at <- match(detections$detection_id, best$cluster_id)
+    hit <- !is.na(at)
+    detections$outbreak_id[hit] <- best$outbreak_id[at[hit]]
+    detections$n_overlap[hit] <- best$n_overlap[at[hit]]
+    detections$precision[hit] <- best$precision[at[hit]]
+    detections$recall_full[hit] <- best$recall_full[at[hit]]
+  }
+  detections$precision[detections$n_cases == 0] <- NA_real_
+  episodic_validation_detection_classify(detections, min_precision)
+}
+
+#' Mark which raw detections are true alarms, at a threshold
+#' @param detections Rows from `episodic_validation_detection_rows()`.
+#' @param min_precision The threshold.
+#' @return `detections` with `true_positive` set.
+#' @keywords internal
+#' @noRd
+episodic_validation_detection_classify <- function(detections, min_precision) {
+  detections$true_positive <- !is.na(detections$precision) &
+    detections$precision >= min_precision
+  detections
+}
+
+#' How many raw alarms each seeded outbreak raised
+#'
+#' @param outbreaks Per-outbreak rows of one seed.
+#' @param detections Classified raw detections of the same seed.
+#' @return `outbreaks` with `n_alarms_unreconciled`: the raw detections
+#'   attributed to the outbreak as true alarms, over every run. Zero is a
+#'   measurement here (the outbreak raised no alarm), not a missing value.
+#' @keywords internal
+#' @noRd
+episodic_validation_outbreak_raw_alarms <- function(outbreaks, detections) {
+  attributed <- detections$outbreak_id[detections$true_positive]
+  outbreaks$n_alarms_unreconciled <- vapply(
+    outbreaks$outbreak_id,
+    function(id) sum(attributed == id, na.rm = TRUE),
+    integer(1)
+  )
+  outbreaks
+}
+
+#' A zero-row raw detection table with every column a full one has
+#' @keywords internal
+#' @noRd
+episodic_validation_detections_empty <- function() {
+  data.frame(
+    detection_id = integer(0),
+    run_date = as.Date(character(0)),
+    detector = character(0),
+    level = character(0),
+    pathogen = character(0),
+    n_cases = integer(0),
+    outbreak_id = character(0),
+    n_overlap = integer(0),
+    precision = numeric(0),
+    recall_full = numeric(0),
+    true_positive = logical(0),
+    stringsAsFactors = FALSE
+  )
 }

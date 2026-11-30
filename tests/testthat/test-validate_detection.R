@@ -43,6 +43,8 @@ test_that("the replay returns the documented structure", {
       "outbreaks",
       "clusters",
       "runs",
+      "detections",
+      "stream_levels",
       "overlap",
       "truth",
       "time_to_detection",
