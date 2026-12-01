@@ -170,7 +170,14 @@ episodic_validation_overlap <- function(cluster_cases, truth_cases) {
 #'
 #' `detected` is decided on the final state, against the whole outbreak:
 #' some cluster's final membership holds at least `min_recall` of the
-#' outbreak's cases. Detection *time* is then asked of that same cluster
+#' outbreak's cases, and at least `min_precision` of that cluster's own
+#' cases are the outbreak's. Both directions, because a cluster that holds
+#' an outbreak among five times as many background cases is a false alarm
+#' on the cluster side, and the same cluster cannot also be the detection
+#' of it. `detected_recall_only` is the one-directional answer, recall
+#' alone, reported beside the headline and never instead of it. Each
+#' delay is asked of the matched cluster on the runs at which it met
+#' both thresholds. Detection *time* is then asked of that same cluster
 #' and of the runs it existed in, in two ways, because they answer
 #' different questions and reporting only the flattering one would be a
 #' choice rather than a measurement:
@@ -240,12 +247,24 @@ episodic_validation_outbreak_rows <- function(overlap,
     own_dates <- sort(as.Date(own$sample_date))
     mine_final <- final[final$outbreak_id == id, , drop = FALSE]
 
-    best <- if (nrow(mine_final) == 0) {
+    # Two clusters can answer for an outbreak: the one holding most of it
+    # whatever else it holds, and the one holding most of it while being
+    # mostly it. Only the second detects it; the first is kept for the
+    # recall-only figure reported beside the headline, and for saying how
+    # close a miss came.
+    nearest <- if (nrow(mine_final) == 0) {
       NULL
     } else {
       mine_final[which.max(mine_final$recall_full), ]
     }
-    detected <- !is.null(best) && best$recall_full >= min_recall
+    matching <- mine_final[
+      !is.na(mine_final$recall_full) & mine_final$recall_full >= min_recall &
+        !is.na(mine_final$precision) & mine_final$precision >= min_precision, ,
+      drop = FALSE
+    ]
+    detected <- nrow(matching) > 0
+    best <- if (detected) matching[which.max(matching$recall_full), ] else nearest
+    detected_recall_only <- !is.null(nearest) && nearest$recall_full >= min_recall
     cluster_id <- if (detected) best$cluster_id else NA_integer_
 
     mine_all <- overlap[overlap$outbreak_id == id, , drop = FALSE]
@@ -253,13 +272,15 @@ episodic_validation_outbreak_rows <- function(overlap,
       mine_all,
       cluster_id,
       "recall_asof",
-      min_recall
+      min_recall,
+      min_precision = min_precision
     )
     captured_run <- episodic_validation_first_run(
       mine_all,
       cluster_id,
       "recall_full",
-      min_recall
+      min_recall,
+      min_precision = min_precision
     )
 
     # Fragmentation. Two counts, because "how many dossiers was this
@@ -311,6 +332,7 @@ episodic_validation_outbreak_rows <- function(overlap,
       # timeliness figures.
       fully_prospective = ob$first_day >= first_run,
       detected = detected,
+      detected_recall_only = detected_recall_only,
       cluster_id = cluster_id,
       recall_full = if (is.null(best)) NA_real_ else best$recall_full,
       precision = if (is.null(best)) NA_real_ else best$precision,
@@ -370,7 +392,8 @@ episodic_validation_outbreak_rows <- function(overlap,
 episodic_validation_first_run <- function(overlap_for_outbreak,
                                           cluster_id,
                                           column,
-                                          threshold) {
+                                          threshold,
+                                          min_precision = 0) {
   if (is.na(cluster_id) || nrow(overlap_for_outbreak) == 0) {
     return(as.Date(NA))
   }
@@ -379,7 +402,13 @@ episodic_validation_first_run <- function(overlap_for_outbreak,
     drop = FALSE
   ]
   value <- mine[[column]]
-  crossed <- mine$run_date[!is.na(value) & value >= threshold]
+  # On the day, the dossier has to have been mostly this outbreak as
+  # well as holding enough of it: a cluster that held the outbreak's
+  # first cases among a crowd of others was not yet a detection of it.
+  crossed <- mine$run_date[
+    !is.na(value) & value >= threshold &
+      !is.na(mine$precision) & mine$precision >= min_precision
+  ]
   if (length(crossed) == 0) as.Date(NA) else min(crossed)
 }
 
@@ -399,6 +428,7 @@ episodic_validation_outbreak_rows_empty <- function() {
     last_day = as.Date(character(0)),
     fully_prospective = logical(0),
     detected = logical(0),
+    detected_recall_only = logical(0),
     cluster_id = integer(0),
     recall_full = numeric(0),
     precision = numeric(0),

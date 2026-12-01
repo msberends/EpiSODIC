@@ -83,6 +83,18 @@ episodic_validation_summarise <- function(outbreaks,
     per_seed(outbreaks, function(d) sum(d$detected)),
     per_seed(outbreaks, nrow)
   ))
+  # Recall alone, beside the headline: what the figure would be if a
+  # cluster holding an outbreak among mostly background cases counted as
+  # finding it.
+  if ("detected_recall_only" %in% names(outbreaks)) {
+    add(episodic_validation_proportion_row(
+      "sensitivity",
+      "overall",
+      "all outbreaks, recall only",
+      per_seed(outbreaks, function(d) sum(d$detected_recall_only)),
+      per_seed(outbreaks, nrow)
+    ))
+  }
   # An outbreak a rule finds by definition (one case of an organism it
   # alarms on at one case) is a check that the rule works, not a trial
   # of whether detection does: the pooled proportion is given without

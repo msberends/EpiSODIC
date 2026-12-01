@@ -101,6 +101,8 @@ variants <- list(
   # From here on `shipped` is: CUSUM at institution, province and region,
   # two harmonics, and suppression's dominance threshold at 0.5.
   harmonics_1 = list(config = list(cusum = list(harmonics = 1))),
+  dominance_040 = list(config = list(suppression = list(child_dominance_threshold = 0.40))),
+  dominance_045 = list(config = list(suppression = list(child_dominance_threshold = 0.45))),
   with_area = list(config = list(cusum = list(
     levels = list("pathogen_institution", "pathogen_area", "pathogen_province", "pathogen_region")
   ))),
@@ -218,13 +220,16 @@ rows <- do.call(rbind, lapply(chosen, function(v) {
   final <- ov[ov$run_date == max(ov$run_date) & ov$recall_full >= develop$min_recall &
     ov$precision >= develop$min_precision, , drop = FALSE]
   strict <- paste(o$seed, o$outbreak_id) %in% paste(final$seed, final$outbreak_id)
+  # Results from before the strict rule became the harness's own carry
+  # `detected` on recall alone; later ones carry both.
+  recall_only <- if ("detected_recall_only" %in% names(o)) o$detected_recall_only else o$detected
   data.frame(
     variant = v,
     code = if (isTRUE(variants[[v]]$comparator)) "comparator" else code,
     seeds = paste0(min(develop$seeds), ":", max(develop$seeds)),
     outbreaks = nrow(o),
-    detected = sum(o$detected),
-    sensitivity = round(get(result, "sensitivity", "all outbreaks"), 3),
+    detected = sum(strict),
+    sensitivity = round(mean(recall_only), 3),
     sens_strict = round(mean(strict), 3),
     raw_ceiling = round(get(result, "sensitivity", "without reconciliation: at least one true raw alarm"), 3),
     ppv = round(get(result, "ppv", "all clusters raised"), 3),
@@ -237,9 +242,9 @@ rows <- do.call(rbind, lapply(chosen, function(v) {
         nrow(result$runs), 3
     ),
     km_median_delay = get(result, "time_to_detection_km_median", "outbreaks that began inside the window, misses censored"),
-    sens_le5 = round(mean(o$detected[o$n_cases <= 5]), 3),
-    sens_6_15 = round(mean(o$detected[o$n_cases > 5 & o$n_cases <= 15]), 3),
-    sens_gt15 = round(mean(o$detected[o$n_cases > 15]), 3),
+    sens_le5 = round(mean(strict[o$n_cases <= 5]), 3),
+    sens_6_15 = round(mean(strict[o$n_cases > 5 & o$n_cases <= 15]), 3),
+    sens_gt15 = round(mean(strict[o$n_cases > 15]), 3),
     stringsAsFactors = FALSE
   )
 }))
