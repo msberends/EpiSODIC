@@ -68,6 +68,24 @@ farrington:
   alpha: 0.05
   max_weeks_tested: 8
 
+# CUSUM detector: the cumulative evidence that a stream's weekly counts
+# have risen to `shift` times their expected level, alarming at
+# `threshold`. The expected level is fitted on the stream's own history
+# before the last `window_weeks` weeks.
+cusum:
+  enabled: true
+  levels:
+    - pathogen_institution
+    - pathogen_province
+    - pathogen_region
+  shift: 2
+  threshold: 4
+  window_weeks: 12
+  min_history_weeks: 26
+  min_model_cases: 10
+  reweight_threshold: 2.58
+  harmonics: 2
+
 # MEM detector.
 mem:
   enabled: true
@@ -197,7 +215,7 @@ stale_data:
 
 # Suppression.
 suppression:
-  child_dominance_threshold: 0.70
+  child_dominance_threshold: 0.50
   parent_diffuse_threshold: 0.50
   parent_min_flagged_children: 1
 

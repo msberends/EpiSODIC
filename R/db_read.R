@@ -376,7 +376,7 @@ episodic_db_clusters_for_suppression <- function(con) {
   # specific to suppression: a manual cluster's case-level detail lives
   # in `episodic_cluster_manual_case`, never in `episodic_case`, so it
   # has no `episodic_cluster_case` rows at all. Every share
-  # `episodic_suppression_share()` computes for it is therefore zero -
+  # `episodic_suppress_lattice()` computes for it is therefore zero -
   # which the diffuse rule reads as "spread thinly across its children"
   # rather than as "unmeasurable". Left in, a hand-added cluster with no
   # case data could suppress every real detected cluster that happened to
@@ -605,6 +605,45 @@ episodic_db_cluster_case_ids_batch <- function(con, cluster_ids) {
     "SELECT cluster_id, case_id FROM episodic_cluster_case
      WHERE cluster_id IN (%s)
      ORDER BY cluster_id, case_id",
+    as.integer(cluster_ids)
+  )
+}
+
+#' The cases of a set of clusters, with their sample dates
+#'
+#' `episodic_db_cluster_case_ids_batch()` with each case's `sample_date`,
+#' for lattice suppression, which counts a parent's cases inside the
+#' window its rise was measured over.
+#' @param cluster_ids A vector of `cluster_id`s.
+#' @return A data frame with `cluster_id`, `case_id`, `sample_date`.
+#' @keywords internal
+#' @noRd
+episodic_db_cluster_case_dates_batch <- function(con, cluster_ids) {
+  episodic_db_get_query_in(
+    con,
+    "SELECT cc.cluster_id, cc.case_id, c.sample_date
+     FROM episodic_cluster_case cc
+     INNER JOIN episodic_case c ON c.case_id = cc.case_id
+     WHERE cc.cluster_id IN (%s)
+     ORDER BY cc.cluster_id, cc.case_id",
+    as.integer(cluster_ids)
+  )
+}
+
+#' The detections behind a set of clusters, with their windows
+#'
+#' @param cluster_ids A vector of `cluster_id`s.
+#' @return A data frame with `cluster_id`, `run_id`, `first_day`,
+#'   `last_day`, `n_cases`, `expected`, one row per detection linked to
+#'   one of the clusters.
+#' @keywords internal
+#' @noRd
+episodic_db_cluster_detection_windows <- function(con, cluster_ids) {
+  episodic_db_get_query_in(
+    con,
+    "SELECT cluster_id, run_id, first_day, last_day, n_cases, expected
+     FROM episodic_detection
+     WHERE cluster_id IN (%s)",
     as.integer(cluster_ids)
   )
 }

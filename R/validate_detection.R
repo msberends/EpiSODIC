@@ -444,7 +444,7 @@ episodic_validation_km_from <- function(outbreaks) {
   )
 }
 
-#' The four detectors, as configuration section names
+#' Every detector, as configuration section names
 #' @keywords internal
 #' @noRd
 episodic_validation_detectors <- function() {

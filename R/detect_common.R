@@ -24,8 +24,8 @@
 #' detector fired. This matches the columns of `episodic_detection`.
 #'
 #' @param stream_id The stream this detection belongs to.
-#' @param detector One of `'clusters'`, `'farrington'`, `'ears'`, `'mem'`,
-#'   `'rare_trigger'`, `'same_place'`.
+#' @param detector One of `'farrington'`, `'ears'`, `'mem'`,
+#'   `'rare_trigger'`, `'same_place'`, `'cusum'`.
 #' @param first_day,last_day The interval the detection covers.
 #' @param n_cases Case count in the interval.
 #' @param expected,upperbound Statistical detector output; `NA` for
@@ -80,7 +80,7 @@ episodic_detection_record <- function(stream_id,
 #' The detectors a run can switch on, as configuration section names
 #' @keywords internal
 #' @noRd
-episodic_detectors <- c("farrington", "mem", "same_place", "rare_trigger")
+episodic_detectors <- c("farrington", "mem", "same_place", "rare_trigger", "cusum")
 
 #' An empty detection result, in the shape every detector returns
 #'

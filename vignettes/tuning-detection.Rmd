@@ -89,7 +89,7 @@ Lowering `default_k_days` requires cases to be more tightly clustered in time, w
 
 If the same real outbreak appears as separate clusters at multiple lattice levels (a ward cluster and its parent institution cluster), suppression is not aggressive enough.
 
-`suppression.child_dominance_threshold` (default: 0.70) is the share of a parent's cases that a single child must account for to suppress the parent. Lowering it makes it easier for a child to absorb its parent. `suppression.parent_diffuse_threshold` (default: 0.50) and `suppression.parent_min_flagged_children` (default: 1) control the reverse: a parent absorbs its children when each holds less than that share of its cases and at least that many children overlap it. The default of 1 lets a region absorb a single flagged province whose rise is mostly outside it; raise it to require the rise to be seen in several children first. A cluster someone has already assessed is never suppressed, regardless of these thresholds.
+`suppression.child_dominance_threshold` (default: 0.50) is the share of a parent's rise that a single child must account for to suppress the parent; the rise is the parent's excess over its expectation in its latest detection's window, or its cases where that detection has no expectation. Lowering it makes it easier for a child to absorb its parent. `suppression.parent_diffuse_threshold` (default: 0.50) and `suppression.parent_min_flagged_children` (default: 1) control the reverse: a parent absorbs its children when each holds less than that share of its rise and at least that many children lie inside it. The default of 1 lets a region absorb a single flagged province whose rise is mostly outside it; raise it to require the rise to be seen in several children first. A cluster someone has already assessed is never suppressed, regardless of these thresholds.
 
 ```yaml
 suppression:
@@ -108,7 +108,7 @@ If Farrington reports nothing and the run log says a stream does not have enough
 
 `farrington.b` (default: 2) is the number of reference years. The model needs `(b + 1) * 52` weeks before it fits at all, so at `b: 2` a stream needs three years of history. Lowering it to 1 reduces the requirement to two years, at the cost of a less stable model. Raise it as history accrues: 5 is the conventional choice for a mature instance.
 
-The three eligibility gates (`eligibility.min_baseline_weeks`, `eligibility.min_median_weekly_count`, `eligibility.min_nonzero_week_share`) determine whether a stream reaches the statistical detectors at all. Streams that fail still run through `same_place` and `rare_trigger`. Loosening these lets the model fit on sparser streams, where it may not be meaningful.
+The three eligibility gates (`eligibility.min_baseline_weeks`, `eligibility.min_median_weekly_count`, `eligibility.min_nonzero_week_share`) determine whether a stream reaches Farrington at all. Streams that fail still run through `cusum`, `same_place` and `rare_trigger`. Loosening these lets the model fit on sparser streams, where it may not be meaningful.
 
 ```yaml
 farrington:
@@ -396,6 +396,20 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">mem:<br>&nbsp;&nbsp;seasonality_min_peak_share</code> | 0.40                                 | Minimum share of detrended cases in the peak window for `mem_mode = 'auto'` |
 | <code style="white-space: nowrap;">mem:<br>&nbsp;&nbsp;typical_curve</code>              | `median`                             | Statistic the typical past season is summarised by: `median`, `geometric_mean` or `arithmetic_mean`; see "Typical past season" below |
 
+### CUSUM detector
+
+| Key                               | Default | Effect                                                                              |
+| --------------------------------- | ------: | ----------------------------------------------------------------------------------- |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;enabled</code>            | `TRUE`  | Master switch                                                                        |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;levels</code>             | [pathogen_institution, pathogen_province, pathogen_region] | Lattice levels CUSUM runs at                 |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;shift</code>              | 2       | The multiple of the expected count the statistic accumulates evidence for            |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;threshold</code>          | 4       | The statistic at which a week alarms; higher = fewer, later alarms                   |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;window_weeks</code>       | 12      | Weeks summed; the baseline is fitted on the weeks before them                        |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;min_history_weeks</code>  | 26      | Baseline weeks a stream needs before it is watched                                   |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;min_model_cases</code>    | 10      | Below this many baseline cases the expectation is the baseline mean, not a regression |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;reweight_threshold</code> | 2.58    | Anscombe residual above which a past week is down-weighted as an outbreak            |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;harmonics</code>          | 2       | Annual harmonics in the baseline once there are two years of it                      |
+
 ### rare_trigger detector
 
 | Key                          | Default     | Effect                                                          |
@@ -507,7 +521,7 @@ When MEM opens a seasonal epidemic, the fit that set its thresholds also gives t
 
 | Key                                       | Default | Effect                                                     |
 | ----------------------------------------- | ------: | ---------------------------------------------------------- |
-| <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;child_dominance_threshold</code>   | 0.70    | Case-overlap share for a child to suppress its parent      |
+| <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;child_dominance_threshold</code>   | 0.50    | Share of the parent's rise a child must hold to suppress it |
 | <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;parent_diffuse_threshold</code>    | 0.50    | Below this per child, the rise counts as diffuse           |
 | <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;parent_min_flagged_children</code> | 1       | Minimum overlapping children before the diffuse rule fires |
 

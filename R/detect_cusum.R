@@ -1,0 +1,278 @@
+# ===================================================================== #
+#  This open-source project is publicly available at:                   #
+#  https://github.com/msberends/EpiSODIC                                #
+#                                                                       #
+#  Licensed as GPL-v2.0.                                                #
+#                                                                       #
+#  Developed at the University Medical Center Groningen, and non-profit #
+#  organisation Certe Medical Diagnostics & Advice, in the Netherlands. #
+#                                                                       #
+#  This R package is free software; you can freely use and distribute   #
+#  it for both personal and commercial purposes under the terms of the  #
+#  GNU General Public License version 2.0 (GNU GPL-2), as published by  #
+#  the Free Software Foundation.                                        #
+#                                                                       #
+#  We created this package for both routine data analysis and academic  #
+#  research and it was publicly released in the hope that it will be    #
+#  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
+# ===================================================================== #
+
+#' CUSUM detector
+#'
+#' A cumulative sum of the evidence that a stream's weekly counts have
+#' risen to `shift` times what its own history leads one to expect.
+#' Farrington judges each week on its own: an excess of one or two cases
+#' a week, sustained over several weeks, never crosses its bound in any
+#' single one of them, and that is the shape of most small outbreaks.
+#' The cumulative sum adds those weeks up.
+#'
+#' The expected count of each week comes from the stream's own history
+#' (`episodic_cusum_baseline()`), fitted on the weeks before the
+#' `window_weeks` being summed so that the rise being tested is never
+#' part of the baseline it is tested against. For a week with count
+#' \eqn{y_t} and expectation \eqn{\mu_t}, the log-likelihood ratio of a
+#' mean of \eqn{\kappa \mu_t} against one of \eqn{\mu_t} under a Poisson
+#' model is \eqn{y_t \log \kappa - (\kappa - 1) \mu_t}; divided by the
+#' baseline's overdispersion \eqn{\phi}, it is the quasi-likelihood
+#' ratio. The statistic is \eqn{S_t = \max(0, S_{t-1} + \mathrm{LLR}_t)},
+#' starting from zero at the first week of the window, and a week alarms
+#' when \eqn{S_t \ge} `threshold`.
+#'
+#' An alarm covers the weeks since the statistic last stood at zero:
+#' that is where the evidence it holds began to accumulate, and the
+#' cases of those weeks are the cases it is about. Reaching back further
+#' would hand the dossier background cases the statistic never counted
+#' as excess.
+#'
+#' Unlike Farrington it has no eligibility gate. A sparse stream is
+#' where it is needed most: a care home with no case in a year and four
+#' in a fortnight is a rise no weekly test with a minimum count can see.
+#' What it does need is enough history to estimate a baseline from
+#' (`min_history_weeks`).
+#'
+#' @param cases_for_stream A data frame of a single stream's cases, with
+#'   `sample_date`.
+#' @param stream_id The stream these cases belong to.
+#' @param config The resolved configuration; uses `config$cusum`.
+#' @param run_date The date to treat as "today"; the most recent week
+#'   evaluated is the last complete one on or before it.
+#' @param n_weeks How many trailing weeks to report alarms for, ending
+#'   with the most recent complete week, as for
+#'   `episodic_detect_farrington()`.
+#' @return A data frame of detection records, one per alarmed week among
+#'   the trailing `n_weeks`.
+#' @references
+#' Page ES (1954). "Continuous Inspection Schemes." *Biometrika*, 41(1/2),
+#' 100-115. \doi{10.2307/2333009}
+#'
+#' Hoehle M, Paul M (2008). "Count data regression charts for the
+#' monitoring of surveillance time series." *Computational Statistics &
+#' Data Analysis*, 52(9), 4357-4368. \doi{10.1016/j.csda.2008.02.015}
+#' @keywords internal
+#' @noRd
+episodic_detect_cusum <- function(cases_for_stream,
+                                  stream_id,
+                                  config,
+                                  run_date = Sys.Date(),
+                                  n_weeks = 1L) {
+  empty <- episodic_detection_none()
+  if (!episodic_detector_enabled(config, "cusum")) {
+    return(empty)
+  }
+  dates <- as.Date(cases_for_stream$sample_date)
+  if (length(dates) == 0) {
+    return(empty)
+  }
+  cc <- config$cusum
+  weekly <- episodic_weekly_bins(dates, run_date)
+  fit <- episodic_cusum_fit(weekly$counts, cc)
+  if (is.null(fit)) {
+    return(empty)
+  }
+
+  last_idx <- length(weekly$counts)
+  tested <- fit$index >= last_idx - max(1L, as.integer(n_weeks)) + 1L
+  alarmed <- which(tested & fit$alarm)
+  if (length(alarmed) == 0) {
+    return(empty)
+  }
+
+  week_start <- weekly$week_start
+  rows <- lapply(alarmed, function(i) {
+    from <- fit$start[i]
+    to <- fit$index[i]
+    within <- fit$index >= from & fit$index <= to
+    episodic_detection_record(
+      stream_id = stream_id,
+      detector = "cusum",
+      first_day = as.character(week_start[from]),
+      last_day = as.character(week_start[to] + 6),
+      n_cases = sum(fit$observed[within]),
+      expected = sum(fit$expected[within]),
+      params = list(
+        shift = cc$shift,
+        threshold = cc$threshold,
+        statistic = round(fit$statistic[i], 4),
+        dispersion = round(fit$dispersion, 4),
+        baseline = fit$baseline
+      )
+    )
+  })
+  do.call(rbind, rows)
+}
+
+#' The CUSUM over a stream's most recent weeks
+#'
+#' @param counts Weekly counts, oldest first, the last one the most recent
+#'   complete week (`episodic_weekly_bins()`).
+#' @param cc The `cusum` configuration section.
+#' @return `NULL` when the history is too short to estimate a baseline
+#'   from, otherwise a list: `index` (positions in `counts` of the summed
+#'   weeks), `observed`, `expected`, `statistic`, `alarm`, `start` (for
+#'   each week, the position of the first week of the excess it holds),
+#'   `dispersion` and `baseline` (which model the expectation came from).
+#' @keywords internal
+#' @noRd
+episodic_cusum_fit <- function(counts, cc) {
+  n <- length(counts)
+  window <- as.integer(cc$window_weeks)
+  n_baseline <- n - window
+  if (n_baseline < cc$min_history_weeks) {
+    return(NULL)
+  }
+  baseline <- episodic_cusum_baseline(counts[seq_len(n_baseline)], window, cc)
+  index <- n_baseline + seq_len(window)
+  observed <- counts[index]
+  expected <- baseline$expected
+  kappa <- cc$shift
+  llr <- (observed * log(kappa) - (kappa - 1) * expected) / baseline$dispersion
+
+  statistic <- numeric(window)
+  start <- integer(window)
+  s <- 0
+  from <- index[1]
+  for (k in seq_len(window)) {
+    if (s <= 0) {
+      from <- index[k]
+    }
+    s <- max(0, s + llr[k])
+    statistic[k] <- s
+    start[k] <- from
+  }
+  list(
+    index = index,
+    observed = observed,
+    expected = expected,
+    statistic = statistic,
+    alarm = statistic >= cc$threshold & observed > 0,
+    start = start,
+    dispersion = baseline$dispersion,
+    baseline = baseline$model
+  )
+}
+
+#' A stream's expected weekly counts, from its own history
+#'
+#' A quasi-Poisson regression on the baseline weeks, with `harmonics`
+#' annual harmonics once there are two years of them to estimate a season
+#' from (one harmonic is a sinusoid, which sits below a sharp winter peak
+#' and reads every ordinary season as excess at its height; a second
+#' lets the season be narrower than half the year),
+#' and a linear trend once there are three, kept only where it is
+#' significant at 0.05 and does not predict more than the largest count
+#' the baseline holds: Farrington's rule, for the same reason, since an
+#' extrapolated trend left unchecked expects whatever it is extrapolated
+#' to. Past outbreaks in the
+#' baseline would raise the expectation the present is judged against,
+#' so the fit is repeated once with the weeks whose Anscombe residual
+#' exceeds `reweight_threshold` down-weighted, as Farrington's method
+#' does (Noufaily et al. 2013).
+#'
+#' A baseline too sparse for a regression, fewer than `min_model_cases`
+#' cases, gets a constant expectation instead: its mean, with half a
+#' case added so that a stream with no case in its whole baseline
+#' expects a small number rather than exactly none. That is a choice,
+#' and it is recorded with every detection (`baseline = "mean"`).
+#'
+#' @param history The baseline weeks' counts, oldest first.
+#' @param horizon How many weeks after the baseline to predict.
+#' @param cc The `cusum` configuration section.
+#' @return A list: `expected` (`horizon` values), `dispersion` (at least
+#'   1) and `model` (`"mean"` or `"regression"`).
+#' @keywords internal
+#' @noRd
+episodic_cusum_baseline <- function(history, horizon, cc) {
+  n <- length(history)
+  constant <- function() {
+    list(
+      expected = rep((sum(history) + 0.5) / n, horizon),
+      dispersion = 1,
+      model = "mean"
+    )
+  }
+  if (sum(history) < cc$min_model_cases) {
+    return(constant())
+  }
+  t <- seq_len(n + horizon)
+  terms <- data.frame(t = t)
+  formula <- "y ~ 1"
+  if (n >= 104) {
+    for (k in seq_len(cc$harmonics)) {
+      terms[[paste0("s", k)]] <- sin(2 * pi * k * t / 52)
+      terms[[paste0("c", k)]] <- cos(2 * pi * k * t / 52)
+      formula <- paste0(formula, " + s", k, " + c", k)
+    }
+  }
+  past <- terms[seq_len(n), , drop = FALSE]
+  past$y <- history
+  future <- terms[n + seq_len(horizon), , drop = FALSE]
+
+  fit_once <- function(formula, weights) {
+    stats::glm(
+      stats::as.formula(formula),
+      family = stats::quasipoisson(),
+      data = past,
+      weights = weights
+    )
+  }
+  # A regression that does not converge, or fits a rate of zero, is not
+  # an estimate of anything: the constant expectation stands in for it,
+  # and the detection says which one it rests on.
+  fit <- tryCatch(
+    {
+      model <- fit_once(formula, rep(1, n))
+      if (n >= 156) {
+        trended <- fit_once(paste(formula, "+ t"), rep(1, n))
+        p_trend <- stats::coef(summary(trended))["t", 4]
+        reach <- stats::predict(trended, newdata = future, type = "response")
+        if (is.finite(p_trend) && p_trend < 0.05 && max(reach) <= max(history)) {
+          formula <- paste(formula, "+ t")
+          model <- trended
+        }
+      }
+      mu <- stats::fitted(model)
+      anscombe <- 1.5 * (history^(2 / 3) - mu^(2 / 3)) / mu^(1 / 6)
+      phi <- max(1, sum(stats::residuals(model, type = "pearson")^2) / max(1, n - length(stats::coef(model))))
+      anscombe <- anscombe / sqrt(phi)
+      weights <- ifelse(anscombe > cc$reweight_threshold, anscombe^-2, 1)
+      weights <- weights * n / sum(weights)
+      model <- fit_once(formula, weights)
+      if (!model$converged) {
+        stop("not converged")
+      }
+      model
+    },
+    warning = function(w) NULL,
+    error = function(e) NULL
+  )
+  if (is.null(fit)) {
+    return(constant())
+  }
+  expected <- as.numeric(stats::predict(fit, newdata = future, type = "response"))
+  if (any(!is.finite(expected))) {
+    return(constant())
+  }
+  pearson <- stats::residuals(fit, type = "pearson")
+  dispersion <- max(1, sum(pearson^2) / max(1, n - length(stats::coef(fit))))
+  list(expected = expected, dispersion = dispersion, model = "regression")
+}

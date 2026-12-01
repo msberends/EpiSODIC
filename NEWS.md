@@ -19,6 +19,9 @@
 - The validation summary reports each detector alone at each lattice level, unreconciled
 - `episodic_validate_comparator()` gains EARS C1 to C3, CUSUM and the space-time permutation scan statistic (Monte Carlo p-value, 999 replicates), and runs the weekly-count methods at every lattice level
 - The validation study reports sensitivity as curves over the outbreak design, predictive value by seeding density, and robustness to other baselines and a second region
+- A fifth detector, `cusum`: a cumulative sum of the evidence that a stream has risen above its own fitted baseline, run on sparse streams the Farrington eligibility gate leaves out
+- Schema version 18 admits `cusum` as a detector
+- `data-raw/validation/develop.R` tries changes to detection on development seeds (1001 upwards), never on the study's own
 
 ## Changed
 
@@ -31,6 +34,10 @@
 - False alarms in validation results are a rate per 1,000 stream-weeks, the stream-weeks still stated in `denominator`
 - The validation study's headline is measured on generated outbreaks; the six reference shapes are a scenario of their own and RARE is reported apart as a functional check
 - The validation study runs 34 seeds, so its 204 seeded outbreaks let a pooled proportion carry one decimal
+- The priority score's detector-agreement component is scored out of every registered detector rather than a fixed four
+- Lattice suppression measures a child's share against its parent's excess over expectation in the parent's detection window, not against all the parent's cases
+- Lattice suppression decides which cluster is whose child by the cases they share, at any two levels, and files children behind a parent only along the ward-institution and geographic chains
+- `suppression.child_dominance_threshold` ships at 0.50 instead of 0.70
 
 ## Fixed
 

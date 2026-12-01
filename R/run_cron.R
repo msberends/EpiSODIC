@@ -346,7 +346,7 @@ episodic_run_cron <- function(cases,
   # the same statement.
   detectors_off <- Filter(
     function(detector) !episodic_detector_enabled(config, detector),
-    c("farrington", "mem", "same_place", "rare_trigger")
+    episodic_detectors
   )
   if (length(detectors_off) > 0) {
     episodic_trace(
@@ -1340,6 +1340,7 @@ episodic_run_cron_body <- function(con,
     "eligibility",
     "farrington",
     "trend",
+    "cusum",
     "detections",
     "reconciliation"
   ))
@@ -1580,6 +1581,34 @@ episodic_run_cron_body <- function(con,
         )
       }
       stage$stop("trend")
+    }
+
+    # CUSUM has no eligibility gate: the sparse streams the gate keeps
+    # from Farrington are the ones where a small, sustained excess is
+    # all there is to see. Its baseline leaves out confirmed epidemic
+    # periods for the same reason Farrington's does.
+    cusum_levels <- unlist(config$cusum$levels)
+    if (
+      !muted &&
+        nrow(stream_cases) > 0 &&
+        stream$level %in% cusum_levels &&
+        episodic_detector_enabled(config, "cusum")
+    ) {
+      stage$time("cusum", {
+        stream_detections <- rbind(
+          stream_detections,
+          episodic_detect_cusum(
+            episodic_baseline_exclude_cases(
+              stream_cases,
+              excluded_by_stream[[as.character(stream$stream_id)]]
+            ),
+            stream$stream_id,
+            config,
+            run_date,
+            n_weeks = farrington_weeks
+          )
+        )
+      })
     }
 
     # A stream with nothing detected this run still has to go through
