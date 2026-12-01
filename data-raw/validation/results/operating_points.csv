@@ -1,7 +1,7 @@
-"point","dimension","label","config_hash","n_seeds","sensitivity","ppv","false_alarms_per_stream_week","stream_weeks","median_delay_days"
-"sweep_shipped","shipped","shipped defaults (alpha 0.05, same_place 3 in 14)","7fef366a6991df0382427e610f8bd8ebd25bf015",5,1,0.844444444444444,6.09379216686544e-05,114871,10
-"sweep_farrington_alpha_001","farrington.alpha","farrington alpha 0.01","2292a5f9d0fffb521959d09feee763b82dcc72c7",5,1,0.795454545454545,7.83487564311271e-05,114871,10
-"sweep_farrington_alpha_010","farrington.alpha","farrington alpha 0.10","123f32f0f7868ed02303285e194efb3d799a89f4",5,1,0.822222222222222,6.96433390498908e-05,114871,10
-"sweep_same_place_2_in_14","same_place","same_place 2 in 14","aa68806e3e8d69aec2ee48e94afd4bf74afd5ab1",5,1,0.458333333333333,0.000562600077898472,115535,6.5
-"sweep_same_place_4_in_14","same_place","same_place 4 in 14","fcf92b6715b8cb60ca9a4ef85af12f7b5bb9610b",5,0.933333333333333,0.883720930232558,4.35407323551182e-05,114835,11
-"sweep_same_place_3_in_7","same_place","same_place 3 in 7","34400a1f77f322b0dc1e34c52d3b3c1fbc651813",5,0.933333333333333,0.863636363636364,5.22375065296883e-05,114860,11
+"point","dimension","label","config_hash","n_seeds","outbreaks_per_history","sensitivity","ppv","false_alarms_per_1000_stream_weeks","stream_weeks","median_delay_days"
+"sweep_shipped","shipped","shipped defaults (alpha 0.05, same_place 3 in 14)","7fef366a6991df0382427e610f8bd8ebd25bf015",5,6,0.4,0.824561403508772,0.0876731544800982,114060,9.5
+"sweep_farrington_alpha_001","farrington.alpha","farrington alpha 0.01","2292a5f9d0fffb521959d09feee763b82dcc72c7",5,6,0.366666666666667,0.8,0.096440469928108,114060,9.5
+"sweep_farrington_alpha_010","farrington.alpha","farrington alpha 0.10","123f32f0f7868ed02303285e194efb3d799a89f4",5,6,0.433333333333333,0.813559322033898,0.096440469928108,114060,9.5
+"sweep_same_place_2_in_14","same_place","same_place 2 in 14","aa68806e3e8d69aec2ee48e94afd4bf74afd5ab1",5,6,0.466666666666667,0.469230769230769,0.601170976510769,114776,9.5
+"sweep_same_place_4_in_14","same_place","same_place 4 in 14","fcf92b6715b8cb60ca9a4ef85af12f7b5bb9610b",5,6,0.4,0.816326530612245,0.0789536016001263,113991,9.5
+"sweep_same_place_3_in_7","same_place","same_place 3 in 7","34400a1f77f322b0dc1e34c52d3b3c1fbc651813",5,6,0.4,0.807692307692308,0.0876877614191387,114041,9.5

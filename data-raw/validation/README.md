@@ -34,9 +34,12 @@ The study is 34 seeds of the main design (six generated outbreaks per
 history), its drop-one and comparator scenarios at the same seeds, ten
 seeds of each robustness and density scenario, and the alarm-burden and
 operating-point scenarios at five. Its wall clock is bounded by its
-slowest replicate, the eight-fold pathogen burden at about ten minutes,
-and by the total work divided over the workers: WALLCLOCK_PLACEHOLDER
-Check the wall clock before raising the seed count.
+slowest replicate
+and by the total work divided over the workers. Measured on 1 December
+2026 with 14 workers on a 16-thread machine: about 90 minutes, of which
+the detection replays take 85 and the comparators the rest; the slowest
+replicate, the eight-fold pathogen burden, takes about 25 minutes. Check
+the wall clock before raising the seed count.
 
 The workers are forks of the session that ran `pkgload::load_all()`,
 which is what gives each of them the code being measured. A plan that

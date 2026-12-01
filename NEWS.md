@@ -17,7 +17,7 @@
 - The ground truth describes every outbreak by its setting, size, duration, places, institutions and excess over its baseline, and flags functional checks such as RARE
 - Validation results carry every run's raw detections, so reconciliation is ablated from the same replay: alarms per outbreak and false alarms per run, with and without
 - The validation summary reports each detector alone at each lattice level, unreconciled
-- `episodic_validate_comparator()` gains EARS C1 to C3, CUSUM and the space-time permutation scan statistic, and runs the weekly-count methods at every lattice level
+- `episodic_validate_comparator()` gains EARS C1 to C3, CUSUM and the space-time permutation scan statistic (Monte Carlo p-value, 999 replicates), and runs the weekly-count methods at every lattice level
 - The validation study reports sensitivity as curves over the outbreak design, predictive value by seeding density, and robustness to other baselines and a second region
 
 ## Changed

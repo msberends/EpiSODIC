@@ -89,8 +89,8 @@ panel_a <- ggplot(cumulative, aes(x = time, y = detected, colour = label, linewi
   ) +
   base +
   theme(
-    legend.position = c(0.99, 0.03),
-    legend.justification = c(1, 0),
+    legend.position = "right",
+    legend.justification = c(0, 0.5),
     legend.text = element_text(size = 8.5),
     legend.key.height = unit(11, "pt"),
     legend.background = element_rect(fill = style$surface, colour = NA)
