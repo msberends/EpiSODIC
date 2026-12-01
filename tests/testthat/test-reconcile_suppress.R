@@ -143,7 +143,8 @@ test_that("a child that is neither dominant nor one of several leaves everything
   # One child holding 60%: over the diffuse threshold, under a dominance
   # threshold of 0.7, and the only child there is. Nothing is a
   # restatement of anything, so both stay. The band exists only where an
-  # instance sets the two thresholds apart; the shipped defaults meet.
+  # instance sets dominance above the diffuse threshold; the shipped
+  # defaults set it below.
   env <- suppress_setup(child_share = 0.6)
   on.exit(DBI::dbDisconnect(env$con))
   config <- episodic_config_resolve()
@@ -619,7 +620,7 @@ test_that("children that share nothing with a parent do not make its rise diffus
   # Two more ward clusters overlap in time and share none of the
   # parent's cases; counted as children, they would be suppressed behind
   # a cluster they have nothing to do with.
-  env <- suppress_setup(child_share = 0.4, n_children = 1)
+  env <- suppress_setup(child_share = 0.3, n_children = 1)
   on.exit(DBI::dbDisconnect(env$con))
   strangers <- vapply(c("W-x", "W-y"), function(ward) {
     stream_id <- episodic_db_stream_upsert(

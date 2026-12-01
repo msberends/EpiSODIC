@@ -238,6 +238,14 @@ episodic_validation_outbreak_rows <- function(overlap,
   }
   last_run <- max(run_dates)
   first_run <- min(run_dates)
+  # A season signal is no detection of an outbreak, as it is no false
+  # alarm about one (`episodic_validation_cluster_rows()`).
+  if (!is.null(clusters) && "season_signal" %in% names(clusters)) {
+    overlap <- overlap[
+      !overlap$cluster_id %in% clusters$cluster_id[clusters$season_signal], ,
+      drop = FALSE
+    ]
+  }
   final <- overlap[overlap$run_date == last_run, , drop = FALSE]
 
   rows <- lapply(seq_len(nrow(truth)), function(i) {
@@ -483,6 +491,14 @@ episodic_validation_truth_value <- function(ob, column, missing) {
 #' alarm an epidemiologist was ever shown; the survivor it merged into is
 #' the one on the board.
 #'
+#' Nor is a season signal (`season_signal`): a cluster raised by a season
+#' detector alone (`episodic_validation_season_detectors()`). MEM says
+#' when a season has started, which is expected, and an outbreak is
+#' whatever is more than expected; it is not an outbreak detector, so
+#' its signals are neither false alarms nor detections of an outbreak,
+#' and are reported apart. A cluster an outbreak detector also raised is
+#' judged as an outbreak alarm like any other.
+#'
 #' @param overlap From `episodic_validation_overlap()`, at any run.
 #' @param clusters One row per cluster, with `cluster_id`, `n_cases`,
 #'   `opened_run`, `suppressed`, `merged`, `priority_score`, `detectors`,
@@ -525,8 +541,35 @@ episodic_validation_cluster_rows <- function(overlap,
   clusters$precision[clusters$n_cases == 0] <- NA_real_
   clusters$true_positive <- !is.na(clusters$precision) &
     clusters$precision >= min_precision
-  clusters$counted <- !clusters$merged
+  clusters$season_signal <- if ("detectors" %in% names(clusters)) {
+    episodic_validation_season_signal(clusters$detectors)
+  } else {
+    rep(FALSE, n)
+  }
+  clusters$counted <- !clusters$merged & !clusters$season_signal
   clusters
+}
+
+#' The detectors that signal a season rather than an outbreak
+#' @keywords internal
+#' @noRd
+episodic_validation_season_detectors <- function() {
+  "mem"
+}
+
+#' Was a cluster raised by season detectors alone?
+#'
+#' @param detectors The clusters' `detectors`, `+`-separated.
+#' @return A logical vector; `FALSE` where `detectors` is `NA`, since a
+#'   cluster nobody can say raised it is not shown to be a season signal.
+#' @keywords internal
+#' @noRd
+episodic_validation_season_signal <- function(detectors) {
+  vapply(
+    strsplit(as.character(detectors), "+", fixed = TRUE),
+    function(d) length(d) > 0 && !anyNA(d) && all(d %in% episodic_validation_season_detectors()),
+    logical(1)
+  )
 }
 
 #' Refuse a data frame that is missing a column this needs
@@ -627,7 +670,8 @@ episodic_validation_detection_classify <- function(detections, min_precision) {
 #' @keywords internal
 #' @noRd
 episodic_validation_outbreak_raw_alarms <- function(outbreaks, detections) {
-  attributed <- detections$outbreak_id[detections$true_positive]
+  season <- detections$detector %in% episodic_validation_season_detectors()
+  attributed <- detections$outbreak_id[detections$true_positive & !season]
   outbreaks$n_alarms_unreconciled <- vapply(
     outbreaks$outbreak_id,
     function(id) sum(attributed == id, na.rm = TRUE),

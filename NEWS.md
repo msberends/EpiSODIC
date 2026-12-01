@@ -37,7 +37,9 @@
 - The priority score's detector-agreement component is scored out of every registered detector rather than a fixed four
 - Lattice suppression measures a child's share against its parent's excess over expectation in the parent's detection window, not against all the parent's cases
 - Lattice suppression decides which cluster is whose child by the cases they share, at any two levels, and files children behind a parent only along the ward-institution and geographic chains
-- `suppression.child_dominance_threshold` ships at 0.50 instead of 0.70
+- `suppression.child_dominance_threshold` ships at 0.40 instead of 0.70, below the diffuse threshold, so a child holding 40 to 50% of its parent's rise keeps the dossier
+- Validation counts an outbreak as detected only by a cluster that holds at least half of it and is itself at least half outbreak; recall alone is reported beside it
+- Validation reports clusters raised by MEM alone as season signals, neither false alarms nor detections of an outbreak
 
 ## Fixed
 

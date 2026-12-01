@@ -489,7 +489,25 @@ episodic_validation_summarise <- function(outbreaks,
     n_runs,
     unit = "per run"
   ))
+  add(episodic_validation_rate_row(
+    "season_signals",
+    "overall",
+    "clusters raised by a season detector alone, per run",
+    per_seed(clusters, function(d) {
+      if ("season_signal" %in% names(d)) sum(d$season_signal & !d$merged) else 0
+    }),
+    n_runs,
+    unit = "per run"
+  ))
   if (!is.null(detections)) {
+    # The ablation is of outbreak alarms; a season detector's raw signals
+    # are no more false alarms unreconciled than reconciled. Each detector
+    # alone, below, still includes it.
+    raw <- detections
+    detections <- detections[
+      !detections$detector %in% episodic_validation_season_detectors(), ,
+      drop = FALSE
+    ]
     add(episodic_validation_rate_row(
       "alarms_per_outbreak",
       "reconciliation",
@@ -526,6 +544,7 @@ episodic_validation_summarise <- function(outbreaks,
     # finds before the lattice and reconciliation have done anything with
     # it. Detectors do not see each other's output, so one replay with
     # all of them on gives each one's raw detections as it would alone.
+    detections <- raw
     combos <- unique(detections[, c("detector", "level"), drop = FALSE])
     combos <- combos[order(combos$detector, combos$level), , drop = FALSE]
     for (i in seq_len(nrow(combos))) {

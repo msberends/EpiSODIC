@@ -215,7 +215,7 @@ stale_data:
 
 # Suppression.
 suppression:
-  child_dominance_threshold: 0.50
+  child_dominance_threshold: 0.40
   parent_diffuse_threshold: 0.50
   parent_min_flagged_children: 1
 
