@@ -473,9 +473,10 @@ units <- Filter(
 unit_cost <- function(u) {
   spec <- specs[[u$name]]
   if (spec$fun == "comparator") {
-    # A comparator replays no detection run: a few seconds, the scan a
-    # little more for its Monte Carlo replicates.
-    return(if (identical(spec$args$method, "scan")) 0.15 else 0.05)
+    # A comparator replays no detection run: a few seconds, except the
+    # scan, whose 999 Monte Carlo replicates per pathogen per run make it
+    # dearer than a detection replay.
+    return(if (identical(spec$args$method, "scan")) 0.25 else 0.05)
   }
   copies <- if (is.null(spec$args$pathogen_copies)) 1 else spec$args$pathogen_copies
   interval <- if (is.null(spec$args$run_interval_days)) 7 else spec$args$run_interval_days

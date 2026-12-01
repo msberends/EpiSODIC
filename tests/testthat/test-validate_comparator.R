@@ -226,7 +226,7 @@ test_that("the scan reads the last week as the week just completed", {
   alarms <- withr::with_seed(1, episodic_validation_rule_scan(
     cases,
     max(weeks) + 6,
-    list(scan_weeks = 26, scan_mcsim = 99, alpha = 0.01)
+    list(scan_weeks = 26, scan_mcsim = 999, alpha = 0.01)
   ))
   expect_gt(nrow(alarms), 0)
   held <- cases[cases$source_key %in% alarms$source_key, ]
@@ -280,4 +280,33 @@ test_that("the Shewhart comparator finds the diffuse wave the rules cannot", {
   )
   detected <- result$outbreaks$outbreak_id[result$outbreaks$detected]
   expect_true("WAVE" %in% detected)
+})
+
+test_that("a scan with too few replicates to reach alpha is refused", {
+  skip_if_not_installed("scanstatistics")
+  expect_error(
+    episodic_validate_comparator("scan", seeds = 1, scan_mcsim = 19),
+    "could never alarm"
+  )
+})
+
+test_that("a comparator records only the parameters its method reads", {
+  run <- function(seeds, ...) {
+    episodic_validate_comparator(
+      "shewhart",
+      seeds = seeds,
+      end_date = as.Date("2026-06-28"),
+      history_years = 1.2,
+      evaluation_weeks = 2,
+      ...
+    )
+  }
+  default <- run(1)
+  expect_setequal(names(default$meta$parameters), c("level", "baseline_weeks", "sd_multiplier"))
+  # Another method's setting is not part of this method's design, so the
+  # two replicates combine.
+  other <- run(2, scan_mcsim = 4999)
+  expect_identical(other$meta$parameters, default$meta$parameters)
+  expect_no_error(episodic_validate_combine(default, other))
+  expect_error(episodic_validation_comparator_parameters("nonsense"), "Unknown")
 })

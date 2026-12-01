@@ -59,10 +59,16 @@
 #'     for the most likely cluster ending in the week just completed, over
 #'     zones of the lattice's own nesting: every place on its own, and
 #'     every hospital's wards together, since the synthetic region has no
-#'     coordinates. It alarms when the cluster's Gumbel-approximated
-#'     p-value, from `scan_mcsim` Monte Carlo replicates, is at most
+#'     coordinates. It alarms when the cluster's Monte Carlo p-value,
+#'     its rank among `scan_mcsim` permuted replicates, is at most
 #'     `alpha` (by default 1/52: a recurrence interval of one year per
-#'     pathogen tested weekly). Needs the `scanstatistics` package.}
+#'     pathogen tested weekly). The Monte Carlo p-value is exact for any
+#'     data; the Gumbel approximation, which resolves smaller p-values
+#'     from fewer replicates, cannot be fitted when the replicates' scores
+#'     are degenerate, as they are for a pathogen with few cases. At the
+#'     default 999 replicates (as in SaTScan) the p-value moves in steps
+#'     of 0.001, fine enough for an `alpha` of 1/52. Needs the
+#'     `scanstatistics` package.}
 #' }
 #'
 #' The weekly-count methods watch one series per pathogen at the lattice
@@ -97,7 +103,8 @@
 #' @param cusum_k,cusum_h The `"cusum"` reference value and decision
 #'   boundary, `surveillance`'s defaults.
 #' @param scan_weeks,scan_mcsim The `"scan"` window and number of Monte
-#'   Carlo replicates.
+#'   Carlo replicates. The smallest p-value `scan_mcsim` replicates can
+#'   give is 1 / (`scan_mcsim` + 1), so it must leave room below `alpha`.
 #' @return An `episodic_validation` object, in the same shape
 #'   [episodic_validate_detection()] returns, with `meta$method` and
 #'   `meta$level` naming the method and `meta$config_hash` absent - a
@@ -134,7 +141,7 @@ episodic_validate_comparator <- function(method = c(
                                          cusum_k = 1.04,
                                          cusum_h = 2.26,
                                          scan_weeks = 52,
-                                         scan_mcsim = 99,
+                                         scan_mcsim = 999,
                                          quiet = TRUE) {
   method <- match.arg(method)
   level <- episodic_validation_comparator_level(method, level)
@@ -176,6 +183,18 @@ episodic_validate_comparator <- function(method = c(
     scan_weeks = scan_weeks,
     scan_mcsim = scan_mcsim
   )
+  # A method's design is the parameters it reads, and no other: a
+  # default of one method changing must not change the recorded design of
+  # another, or replicates measured identically would refuse to combine.
+  params <- params[c("level", episodic_validation_comparator_parameters(method))]
+  if (identical(method, "scan") && 1 / (scan_mcsim + 1) > params$alpha) {
+    stop(
+      "`scan_mcsim` = ", scan_mcsim, " replicates cannot give a p-value below ",
+      format(1 / (scan_mcsim + 1)), ", so the scan could never alarm at `alpha` = ",
+      format(params$alpha), ".",
+      call. = FALSE
+    )
+  }
   region <- episodic_geography_config(episodic_config_resolve(NA))
 
   replicates <- episodic_validation_lapply(seeds, function(seed) {
@@ -259,6 +278,22 @@ episodic_validate_comparator <- function(method = c(
       )
     ),
     class = "episodic_validation"
+  )
+}
+
+#' The parameters each comparator method reads
+#' @keywords internal
+#' @noRd
+episodic_validation_comparator_parameters <- function(method) {
+  switch(method,
+    same_place = c("n_cases", "k_days", "case_free_days"),
+    shewhart = c("baseline_weeks", "sd_multiplier"),
+    ears_c1 = "alpha",
+    ears_c2 = "alpha",
+    ears_c3 = "alpha",
+    cusum = c("baseline_weeks", "cusum_k", "cusum_h"),
+    scan = c("scan_weeks", "scan_mcsim", "alpha"),
+    stop("Unknown comparator method: ", method, call. = FALSE)
   )
 }
 
@@ -948,12 +983,12 @@ episodic_validation_rule_scan <- function(extract, run_date, params) {
       counts,
       zones,
       n_mcsim = params$scan_mcsim,
-      gumbel = TRUE
+      gumbel = FALSE
     )
-    p <- result$Gumbel_pvalue
+    p <- result$MC_pvalue
     if (length(p) != 1 || is.na(p)) {
       stop(
-        "The space-time scan returned no Gumbel p-value for ", pathogen,
+        "The space-time scan returned no Monte Carlo p-value for ", pathogen,
         " on ", format(run_date), ", so whether it alarmed cannot be said.",
         call. = FALSE
       )

@@ -27,7 +27,7 @@ episodic_validate_comparator(
   cusum_k = 1.04,
   cusum_h = 2.26,
   scan_weeks = 52,
-  scan_mcsim = 99,
+  scan_mcsim = 999,
   quiet = TRUE
 )
 }
@@ -82,7 +82,8 @@ for each method's default.}
 boundary, \code{surveillance}'s defaults.}
 
 \item{scan_weeks, scan_mcsim}{The \code{"scan"} window and number of Monte
-Carlo replicates.}
+Carlo replicates. The smallest p-value \code{scan_mcsim} replicates can
+give is 1 / (\code{scan_mcsim} + 1), so it must leave room below \code{alpha}.}
 
 \item{quiet}{If \code{TRUE} (the default), the per-run progress
 \code{\link[=episodic_run_cron]{episodic_run_cron()}} writes is suppressed; a replay is hundreds of
@@ -136,10 +137,16 @@ computes it. Each run scans each pathogen's last \code{scan_weeks} weeks
 for the most likely cluster ending in the week just completed, over
 zones of the lattice's own nesting: every place on its own, and
 every hospital's wards together, since the synthetic region has no
-coordinates. It alarms when the cluster's Gumbel-approximated
-p-value, from \code{scan_mcsim} Monte Carlo replicates, is at most
+coordinates. It alarms when the cluster's Monte Carlo p-value,
+its rank among \code{scan_mcsim} permuted replicates, is at most
 \code{alpha} (by default 1/52: a recurrence interval of one year per
-pathogen tested weekly). Needs the \code{scanstatistics} package.}
+pathogen tested weekly). The Monte Carlo p-value is exact for any
+data; the Gumbel approximation, which resolves smaller p-values
+from fewer replicates, cannot be fitted when the replicates' scores
+are degenerate, as they are for a pathogen with few cases. At the
+default 999 replicates (as in SaTScan) the p-value moves in steps
+of 0.001, fine enough for an \code{alpha} of 1/52. Needs the
+\code{scanstatistics} package.}
 }
 
 The weekly-count methods watch one series per pathogen at the lattice
