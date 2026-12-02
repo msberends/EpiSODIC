@@ -1,0 +1,234 @@
+#!/usr/bin/env Rscript
+
+# Figure 2 for the ESCMID Global 2027 abstract: precision.
+#
+# Panel A: predictive value against sensitivity on outbreaks of five
+#          cases or more, one point per method and lattice level in
+#          comparators.csv, with F0.5 contours and a chance reference.
+#          EpiSODIC as its board shows it, after lattice suppression;
+#          every comparator as it raises its alarms, since none has a
+#          lattice to suppress on. The predictive value is over all
+#          alarms: an alarm has no outbreak size until it is matched.
+# Panel B: false alarms per outbreak of five cases or more found, the
+#          noise an epidemiologist reads through for each one.
+#
+# Five is a bin boundary of the study's own size curves. Methods shown by
+# name: the strategies fixed in strategies.R before the results were
+# read, and every configuration that finds at least as many outbreaks of
+# five cases or more as EpiSODIC, whichever it is. Every other
+# configuration is drawn unlabelled in panel A, so no level is hidden.
+#
+# Needs chance_reference.csv beside the results (chance_reference.R).
+#
+# Usage:
+#   Rscript figure2_precision.R [results_dir] [output_png]
+
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(patchwork)
+})
+script_dir <- dirname(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[1]))
+source(file.path(script_dir, "episodic_palette.R"))
+style <- episodic_style(file.path(script_dir, "..", "..", "inst", "config", "episodic_default_style.yaml"))
+
+args <- commandArgs(trailingOnly = TRUE)
+results_dir <- if (length(args) >= 1) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
+
+read_required <- function(file) {
+  path <- file.path(results_dir, file)
+  if (!file.exists(path)) stop("missing results file: ", path, call. = FALSE)
+  utils::read.csv(path, stringsAsFactors = FALSE)
+}
+
+meta <- read_required("study_meta.csv")
+study_version <- meta$value[meta$key == "package_version"]
+out_png <- if (length(args) >= 2) {
+  path.expand(args[[2]])
+} else {
+  file.path(script_dir, sprintf("figure2_precision_%s.png", study_version))
+}
+source(file.path(script_dir, "strategies.R"))
+
+comparators <- read_required("comparators.csv")
+summary_df <- read_required("summary.csv")
+outbreaks_df <- read_required("outbreaks.csv")
+chance <- read_required("chance_reference.csv")
+cut_cases <- 5L
+if (!identical(as.integer(chance$min_cases_large), cut_cases)) {
+  stop("chance_reference.csv counts outbreaks of ", chance$min_cases_large, "+ cases, not ", cut_cases, call. = FALSE)
+}
+
+one_row <- function(metric, group) {
+  row <- summary_df[
+    summary_df$scenario == "main" & summary_df$group_type == "overall" &
+      summary_df$metric == metric & summary_df$group == group, ,
+    drop = FALSE
+  ]
+  if (nrow(row) != 1) stop("summary.csv holds no single main row for ", metric, " / ", group, call. = FALSE)
+  row
+}
+
+# EpiSODIC as its board shows it: the clusters left after lattice
+# suppression, which is the predictive value the paper leads with.
+visible_ppv <- one_row("ppv", "clusters left after lattice suppression")
+visible_fa <- one_row("false_alarms", "clusters left after lattice suppression")
+
+methods <- comparators
+methods$name <- ifelse(
+  methods$scenario == "main",
+  "EpiSODIC",
+  paste0(
+    c(
+      shewhart = "Shewhart", ears_c1 = "EARS C1", ears_c2 = "EARS C2", ears_c3 = "EARS C3",
+      cusum = "CUSUM", scan = "Space-time scan", same_place = "Same-place"
+    )[methods$method],
+    ifelse(
+      methods$method == "same_place",
+      ifelse(grepl("_7$", methods$scenario), ", 3 in 7 days", ", 3 in 14 days"),
+      ifelse(methods$method == "scan", "", paste0(", ", methods$level))
+    )
+  )
+)
+if (anyNA(methods$name)) stop("comparators.csv holds a method this figure has no name for", call. = FALSE)
+main <- methods$scenario == "main"
+methods$ppv[main] <- visible_ppv$estimate
+methods$ppv_ci_low[main] <- visible_ppv$ci_low
+methods$ppv_ci_high[main] <- visible_ppv$ci_high
+methods$false_alarms[main] <- visible_fa$numerator
+
+# Sensitivity on outbreaks of five cases or more, with exact intervals.
+large <- outbreaks_df[outbreaks_df$n_cases >= cut_cases, ]
+by_scenario <- split(large, large$scenario)
+for (i in seq_len(nrow(methods))) {
+  d <- by_scenario[[methods$scenario[i]]]
+  if (is.null(d) || nrow(d) == 0) stop("outbreaks.csv holds no outbreak of ", cut_cases, "+ cases for ", methods$scenario[i], call. = FALSE)
+  ci <- stats::binom.test(sum(d$detected), nrow(d))$conf.int
+  methods$sensitivity[i] <- mean(d$detected)
+  methods$sensitivity_ci_low[i] <- ci[1]
+  methods$sensitivity_ci_high[i] <- ci[2]
+  methods$found[i] <- sum(d$detected)
+}
+n_large <- nrow(by_scenario[["main"]])
+episodic_sens <- methods$sensitivity[main]
+methods$role <- ifelse(
+  main, "EpiSODIC",
+  ifelse(methods$scenario %in% strategies$scenario | methods$sensitivity >= episodic_sens, "named", "other")
+)
+others <- methods[methods$role == "other", ]
+named <- methods[methods$role == "named", ]
+ours <- methods[methods$role == "EpiSODIC", ]
+
+blue <- style$primary
+mark <- function(colour) episodic_colour_readable(colour, style$surface, min_ratio = 3)
+pct <- function(x) paste0(round(x * 100), "%")
+base <- episodic_theme(style) +
+  # Titles start at the plot's own left edge, beside its panel tag.
+  theme(plot.title.position = "plot", plot.caption.position = "plot")
+
+# F0.5 weighs precision twice as heavily as sensitivity: the contours are
+# where a method would have to sit to match a given balance of the two.
+f_beta <- 0.5
+contours <- do.call(rbind, lapply(c(0.3, 0.4, 0.5, 0.6, 0.7), function(f) {
+  r <- seq(0.01, 1, length.out = 400)
+  p <- f * r / ((1 + f_beta^2) * r - f_beta^2 * f)
+  keep <- p > 0 & p <= 1
+  data.frame(f = f, sensitivity = r[keep], ppv = p[keep])
+}))
+contour_labels <- do.call(rbind, lapply(split(contours, contours$f), function(d) d[which.min(abs(d$sensitivity - 0.9)), ]))
+contour_mark <- mark(style$warning)
+contour_text <- episodic_colour_readable(style$warning, style$surface, min_ratio = 4.5)
+chance_mark <- mark(style$danger)
+
+panel_a <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
+  geom_line(data = contours, aes(group = f), colour = contour_mark, linetype = "22", linewidth = 0.6) +
+  geom_text(
+    data = contour_labels, aes(label = sprintf("F0.5 = %.2f", f)),
+    colour = contour_text, size = 2.7, hjust = 0, vjust = -0.4
+  ) +
+  geom_point(data = others, colour = style$muted, size = 1.7, alpha = 0.6) +
+  geom_errorbar(data = named, aes(ymin = ppv_ci_low, ymax = ppv_ci_high), colour = style$muted, width = 0, linewidth = 0.4) +
+  geom_errorbar(data = named, aes(xmin = sensitivity_ci_low, xmax = sensitivity_ci_high), colour = style$muted, width = 0, linewidth = 0.4, orientation = "y") +
+  geom_point(data = named, colour = style$ink, size = 2.4) +
+  ggrepel::geom_text_repel(
+    data = named, aes(label = name), colour = style$ink, size = 2.8,
+    min.segment.length = 0.3, segment.colour = style$faint, segment.size = 0.3,
+    box.padding = 0.4, seed = 2
+  ) +
+  geom_errorbar(data = chance, aes(x = sensitivity_large, ymin = ppv_low, ymax = ppv_high), inherit.aes = FALSE, colour = chance_mark, width = 0, linewidth = 0.6) +
+  geom_errorbar(data = chance, aes(y = ppv, xmin = sensitivity_large_low, xmax = sensitivity_large_high), inherit.aes = FALSE, colour = chance_mark, width = 0, linewidth = 0.6, orientation = "y") +
+  geom_point(data = chance, aes(x = sensitivity_large, y = ppv), inherit.aes = FALSE, colour = chance_mark, size = 3.4) +
+  geom_text(
+    data = chance, aes(x = sensitivity_large, y = ppv, label = sprintf("Chance: %s found, %s real", pct(sensitivity_large), pct(ppv))),
+    inherit.aes = FALSE, colour = style$ink, size = 2.9, hjust = -0.08, vjust = -0.9
+  ) +
+  geom_errorbar(data = ours, aes(ymin = ppv_ci_low, ymax = ppv_ci_high), colour = blue, width = 0, linewidth = 0.8) +
+  geom_errorbar(data = ours, aes(xmin = sensitivity_ci_low, xmax = sensitivity_ci_high), colour = blue, width = 0, linewidth = 0.8, orientation = "y") +
+  geom_point(data = ours, colour = blue, size = 4) +
+  geom_text(data = ours, aes(label = name), colour = style$ink, fontface = "bold", size = 3.6, hjust = -0.15, vjust = -0.9) +
+  scale_x_continuous(labels = pct, limits = c(0, 1), expand = expansion(mult = c(0.01, 0.02))) +
+  scale_y_continuous(labels = pct, limits = c(0, 1), expand = expansion(mult = c(0.01, 0.02))) +
+  labs(
+    title = sprintf("Outbreaks of %d+ cases found, against alarms that were real", cut_cases),
+    subtitle = sprintf(
+      paste0(
+        "One point per method and lattice level; small points unlabelled. 95%% exact intervals.\n",
+        "%d of %d seeded outbreaks over %s seeds have %d cases or more. Found: a cluster holding at least\n",
+        "half of the outbreak and being at least half outbreak. EpiSODIC as its board shows it."
+      ),
+      n_large, ours$sensitivity_outbreaks, ours$n_seeds, cut_cases
+    ),
+    x = sprintf("Sensitivity (outbreaks of %d+ cases found)", cut_cases),
+    y = "Positive predictive value (alarms that are a real outbreak)",
+    caption = sprintf(
+      "Chance: as many alarms as EpiSODIC at the same levels and pathogens, each at a random place and week (%d draws; 95%% of draws).",
+      chance$n_draws
+    )
+  ) +
+  base +
+  theme(plot.caption = element_text(colour = style$muted, size = 7.5, hjust = 0))
+
+shown <- methods[methods$role != "other", ]
+shown$noise_per_found <- shown$false_alarms / shown$found
+shown <- shown[order(shown$noise_per_found), ]
+shown$name <- factor(shown$name, levels = rev(shown$name))
+shown$fill <- ifelse(shown$role == "EpiSODIC", blue, style$ink)
+shown$label <- sprintf(
+  "%s  (%d found)",
+  ifelse(
+    shown$noise_per_found < 10,
+    formatC(shown$noise_per_found, format = "f", digits = 2),
+    formatC(shown$noise_per_found, format = "f", digits = 0)
+  ),
+  shown$found
+)
+
+panel_b <- ggplot(shown, aes(y = name, x = noise_per_found)) +
+  geom_vline(xintercept = 1, colour = style$muted, linewidth = 0.5, linetype = "22") +
+  geom_point(aes(colour = fill), size = 3.4) +
+  geom_text(aes(label = label), colour = style$muted, size = 2.8, hjust = -0.15) +
+  scale_colour_identity() +
+  scale_x_log10(
+    limits = c(0.3, max(shown$noise_per_found) * 12),
+    breaks = c(0.3, 1, 3, 10, 30, 100, 300),
+    labels = function(x) format(x, drop0trailing = TRUE, scientific = FALSE)
+  ) +
+  labs(
+    title = "False alarms per outbreak found",
+    subtitle = sprintf(
+      "Clusters that were no outbreak, divided by the outbreaks of %d+ cases found.\nLog scale; the dashed line marks one false alarm per outbreak found.",
+      cut_cases
+    ),
+    x = "False alarms per outbreak found (log scale)",
+    y = NULL
+  ) +
+  base +
+  theme(
+    panel.grid.major.y = element_line(colour = style$border, linewidth = 0.2, linetype = "dotted"),
+    axis.text.y = element_text(colour = style$ink, size = 8.5)
+  )
+
+figure <- (panel_a | panel_b) +
+  plot_layout(widths = c(1.15, 1)) +
+  plot_annotation(tag_levels = "A", theme = theme(plot.background = element_rect(fill = style$surface, colour = NA)))
+ggsave(out_png, figure, width = 13, height = 6.2, dpi = 300, bg = style$surface)
+message("wrote ", out_png)
