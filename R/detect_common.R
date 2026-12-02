@@ -82,6 +82,15 @@ episodic_detection_record <- function(stream_id,
 #' @noRd
 episodic_detectors <- c("farrington", "mem", "same_place", "rare_trigger", "cusum")
 
+#' The detectors that signal a season rather than an outbreak
+#'
+#' MEM says when a season has started, which is expected; an outbreak is
+#' whatever is more than expected. Its window is the season's, and the
+#' cases of a whole season are not the cases of an outbreak found in it.
+#' @keywords internal
+#' @noRd
+episodic_season_detectors <- "mem"
+
 #' An empty detection result, in the shape every detector returns
 #'
 #' Five call sites built this by hand from `episodic_detection_record()`'s

@@ -95,7 +95,10 @@ Outbreaks are identified as `O-{id}` and epidemics as `E-{id}` in English. Both 
 Detection alone produces a burst of raised signals every run, the same underlying outbreak would otherwise appear as a new row every single time it is still elevated. Reconciliation, run per stream immediately after detection inside the same transaction, is what turns that into a small number of *persistent* outbreaks and epidemics an epidemiologist can actually track:
 
 1. Detections from different detectors whose intervals overlap merge
-   into one candidate episode.
+   into one candidate episode. Where MEM and an outbreak detector flag
+   the same stream, the episode's window is the outbreak detectors':
+   MEM's window is the season's, and an outbreak's dossier is not the
+   whole season. MEM alone keeps its own window.
 2. Each candidate is matched against currently open clusters in the same
    stream by interval overlap (or proximity within `case_free_days`):
    no match creates a new cluster; one match extends the existing one
@@ -110,6 +113,17 @@ Detection alone produces a burst of raised signals every run, the same underlyin
    auto-closed by any verdict of its own, closing it always takes a
    person's deliberate decision from the assessment form's own closure
    checkbox.
+
+A cluster holds its stream's cases in its window. At area, province and
+region (`localise.levels`) that window holds every case of the pathogen
+across the whole area, the outbreak and the background together, so
+there it holds only the cases at the institutions carrying the excess:
+a place whose count is at least `localise.min_place_cases` and
+improbably high (Poisson, below `localise.alpha`) against its usual
+share, over the `localise.history_weeks` before, of what every other
+place holds in the window. Where no place stands out, as in a season
+every place shares, or a rise of one case at each of many places, the
+cluster keeps its whole window rather than guess.
 
 ### Epidemic closure
 

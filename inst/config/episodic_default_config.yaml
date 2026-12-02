@@ -68,6 +68,22 @@ farrington:
   alpha: 0.05
   max_weeks_tested: 8
 
+# Localised dossiers. At these levels a cluster holds only the cases at
+# the places (institutions) carrying its excess: a place whose count in
+# the window is at least `min_place_cases` and improbably high (Poisson,
+# below `alpha`) against its share of the stream over the
+# `history_weeks` before. Where no place stands out, as in a season or a
+# diffuse rise, the cluster keeps its whole window.
+localise:
+  enabled: true
+  levels:
+    - pathogen_area
+    - pathogen_province
+    - pathogen_region
+  alpha: 0.01
+  min_place_cases: 2
+  history_weeks: 52
+
 # CUSUM detector: the cumulative evidence that a stream's weekly counts
 # have risen to `shift` times their expected level, alarming at
 # `threshold`. The expected level is fitted on the stream's own history

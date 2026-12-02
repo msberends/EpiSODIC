@@ -1724,6 +1724,7 @@ episodic_run_cron_body <- function(con,
       min_ratio_observed_expected = min_ratio,
       stale_open_days = config$reconciliation$stale_open_days %||% NA,
       geography = geography,
+      localise = config$localise,
       backfill = backfill,
       scale = stream_scale,
       # `run_date` is documented as "the date to treat as today" and every

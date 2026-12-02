@@ -101,6 +101,7 @@ variants <- list(
   # From here on `shipped` is: CUSUM at institution, province and region,
   # two harmonics, and suppression's dominance threshold at 0.5.
   harmonics_1 = list(config = list(cusum = list(harmonics = 1))),
+  no_localise = list(config = list(localise = list(enabled = FALSE))),
   no_space_adjust = list(config = list(cusum = list(space_adjust = FALSE))),
   dominance_040 = list(config = list(suppression = list(child_dominance_threshold = 0.40))),
   dominance_045 = list(config = list(suppression = list(child_dominance_threshold = 0.45))),

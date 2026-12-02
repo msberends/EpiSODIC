@@ -554,7 +554,7 @@ episodic_validation_cluster_rows <- function(overlap,
 #' @keywords internal
 #' @noRd
 episodic_validation_season_detectors <- function() {
-  "mem"
+  episodic_season_detectors
 }
 
 #' Was a cluster raised by season detectors alone?

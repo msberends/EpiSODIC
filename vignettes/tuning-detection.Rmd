@@ -526,6 +526,16 @@ When MEM opens a seasonal epidemic, the fit that set its thresholds also gives t
 | <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;parent_diffuse_threshold</code>    | 0.50    | Below this per child, the rise counts as diffuse           |
 | <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;parent_min_flagged_children</code> | 1       | Minimum overlapping children before the diffuse rule fires |
 
+### Localised dossiers
+
+| Key                                       | Default | Effect                                                     |
+| ----------------------------------------- | ------: | ---------------------------------------------------------- |
+| <code style="white-space: nowrap;">localise:<br>&nbsp;&nbsp;enabled</code>         | `TRUE`  | At the listed levels, a cluster holds only the cases at institutions carrying its excess |
+| <code style="white-space: nowrap;">localise:<br>&nbsp;&nbsp;levels</code>          | area, province, region | Levels at which clusters are localised |
+| <code style="white-space: nowrap;">localise:<br>&nbsp;&nbsp;alpha</code>           | 0.01    | Poisson probability below which a place's count is excess  |
+| <code style="white-space: nowrap;">localise:<br>&nbsp;&nbsp;min_place_cases</code> | 2       | Fewest cases in the window for a place to carry excess     |
+| <code style="white-space: nowrap;">localise:<br>&nbsp;&nbsp;history_weeks</code>   | 52      | Weeks before the window that set each place's usual share  |
+
 ### Notifications
 
 `notifications` ships empty (`~`): nothing is sent until it is configured. Its keys are about delivery, not detection, and are left out of `config_hash`.
