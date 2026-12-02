@@ -20,6 +20,9 @@ episodic_validate_detection(
   pathogen_copies = 1L,
   run_interval_days = 7L,
   reporting_delay_days = 0,
+  generated_outbreaks = 0L,
+  baseline = list(),
+  geography = "northern",
   quiet = TRUE
 )
 
@@ -86,6 +89,13 @@ in by its date. 0 (the default) hands every run every case sampled on
 or before it. With a delay and a nightly \code{run_interval_days}, a week
 is retested as its late results arrive, which is what this measures.}
 
+\item{generated_outbreaks, baseline, geography}{Passed to
+\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}: how many outbreaks to draw from the
+generative model that encodes no detector's trigger condition, the
+baseline's departures from a seasonal Poisson process, and the
+synthetic region. Generated outbreaks begin inside the evaluation
+window and at least four weeks before its last run.}
+
 \item{quiet}{If \code{TRUE} (the default), the per-run progress
 \code{\link[=episodic_run_cron]{episodic_run_cron()}} writes is suppressed; a replay is hundreds of
 lines of it. Warnings and errors are not suppressed.}
@@ -108,6 +118,16 @@ score, and which detectors fired on it.}
 stream-weeks they stand for, the hypotheses Farrington tested and
 the false alarms that implied, clusters raised, and how many of
 those survived lattice suppression.}
+\item{\code{detections}}{One row per (seed, run, raw detection): every
+detection every run reported, counted as an alarm of its own as
+it would be without reconciliation, lattice suppression or
+persistence across runs, with the seeded outbreak it is
+attributed to and whether it is a true alarm (at least
+\code{min_precision} of its cases from that outbreak). Detections do
+not depend on cluster state, so this unreconciled view comes
+from the same replay as the reconciled one.}
+\item{\code{stream_levels}}{Streams watched per (seed, run, lattice
+level), the denominator for rates per level.}
 \item{\code{overlap}}{Every (run, cluster, outbreak) that shared a
 case, which is the raw material both tables above are derived
 from.}

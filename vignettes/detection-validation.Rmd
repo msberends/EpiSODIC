@@ -26,7 +26,7 @@ result
 
 Four things happen inside that call.
 
-**It generates history.** `episodic_synthetic_cases()` produces years of endemic laboratory data for a fictional region and injects six outbreaks into it, each shaped for a different detection channel: a single case of an always-notable pathogen, a three-case ward cluster, a nursing-home outbreak, a tight point source, a propagated outbreak over four generations, and a regional wave deliberately spread so thin that no single place ever sees enough of it for a rule to notice.
+**It generates history.** `episodic_synthetic_cases()` produces years of endemic laboratory data for a fictional region and injects outbreaks into it. By default these are six reference shapes, each written for a different detection channel: a single case of an always-notable pathogen, a three-case ward cluster, a nursing-home outbreak, a tight point source, a propagated outbreak over four generations, and a regional wave deliberately spread so thin that no single place ever sees enough of it for a rule to notice. With `generated_outbreaks` it instead draws outbreaks from a generative model that encodes no detector's trigger condition (see below).
 
 **It replays that history one week at a time.** Each run gets only the cases sampled on or before its own date - what a laboratory extract taken that day would actually have contained. A single run over the whole history would see an outbreak's last case at the same moment as its first, which says nothing at all about timeliness.
 
@@ -48,9 +48,29 @@ head(truth$cases)
 
 Every injected case also carries a `PT-OUTBREAK-*` patient key, and it is tempting to recover membership by matching on it. Do not. That couples whatever is doing the matching to a naming convention nobody has undertaken to keep, and it fails quietly - as a smaller set of outbreak cases, not as an error - the first time the convention changes.
 
+## Outbreaks that were not written for a detector
+
+Six shapes each built for one detector measure, in part, their own design: a rule that alarms on any single case of an organism will detect the single case of it it was handed. So the generator can also draw outbreaks whose every parameter comes from a distribution that knows nothing of any detector: 2 to 60 cases over 3 to 84 days, at 1 to 20 places in hospital, long-term care or the community, of any endemic pathogen, with an epidemic curve of random shape. The ranges run deliberately below and well past every rule's threshold, and the ground truth describes each outbreak along each of those axes, plus its excess over the endemic cases expected over the same days, so sensitivity can be read as a curve rather than a ceiling:
+
+```{r}
+seeded <- episodic_validate_detection(
+  outbreaks = FALSE, generated_outbreaks = 6
+)
+size <- cut(seeded$outbreaks$n_cases, c(2, 3, 5, 10, 20, 61), right = FALSE)
+tapply(seeded$outbreaks$detected, size, mean)
+```
+
+The reference shapes remain as reference points, reported shape by shape. The single meningococcal case is a functional check of `rare_trigger`, not a sensitivity estimate, and the summary gives every pooled sensitivity without it as well (`"all outbreaks except functional checks"`).
+
+## What the synthetic data shares with the detectors
+
+Stated, because a detector measured on data built the way it expects measures partly that. The default baseline draws Poisson counts around a season that repeats smoothly from year to year, which is close to Farrington's quasi-Poisson comparison with the same weeks of earlier years, and gives influenza and RSV one winter wave a year, which is the single epidemic per season the Moving Epidemic Method fits. `baseline` breaks those assumptions one at a time: overdispersed counts, a yearly trend, holiday dips, and a second winter wave; `reporting_delay_days` holds results back from the extract. And `geography = "metropolitan"` generates a second region of a different structure (three large hospitals, forty-five care homes, twelve municipalities dominated by one city, about ten postcode areas instead of thirty), so a result measured in one region can be checked in another rather than assumed to carry over.
+
 ## The two matching rules
 
-An **outbreak is detected** when some cluster's final membership holds at least `min_recall` of its cases. A **cluster is a true positive** when at least `min_precision` of *its own* cases belong to one seeded outbreak. A dossier that is one part outbreak to five parts background is a false alarm, and counting it otherwise would be flattering rather than measuring.
+An **outbreak is detected** when some cluster's final membership holds at least `min_recall` of its cases and at least `min_precision` of that cluster's own cases belong to it. A **cluster is a true positive** when at least `min_precision` of *its own* cases belong to one seeded outbreak. Both default to 0.5 and both are on case sets, never on overlapping dates. A dossier that is one part outbreak to five parts background is a false alarm, and the same dossier cannot also be the detection of that outbreak: counting it so would be flattering rather than measuring. The answer on recall alone is kept beside it (`detected_recall_only`, and the summary group `"all outbreaks, recall only"`), to be quoted next to the headline and never instead of it. Wherever a result is quoted, the rule it was matched by is quoted with it.
+
+An outbreak is whatever is more than expected for its time and place. MEM is not an outbreak detector: it says when a season has started, which is expected. A cluster raised by MEM alone is therefore a **season signal**, counted in a group of its own (`"season_signals"`) and neither a false alarm nor a detection of an outbreak; a cluster an outbreak detector also raised is judged like any other.
 
 Both are choices, and a result that only holds at one particular pair of values is not a result. `episodic_validate_rethreshold()` re-matches a replay that has already been run, so sweeping them costs arithmetic rather than another few hours of detection:
 
@@ -64,7 +84,11 @@ strict$summary[strict$summary$metric == "sensitivity", ]
 
 ## What it reports, and how to read it
 
-`result$summary` is one row per (metric, group). Proportions - sensitivity, PPV - carry a numerator, a denominator and a Wilson interval. False alarms are a **rate** per stream-week, with the stream-week denominator stated and an exact Poisson interval: a count of false alarms without its denominator is uninterpretable, and here the denominator is large and moves with the configuration.
+`result$summary` is one row per (metric, group). Proportions - sensitivity, PPV - carry a numerator, a denominator and an exact binomial (Clopper-Pearson) interval, chosen over the Wilson interval because its coverage is at least nominal at every proportion: these are numbers read as evidence by people who did not run the study, and an interval that cannot overstate precision is worth its width. False alarms are a **rate** per 1,000 stream-weeks, with the stream-weeks stated in `denominator` and an exact Poisson interval: a count of false alarms without its denominator is uninterpretable, and here the denominator is large and moves with the configuration.
+
+False alarms per 1,000 stream-weeks are the burden measure to quote. PPV depends on how many true outbreaks a history holds, which the generator sets, so it does not transfer to a laboratory with a different outbreak frequency; it is reported only beside the seeding density that produced it (`result$meta$outbreaks_per_history`).
+
+Percentages are printed at the precision their denominator supports: a proportion out of `n` moves in steps of 100 / `n` percentage points, so a whole percentage needs `n` of at least 20 and one decimal at least 200. At that precision an exact upper bound of 99.98 per cent prints as 100, which is rounding, not a claim of perfect sensitivity.
 
 ```{r}
 result$summary[result$summary$metric == "false_alarms", ]
@@ -84,14 +108,17 @@ result$summary[result$summary$metric == "time_to_detection_km_median", ]
 
 `time_to_detection` is that curve: `time` in days, `survival` the share still undetected, and `n_risk` falling as outbreaks are found and as the ones that never were drop out of the risk set.
 
-## A comparator, and a control
+## Comparators, and a control
 
-Sensitivity and false-alarm figures mean little in isolation. `episodic_validate_comparator()` runs a rule anyone could write in an afternoon over exactly the same data, through exactly the same metrics:
+Sensitivity and false-alarm figures mean little in isolation. `episodic_validate_comparator()` runs other methods over exactly the same data, through exactly the same metrics: a naive same-place rule, a Shewhart control limit, the CDC's EARS C1 to C3 and a CUSUM as `surveillance` computes them, and the prospective space-time permutation scan statistic (`scanstatistics`). The weekly-count methods run at any lattice level, so none loses merely by watching one series per pathogen:
 
 ```{r}
 naive <- episodic_validate_comparator(method = "same_place")
-shewhart <- episodic_validate_comparator(method = "shewhart")
+ears_by_ward <- episodic_validate_comparator(method = "ears_c1", level = "ward")
+scan <- episodic_validate_comparator(method = "scan")
 ```
+
+The scan's zones are the lattice's own nesting - each place, and each hospital's wards together - because the synthetic region has no coordinates. That is a stated limitation of the comparison: a scan with true geographic zones would search a different set of candidate clusters.
 
 And a negative control - the same endemic history with nothing seeded in it - is the only clean specificity measurement available, because on seeded data every "false" alarm might be a real cluster the generator produced by chance:
 
@@ -112,9 +139,19 @@ without_mem <- episodic_validate_detection(
 
 `config$<detector>$enabled` is what that sets, and it is part of `config_hash`, so two runs over the same data with different detectors switched on can never come out looking identical.
 
+## What reconciliation adds
+
+Reconciliation is the part of EpiSODIC an aberration detector on its own lacks: it turns every run's detections, on every stream of the lattice, into one persistent cluster per outbreak. The comparison that supports "one outbreak, one cluster" is the same replay with it and without it. Detections do not depend on cluster state, so every result keeps every run's raw detections (`result$detections`) and reads the replay both ways at no extra cost:
+
+```{r}
+result$summary[result$summary$group_type == "reconciliation", ]
+```
+
+Without reconciliation, every raw detection of every run is an alarm: alarms per seeded outbreak and false alarms per run show what reconciliation, lattice suppression and persistence across runs take off the board. The same table, grouped by detector and lattice level (`"detector_level_unreconciled"`), is each detector alone, before the lattice and reconciliation have done anything with its output - Improved Farrington per level among them.
+
 ## What this does not measure
 
-Everything above is measured on synthetic data. The generator and the detectors were developed side by side, so the outbreak shapes it injects are shapes the detectors were designed to find, and its background is cleaner than any real laboratory feed: no changes in testing policy, no coding changes, and every result in the extract on the day it was sampled. A good result here shows that the machinery works as intended; it does not show how EpiSODIC performs in a real catchment.
+Everything above is measured on synthetic data. The generated outbreaks encode no detector's trigger, but the generator and the detectors were still developed side by side, and the default background is cleaner than any real laboratory feed: no changes in testing policy, no coding changes, and every result in the extract on the day it was sampled. The alternative baselines break one assumption at a time, never all of them together as a real feed does. Two synthetic regions are not every region: a result that holds in both says it does not depend on one region's structure, not that it holds in a real catchment. A good result here shows that the machinery works as intended; it does not show how EpiSODIC performs in a real catchment.
 
 A retrospective evaluation against documented outbreaks in real laboratory data, measuring sensitivity, timeliness and false alarms the same way, has not yet been done.
 
@@ -124,6 +161,6 @@ The board's own verdicts (the Performance screen) do not fill this gap. They mea
 
 The defaults above are deliberately small - one seed, a short window, a single year of history - so that this returns in seconds and can be run from an example. They are a demonstration of the machinery and not a study: at one year of history the statistical detectors have no baseline to fit against, and one seed is one realisation.
 
-The study itself is `data-raw/validation/run_study.R`: twenty seeds by twenty-six weekly runs, four years of history, a negative control, a drop-one analysis for each of the four detectors, two comparators and an operating-point sweep. It takes hours on one core and minutes over many (it runs every replicate in a pool of forked workers), it writes its results to `data-raw/validation/results/` as CSV with the package version and `config_hash` on every row, and it ships with nothing - `data-raw/` is in `.Rbuildignore`, so none of it is in the built package, none of it runs under `R CMD check`, and none of it is reachable from an installed EpiSODIC.
+The study itself is `data-raw/validation/run_study.R`: thirty-four seeds of six generated outbreaks by twenty-six weekly runs, four years of history, the reference shapes, a negative control, a drop-one analysis for each of the five detectors, the reconciliation ablation, every comparator at every lattice level, seeding density at half and double, the alternative baselines, the second region, and an operating-point sweep. It takes hours on one core and minutes over many (it runs every replicate in a pool of forked workers), it writes its results to `data-raw/validation/results/` as CSV with the package version and `config_hash` on every row, and it ships with nothing - `data-raw/` is in `.Rbuildignore`, so none of it is in the built package, none of it runs under `R CMD check`, and none of it is reachable from an installed EpiSODIC.
 
 If a number it produces is unflattering, that is a finding. Tuning the shipped defaults until it looks better and then quoting it would be fitting the evaluation to the answer.

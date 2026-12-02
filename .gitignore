@@ -76,3 +76,4 @@ data/
 
 # Verification harness output (see data-raw/verification/README.md)
 data-raw/verification/output/
+data-raw/validation/develop/raw/

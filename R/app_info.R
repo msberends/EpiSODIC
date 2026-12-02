@@ -225,6 +225,11 @@ episodic_ui_info_algorithms_table <- function(lang = Sys.getenv("EPISODIC_LANGUA
       key = "info.algorithms.farrington"
     ),
     list(
+      name = "cusum",
+      type = episodic_tr("info.algorithms.type.baseline", lang = lang),
+      key = "info.algorithms.cusum"
+    ),
+    list(
       name = "same_place",
       type = episodic_tr("info.algorithms.type.rule", lang = lang),
       key = "info.algorithms.same_place"

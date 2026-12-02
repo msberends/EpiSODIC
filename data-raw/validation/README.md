@@ -30,13 +30,16 @@ about 0.6 GB, so allow roughly 0.6 GB per worker. The results are
 identical to a sequential run: each replicate seeds itself and touches
 nothing another one uses.
 
-Run sequentially, the study takes about five hours (twenty seeds by
-twenty-six weekly runs times six detection scenarios, the alarm-burden
-scenarios at five seeds, and a six-point operating-curve sweep at five
-seeds). In parallel it is bounded by its slowest replicate, the
-eight-fold pathogen burden at about ten minutes, and by the total work
-divided over the workers. Check the wall clock before raising the seed
-count.
+The study is 34 seeds of the main design (six generated outbreaks per
+history), its drop-one and comparator scenarios at the same seeds, ten
+seeds of each robustness and density scenario, and the alarm-burden and
+operating-point scenarios at five. Its wall clock is bounded by its
+slowest replicate
+and by the total work divided over the workers. Measured on 1 December
+2026 with 14 workers on a 16-thread machine: about 90 minutes, of which
+the detection replays take 85 and the comparators the rest; the slowest
+replicate, the eight-fold pathogen burden, takes about 25 minutes. Check
+the wall clock before raising the seed count.
 
 The workers are forks of the session that ran `pkgload::load_all()`,
 which is what gives each of them the code being measured. A plan that
@@ -46,7 +49,10 @@ refused.
 The naive same-place rule is run at both three-in-seven and
 three-in-fourteen days. Reporting only the tighter setting would make the
 comparator look weak for a reason that has nothing to do with it being
-naive: `same_place` itself is configured for fourteen.
+naive: `same_place` itself is configured for fourteen. The weekly-count
+comparators (Shewhart, EARS C1 to C3, CUSUM) are run at every lattice
+level as well as catchment-wide, and the space-time permutation scan
+needs the `scanstatistics` package from CRAN.
 
 Each replicate is cached under `results/raw/units/<scenario>/` as soon
 as it finishes, and each scenario, combined from its replicates with
@@ -91,6 +97,12 @@ it.
 | File | One row per |
 |---|---|
 | `summary.csv` | (scenario, metric, group) - the headline numbers |
+| `comparators.csv` | strategy - EpiSODIC and every comparator, side by side |
+| `sensitivity_curves.csv` | (scenario, design axis, bin) - sensitivity along size, duration, spread, excess and setting |
+| `reconciliation_ablation.csv` | metric - alarms per outbreak and false alarms per run, with and without reconciliation |
+| `unreconciled_by_detector_level.csv` | (detector, level) - each detector alone, unreconciled |
+| `density.csv` | seeding density - predictive value beside the density that produced it |
+| `robustness.csv` | baseline or region variant, against `main` on the same seeds |
 | `outbreaks.csv` | (scenario, seed, seeded outbreak) |
 | `clusters.csv` | (scenario, seed, cluster raised) |
 | `runs.csv` | (scenario, seed, weekly run) |
@@ -109,9 +121,9 @@ it, so a rate is never read without its denominator in the same file.
 ## Reading the numbers
 
 **Sensitivity** and **PPV** are proportions: `numerator`, `denominator`,
-`estimate` and a Wilson interval. **False alarms** are a rate per
-stream-week, with the stream-week denominator stated and an exact Poisson
-interval; a count of false alarms without its denominator is
+`estimate` and an exact binomial (Clopper-Pearson) interval. **False
+alarms** are a rate per 1,000 stream-weeks, with the stream-weeks stated
+in `denominator` and an exact Poisson interval; a count of false alarms without its denominator is
 uninterpretable, and the denominator here (streams x runs) is large and
 moves with the configuration. `median`, `q25` and `q75` describe the
 spread across seeds, which are the replicates.
@@ -127,6 +139,20 @@ keeps the misses in as censored observations.
 control has no outbreaks to find, so its sensitivity is `NA`; that is not
 a sensitivity of zero, and averaging it as one would be a mistake the
 tables are built to prevent.
+
+**PPV depends on the seeding density**, which the design sets: six
+outbreaks per history in `main`. Every row carries
+`outbreaks_per_history`, and `density.csv` shows PPV at half and double
+it. Quote PPV with the density beside it; sensitivity and false alarms
+per 1,000 stream-weeks transfer to another outbreak frequency, PPV does
+not.
+
+**Precision of what is printed.** The CSVs hold full precision. Whatever
+renders a percentage prints the decimals its denominator supports
+(`episodic_validation_percent_digits()`): whole percentages from 20,
+one decimal from 200, two from 2,000. At 204 outbreaks a pooled
+proportion carries one decimal; a per-setting or per-bin proportion
+usually does not.
 
 ## What is deliberately not here
 
@@ -146,8 +172,10 @@ and MEM needs two seasons. The study generates four years before the
 evaluation window opens, so the statistical detectors are fitting by the
 first run. A shorter history measures the warm-up instead of the method.
 
-**Where the outbreaks sit.** All six are anchored to the end of the
-generated window by default, which would put every one of them in the
-last eight weeks of a twenty-six week evaluation. The script disperses
-them with `outbreak_offsets`, computed from each outbreak's own span so
-that all six begin inside the window, and reports any that did not.
+**Where the outbreaks sit.** Generated outbreaks begin uniformly over
+the evaluation window, up to four weeks before its last run. The six
+reference shapes are anchored to the end of the generated window by
+default, which would put every one of them in the last eight weeks of a
+twenty-six week evaluation; the script disperses them with
+`outbreak_offsets`, computed from each outbreak's own span so that all
+six begin inside the window, and reports any that did not.

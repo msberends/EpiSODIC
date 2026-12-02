@@ -346,7 +346,7 @@ episodic_run_cron <- function(cases,
   # the same statement.
   detectors_off <- Filter(
     function(detector) !episodic_detector_enabled(config, detector),
-    c("farrington", "mem", "same_place", "rare_trigger")
+    episodic_detectors
   )
   if (length(detectors_off) > 0) {
     episodic_trace(
@@ -1340,12 +1340,28 @@ episodic_run_cron_body <- function(con,
     "eligibility",
     "farrington",
     "trend",
+    "cusum",
     "detections",
     "reconciliation"
   ))
   stage$time("cases", {
     stream_cases_for <- episodic_stream_case_index(cases_all, geography)
   })
+  # The whole catchment's weekly counts per pathogen, binned once a run
+  # on the run's own date: what CUSUM adjusts every stream below the
+  # region against (`episodic_detect_cusum()`).
+  cusum_catchment_cache <- new.env(parent = emptyenv())
+  cusum_catchment <- function(pathogen) {
+    hit <- cusum_catchment_cache[[pathogen]]
+    if (is.null(hit)) {
+      hit <- episodic_weekly_bins(
+        cases_all$sample_date[cases_all$pathogen == pathogen],
+        run_date
+      )
+      cusum_catchment_cache[[pathogen]] <- hit
+    }
+    hit
+  }
   stage$time("farrington", {
     excluded_by_stream <- stats::setNames(
       episodic_baseline_excluded_windows_many(con, streams$stream_id),
@@ -1582,6 +1598,44 @@ episodic_run_cron_body <- function(con,
       stage$stop("trend")
     }
 
+    # CUSUM has no eligibility gate: the sparse streams the gate keeps
+    # from Farrington are the ones where a small, sustained excess is
+    # all there is to see. Its baseline leaves out confirmed epidemic
+    # periods for the same reason Farrington's does.
+    cusum_levels <- unlist(config$cusum$levels)
+    if (
+      !muted &&
+        nrow(stream_cases) > 0 &&
+        stream$level %in% cusum_levels &&
+        episodic_detector_enabled(config, "cusum")
+    ) {
+      stage$time("cusum", {
+        stream_detections <- rbind(
+          stream_detections,
+          episodic_detect_cusum(
+            episodic_baseline_exclude_cases(
+              stream_cases,
+              excluded_by_stream[[as.character(stream$stream_id)]]
+            ),
+            stream$stream_id,
+            config,
+            run_date,
+            n_weeks = farrington_weeks,
+            reference = if (
+              isTRUE(config$cusum$space_adjust) &&
+                !identical(stream$level, "pathogen_region")
+            ) {
+              episodic_cusum_rest(
+                cusum_catchment(stream$pathogen),
+                stream_cases$sample_date,
+                run_date
+              )
+            }
+          )
+        )
+      })
+    }
+
     # A stream with nothing detected this run still has to go through
     # episodic_reconcile_stream(): that is where a stream's open clusters
     # age (runs_since_detected) and where an unassessed cluster gone stale
@@ -1670,6 +1724,7 @@ episodic_run_cron_body <- function(con,
       min_ratio_observed_expected = min_ratio,
       stale_open_days = config$reconciliation$stale_open_days %||% NA,
       geography = geography,
+      localise = config$localise,
       backfill = backfill,
       scale = stream_scale,
       # `run_date` is documented as "the date to treat as today" and every

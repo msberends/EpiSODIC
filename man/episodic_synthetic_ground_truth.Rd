@@ -15,8 +15,17 @@ A list of two data frames:
 \item{\code{outbreaks}}{One row per injected outbreak: \code{outbreak_id},
 \code{label}, \code{pathogen}, \code{institution_key} and \code{ward} (both \code{NA}
 where the outbreak was not confined to one), \code{first_day},
-\code{peak_day}, \code{last_day}, \code{n_cases}, and the \code{expected_channel}
-and \code{expected_level} the shape was designed to exercise.}
+\code{peak_day}, \code{last_day}, \code{n_cases}, the \code{expected_channel} and
+\code{expected_level} a reference shape was designed to exercise (\code{NA}
+for a generated outbreak, which was designed for none), \code{design}
+(\code{"reference"} or \code{"generated"}), \code{functional_check} (\code{TRUE} for
+an outbreak a rule finds by definition, such as one case of an
+organism alarmed on at one case), \code{setting} (\code{"hospital"},
+\code{"ltc"}, \code{"community"} or \code{"mixed"}), \code{n_places},
+\code{n_institutions}, \code{duration_days}, and \code{excess_catchment} and
+\code{excess_local}: its cases over the endemic cases expected over the
+same days across the catchment and at its own places, \code{NA} for a
+pathogen with no endemic baseline.}
 \item{\code{cases}}{One row per injected case: \code{outbreak_id} and the
 \code{source_key} it carries in the case data, which is what joins it
 to \code{episodic_case} once a run has loaded it.}

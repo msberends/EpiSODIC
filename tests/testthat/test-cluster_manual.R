@@ -314,7 +314,7 @@ test_that("a manual cluster's detector agreement is scored on the same scale as 
       weights = weights
     )
   }
-  expect_equal(episodic_n_detectors, 4L)
+  expect_equal(episodic_n_detectors, length(episodic_detectors))
   expect_lt(score(episodic_n_detectors), score(1L))
 })
 

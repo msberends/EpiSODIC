@@ -243,7 +243,8 @@ CREATE TABLE episodic_detection (
   stream_id    INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
   cluster_id   INTEGER REFERENCES episodic_cluster(cluster_id),
   detector     TEXT NOT NULL CHECK (detector IN (
-                 'farrington', 'ears', 'mem', 'rare_trigger', 'same_place')),
+                 'farrington', 'ears', 'mem', 'rare_trigger', 'same_place',
+                 'cusum')),
   first_day    TEXT NOT NULL,
   last_day     TEXT NOT NULL,
   n_cases      INTEGER NOT NULL,
@@ -513,7 +514,8 @@ CREATE TABLE episodic_stream_trend (
 CREATE TABLE episodic_detection_run_detector (
   run_id                INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
   detector              TEXT NOT NULL CHECK (detector IN (
-                          'farrington', 'mem', 'rare_trigger', 'same_place')),
+                          'farrington', 'mem', 'rare_trigger', 'same_place',
+                          'cusum')),
   n_tests               INTEGER CHECK (n_tests IS NULL OR n_tests >= 0),
   n_detections          INTEGER NOT NULL CHECK (n_detections >= 0),
   expected_false_alarms REAL CHECK (expected_false_alarms IS NULL OR expected_false_alarms >= 0),

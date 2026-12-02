@@ -170,7 +170,14 @@ episodic_validation_overlap <- function(cluster_cases, truth_cases) {
 #'
 #' `detected` is decided on the final state, against the whole outbreak:
 #' some cluster's final membership holds at least `min_recall` of the
-#' outbreak's cases. Detection *time* is then asked of that same cluster
+#' outbreak's cases, and at least `min_precision` of that cluster's own
+#' cases are the outbreak's. Both directions, because a cluster that holds
+#' an outbreak among five times as many background cases is a false alarm
+#' on the cluster side, and the same cluster cannot also be the detection
+#' of it. `detected_recall_only` is the one-directional answer, recall
+#' alone, reported beside the headline and never instead of it. Each
+#' delay is asked of the matched cluster on the runs at which it met
+#' both thresholds. Detection *time* is then asked of that same cluster
 #' and of the runs it existed in, in two ways, because they answer
 #' different questions and reporting only the flattering one would be a
 #' choice rather than a measurement:
@@ -231,6 +238,14 @@ episodic_validation_outbreak_rows <- function(overlap,
   }
   last_run <- max(run_dates)
   first_run <- min(run_dates)
+  # A season signal is no detection of an outbreak, as it is no false
+  # alarm about one (`episodic_validation_cluster_rows()`).
+  if (!is.null(clusters) && "season_signal" %in% names(clusters)) {
+    overlap <- overlap[
+      !overlap$cluster_id %in% clusters$cluster_id[clusters$season_signal], ,
+      drop = FALSE
+    ]
+  }
   final <- overlap[overlap$run_date == last_run, , drop = FALSE]
 
   rows <- lapply(seq_len(nrow(truth)), function(i) {
@@ -240,12 +255,24 @@ episodic_validation_outbreak_rows <- function(overlap,
     own_dates <- sort(as.Date(own$sample_date))
     mine_final <- final[final$outbreak_id == id, , drop = FALSE]
 
-    best <- if (nrow(mine_final) == 0) {
+    # Two clusters can answer for an outbreak: the one holding most of it
+    # whatever else it holds, and the one holding most of it while being
+    # mostly it. Only the second detects it; the first is kept for the
+    # recall-only figure reported beside the headline, and for saying how
+    # close a miss came.
+    nearest <- if (nrow(mine_final) == 0) {
       NULL
     } else {
       mine_final[which.max(mine_final$recall_full), ]
     }
-    detected <- !is.null(best) && best$recall_full >= min_recall
+    matching <- mine_final[
+      !is.na(mine_final$recall_full) & mine_final$recall_full >= min_recall &
+        !is.na(mine_final$precision) & mine_final$precision >= min_precision, ,
+      drop = FALSE
+    ]
+    detected <- nrow(matching) > 0
+    best <- if (detected) matching[which.max(matching$recall_full), ] else nearest
+    detected_recall_only <- !is.null(nearest) && nearest$recall_full >= min_recall
     cluster_id <- if (detected) best$cluster_id else NA_integer_
 
     mine_all <- overlap[overlap$outbreak_id == id, , drop = FALSE]
@@ -253,13 +280,15 @@ episodic_validation_outbreak_rows <- function(overlap,
       mine_all,
       cluster_id,
       "recall_asof",
-      min_recall
+      min_recall,
+      min_precision = min_precision
     )
     captured_run <- episodic_validation_first_run(
       mine_all,
       cluster_id,
       "recall_full",
-      min_recall
+      min_recall,
+      min_precision = min_precision
     )
 
     # Fragmentation. Two counts, because "how many dossiers was this
@@ -311,6 +340,7 @@ episodic_validation_outbreak_rows <- function(overlap,
       # timeliness figures.
       fully_prospective = ob$first_day >= first_run,
       detected = detected,
+      detected_recall_only = detected_recall_only,
       cluster_id = cluster_id,
       recall_full = if (is.null(best)) NA_real_ else best$recall_full,
       precision = if (is.null(best)) NA_real_ else best$precision,
@@ -341,6 +371,14 @@ episodic_validation_outbreak_rows <- function(overlap,
       },
       n_clusters_attributable = length(attributable),
       n_clusters_touching = length(touching),
+      design = episodic_validation_truth_value(ob, "design", NA_character_),
+      functional_check = episodic_validation_truth_value(ob, "functional_check", FALSE),
+      setting = episodic_validation_truth_value(ob, "setting", NA_character_),
+      n_places = episodic_validation_truth_value(ob, "n_places", NA_integer_),
+      n_institutions = episodic_validation_truth_value(ob, "n_institutions", NA_integer_),
+      duration_days = episodic_validation_truth_value(ob, "duration_days", NA_real_),
+      excess_catchment = episodic_validation_truth_value(ob, "excess_catchment", NA_real_),
+      excess_local = episodic_validation_truth_value(ob, "excess_local", NA_real_),
       stringsAsFactors = FALSE
     )
   })
@@ -362,7 +400,8 @@ episodic_validation_outbreak_rows <- function(overlap,
 episodic_validation_first_run <- function(overlap_for_outbreak,
                                           cluster_id,
                                           column,
-                                          threshold) {
+                                          threshold,
+                                          min_precision = 0) {
   if (is.na(cluster_id) || nrow(overlap_for_outbreak) == 0) {
     return(as.Date(NA))
   }
@@ -371,7 +410,13 @@ episodic_validation_first_run <- function(overlap_for_outbreak,
     drop = FALSE
   ]
   value <- mine[[column]]
-  crossed <- mine$run_date[!is.na(value) & value >= threshold]
+  # On the day, the dossier has to have been mostly this outbreak as
+  # well as holding enough of it: a cluster that held the outbreak's
+  # first cases among a crowd of others was not yet a detection of it.
+  crossed <- mine$run_date[
+    !is.na(value) & value >= threshold &
+      !is.na(mine$precision) & mine$precision >= min_precision
+  ]
   if (length(crossed) == 0) as.Date(NA) else min(crossed)
 }
 
@@ -391,6 +436,7 @@ episodic_validation_outbreak_rows_empty <- function() {
     last_day = as.Date(character(0)),
     fully_prospective = logical(0),
     detected = logical(0),
+    detected_recall_only = logical(0),
     cluster_id = integer(0),
     recall_full = numeric(0),
     precision = numeric(0),
@@ -407,8 +453,29 @@ episodic_validation_outbreak_rows_empty <- function() {
     share_remaining = numeric(0),
     n_clusters_attributable = integer(0),
     n_clusters_touching = integer(0),
+    design = character(0),
+    functional_check = logical(0),
+    setting = character(0),
+    n_places = integer(0),
+    n_institutions = integer(0),
+    duration_days = numeric(0),
+    excess_catchment = numeric(0),
+    excess_local = numeric(0),
     stringsAsFactors = FALSE
   )
+}
+
+#' One descriptive column of a truth row, or what stands for it
+#'
+#' A truth table written by hand, as the matching tests write them, need
+#' not carry the generator's descriptive columns. `functional_check`
+#' falls back to `FALSE`, since an outbreak nobody marked as a functional
+#' check is an ordinary one; every other column to `NA`, since its value
+#' is unknown, not zero.
+#' @keywords internal
+#' @noRd
+episodic_validation_truth_value <- function(ob, column, missing) {
+  if (column %in% names(ob)) ob[[column]][1] else missing
 }
 
 #' One row per cluster raised: true positive or false alarm
@@ -423,6 +490,14 @@ episodic_validation_outbreak_rows_empty <- function() {
 #' A cluster merged into another is not counted at all. It is not an
 #' alarm an epidemiologist was ever shown; the survivor it merged into is
 #' the one on the board.
+#'
+#' Nor is a season signal (`season_signal`): a cluster raised by a season
+#' detector alone (`episodic_validation_season_detectors()`). MEM says
+#' when a season has started, which is expected, and an outbreak is
+#' whatever is more than expected; it is not an outbreak detector, so
+#' its signals are neither false alarms nor detections of an outbreak,
+#' and are reported apart. A cluster an outbreak detector also raised is
+#' judged as an outbreak alarm like any other.
 #'
 #' @param overlap From `episodic_validation_overlap()`, at any run.
 #' @param clusters One row per cluster, with `cluster_id`, `n_cases`,
@@ -466,8 +541,35 @@ episodic_validation_cluster_rows <- function(overlap,
   clusters$precision[clusters$n_cases == 0] <- NA_real_
   clusters$true_positive <- !is.na(clusters$precision) &
     clusters$precision >= min_precision
-  clusters$counted <- !clusters$merged
+  clusters$season_signal <- if ("detectors" %in% names(clusters)) {
+    episodic_validation_season_signal(clusters$detectors)
+  } else {
+    rep(FALSE, n)
+  }
+  clusters$counted <- !clusters$merged & !clusters$season_signal
   clusters
+}
+
+#' The detectors that signal a season rather than an outbreak
+#' @keywords internal
+#' @noRd
+episodic_validation_season_detectors <- function() {
+  episodic_season_detectors
+}
+
+#' Was a cluster raised by season detectors alone?
+#'
+#' @param detectors The clusters' `detectors`, `+`-separated.
+#' @return A logical vector; `FALSE` where `detectors` is `NA`, since a
+#'   cluster nobody can say raised it is not shown to be a season signal.
+#' @keywords internal
+#' @noRd
+episodic_validation_season_signal <- function(detectors) {
+  vapply(
+    strsplit(as.character(detectors), "+", fixed = TRUE),
+    function(d) length(d) > 0 && !anyNA(d) && all(d %in% episodic_validation_season_detectors()),
+    logical(1)
+  )
 }
 
 #' Refuse a data frame that is missing a column this needs
@@ -489,4 +591,114 @@ episodic_validation_require_columns <- function(x, columns, what) {
     )
   }
   invisible(TRUE)
+}
+
+#' One row per raw detection: whose cases it raised an alarm on
+#'
+#' The unreconciled view of a replay. Every detection a run reports is
+#' counted as an alarm of its own, as it would be with no reconciliation,
+#' no lattice suppression and nothing carried from one run to the next:
+#' the same outbreak detected on four streams over five runs is twenty
+#' alarms. Detections do not depend on cluster state, so this is read
+#' from the same replay as the reconciled result and costs no second
+#' run.
+#'
+#' A raw detection is attributed to the seeded outbreak holding the
+#' largest share of its own cases, and is a true alarm when that share is
+#' at least `min_precision`, which is the rule a cluster is held to. There
+#' is no recall rule for it: a weekly detection of a three-month outbreak
+#' holds a week of it, and that is a correct alarm, not a partial one.
+#'
+#' @param detections One row per raw detection: `detection_id`,
+#'   `run_date`, `detector`, `level`, `pathogen`, `n_cases`.
+#' @param overlap `episodic_validation_overlap()` over the detections'
+#'   case sets, with the detection id in `cluster_id`.
+#' @param min_precision The share of a detection's own cases that must
+#'   belong to one outbreak.
+#' @return `detections` with `outbreak_id`, `n_overlap`, `precision`,
+#'   `recall_full` and `true_positive` added. A detection holding no seeded
+#'   case has precision 0, a measurement; one holding no case at all has
+#'   precision `NA` and is not a true alarm.
+#' @keywords internal
+#' @noRd
+episodic_validation_detection_rows <- function(detections,
+                                               overlap,
+                                               min_precision = 0.5) {
+  episodic_validation_require_columns(
+    detections,
+    c("detection_id", "run_date", "detector", "level", "pathogen", "n_cases"),
+    "detections"
+  )
+  n <- nrow(detections)
+  detections$outbreak_id <- rep(NA_character_, n)
+  detections$n_overlap <- rep(0L, n)
+  detections$precision <- rep(0, n)
+  detections$recall_full <- rep(NA_real_, n)
+  if (n > 0 && nrow(overlap) > 0) {
+    overlap <- overlap[order(overlap$cluster_id, -overlap$precision, overlap$outbreak_id), ]
+    best <- overlap[!duplicated(overlap$cluster_id), , drop = FALSE]
+    at <- match(detections$detection_id, best$cluster_id)
+    hit <- !is.na(at)
+    detections$outbreak_id[hit] <- best$outbreak_id[at[hit]]
+    detections$n_overlap[hit] <- best$n_overlap[at[hit]]
+    detections$precision[hit] <- best$precision[at[hit]]
+    detections$recall_full[hit] <- best$recall_full[at[hit]]
+  }
+  detections$precision[detections$n_cases == 0] <- NA_real_
+  episodic_validation_detection_classify(detections, min_precision)
+}
+
+#' Mark which raw detections are true alarms, at a threshold
+#' @param detections Rows from `episodic_validation_detection_rows()`.
+#' @param min_precision The threshold.
+#' @return `detections` with `true_positive` set.
+#' @keywords internal
+#' @noRd
+episodic_validation_detection_classify <- function(detections, min_precision) {
+  detections$true_positive <- !is.na(detections$precision) &
+    detections$precision >= min_precision
+  detections
+}
+
+#' How many raw alarms each seeded outbreak raised
+#'
+#' @param outbreaks Per-outbreak rows of one seed.
+#' @param detections Classified raw detections of the same seed.
+#' @return `outbreaks` with `n_alarms_unreconciled`: the raw detections
+#'   attributed to the outbreak as true alarms, over every run. Zero is a
+#'   measurement here (the outbreak raised no alarm), not a missing value.
+#' @keywords internal
+#' @noRd
+episodic_validation_outbreak_raw_alarms <- function(outbreaks, detections) {
+  season <- detections$detector %in% episodic_validation_season_detectors()
+  attributed <- detections$outbreak_id[detections$true_positive & !season]
+  outbreaks$n_alarms_unreconciled <- vapply(
+    outbreaks$outbreak_id,
+    function(id) sum(attributed == id, na.rm = TRUE),
+    integer(1)
+  )
+  outbreaks
+}
+
+#' A zero-row raw detection table with every column a full one has
+#' @keywords internal
+#' @noRd
+episodic_validation_detections_empty <- function() {
+  data.frame(
+    detection_id = integer(0),
+    run_date = as.Date(character(0)),
+    detector = character(0),
+    level = character(0),
+    pathogen = character(0),
+    n_cases = integer(0),
+    expected = numeric(0),
+    params = character(0),
+    filed_in = integer(0),
+    outbreak_id = character(0),
+    n_overlap = integer(0),
+    precision = numeric(0),
+    recall_full = numeric(0),
+    true_positive = logical(0),
+    stringsAsFactors = FALSE
+  )
 }

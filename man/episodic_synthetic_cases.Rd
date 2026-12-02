@@ -10,7 +10,11 @@ episodic_synthetic_cases(
   seed = 1,
   outbreaks = TRUE,
   outbreak_offsets = NULL,
-  pathogen_copies = 1L
+  pathogen_copies = 1L,
+  generated_outbreaks = 0L,
+  generated_window = NULL,
+  baseline = list(),
+  geography = "northern"
 )
 }
 \arguments{
@@ -50,6 +54,34 @@ profile, but independently, and no outbreak is seeded in it. This is
 for measuring how the false-alarm burden grows as an instance watches
 more pathogens: the cases of the first copy, and the outbreaks, are
 identical whatever the number of copies.}
+
+\item{generated_outbreaks}{How many outbreaks to draw from a generative
+model that encodes no detector's trigger condition, on top of any of
+the six reference outbreaks: 2 to 60 cases, over 3 to 84 days, at 1
+to 20 places in hospital, long-term care or the community, of any
+endemic pathogen. Their identifiers are \code{"G001"}, \code{"G002"} and so on,
+and the ground truth describes each by its size, duration, spread and
+excess over its baseline, so detection can be measured along each of
+those. Drawn from a random stream of their own, so for one seed the
+first \code{k} of them are the same whatever is asked for beyond them and
+whatever the baseline options. 0 (the default) for none.}
+
+\item{generated_window}{The first and last day a generated outbreak may
+begin on, as two dates inside the window generated. \code{NULL} (the
+default) is the last half year less its final fortnight.}
+
+\item{baseline}{Departures from the plain seasonal Poisson baseline, as
+a named list: \code{overdispersion} (a negative binomial size, \code{NULL} for
+Poisson), \code{trend} (relative change per year), \code{holidays} (fewer cases
+over a stylised Christmas and summer) and \code{season} (\code{"unimodal"}, or
+\code{"double"} for a second winter wave). The default, an empty list, is
+the baseline described above.}
+
+\item{geography}{The synthetic region: \code{"northern"} (the default),
+modelled on the northern Netherlands, or \code{"metropolitan"}, one city
+and its hinterland with three large hospitals, forty-five long-term
+care institutions, twelve municipalities dominated by one, and about
+ten postcode areas instead of thirty.}
 }
 \value{
 A data frame satisfying \code{\link[=episodic_check_cases]{episodic_check_cases()}}, carrying the
@@ -100,6 +132,27 @@ reason the statistical detectors exist.
 Outbreaks are anchored to \code{end_date} and clipped to the window you ask
 for, so a short window returns a partial one rather than cases outside
 the range you asked for.
+}
+
+\section{What it shares with what the detectors assume}{
+
+
+Stated, because a detector measured on data built the way it expects
+measures partly that. The default baseline draws Poisson counts around
+a season that repeats smoothly from year to year, which is close to
+Farrington's quasi-Poisson comparison with the same weeks of earlier
+years, and gives the epidemic-shaped pathogens one winter wave a year,
+which is the single epidemic per season the Moving Epidemic Method
+fits. Its places are independent of one another and report every case
+at once. The six reference outbreaks were each written for one
+detector, as the table above says.
+
+\code{baseline} breaks those assumptions one at a time (overdispersed
+counts, a trend, holiday dips, a second winter wave), reporting delay
+is simulated by \code{\link[=episodic_validate_detection]{episodic_validate_detection()}}, and
+\code{generated_outbreaks} draws outbreaks from a model that knows no
+detector, with sizes and spreads running from well below every rule's
+threshold to well above it.
 }
 
 \section{What was injected, as data}{

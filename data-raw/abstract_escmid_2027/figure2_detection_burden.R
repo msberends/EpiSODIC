@@ -21,7 +21,6 @@ style <- episodic_style(file.path(script_dir, "..", "..", "inst", "config", "epi
 
 args <- commandArgs(trailingOnly = TRUE)
 results_dir <- if (length(args) >= 1) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
-out_png <- if (length(args) >= 2) path.expand(args[[2]]) else file.path(script_dir, "figure2_detection_burden_0.25.0.png")
 
 read_required <- function(file) {
   path <- file.path(results_dir, file)
@@ -29,14 +28,20 @@ read_required <- function(file) {
   utils::read.csv(path, stringsAsFactors = FALSE)
 }
 
+# Named after the package version of the study that produced the numbers,
+# so a figure drawn from a later study never overwrites an earlier one.
+meta <- read_required("study_meta.csv")
+study_version <- meta$value[meta$key == "package_version"]
+out_png <- if (length(args) >= 2) {
+  path.expand(args[[2]])
+} else {
+  file.path(script_dir, sprintf("figure2_detection_burden_%s.png", study_version))
+}
+source(file.path(script_dir, "strategies.R"))
+
 outbreaks_df <- read_required("outbreaks.csv")
 burden_df <- read_required("alarm_burden.csv")
 
-strategies <- data.frame(
-  scenario = c("main", "comparator_shewhart", "comparator_same_place_14", "comparator_same_place_7"),
-  label = c("EpiSODIC", "Shewhart", "Same-place, 3 in 14 days", "Same-place, 3 in 7 days"),
-  stringsAsFactors = FALSE
-)
 strategies$label <- factor(strategies$label, levels = strategies$label)
 
 missing <- setdiff(strategies$scenario, outbreaks_df$scenario)
@@ -75,14 +80,17 @@ panel_a <- ggplot(cumulative, aes(x = time, y = detected, colour = label, linewi
   scale_y_continuous(labels = function(x) paste0(round(x * 100), "%"), limits = c(0, 1)) +
   labs(
     title = "Share of all seeded outbreaks detected by day t",
-    subtitle = "Every outbreak kept in the denominator, so each curve plateaus at its own sensitivity",
+    subtitle = sprintf(
+      "Every outbreak kept in the denominator, so each curve plateaus at its own sensitivity.\nMatched on case sets, recall and precision each at least %s",
+      meta$value[meta$key == "min_recall"]
+    ),
     x = "Days from the outbreak's first case",
     y = "Outbreaks detected"
   ) +
   base +
   theme(
-    legend.position = c(0.99, 0.03),
-    legend.justification = c(1, 0),
+    legend.position = "right",
+    legend.justification = c(0, 0.5),
     legend.text = element_text(size = 8.5),
     legend.key.height = unit(11, "pt"),
     legend.background = element_rect(fill = style$surface, colour = NA)
@@ -164,7 +172,8 @@ ragg::agg_png(out_png, width = 1000, height = 1000, units = "px", res = 140, bac
 print(figure)
 invisible(dev.off())
 
-meta <- read_required("study_meta.csv")
-cat(sprintf("wrote %s (1000 x 1000 px) from package version %s\n", out_png, meta$value[meta$key == "package_version"]))
-print(pathogens[, c("pathogens", "streams_per_run", "false_alarms", "false_alarms_per_week",
-                    "farrington_nominal_false_alarms_per_run")], row.names = FALSE)
+cat(sprintf("wrote %s (1000 x 1000 px) from package version %s\n", out_png, study_version))
+print(pathogens[, c(
+  "pathogens", "streams_per_run", "false_alarms", "false_alarms_per_week",
+  "farrington_nominal_false_alarms_per_run"
+)], row.names = FALSE)

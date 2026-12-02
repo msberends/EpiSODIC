@@ -358,7 +358,7 @@ episodic_db_apply_schema <- function(con, dialect) {
 #' never reused.
 #' @keywords internal
 #' @noRd
-episodic_schema_version <- 17L
+episodic_schema_version <- 18L
 
 #' Record that a schema version has been applied
 #' @keywords internal
@@ -1044,8 +1044,95 @@ episodic_db_migrations <- function() {
         }
       }
       invisible(NULL)
+    },
+    # 18: the CUSUM detector. The detector CHECK on episodic_detection
+    # and episodic_detection_run_detector names every detector a row may
+    # come from, and gains 'cusum'. No row changes: every detector name
+    # already on file is in the new list too.
+    "18" = function(con, dialect) {
+      for (table in c("episodic_detection", "episodic_detection_run_detector")) {
+        episodic_db_detector_check_rebuild(con, dialect, table)
+      }
+      invisible(NULL)
     }
   )
+}
+
+#' Bring a table's `detector` CHECK to what the schema file says
+#'
+#' The list of detectors a row may name is written once, in
+#' `inst/sql/schema.sql`, and this reads it from there rather than
+#' carrying a second copy.
+#'
+#' MariaDB/MySQL replace a column's definition in place
+#' (`MODIFY COLUMN`), with the column as the adapted schema defines it,
+#' type included: `episodic_detection_run_detector.detector` is part of
+#' a primary key, and is a bounded `VARCHAR` there for that reason.
+#'
+#' SQLite cannot alter a constraint, so the table is rebuilt: created
+#' under a temporary name from the schema file's own statement, filled
+#' with every row, the old one dropped, the new one renamed into its
+#' place and its indexes recreated. Columns are copied by name, the ones
+#' the two share. No table references either of these two, so nothing
+#' points at the table while it is replaced.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param dialect `"sqlite"` or `"mariadb"`.
+#' @param table The table to bring along.
+#' @keywords internal
+#' @noRd
+episodic_db_detector_check_rebuild <- function(con, dialect, table) {
+  statements <- episodic_db_schema_statements_for(dialect, table)
+  create <- statements[grepl(paste0("CREATE TABLE\\s+", table, "\\s*\\("), statements)]
+  indexes <- setdiff(statements, create)
+  if (length(create) != 1) {
+    stop(
+      "Expected one CREATE TABLE statement for \"", table,
+      "\" in inst/sql/schema.sql, found ", length(create), ".",
+      call. = FALSE
+    )
+  }
+  if (dialect == "mariadb") {
+    column <- regmatches(
+      create,
+      regexpr("\\bdetector\\s+[^\n]*CHECK \\(detector IN \\([^)]*\\)\\)", create)
+    )
+    if (length(column) != 1) {
+      stop(
+        "Could not find the detector column of \"", table,
+        "\" in inst/sql/schema.sql.",
+        call. = FALSE
+      )
+    }
+    episodic_db_execute(
+      con,
+      paste0("ALTER TABLE ", table, " MODIFY COLUMN ", gsub("\\s+", " ", column))
+    )
+    return(invisible(NULL))
+  }
+  staging <- paste0(table, "_new")
+  episodic_db_execute(
+    con,
+    sub(
+      paste0("CREATE TABLE\\s+", table, "\\s*\\("),
+      paste0("CREATE TABLE ", staging, " ("),
+      create
+    )
+  )
+  shared <- intersect(
+    episodic_db_get_query(con, paste0("PRAGMA table_info(", staging, ")"))$name,
+    episodic_db_get_query(con, paste0("PRAGMA table_info(", table, ")"))$name
+  )
+  columns <- paste(shared, collapse = ", ")
+  episodic_db_execute(con, paste0(
+    "INSERT INTO ", staging, " (", columns, ") SELECT ", columns, " FROM ", table
+  ))
+  episodic_db_execute(con, paste0("DROP TABLE ", table))
+  episodic_db_execute(con, paste0("ALTER TABLE ", staging, " RENAME TO ", table))
+  for (statement in indexes) {
+    episodic_db_execute(con, statement)
+  }
+  invisible(NULL)
 }
 
 #' Drop a column that holds no data

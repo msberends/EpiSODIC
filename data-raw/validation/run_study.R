@@ -75,8 +75,21 @@ study <- list(
   # is a different study. Move it deliberately, and re-run everything.
   end_date = as.Date("2026-06-28"),
   # Seeds are the replicates. One realisation of a stochastic generator
-  # is an anecdote.
-  seeds = if (quick) 1:2 else 1:20,
+  # is an anecdote. Thirty-four seeds of six generated outbreaks each is
+  # 204 seeded outbreaks, so a pooled proportion moves in steps of 0.49
+  # percentage points and can carry one decimal; 33 seeds (198) cannot.
+  seeds = if (quick) 1:2 else 1:34,
+  # The robustness scenarios (other baselines, the second region, the
+  # seeding densities) are compared with the main scenario on these same
+  # seeds, paired: one seed gives the same generated outbreaks whatever
+  # the baseline. Their purpose is a contrast, not a headline.
+  secondary_seeds = if (quick) 1 else 1:10,
+  # Outbreaks drawn per history from the generative model. Predictive
+  # value depends on this and is reported beside it; sensitivity and
+  # false alarms per stream-week do not.
+  # The smoke test's onset window is two weeks, too short to place twelve
+  # outbreaks without two of one pathogen overlapping.
+  density = if (quick) c(half = 1, single = 2, double = 4) else c(half = 3, single = 6, double = 12),
   # Farrington needs (b + 1) * 52 weeks and MEM two seasons, so an
   # evaluation window starting before that measures the warm-up rather
   # than the method.
@@ -190,13 +203,28 @@ if (fits) {
 # the rest idle. episodic_validate_combine() puts each scenario's
 # replicates back together into exactly the result one call over all
 # its seeds returns.
+#
+# The headline is measured on outbreaks drawn from a generative model
+# that encodes no detector's trigger condition (generated_outbreaks).
+# The six reference shapes, each written for one detector, are a
+# scenario of their own, reported shape by shape, and are not the basis
+# of any pooled figure.
 # --------------------------------------------------------------------
 specs <- list()
 declare <- function(name, fun, seeds, ...) {
   specs[[name]] <<- list(name = name, fun = fun, seeds = seeds, args = list(...))
 }
+generated <- list(outbreaks = FALSE, generated_outbreaks = study$density[["single"]])
+declare_generated <- function(name, fun, seeds, ...) {
+  do.call(declare, c(list(name, fun, seeds), generated, list(...)))
+}
 
-declare("main", "detection", study$seeds)
+declare_generated("main", "detection", study$seeds)
+
+# The six reference shapes, dispersed across the window. RARE is in here
+# as the functional check of rare_trigger it is, and the summary gives
+# the pooled proportion with and without it.
+declare("reference_shapes", "detection", study$seeds, outbreak_offsets = offsets)
 
 # The negative control: the same endemic history with nothing seeded in
 # it. On seeded data every "false" alarm might be a real cluster the
@@ -208,38 +236,78 @@ declare("negative_control", "detection", study$seeds, outbreaks = FALSE)
 # not "what does each channel add": two detectors may both find an
 # outbreak, and the loser looks worthless until you remove the winner.
 for (dropped in episodic_validation_detectors()) {
-  declare(
+  declare_generated(
     paste0("drop_", dropped), "detection", study$seeds,
     detectors = setdiff(episodic_validation_detectors(), dropped)
   )
 }
 
-# Two settings of the naive same-place rule, not one. Three cases within
-# seven days is the rule the brief proposes; three within fourteen is
-# what `same_place` itself is configured to do. Reporting only the
-# tighter one would make the comparator look weak for a reason that has
-# nothing to do with it being naive, and a reviewer would say so.
-declare(
-  "comparator_same_place_7", "comparator", study$seeds,
-  method = "same_place", n_cases = 3, k_days = 7
-)
-declare(
-  "comparator_same_place_14", "comparator", study$seeds,
-  method = "same_place", n_cases = 3, k_days = 14
-)
-declare("comparator_shewhart", "comparator", study$seeds, method = "shewhart")
+# Seeding density. Predictive value depends on how many true outbreaks a
+# history holds, so it is shown at half and double the single density
+# (whose own figure, for the same seeds, is read off `main`). The
+# generated outbreaks nest: a double-density history holds the
+# single-density one's outbreaks and as many again.
+for (density in c("half", "double")) {
+  declare(
+    paste0("density_", density), "detection", study$secondary_seeds,
+    outbreaks = FALSE, generated_outbreaks = study$density[[density]]
+  )
+}
 
-# And the same rules on a history with nothing seeded in it, so their
-# alarm rate can be read next to EpiSODIC's own negative control rather
-# than only next to its seeded one.
-declare(
-  "comparator_same_place_14_control", "comparator", study$seeds,
-  method = "same_place", n_cases = 3, k_days = 14, outbreaks = FALSE
+# Baselines that break what the statistical detectors assume, one at a
+# time, on the same generated outbreaks as `main`: overdispersed counts,
+# a trend, holiday dips, a second winter wave, and results arriving days
+# after sampling.
+robustness <- list(
+  baseline_overdispersed = list(baseline = list(overdispersion = 2)),
+  baseline_trend = list(baseline = list(trend = 0.1)),
+  baseline_holidays = list(baseline = list(holidays = TRUE)),
+  baseline_double_season = list(baseline = list(season = "double")),
+  baseline_reporting_delay = list(reporting_delay_days = study$reporting_delay_days),
+  geography_metropolitan = list(geography = "metropolitan")
 )
+for (name in names(robustness)) {
+  do.call(declare_generated, c(list(name, "detection", study$secondary_seeds), robustness[[name]]))
+}
+# The second region's own negative control: its alarm rate on nothing.
 declare(
-  "comparator_shewhart_control", "comparator", study$seeds,
-  method = "shewhart", outbreaks = FALSE
+  "geography_metropolitan_control", "detection", study$secondary_seeds,
+  outbreaks = FALSE, geography = "metropolitan"
 )
+
+# The comparators, on the same generated histories. Two settings of the
+# naive same-place rule, not one: three cases within seven days is the
+# obvious trivial rule, three within fourteen what `same_place` itself is
+# configured to do. The weekly-count methods are run at every lattice
+# level as well as catchment-wide, so none loses merely by watching one
+# series per pathogen, and the space-time scan statistic is the
+# established method for a geographic lattice.
+comparators <- list(
+  comparator_same_place_7 = list(method = "same_place", n_cases = 3, k_days = 7),
+  comparator_same_place_14 = list(method = "same_place", n_cases = 3, k_days = 14),
+  comparator_scan = list(method = "scan")
+)
+for (method in episodic_validation_series_methods()) {
+  for (level in c("region", "area", "institution", "ward")) {
+    comparators[[paste("comparator", method, level, sep = "_")]] <- list(method = method, level = level)
+  }
+}
+for (name in names(comparators)) {
+  do.call(declare_generated, c(list(name, "comparator", study$seeds), comparators[[name]]))
+}
+
+# And some of them on a history with nothing seeded in it, so their
+# alarm rate can be read next to EpiSODIC's own negative control.
+for (name in c("comparator_same_place_14", "comparator_shewhart_region", "comparator_scan")) {
+  do.call(
+    declare,
+    c(
+      list(paste0(name, "_control"), "comparator", study$seeds),
+      comparators[[name]],
+      list(outbreaks = FALSE)
+    )
+  )
+}
 
 # The alarm burden
 #
@@ -271,8 +339,8 @@ declare(
 
 # The operating-point sweep: sensitivity against false alarms per
 # stream-week, which is how this literature presents an aberration
-# detector. A sweep for the paper, presented as a curve. It is not a
-# licence to move the shipped defaults.
+# detector. A sweep for the paper, presented as a curve, on the generated
+# outbreaks. It is not a licence to move the shipped defaults.
 #
 # The shipped configuration is one point, run once, and belongs to both
 # curves: it is farrington alpha 0.05 and same_place 3-in-14 at the same
@@ -317,7 +385,7 @@ operating_points <- list(
   )
 )
 for (point in operating_points) {
-  declare(
+  declare_generated(
     paste0("sweep_", point$key), "detection", study$sweep_seeds,
     config = point$config
   )
@@ -405,7 +473,10 @@ units <- Filter(
 unit_cost <- function(u) {
   spec <- specs[[u$name]]
   if (spec$fun == "comparator") {
-    return(0)
+    # A comparator replays no detection run: a few seconds, except the
+    # scan, whose 999 Monte Carlo replicates per pathogen per run make it
+    # dearer than a detection replay.
+    return(if (identical(spec$args$method, "scan")) 0.25 else 0.05)
   }
   copies <- if (is.null(spec$args$pathogen_copies)) 1 else spec$args$pathogen_copies
   interval <- if (is.null(spec$args$run_interval_days)) 7 else spec$args$run_interval_days
@@ -424,8 +495,7 @@ run_unit <- function(u) {
     history_years = study$history_years,
     evaluation_weeks = study$evaluation_weeks,
     min_recall = study$min_recall,
-    min_precision = study$min_precision,
-    outbreak_offsets = offsets
+    min_precision = study$min_precision
   )
   fun <- switch(spec$fun,
     detection = episodic_validate_detection,
@@ -470,9 +540,11 @@ for (point in operating_points) {
 # --------------------------------------------------------------------
 # Every row says what produced it and what it rests on: the package
 # version and resolved config_hash, so a number in the paper traces back
-# to the configuration that computed it, and the seeds, runs and
-# stream-weeks behind it, so a rate is never read without its denominator
-# in the same file.
+# to the configuration that computed it; the seeds, runs and
+# stream-weeks behind it, so a rate is never read without its
+# denominator in the same file; and the outbreaks seeded per history,
+# since predictive value depends on that and is not a property of the
+# method alone.
 stamp <- function(df, scenario, result) {
   n <- nrow(df)
   cbind(
@@ -482,6 +554,7 @@ stamp <- function(df, scenario, result) {
     n_seeds_total = rep(result$meta$n_seeds, n),
     n_runs = rep(result$meta$n_runs, n),
     n_stream_weeks = rep(result$meta$n_stream_weeks, n),
+    outbreaks_per_history = rep(result$meta$outbreaks_per_history, n),
     df,
     stringsAsFactors = FALSE
   )
@@ -503,6 +576,68 @@ write_csv(collect(all_results, "summary"), "summary.csv")
 write_csv(collect(all_results, "outbreaks"), "outbreaks.csv")
 write_csv(collect(all_results, "clusters"), "clusters.csv")
 write_csv(collect(all_results, "runs"), "runs.csv")
+
+headline <- function(result, metric, group, column = "estimate") {
+  row <- result$summary[
+    result$summary$metric == metric & result$summary$group == group,
+  ]
+  if (nrow(row) == 0) NA_real_ else row[[column]][1]
+}
+
+# A result restricted to some of its seeds, for the paired comparisons:
+# the robustness and density scenarios run on the secondary seeds, and
+# are read against `main` on exactly those.
+on_seeds <- function(result, seeds) {
+  keep <- function(x) x[x$seed %in% seeds, , drop = FALSE]
+  out <- result
+  out$outbreaks <- keep(result$outbreaks)
+  out$clusters <- keep(result$clusters)
+  out$runs <- keep(result$runs)
+  out$detections <- keep(result$detections)
+  out$stream_levels <- keep(result$stream_levels)
+  out$summary <- episodic_validation_summarise(
+    out$outbreaks, out$clusters, out$runs,
+    detections = out$detections, stream_levels = out$stream_levels
+  )
+  out$meta$seeds <- seeds
+  out$meta$n_seeds <- length(seeds)
+  out$meta$n_stream_weeks <- sum(out$runs$stream_weeks)
+  out
+}
+main_secondary <- on_seeds(scenarios$main, study$secondary_seeds)
+
+# The headline numbers of one result as one row, with the counts and
+# intervals behind each.
+headline_row <- function(name, result) {
+  get <- function(metric, group, column = "estimate") headline(result, metric, group, column)
+  data.frame(
+    scenario = name,
+    n_seeds = result$meta$n_seeds,
+    outbreaks_per_history = result$meta$outbreaks_per_history,
+    sensitivity = get("sensitivity", "all outbreaks"),
+    sensitivity_detected = get("sensitivity", "all outbreaks", "numerator"),
+    sensitivity_outbreaks = get("sensitivity", "all outbreaks", "denominator"),
+    sensitivity_ci_low = get("sensitivity", "all outbreaks", "ci_low"),
+    sensitivity_ci_high = get("sensitivity", "all outbreaks", "ci_high"),
+    ppv = get("ppv", "all clusters raised"),
+    ppv_true = get("ppv", "all clusters raised", "numerator"),
+    ppv_clusters = get("ppv", "all clusters raised", "denominator"),
+    ppv_ci_low = get("ppv", "all clusters raised", "ci_low"),
+    ppv_ci_high = get("ppv", "all clusters raised", "ci_high"),
+    false_alarms = get("false_alarms", "all clusters raised", "numerator"),
+    false_alarms_per_1000_stream_weeks = get("false_alarms", "all clusters raised"),
+    false_alarms_ci_low = get("false_alarms", "all clusters raised", "ci_low"),
+    false_alarms_ci_high = get("false_alarms", "all clusters raised", "ci_high"),
+    stream_weeks = result$meta$n_stream_weeks,
+    false_alarms_per_run = get("false_alarms", "with reconciliation (clusters), per run"),
+    alarms_per_outbreak = get("alarms_per_outbreak", "with reconciliation (clusters)"),
+    raw_alarms_per_outbreak = get("alarms_per_outbreak", "without reconciliation (raw detections)"),
+    raw_false_alarms_per_run = get("false_alarms", "without reconciliation (raw detections), per run"),
+    median_delay_days = get("delay_from_first_case", "detected outbreaks that began inside the window"),
+    km_median_delay_days = get("time_to_detection_km_median", "outbreaks that began inside the window, misses censored"),
+    stringsAsFactors = FALSE
+  )
+}
 
 # Time to detection, with the outbreaks nothing found kept in as censored
 # observations. A median over the detected ones alone is biased downward,
@@ -538,42 +673,123 @@ threshold_rows <- do.call(rbind, lapply(seq_len(nrow(threshold_grid)), function(
     min_recall = threshold_grid$min_recall[i],
     min_precision = threshold_grid$min_precision[i]
   )
-  headline <- rematched$summary[
-    rematched$summary$group_type %in% c("overall", "outbreak_shape"),
+  kept <- rematched$summary[
+    rematched$summary$group_type %in% c("overall", "outbreak_shape", "reconciliation"),
   ]
   cbind(
     min_recall = threshold_grid$min_recall[i],
     min_precision = threshold_grid$min_precision[i],
-    headline,
+    kept,
     stringsAsFactors = FALSE
   )
 }))
 write_csv(threshold_rows, "threshold_sensitivity.csv")
+
+# Sensitivity as curves along each axis of the outbreak design, for
+# EpiSODIC and every method measured on the same generated outbreaks.
+# Bins run below and well past every rule's threshold.
+axes <- list(
+  n_cases = c(2, 3, 5, 10, 20, 61),
+  duration_days = c(1, 8, 15, 29, 57, 86),
+  n_places = c(1, 2, 4, 8, 21),
+  n_institutions = c(1, 2, 4, 8, 21),
+  excess_catchment = c(0, 0.5, 1, 2, 4, Inf),
+  excess_local = c(0, 10, 30, 100, 300, Inf),
+  setting = NULL
+)
+generated_design <- names(scenarios)[vapply(
+  scenarios,
+  function(r) isTRUE(r$meta$generated_outbreaks > 0),
+  logical(1)
+)]
+curves <- do.call(rbind, lapply(generated_design, function(name) {
+  result <- scenarios[[name]]
+  do.call(rbind, lapply(names(axes), function(axis) {
+    curve <- episodic_validation_sensitivity_curve(result$outbreaks, axis, axes[[axis]])
+    cbind(scenario = name, n_seeds_total = result$meta$n_seeds, curve, stringsAsFactors = FALSE)
+  }))
+}))
+write_csv(curves, "sensitivity_curves.csv")
+
+# The reconciliation ablation: the main replay read as clusters and as
+# raw detections, and each detector alone at each level, unreconciled.
+main_summary <- scenarios$main$summary
+write_csv(
+  stamp(main_summary[main_summary$group_type == "reconciliation", ], "main", scenarios$main),
+  "reconciliation_ablation.csv"
+)
+write_csv(
+  stamp(main_summary[main_summary$group_type == "detector_level_unreconciled", ], "main", scenarios$main),
+  "unreconciled_by_detector_level.csv"
+)
+
+# EpiSODIC against every comparator, one row each. Each method's
+# false-alarm rate is over its own unit watched, named in `unit_watched`.
+comparator_names <- grep("^comparator_", names(scenarios), value = TRUE)
+comparator_names <- comparator_names[!endsWith(comparator_names, "_control")]
+unit_watched <- function(result) {
+  method <- result$meta$method
+  if (is.null(method)) {
+    return("stream")
+  }
+  if (identical(method, "same_place")) {
+    return("place")
+  }
+  if (identical(method, "scan")) {
+    return("pathogen")
+  }
+  paste(result$meta$level, "series")
+}
+comparison <- do.call(rbind, lapply(c("main", comparator_names), function(name) {
+  result <- scenarios[[name]]
+  control <- scenarios[[paste0(name, "_control")]] %||%
+    if (name == "main") scenarios$negative_control else NULL
+  cbind(
+    headline_row(name, result),
+    method = result$meta$method %||% "episodic",
+    level = result$meta$level %||% "lattice",
+    unit_watched = unit_watched(result),
+    control_alarms_per_1000_unit_weeks = if (is.null(control)) NA_real_ else headline(control, "alarms", "all clusters raised"),
+    stringsAsFactors = FALSE
+  )
+}))
+write_csv(comparison, "comparators.csv")
+
+# Predictive value against seeding density, on the secondary seeds. The
+# single density is `main` on those seeds.
+density <- do.call(rbind, list(
+  headline_row("density_half", scenarios$density_half),
+  headline_row("main (single density)", main_secondary),
+  headline_row("density_double", scenarios$density_double)
+))
+write_csv(density, "density.csv")
+
+# Robustness: each baseline variant and the second region against `main`
+# on the same seeds, which carry the same generated outbreaks.
+robust <- do.call(rbind, c(
+  list(headline_row("main (same seeds)", main_secondary)),
+  lapply(c(names(robustness), "geography_metropolitan_control"), function(name) {
+    headline_row(name, scenarios[[name]])
+  })
+))
+write_csv(robust, "robustness.csv")
 
 # What each detector actually adds. Which one fired first says who got
 # there first, not what would be lost without it: two detectors may both
 # find an outbreak, and the loser looks worthless until the winner is
 # removed. This is that comparison, stated directly rather than left to
 # be read out of two rows of summary.csv.
-headline <- function(result, metric, group, column = "estimate") {
-  row <- result$summary[
-    result$summary$metric == metric & result$summary$group == group,
-  ]
-  if (nrow(row) == 0) NA_real_ else row[[column]][1]
-}
 drop_one <- do.call(rbind, lapply(episodic_validation_detectors(), function(dropped) {
   scenario <- scenarios[[paste0("drop_", dropped)]]
   base_sensitivity <- headline(scenarios$main, "sensitivity", "all outbreaks")
-  base_alarms <- headline(scenarios$main, "false_alarms", "all clusters raised")
   without_sensitivity <- headline(scenario, "sensitivity", "all outbreaks")
-  without_alarms <- headline(scenario, "false_alarms", "all clusters raised")
-  found_only_by_it <- vapply(
-    sort(unique(scenarios$main$outbreaks$outbreak_id)),
-    function(id) {
+  by_setting <- vapply(
+    sort(unique(scenarios$main$outbreaks$setting)),
+    function(setting) {
       with_it <- scenarios$main$outbreaks
       without <- scenario$outbreaks
-      sum(with_it$detected[with_it$outbreak_id == id]) -
-        sum(without$detected[without$outbreak_id == id])
+      sum(with_it$detected[with_it$setting == setting]) -
+        sum(without$detected[without$setting == setting])
     },
     numeric(1)
   )
@@ -583,29 +799,24 @@ drop_one <- do.call(rbind, lapply(episodic_validation_detectors(), function(drop
     sensitivity_with = base_sensitivity,
     sensitivity_without = without_sensitivity,
     sensitivity_lost = base_sensitivity - without_sensitivity,
-    false_alarms_with = base_alarms,
-    false_alarms_without = without_alarms,
-    false_alarms_saved = base_alarms - without_alarms,
-    # The rates above are per stream-week, and the two scenarios do not
+    detected_with = headline(scenarios$main, "sensitivity", "all outbreaks", "numerator"),
+    detected_without = headline(scenario, "sensitivity", "all outbreaks", "numerator"),
+    outbreaks = headline(scenario, "sensitivity", "all outbreaks", "denominator"),
+    # Rates are per 1,000 stream-weeks, and the two scenarios do not
     # watch the same number of streams: same_place and rare_trigger
     # create streams of their own, so removing one shrinks the
-    # denominator as well as the numerator, and the difference of two
-    # rates can come out the wrong sign. The counts and their
+    # denominator as well as the numerator. The counts and their
     # denominators are here so that never has to be guessed at.
-    false_alarm_count_with = headline(
-      scenarios$main, "false_alarms", "all clusters raised", "numerator"
-    ),
-    false_alarm_count_without = headline(
-      scenario, "false_alarms", "all clusters raised", "numerator"
-    ),
+    false_alarms_per_1000_with = headline(scenarios$main, "false_alarms", "all clusters raised"),
+    false_alarms_per_1000_without = headline(scenario, "false_alarms", "all clusters raised"),
+    false_alarm_count_with = headline(scenarios$main, "false_alarms", "all clusters raised", "numerator"),
+    false_alarm_count_without = headline(scenario, "false_alarms", "all clusters raised", "numerator"),
     stream_weeks_with = scenarios$main$meta$n_stream_weeks,
     stream_weeks_without = scenario$meta$n_stream_weeks,
-    # Which shapes stop being found at all when it goes, counted in
-    # seed-detections rather than in outbreaks, so a channel that only
-    # matters in some realisations is still visible.
-    detections_lost_by_shape = paste(
-      names(found_only_by_it)[found_only_by_it > 0],
-      found_only_by_it[found_only_by_it > 0],
+    # Outbreaks no longer found, by setting, in seed-detections.
+    detections_lost_by_setting = paste(
+      names(by_setting)[by_setting != 0],
+      by_setting[by_setting != 0],
       sep = "=",
       collapse = " "
     ),
@@ -616,7 +827,8 @@ write_csv(drop_one, "drop_one.csv")
 
 # The alarm burden, one row per scenario: what was watched, what
 # Farrington's significance level promised, and the false alarms that
-# were actually raised, per week of calendar time and per stream-week.
+# were actually raised, per week of calendar time and per 1,000
+# stream-weeks.
 burden <- do.call(rbind, lapply(grep("^burden_", names(scenarios), value = TRUE), function(name) {
   result <- scenarios[[name]]
   data.frame(
@@ -639,7 +851,7 @@ burden <- do.call(rbind, lapply(grep("^burden_", names(scenarios), value = TRUE)
     false_alarms_per_week = headline(result, "false_alarms", "all clusters raised, per week watched"),
     false_alarms_per_week_ci_low = headline(result, "false_alarms", "all clusters raised, per week watched", "ci_low"),
     false_alarms_per_week_ci_high = headline(result, "false_alarms", "all clusters raised, per week watched", "ci_high"),
-    false_alarms_per_stream_week = headline(result, "false_alarms", "all clusters raised"),
+    false_alarms_per_1000_stream_weeks = headline(result, "false_alarms", "all clusters raised"),
     stream_weeks = result$meta$n_stream_weeks,
     stringsAsFactors = FALSE
   )
@@ -655,13 +867,10 @@ curve <- do.call(rbind, lapply(names(sweep), function(name) {
     label = attr(result, "label"),
     config_hash = result$meta$config_hash,
     n_seeds = result$meta$n_seeds,
+    outbreaks_per_history = result$meta$outbreaks_per_history,
     sensitivity = headline(result, "sensitivity", "all outbreaks"),
     ppv = headline(result, "ppv", "all clusters raised"),
-    false_alarms_per_stream_week = headline(
-      result,
-      "false_alarms",
-      "all clusters raised"
-    ),
+    false_alarms_per_1000_stream_weeks = headline(result, "false_alarms", "all clusters raised"),
     stream_weeks = result$meta$n_stream_weeks,
     median_delay_days = headline(
       result,
@@ -679,14 +888,19 @@ write_csv(
       "package_version",
       "end_date",
       "seeds",
+      "secondary_seeds",
+      "generated_outbreaks_per_history",
+      "density_half_single_double",
       "history_years",
       "evaluation_weeks",
       "sweep_seeds",
       "min_recall",
       "min_precision",
-      "outbreak_offsets",
+      "reference_outbreak_offsets",
+      "generated_window",
       "run_dates",
       "stream_weeks_main",
+      "workers",
       "quick_mode",
       "generated_at",
       "elapsed_minutes"
@@ -695,14 +909,19 @@ write_csv(
       scenarios$main$meta$package_version,
       format(study$end_date),
       paste(study$seeds, collapse = " "),
+      paste(study$secondary_seeds, collapse = " "),
+      study$density[["single"]],
+      paste(study$density, collapse = " "),
       study$history_years,
       study$evaluation_weeks,
       paste(study$sweep_seeds, collapse = " "),
       study$min_recall,
       study$min_precision,
       paste(names(offsets), offsets, sep = "=", collapse = " "),
+      paste(format(scenarios$main$meta$generated_window), collapse = " to "),
       paste(range(format(scenarios$main$meta$run_dates)), collapse = " to "),
       scenarios$main$meta$n_stream_weeks,
+      workers,
       quick,
       format(Sys.time()),
       round(as.numeric(Sys.time() - started, units = "mins"), 1)
@@ -717,17 +936,19 @@ write_csv(
 # in the sensitivity figures and excluded from the timeliness ones; if
 # any turn up, say so here rather than leaving it to be noticed in the
 # CSV.
-retrospective <- scenarios$main$outbreaks[
-  !scenarios$main$outbreaks$fully_prospective,
-]
-if (nrow(retrospective) > 0) {
-  say(
-    "NOTE: ", nrow(retrospective), " of ",
-    nrow(scenarios$main$outbreaks),
-    " seeded outbreaks began before the first run and are excluded from ",
-    "the timeliness figures: ",
-    paste(sort(unique(retrospective$outbreak_id)), collapse = ", ")
-  )
+for (name in c("main", "reference_shapes")) {
+  retrospective <- scenarios[[name]]$outbreaks[
+    !scenarios[[name]]$outbreaks$fully_prospective,
+  ]
+  if (nrow(retrospective) > 0) {
+    say(
+      "NOTE: ", nrow(retrospective), " of ",
+      nrow(scenarios[[name]]$outbreaks),
+      " seeded outbreaks of '", name, "' began before the first run and are ",
+      "excluded from the timeliness figures: ",
+      paste(sort(unique(retrospective$outbreak_id)), collapse = ", ")
+    )
+  }
 }
 
 say("done. Results in ", results_dir)

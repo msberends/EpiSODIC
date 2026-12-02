@@ -19,15 +19,29 @@ optional arguments.
 | Figure | Script | Source |
 |---|---|---|
 | `figure1_dossier_0.25.0.png` | `figure1_dossier.R` | `man/figures/main_screen.png` |
-| `figure2_detection_burden_0.25.0.png` | `figure2_detection_burden.R` | `data-raw/validation/results/` |
-| `figure3_coverage_0.25.0.png` | `figure3_coverage.R` | `data-raw/validation/results/` |
+| `figure2_detection_burden_0.25.0.png` | `figure2_detection_burden.R` (before 0.26.0) | the 0.25.0 study |
+| `figure3_coverage_0.25.0.png` | `figure3_coverage.R` (before 0.26.0) | the 0.25.0 study |
+| `figure2_detection_burden_0.26.0.png` | `figure2_detection_burden.R` | `data-raw/validation/results/` |
+| `figure3_coverage_0.26.0.png` | `figure3_coverage.R` | `data-raw/validation/results/` |
 
 The version in each file name is the package version of the validation
 study that produced the numbers, read from `results/study_meta.csv`, not
-the version of the package when the figure was drawn. The study behind
-these is 0.25.0, config hash `7fef366a`, 20 seeds by 26 weekly runs,
-460,534 stream-weeks, 120 seeded outbreaks. Re-running a figure against
-a later study means a new file name.
+the version of the package when the figure was drawn; the scripts name
+their output from it, so a figure drawn from a later study never
+overwrites an earlier one. The 0.25.0 figures are kept as submitted:
+20 seeds of the six reference shapes (120 outbreaks), 460,534
+stream-weeks.
+
+The 0.26.0 figures are measured on generated outbreaks (issue #98): 34
+seeds of six outbreaks each, 204 in all, drawn from a model that encodes
+no detector's trigger, over 26 weekly runs and 776,677 stream-weeks.
+They are not comparable with the 0.25.0 figures. The six reference
+shapes were each written for one detector, and EpiSODIC found every one
+of them; generated outbreaks run from two cases to sixty, many below
+every rule's threshold, and EpiSODIC finds 108 of the 204. The
+strategies compared are fixed in `strategies.R`, chosen before the
+results were read; every method at every lattice level is in
+`comparators.csv`.
 
 ## Colours
 
@@ -39,13 +53,13 @@ neutrals, darkest for the strongest comparator: one saturated colour on
 a plot means one thing, and a reader who knows the dashboard recognises
 it.
 
-## Intervals
+## Intervals and precision
 
-Proportions carry exact binomial (Clopper-Pearson) intervals, computed
-from the counts rather than read from `summary.csv`, which stores Wilson
-intervals. See issue #90. They are reported at the whole percentage: at
-120 outbreaks the estimate moves in steps of 0.83 percentage points, and
-a decimal place would assert a resolution the denominator does not have.
+Proportions carry exact binomial (Clopper-Pearson) intervals, as
+`summary.csv` now stores them (issue #90). Percentages are printed at
+the precision their denominator supports: whole percentages from 20,
+one decimal from 200. The figures print counts (`108/204`) where they
+can, and whole percentages for predictive value.
 
 ## Not in the abstract
 

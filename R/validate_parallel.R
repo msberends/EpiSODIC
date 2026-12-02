@@ -194,6 +194,8 @@ episodic_validate_combine <- function(...) {
   outbreak_rows <- bind(function(p) p$outbreaks)
   cluster_rows <- bind(function(p) p$clusters)
   run_rows <- bind(function(p) p$runs)
+  detection_rows <- bind(function(p) p$detections)
+  stream_levels <- bind(function(p) p$stream_levels)
 
   meta <- parts[[1]]$meta
   meta$seeds <- seeds
@@ -209,6 +211,8 @@ episodic_validate_combine <- function(...) {
       outbreaks = outbreak_rows,
       clusters = cluster_rows,
       runs = run_rows,
+      detections = detection_rows,
+      stream_levels = stream_levels,
       overlap = bind(function(p) p$overlap),
       truth = list(
         outbreaks = bind(function(p) p$truth$outbreaks),
@@ -218,7 +222,9 @@ episodic_validate_combine <- function(...) {
       summary = episodic_validation_summarise(
         outbreak_rows,
         cluster_rows,
-        run_rows
+        run_rows,
+        detections = detection_rows,
+        stream_levels = stream_levels
       ),
       meta = meta
     ),

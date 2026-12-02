@@ -28,13 +28,25 @@
 # measurement of "none of them" and would be averaged into the summary as
 # though it were one.
 
-#' Wilson score interval for a binomial proportion
+#' Exact binomial (Clopper-Pearson) interval for a proportion
 #'
 #' The interval to quote for a proportion out of a small denominator, and
-#' most of these denominators are small: six outbreaks a seed, and one
-#' per seed once the sensitivity is broken down by shape. The normal
-#' approximation gives intervals that run past 0 and 1 there, and the
-#' Wilson interval does not.
+#' most of these denominators are small and many of the estimates sit at
+#' or near 0 or 1. The normal approximation runs past both bounds there.
+#' The Wilson score interval does not, and has the better coverage on
+#' average over the parameter space, but it gets there by being narrower
+#' than nominal at some proportions. Clopper-Pearson inverts the two
+#' one-sided binomial tests, so its coverage is at least nominal at every
+#' proportion: it is the conservative choice, and these intervals are
+#' read as evidence by people who did not run the study, where an
+#' interval that cannot overstate precision is worth its width. It is
+#' also the binomial counterpart of the exact Poisson interval the rates
+#' beside it carry (`episodic_poisson_ci()`), so one table is built on
+#' one philosophy.
+#'
+#' Computed from beta quantiles, which is what [stats::binom.test()]
+#' reports: the lower bound is 0 when `x` is 0 and the upper bound is 1
+#' when `x` is `n`.
 #'
 #' @param x Number of successes.
 #' @param n Number of trials.
@@ -44,18 +56,23 @@
 #'   not a proportion of zero.
 #' @keywords internal
 #' @noRd
-episodic_wilson_ci <- function(x, n, conf_level = 0.95) {
+episodic_clopper_pearson_ci <- function(x, n, conf_level = 0.95) {
   x <- as.numeric(x)
   n <- as.numeric(n)
-  z <- stats::qnorm(1 - (1 - conf_level) / 2)
-  estimate <- ifelse(n > 0, x / n, NA_real_)
-  centre <- (x + z^2 / 2) / (n + z^2)
-  half <- z / (n + z^2) * sqrt(x * (n - x) / n + z^2 / 4)
-  list(
-    estimate = estimate,
-    lower = ifelse(n > 0, pmax(0, centre - half), NA_real_),
-    upper = ifelse(n > 0, pmin(1, centre + half), NA_real_)
-  )
+  alpha <- 1 - conf_level
+  has_trials <- !is.na(n) & n > 0
+  estimate <- ifelse(has_trials, x / n, NA_real_)
+  # qbeta() with a shape of zero warns and returns NaN, so the bounds at
+  # 0 and n are set directly rather than computed and overwritten.
+  lower <- rep(NA_real_, length(x))
+  upper <- rep(NA_real_, length(x))
+  inner_low <- has_trials & x > 0
+  inner_high <- has_trials & x < n
+  lower[has_trials & x == 0] <- 0
+  upper[has_trials & x == n] <- 1
+  lower[inner_low] <- stats::qbeta(alpha / 2, x[inner_low], n[inner_low] - x[inner_low] + 1)
+  upper[inner_high] <- stats::qbeta(1 - alpha / 2, x[inner_high] + 1, n[inner_high] - x[inner_high])
+  list(estimate = estimate, lower = lower, upper = upper)
 }
 
 #' Exact Poisson interval for a count over an exposure
@@ -207,7 +224,7 @@ episodic_validation_auc <- function(score, positive) {
 #' @param positive `TRUE` for a true positive.
 #' @param breaks Bin edges over the score's range.
 #' @return One row per bin with `bin`, `n`, `mean_score`, `observed` and
-#'   a Wilson interval on `observed`. Bins with no clusters in them are
+#'   a Clopper-Pearson interval on `observed`. Bins with no clusters in them are
 #'   returned with `n = 0` and `NA` elsewhere, never with an observed
 #'   rate of zero.
 #' @keywords internal
@@ -234,7 +251,7 @@ episodic_validation_calibration <- function(score,
     },
     numeric(1)
   )
-  ci <- episodic_wilson_ci(x, n)
+  ci <- episodic_clopper_pearson_ci(x, n)
   data.frame(
     bin = levels_bin,
     n = as.integer(n),
@@ -276,7 +293,7 @@ episodic_validation_summary_empty <- function() {
 #' Both are reported because they answer different questions and neither
 #' subsumes the other. The median across seeds says what a typical
 #' realisation looks like, which is what "seeds are the replicates" asks
-#' for; the pooled proportion with its Wilson interval says how precisely
+#' for; the pooled proportion with its exact binomial interval says how precisely
 #' the whole study pins the number down.
 #'
 #' The across-seed distribution is withheld when every seed contributed a
@@ -300,7 +317,7 @@ episodic_validation_proportion_row <- function(metric,
   quartiles <- episodic_validation_quartiles(
     if (degenerate) numeric(0) else per_seed
   )
-  pooled <- episodic_wilson_ci(sum(numerator), sum(denominator))
+  pooled <- episodic_clopper_pearson_ci(sum(numerator), sum(denominator))
   data.frame(
     metric = metric,
     group_type = group_type,
@@ -314,15 +331,21 @@ episodic_validation_proportion_row <- function(metric,
     estimate = pooled$estimate,
     ci_low = pooled$lower,
     ci_high = pooled$upper,
-    interval = "wilson",
+    interval = "clopper-pearson",
     unit = unit,
     stringsAsFactors = FALSE
   )
 }
 
 #' One summary row for a rate: events over an exposure
+#'
 #' @inheritParams episodic_validation_proportion_row
 #' @param events,exposure Vectors, one element per seed.
+#' @param scale What the rate is per: 1000 reports false alarms per 1,000
+#'   stream-weeks rather than per stream-week, a number a reader can hold
+#'   in mind. The estimate, its interval and the per-seed quartiles are
+#'   scaled; `denominator` stays the exposure itself, in stream-weeks, so
+#'   it is never read as a count of thousands.
 #' @keywords internal
 #' @noRd
 episodic_validation_rate_row <- function(metric,
@@ -330,10 +353,11 @@ episodic_validation_rate_row <- function(metric,
                                          group,
                                          events,
                                          exposure,
-                                         unit) {
-  per_seed <- ifelse(exposure > 0, events / exposure, NA_real_)
+                                         unit,
+                                         scale = 1) {
+  per_seed <- ifelse(exposure > 0, scale * events / exposure, NA_real_)
   quartiles <- episodic_validation_quartiles(per_seed)
-  pooled <- episodic_poisson_ci(sum(events), sum(exposure))
+  pooled <- episodic_poisson_ci(sum(events), sum(exposure) / scale)
   data.frame(
     metric = metric,
     group_type = group_type,
@@ -408,4 +432,101 @@ episodic_validation_quartiles <- function(x) {
   }
   quantiles <- stats::quantile(x, probs = c(0.5, 0.25, 0.75), names = FALSE)
   c(median = quantiles[1], q25 = quantiles[2], q75 = quantiles[3])
+}
+
+#' Sensitivity along one axis of the outbreak design
+#'
+#' A pooled sensitivity says how much was found and nothing about where
+#' detection stops. Broken down by an outbreak's size, duration, spread
+#' or excess over its baseline, it becomes a curve, and a curve that
+#' falls off shows the edge a ceiling of 100 per cent hides.
+#'
+#' @param outbreaks Per-outbreak rows, with `detected`, `seed`,
+#'   `functional_check` and the axis column.
+#' @param axis The column to break down by: numeric (binned by `breaks`)
+#'   or character (one bin per value).
+#' @param breaks Bin edges for a numeric axis, closed on the left; the
+#'   last bin is closed on both sides.
+#' @return One row per bin: `axis`, `bin`, `lower` and `upper` (the bin's
+#'   edges, `NA` for a character axis), `n_seeds`, `n`, `n_detected`,
+#'   `estimate`, `ci_low`, `ci_high` and `interval`. A bin holding no
+#'   outbreak is returned with `n = 0` and `NA` estimate, never a
+#'   sensitivity of zero. Functional checks are left out, and so is an
+#'   outbreak whose value on the axis is unknown (`NA`, such as the excess
+#'   of an organism with no baseline): it belongs in no bin.
+#' @keywords internal
+#' @noRd
+episodic_validation_sensitivity_curve <- function(outbreaks, axis, breaks = NULL) {
+  episodic_validation_require_columns(
+    outbreaks,
+    c("detected", "seed", axis),
+    "outbreaks"
+  )
+  if (!is.null(outbreaks$functional_check)) {
+    outbreaks <- outbreaks[!(outbreaks$functional_check %in% TRUE), , drop = FALSE]
+  }
+  value <- outbreaks[[axis]]
+  outbreaks <- outbreaks[!is.na(value), , drop = FALSE]
+  value <- value[!is.na(value)]
+  if (is.numeric(value)) {
+    if (is.null(breaks) || length(breaks) < 2 || is.unsorted(breaks, strictly = TRUE)) {
+      stop("A numeric axis needs at least two increasing `breaks`.", call. = FALSE)
+    }
+    bins <- cut(value, breaks = breaks, right = FALSE, include.lowest = TRUE)
+    labels <- levels(bins)
+    lower <- utils::head(breaks, -1)
+    upper <- utils::tail(breaks, -1)
+  } else {
+    bins <- factor(value)
+    labels <- levels(bins)
+    lower <- rep(NA_real_, length(labels))
+    upper <- rep(NA_real_, length(labels))
+  }
+  n <- vapply(labels, function(b) sum(bins == b, na.rm = TRUE), integer(1))
+  x <- vapply(labels, function(b) sum(outbreaks$detected[which(bins == b)]), integer(1))
+  seeds <- vapply(labels, function(b) length(unique(outbreaks$seed[which(bins == b)])), integer(1))
+  ci <- episodic_clopper_pearson_ci(x, n)
+  data.frame(
+    axis = rep(axis, length(labels)),
+    bin = labels,
+    lower = lower,
+    upper = upper,
+    n_seeds = as.integer(seeds),
+    n = as.integer(n),
+    n_detected = as.integer(x),
+    estimate = ci$estimate,
+    ci_low = ci$lower,
+    ci_high = ci$upper,
+    interval = rep("clopper-pearson", length(labels)),
+    stringsAsFactors = FALSE,
+    row.names = NULL
+  )
+}
+
+#' How many decimals a percentage out of `n` can honestly carry
+#'
+#' A proportion out of `n` moves in steps of 100 / `n` percentage points,
+#' and a printed decimal claims a resolution the denominator must
+#' support. One decimal is half a percentage point's resolution, so it
+#' needs steps of at most 0.5 points (`n` of 200 or more); a whole
+#' percentage needs steps of at most 5 points (`n` of 20 or more); two
+#' decimals need `n` of 2,000. Below 20, a percentage overstates what the
+#' count says, and the count itself is what should be reported.
+#'
+#' The stored values are never rounded by this: it is a rule for whatever
+#' renders them. At the whole percentage, an exact upper bound of 99.98
+#' per cent prints as 100, which is ordinary rounding and not a claim of
+#' perfect sensitivity.
+#'
+#' @param n Denominators.
+#' @return The number of decimals for each, `NA` where `n` is below 20
+#'   (or missing): report the count instead.
+#' @keywords internal
+#' @noRd
+episodic_validation_percent_digits <- function(n) {
+  n <- as.numeric(n)
+  out <- rep(NA_integer_, length(n))
+  ok <- !is.na(n) & n >= 20
+  out[ok] <- as.integer(floor(log10(n[ok] / 20) + 1e-9))
+  out
 }
