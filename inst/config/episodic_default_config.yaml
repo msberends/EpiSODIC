@@ -85,6 +85,7 @@ cusum:
   min_model_cases: 10
   reweight_threshold: 2.58
   harmonics: 2
+  space_adjust: true
 
 # MEM detector.
 mem:

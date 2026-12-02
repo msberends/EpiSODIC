@@ -38,7 +38,11 @@ Each level is a strict partition of the one above it - a ward sits inside exactl
   strength; see "Denominators and testing intensity" below.
 - **`cusum`** - a cumulative sum of the evidence that a stream's weekly
   counts have risen to a configured multiple (`cusum.shift`) of what its
-  own history leads one to expect, alarming at `cusum.threshold`.
+  own history leads one to expect, alarming at `cusum.threshold`. Below
+  the region, the expectation is at least the stream's usual share of
+  what the rest of the catchment holds that week (`cusum.space_adjust`):
+  an outbreak is more than expected for its place as well as its time,
+  and a season every institution shares is not.
   Farrington judges each week on its own, and a small excess sustained
   over several weeks never crosses its bound in any single one; the sum
   adds those weeks up. It has no eligibility gate, so it watches the

@@ -1347,6 +1347,21 @@ episodic_run_cron_body <- function(con,
   stage$time("cases", {
     stream_cases_for <- episodic_stream_case_index(cases_all, geography)
   })
+  # The whole catchment's weekly counts per pathogen, binned once a run
+  # on the run's own date: what CUSUM adjusts every stream below the
+  # region against (`episodic_detect_cusum()`).
+  cusum_catchment_cache <- new.env(parent = emptyenv())
+  cusum_catchment <- function(pathogen) {
+    hit <- cusum_catchment_cache[[pathogen]]
+    if (is.null(hit)) {
+      hit <- episodic_weekly_bins(
+        cases_all$sample_date[cases_all$pathogen == pathogen],
+        run_date
+      )
+      cusum_catchment_cache[[pathogen]] <- hit
+    }
+    hit
+  }
   stage$time("farrington", {
     excluded_by_stream <- stats::setNames(
       episodic_baseline_excluded_windows_many(con, streams$stream_id),
@@ -1605,7 +1620,17 @@ episodic_run_cron_body <- function(con,
             stream$stream_id,
             config,
             run_date,
-            n_weeks = farrington_weeks
+            n_weeks = farrington_weeks,
+            reference = if (
+              isTRUE(config$cusum$space_adjust) &&
+                !identical(stream$level, "pathogen_region")
+            ) {
+              episodic_cusum_rest(
+                cusum_catchment(stream$pathogen),
+                stream_cases$sample_date,
+                run_date
+              )
+            }
           )
         )
       })

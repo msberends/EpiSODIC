@@ -746,8 +746,8 @@ episodic_validation_capture <- function(db_path,
   # by the membership rule reconciliation itself links cases by.
   detections <- episodic_db_get_query(
     con,
-    "SELECT d.detection_id, d.detector, d.stream_id, d.first_day, d.last_day,
-            s.level, s.pathogen
+    "SELECT d.detection_id, d.detector, d.stream_id, d.cluster_id,
+            d.first_day, d.last_day, d.expected, d.params, s.level, s.pathogen
        FROM episodic_detection d
        JOIN episodic_stream s ON s.stream_id = d.stream_id
       WHERE d.run_id = ?",
@@ -810,6 +810,11 @@ episodic_validation_capture <- function(db_path,
       level = as.character(detections$level),
       pathogen = as.character(detections$pathogen),
       n_cases = lengths(detection_cases),
+      # What the detector itself said: its expectation over the window
+      # and its parameters, and the cluster reconciliation filed it in.
+      expected = as.numeric(detections$expected),
+      params = as.character(detections$params),
+      filed_in = as.integer(detections$cluster_id),
       stringsAsFactors = FALSE
     ),
     detection_membership = episodic_validation_stamp(

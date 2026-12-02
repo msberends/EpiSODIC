@@ -44,6 +44,20 @@
 #' would hand the dossier background cases the statistic never counted
 #' as excess.
 #'
+#' An outbreak is more than expected for its time and its place, and a
+#' stream's own history only says what to expect for its time. A winter
+#' whose season runs stronger than usual raises every institution's
+#' counts above what each one's history expects, and summed per
+#' institution, that is one alarm per institution for one regional
+#' season. So below the region, each week's expectation is at least the
+#' stream's usual share of what the rest of the catchment holds that week
+#' (`reference`, `cusum.space_adjust`, `episodic_cusum_space_expected()`):
+#' a rise that keeps pace with the rest is expected, and what a stream has
+#' over and above its share is not. The rest excludes the stream's own
+#' cases, so an outbreak cannot explain itself away, and the share only
+#' ever raises an expectation: a quiet catchment does not make a local
+#' count more remarkable than its own history does.
+#'
 #' Unlike Farrington it has no eligibility gate. A sparse stream is
 #' where it is needed most: a care home with no case in a year and four
 #' in a fortnight is a rise no weekly test with a minimum count can see.
@@ -59,6 +73,10 @@
 #' @param n_weeks How many trailing weeks to report alarms for, ending
 #'   with the most recent complete week, as for
 #'   `episodic_detect_farrington()`.
+#' @param reference The weekly counts of the stream's pathogen across the
+#'   rest of the catchment, from `episodic_cusum_rest()` on the same
+#'   `run_date`, or `NULL` for no space adjustment (the region itself,
+#'   or `cusum.space_adjust` off).
 #' @return A data frame of detection records, one per alarmed week among
 #'   the trailing `n_weeks`.
 #' @references
@@ -74,7 +92,8 @@ episodic_detect_cusum <- function(cases_for_stream,
                                   stream_id,
                                   config,
                                   run_date = Sys.Date(),
-                                  n_weeks = 1L) {
+                                  n_weeks = 1L,
+                                  reference = NULL) {
   empty <- episodic_detection_none()
   if (!episodic_detector_enabled(config, "cusum")) {
     return(empty)
@@ -85,7 +104,12 @@ episodic_detect_cusum <- function(cases_for_stream,
   }
   cc <- config$cusum
   weekly <- episodic_weekly_bins(dates, run_date)
-  fit <- episodic_cusum_fit(weekly$counts, cc)
+  floor <- if (is.null(reference)) {
+    NULL
+  } else {
+    episodic_cusum_space_expected(weekly, reference, cc)
+  }
+  fit <- episodic_cusum_fit(weekly$counts, cc, floor = floor)
   if (is.null(fit)) {
     return(empty)
   }
@@ -109,12 +133,15 @@ episodic_detect_cusum <- function(cases_for_stream,
       last_day = as.character(week_start[to] + 6),
       n_cases = sum(fit$observed[within]),
       expected = sum(fit$expected[within]),
-      params = list(
-        shift = cc$shift,
-        threshold = cc$threshold,
-        statistic = round(fit$statistic[i], 4),
-        dispersion = round(fit$dispersion, 4),
-        baseline = fit$baseline
+      params = c(
+        list(
+          shift = cc$shift,
+          threshold = cc$threshold,
+          statistic = round(fit$statistic[i], 4),
+          dispersion = round(fit$dispersion, 4),
+          baseline = fit$baseline
+        ),
+        if (!is.null(floor)) list(space_weeks = fit$space_weeks)
       )
     )
   })
@@ -126,14 +153,19 @@ episodic_detect_cusum <- function(cases_for_stream,
 #' @param counts Weekly counts, oldest first, the last one the most recent
 #'   complete week (`episodic_weekly_bins()`).
 #' @param cc The `cusum` configuration section.
+#' @param floor `NULL`, or one expectation per element of `counts` from
+#'   the rest of the catchment (`episodic_cusum_space_expected()`); each
+#'   summed week's expectation is the larger of the two.
 #' @return `NULL` when the history is too short to estimate a baseline
 #'   from, otherwise a list: `index` (positions in `counts` of the summed
 #'   weeks), `observed`, `expected`, `statistic`, `alarm`, `start` (for
 #'   each week, the position of the first week of the excess it holds),
-#'   `dispersion` and `baseline` (which model the expectation came from).
+#'   `dispersion`, `baseline` (which model the expectation came from) and
+#'   `space_weeks` (how many summed weeks took their expectation from the
+#'   rest of the catchment).
 #' @keywords internal
 #' @noRd
-episodic_cusum_fit <- function(counts, cc) {
+episodic_cusum_fit <- function(counts, cc, floor = NULL) {
   n <- length(counts)
   window <- as.integer(cc$window_weeks)
   n_baseline <- n - window
@@ -144,6 +176,12 @@ episodic_cusum_fit <- function(counts, cc) {
   index <- n_baseline + seq_len(window)
   observed <- counts[index]
   expected <- baseline$expected
+  space_weeks <- 0L
+  if (!is.null(floor)) {
+    above <- !is.na(floor[index]) & floor[index] > expected
+    expected[above] <- floor[index][above]
+    space_weeks <- sum(above)
+  }
   kappa <- cc$shift
   llr <- (observed * log(kappa) - (kappa - 1) * expected) / baseline$dispersion
 
@@ -167,7 +205,8 @@ episodic_cusum_fit <- function(counts, cc) {
     alarm = statistic >= cc$threshold & observed > 0,
     start = start,
     dispersion = baseline$dispersion,
-    baseline = baseline$model
+    baseline = baseline$model,
+    space_weeks = space_weeks
   )
 }
 
@@ -275,4 +314,80 @@ episodic_cusum_baseline <- function(history, horizon, cc) {
   pearson <- stats::residuals(fit, type = "pearson")
   dispersion <- max(1, sum(pearson^2) / max(1, n - length(stats::coef(fit))))
   list(expected = expected, dispersion = dispersion, model = "regression")
+}
+
+#' The catchment's weekly counts less one stream's own
+#'
+#' @param catchment `episodic_weekly_bins()` of the pathogen's cases
+#'   across the whole catchment.
+#' @param own_dates The stream's own sample dates, all of them: cases
+#'   baseline exclusion leaves out of the stream's own series are still
+#'   the stream's, and not the rest's.
+#' @param run_date The run date both are binned on.
+#' @return Weekly bins of the rest, on the catchment's weeks.
+#' @keywords internal
+#' @noRd
+episodic_cusum_rest <- function(catchment, own_dates, run_date) {
+  own <- episodic_weekly_bins(own_dates, run_date)
+  if (length(own$counts) == 0) {
+    return(catchment)
+  }
+  at <- match(own$week_start, catchment$week_start)
+  if (anyNA(at)) {
+    stop(
+      "episodic_cusum_rest(): the stream has cases in weeks its catchment ",
+      "has none in, so the two were not drawn from one case set",
+      call. = FALSE
+    )
+  }
+  rest <- catchment$counts
+  rest[at] <- rest[at] - own$counts
+  if (any(rest < 0)) {
+    stop(
+      "episodic_cusum_rest(): the stream holds more cases in a week than ",
+      "its whole catchment",
+      call. = FALSE
+    )
+  }
+  list(week_start = catchment$week_start, counts = rest)
+}
+
+#' What a stream's share of the rest of the catchment leads one to expect
+#'
+#' The stream's share is its cases over the rest's in the weeks before
+#' the summed ones, the same history its own baseline is fitted on, with
+#' half a case added to both so that a stream with none in its history
+#' is not expected to stay at none. Each summed week's expectation is
+#' that share of what the rest actually holds that week. Conditioning on
+#' the rest's own counts follows any season shape exactly, as the
+#' space-time permutation scan does, rather than relying on a fitted
+#' seasonal curve per institution.
+#'
+#' @param weekly The stream's `episodic_weekly_bins()`.
+#' @param rest `episodic_cusum_rest()`, on the same run date.
+#' @param cc The `cusum` configuration section.
+#' @return One expectation per week of `weekly`, `NA` outside the summed
+#'   weeks.
+#' @keywords internal
+#' @noRd
+episodic_cusum_space_expected <- function(weekly, rest, cc) {
+  n <- length(weekly$counts)
+  out <- rep(NA_real_, n)
+  if (n == 0 || length(rest$counts) == 0) {
+    return(out)
+  }
+  at <- match(weekly$week_start, rest$week_start)
+  if (anyNA(at)) {
+    stop(
+      "episodic_cusum_space_expected(): the rest of the catchment does not ",
+      "cover the stream's weeks, so the two were not binned on one run date",
+      call. = FALSE
+    )
+  }
+  window <- min(cc$window_weeks, n)
+  history <- seq_len(n - window)
+  summed <- (n - window + 1L):n
+  share <- (sum(weekly$counts[history]) + 0.5) / (sum(rest$counts[at[history]]) + 0.5)
+  out[summed] <- share * rest$counts[at[summed]]
+  out
 }

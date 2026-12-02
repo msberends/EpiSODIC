@@ -128,3 +128,62 @@ test_that("a sharp season is expected at its height, not read as excess every wi
   expect_gt(both$expected[peak], one$expected[peak])
   expect_equal(nrow(two), 0)
 })
+
+test_that("a rise the rest of the catchment shares is expected, one of the institution's own is not", {
+  run_date <- as.Date("2026-06-29")
+  usual <- rep(c(2, 3, 2, 1, 3), length.out = 144)
+  own <- c(usual, 2, 2, 6, 7, 6, 7)
+  shared_rest <- c(rep(c(20, 30, 20, 10, 30), length.out = 144), 20, 20, 60, 70, 60, 70)
+  quiet_rest <- rep(20, 150)
+  bins <- function(counts) episodic_weekly_bins(cusum_cases(counts, run_date)$sample_date, run_date)
+  rest_of <- function(rest) {
+    episodic_cusum_rest(bins(own + rest), cusum_cases(own, run_date)$sample_date, run_date)
+  }
+  alone <- episodic_detect_cusum(cusum_cases(own), 1L, cusum_config(), run_date, n_weeks = 1)
+  shared <- episodic_detect_cusum(cusum_cases(own), 1L, cusum_config(), run_date, n_weeks = 1, reference = rest_of(shared_rest))
+  local <- episodic_detect_cusum(cusum_cases(own), 1L, cusum_config(), run_date, n_weeks = 1, reference = rest_of(quiet_rest))
+  expect_equal(nrow(alone), 1)
+  expect_equal(nrow(shared), 0)
+  expect_equal(nrow(local), 1)
+  expect_type(jsonlite::fromJSON(local$params)$space_weeks, "integer")
+  expect_null(jsonlite::fromJSON(alone$params)$space_weeks)
+})
+
+test_that("the rest of the catchment excludes the stream, and a stream outside its catchment is refused", {
+  run_date <- as.Date("2026-06-29")
+  all <- episodic_weekly_bins(cusum_cases(c(5, 5, 5), run_date)$sample_date, run_date)
+  rest <- episodic_cusum_rest(all, cusum_cases(c(1, 2, 3), run_date)$sample_date, run_date)
+  expect_equal(rest$counts, c(4L, 3L, 2L))
+  expect_equal(episodic_cusum_rest(all, as.Date(character(0)), run_date), all)
+  expect_error(
+    episodic_cusum_rest(all, cusum_cases(c(9, 0, 0), run_date)$sample_date, run_date),
+    "more cases in a week"
+  )
+  expect_error(
+    episodic_cusum_rest(all, cusum_cases(c(1, 0, 0, 0), run_date)$sample_date, run_date),
+    "weeks its catchment"
+  )
+})
+
+test_that("a stream's expectation from the rest is its usual share of the rest's week, and never lowers its own", {
+  run_date <- as.Date("2026-06-29")
+  bins <- function(counts) episodic_weekly_bins(cusum_cases(counts, run_date)$sample_date, run_date)
+  own <- bins(rep(2, 150))
+  rest <- bins(c(rep(20, 138), rep(40, 12)))
+  space <- episodic_cusum_space_expected(own, rest, cusum_config()$cusum)
+  expect_true(all(is.na(space[1:138])))
+  expect_equal(space[139:150], rep((276 + 0.5) / (2760 + 0.5) * 40, 12))
+  quiet <- bins(c(rep(20, 138), rep(2, 12)))
+  plain <- episodic_cusum_fit(own$counts, cusum_config()$cusum)
+  floored <- episodic_cusum_fit(
+    own$counts,
+    cusum_config()$cusum,
+    floor = episodic_cusum_space_expected(own, quiet, cusum_config()$cusum)
+  )
+  expect_equal(floored$expected, plain$expected)
+  expect_equal(floored$space_weeks, 0L)
+  expect_error(
+    episodic_cusum_space_expected(own, bins(rep(5, 10)), cusum_config()$cusum),
+    "does not cover"
+  )
+})

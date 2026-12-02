@@ -409,6 +409,7 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;min_model_cases</code>    | 10      | Below this many baseline cases the expectation is the baseline mean, not a regression |
 | <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;reweight_threshold</code> | 2.58    | Anscombe residual above which a past week is down-weighted as an outbreak            |
 | <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;harmonics</code>          | 2       | Annual harmonics in the baseline once there are two years of it                      |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;space_adjust</code>       | `TRUE`  | Below the region, expect at least the stream's usual share of what the rest of the catchment holds that week |
 
 ### rare_trigger detector
 

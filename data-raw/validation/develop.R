@@ -101,12 +101,14 @@ variants <- list(
   # From here on `shipped` is: CUSUM at institution, province and region,
   # two harmonics, and suppression's dominance threshold at 0.5.
   harmonics_1 = list(config = list(cusum = list(harmonics = 1))),
+  no_space_adjust = list(config = list(cusum = list(space_adjust = FALSE))),
   dominance_040 = list(config = list(suppression = list(child_dominance_threshold = 0.40))),
   dominance_045 = list(config = list(suppression = list(child_dominance_threshold = 0.45))),
   with_area = list(config = list(cusum = list(
     levels = list("pathogen_institution", "pathogen_area", "pathogen_province", "pathogen_region")
   ))),
   ref_cusum_region = list(comparator = TRUE, method = "cusum", level = "region"),
+  ref_scan = list(comparator = TRUE, method = "scan"),
   ref_shewhart_region = list(comparator = TRUE, method = "shewhart", level = "region"),
   ref_ears_c2_region = list(comparator = TRUE, method = "ears_c2", level = "region")
 )

@@ -475,6 +475,11 @@ episodic_validation_comparator_replicate <- function(method,
       level = rep(level_label, length(keys)),
       pathogen = cases$pathogen[match(alarms$source_key[first_case], cases$source_key)],
       n_cases = as.integer(vapply(keys, function(k) sum(alarms$alarm_key == k), integer(1))),
+      # A comparator's rule states no expectation and files its alarms in
+      # no cluster: each alarm is its own.
+      expected = rep(NA_real_, length(keys)),
+      params = rep(NA_character_, length(keys)),
+      filed_in = rep(NA_integer_, length(keys)),
       stringsAsFactors = FALSE
     )
     raw_membership[[length(raw_membership) + 1]] <- episodic_validation_stamp(

@@ -20,6 +20,7 @@
 - `episodic_validate_comparator()` gains EARS C1 to C3, CUSUM and the space-time permutation scan statistic (Monte Carlo p-value, 999 replicates), and runs the weekly-count methods at every lattice level
 - The validation study reports sensitivity as curves over the outbreak design, predictive value by seeding density, and robustness to other baselines and a second region
 - A fifth detector, `cusum`: a cumulative sum of the evidence that a stream has risen above its own fitted baseline, run on sparse streams the Farrington eligibility gate leaves out
+- Below the region, `cusum` expects at least a stream's usual share of what the rest of the catchment holds that week (`cusum.space_adjust`), so a season shared by every institution is not an alarm at each one
 - Schema version 18 admits `cusum` as a detector
 - `data-raw/validation/develop.R` tries changes to detection on development seeds (1001 upwards), never on the study's own
 
