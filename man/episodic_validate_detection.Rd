@@ -10,6 +10,7 @@ episodic_validate_detection(
   end_date = Sys.Date(),
   history_years = 1,
   evaluation_weeks = 4,
+  warmup_weeks = 13,
   min_recall = 0.5,
   min_precision = 0.5,
   outbreaks = TRUE,
@@ -42,6 +43,18 @@ are going to be quoted.}
 window, for the detectors to build a baseline from.}
 
 \item{evaluation_weeks}{Weekly runs to replay.}
+
+\item{warmup_weeks}{Weekly runs made before the evaluation window and
+not scored. Surveillance runs continuously, and a replay that starts
+cold evaluates every detector's whole lookback in its first run,
+raising at once what would have been raised, and dealt with, over
+the weeks before. The default, 13 weeks, covers the longest lookback
+the shipped configuration uses (90 days). A cluster opened during
+the warm-up is not counted as an alarm
+(\code{episodic_validation_cluster_rows()}); no seeded or generated
+outbreak begins in it. Weekly whatever \code{run_interval_days} is: the
+warm-up exists to bring the state up to date, not to be measured.
+The generated history is the same whatever the warm-up.}
 
 \item{min_recall, min_precision}{The matching thresholds described
 above.}

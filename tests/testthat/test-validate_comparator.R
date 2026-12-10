@@ -310,3 +310,48 @@ test_that("a comparator records only the parameters its method reads", {
   expect_no_error(episodic_validate_combine(default, other))
   expect_error(episodic_validation_comparator_parameters("nonsense"), "Unknown")
 })
+
+test_that("the Farrington comparator is surveillance's improved Farrington, week by week", {
+  set.seed(11)
+  weeks <- 52 * 4 + 20
+  counts <- rbind(
+    stats::rpois(weeks, 4 + 2 * sin(2 * pi * seq_len(weeks) / 52)),
+    rep(0, weeks)
+  )
+  counts[1, weeks - 3] <- 30
+  params <- list(farrington_b = 3, alpha = 0.05)
+  first <- weeks - 10L
+  alarm <- episodic_validation_series_alarms(counts, "farrington", params, first)
+
+  direct <- surveillance::farringtonFlexible(
+    surveillance::sts(observed = matrix(counts[1, ], ncol = 1), frequency = 52),
+    control = list(
+      range = seq(first, weeks), b = 3L, w = 3L, noPeriods = 10L,
+      reweight = TRUE, weightsThreshold = 2.58, pastWeeksNotIncluded = 26L,
+      trend = TRUE, pThresholdTrend = 1, limit54 = c(5L, 4L),
+      powertrans = "2/3", thresholdMethod = "nbPlugin", alpha = 0.05,
+      glmWarnings = FALSE
+    )
+  )
+  expect_equal(alarm[1, seq(first, weeks)], as.logical(surveillance::alarms(direct)[, 1]))
+  expect_true(alarm[1, weeks - 3])
+  # Weeks before the first tested, and a series with no case, never alarm.
+  expect_false(any(alarm[1, seq_len(first - 1)]))
+  expect_false(any(alarm[2, ]))
+})
+
+test_that("the Farrington comparator replays like the other weekly-count methods", {
+  skip_on_cran()
+  result <- episodic_validate_comparator(
+    method = "farrington",
+    end_date = as.Date("2026-06-28"),
+    history_years = 4,
+    evaluation_weeks = 2,
+    outbreaks = FALSE,
+    generated_outbreaks = 2
+  )
+  expect_s3_class(result, "episodic_validation")
+  expect_equal(result$meta$method, "farrington")
+  expect_equal(result$meta$level, "region")
+  expect_equal(result$meta$parameters$farrington_b, 3)
+})

@@ -893,3 +893,266 @@ test_that("a diffuse regional rise leaves an institution outbreak it holds stand
   expect_true(is.na(suppressed_by(con, env$parent)))
   expect_true(is.na(suppressed_by(con, region)))
 })
+
+# ---------------------------------------------------------------------
+# One outbreak at several places
+# ---------------------------------------------------------------------
+
+test_that("two wards that together make up their institution are filed behind it", {
+  # Each ward holds 40% of the institution's rise, enough for either to
+  # take the institution alone; together they are 80% of it, so the
+  # institution is the one dossier and neither ward stands beside it.
+  env <- suppress_setup(child_share = 0.8, n_children = 2)
+  on.exit(DBI::dbDisconnect(env$con))
+
+  episodic_suppress_lattice(env$con, episodic_config_resolve())
+
+  expect_true(is.na(suppressed_by(env$con, env$parent)))
+  for (child in env$children) {
+    expect_equal(suppressed_by(env$con, child), env$parent)
+  }
+  expect_equal(nrow(episodic_db_clusters(env$con, open_only = TRUE)), 1)
+})
+
+test_that("children holding less than the coverage threshold leave the other rules to decide", {
+  env <- suppress_setup(child_share = 0.8, n_children = 2)
+  on.exit(DBI::dbDisconnect(env$con))
+  config <- episodic_config_resolve()
+  config$suppression$children_min_coverage <- 0.9
+
+  episodic_suppress_lattice(env$con, config)
+
+  # Without the rule, the first ward dominates and takes the institution,
+  # and the second ward stands beside it.
+  expect_equal(suppressed_by(env$con, env$parent), env$children[1])
+  expect_true(is.na(suppressed_by(env$con, env$children[2])))
+})
+
+test_that("the coverage is the share of the parent's cases its children hold between them", {
+  expect_equal(episodic_suppression_coverage(1:10, list(1:3, 3:6)), 0.6)
+  expect_equal(episodic_suppression_coverage(1:10, list(11:20)), 0)
+  expect_equal(episodic_suppression_coverage(integer(0), list(1:3)), 0)
+})
+
+# A region holding cases at two care homes and, optionally, background
+# elsewhere; the first home also has two ward clusters of its own.
+multi_site_setup <- function(background = 0) {
+  con <- episodic_test_db()
+  run_id <- episodic_db_run_start(con, "h", "a")
+  institution <- function(name) {
+    DBI::dbExecute(
+      con,
+      "INSERT INTO episodic_institution
+        (institution_key, display_name, institution_type, care_line, is_monitored, is_active)
+       VALUES (?, ?, 'ltc_institution', 'first', 1, 1)",
+      params = list(digest::digest(name, algo = "sha1", serialize = FALSE), name)
+    )
+    DBI::dbGetQuery(con, "SELECT last_insert_rowid() AS id")$id[1]
+  }
+  stream <- function(level, institution_id = NA, ward = NA, region_code = NA) {
+    episodic_db_stream_upsert(
+      con,
+      stream_key = episodic_stream_key(
+        level,
+        "Test pathogen",
+        region_code = region_code,
+        institution_id = institution_id,
+        ward = ward
+      ),
+      level = level,
+      pathogen = "Test pathogen",
+      region_code = region_code,
+      institution_id = institution_id,
+      ward = ward,
+      observed_date = "2026-07-06"
+    )
+  }
+  cluster <- function(stream_id, case_ids) {
+    id <- episodic_db_cluster_insert(
+      con,
+      stream_id = stream_id,
+      first_day = "2026-07-06",
+      last_day = "2026-07-19",
+      n_cases = length(case_ids),
+      priority_score = 50,
+      detector_agreement = 1,
+      run_id = run_id
+    )
+    episodic_db_cluster_case_link_many(con, id, case_ids)
+    id
+  }
+  cases <- function(prefix, n, institution_id = NA) {
+    vapply(seq_len(n), function(i) {
+      DBI::dbExecute(
+        con,
+        "INSERT INTO episodic_case
+          (source_key, lab_number, patient_key, sample_date, pathogen, care_line,
+           institution_id, first_seen_run)
+         VALUES (?, ?, ?, '2026-07-10', 'Test pathogen', 'first', ?, ?)",
+        params = list(
+          paste0(prefix, i), paste0(prefix, i), paste0("P", prefix, i),
+          institution_id, run_id
+        )
+      )
+      DBI::dbGetQuery(con, "SELECT last_insert_rowid() AS id")$id[1]
+    }, numeric(1))
+  }
+
+  home_a <- institution("A")
+  home_b <- institution("B")
+  at_a <- cases("A", 10, home_a)
+  at_b <- cases("B", 8, home_b)
+  elsewhere <- cases("X", background)
+  ward_1 <- cluster(stream("pathogen_ward", home_a, "W1"), at_a[1:4])
+  ward_2 <- cluster(stream("pathogen_ward", home_a, "W2"), at_a[5:8])
+  a <- cluster(stream("pathogen_institution", home_a), at_a)
+  b <- cluster(stream("pathogen_institution", home_b), at_b)
+  region <- cluster(
+    stream("pathogen_region", region_code = "REGION"),
+    c(at_a, at_b, elsewhere)
+  )
+  list(con = con, region = region, a = a, b = b, wards = c(ward_1, ward_2))
+}
+
+test_that("two care homes inside a regional cluster stay two outbreaks beside one epidemic", {
+  # The region is epidemic scale and the homes outbreak scale: each home
+  # keeps its own dossier, and the region its own, tied by the epidemic
+  # link rather than filed one behind the other. Within the first home,
+  # its two wards are one outbreak and are filed behind it.
+  env <- multi_site_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+
+  episodic_suppress_lattice(env$con, episodic_config_resolve())
+
+  expect_true(is.na(suppressed_by(env$con, env$region)))
+  expect_true(is.na(suppressed_by(env$con, env$a)))
+  expect_true(is.na(suppressed_by(env$con, env$b)))
+  for (ward in env$wards) {
+    expect_equal(suppressed_by(env$con, ward), env$a)
+  }
+  expect_equal(nrow(episodic_db_clusters(env$con, open_only = TRUE)), 3)
+})
+
+test_that("within one scale, a parent takes children that took clusters of their own", {
+  # With the area and region both outbreak scale, the region may take the
+  # two homes, and the wards the first home took are handed up so every
+  # cluster points straight at the dossier it is shown on.
+  env <- multi_site_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  config <- episodic_config_resolve()
+  config$scale$epidemic_levels <- character(0)
+
+  episodic_suppress_lattice(env$con, config)
+
+  expect_true(is.na(suppressed_by(env$con, env$region)))
+  expect_equal(suppressed_by(env$con, env$a), env$region)
+  expect_equal(suppressed_by(env$con, env$b), env$region)
+  for (ward in env$wards) {
+    expect_equal(suppressed_by(env$con, ward), env$region)
+  }
+  all <- episodic_db_clusters(env$con, include_suppressed = TRUE)
+  suppressors <- all$suppressed_by[!is.na(all$suppressed_by)]
+  expect_true(all(is.na(all$suppressed_by[all$cluster_id %in% suppressors])))
+  expect_equal(nrow(episodic_db_clusters(env$con, open_only = TRUE)), 1)
+})
+
+test_that("a regional cluster that is mostly background leaves the care homes standing", {
+  # Eighteen outbreak cases among forty others: the region holds every
+  # case of its weeks, and the homes are the actionable signals.
+  env <- multi_site_setup(background = 40)
+  on.exit(DBI::dbDisconnect(env$con))
+
+  episodic_suppress_lattice(env$con, episodic_config_resolve())
+
+  expect_true(is.na(suppressed_by(env$con, env$a)))
+  expect_true(is.na(suppressed_by(env$con, env$b)))
+  expect_true(is.na(suppressed_by(env$con, env$region)))
+})
+
+test_that("a dossier of several places names each place and its cases", {
+  env <- multi_site_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+
+  html <- as.character(episodic_ui_places_panel(
+    env$con,
+    env$region,
+    list(level = "pathogen_region"),
+    lang = "en"
+  ))
+  expect_match(html, "Institutions")
+  expect_match(html, ">A<")
+  expect_match(html, ">B<")
+
+  # One place: broken down within it, as before.
+  one <- as.character(episodic_ui_places_panel(
+    env$con,
+    env$b,
+    list(level = "pathogen_institution"),
+    lang = "en"
+  ))
+  expect_false(grepl("Institutions", one))
+})
+
+# ---------------------------------------------------------------------
+# Concurrent outbreaks of one pathogen
+# ---------------------------------------------------------------------
+
+test_that("two homes with the same pathogen in the same weeks name each other", {
+  env <- multi_site_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  episodic_suppress_lattice(env$con, episodic_config_resolve())
+
+  # The homes share no case: concurrent. The region shares their cases,
+  # so it is linked, not concurrent; the wards are filed behind home A.
+  expect_equal(episodic_db_clusters_concurrent_with(env$con, env$b)$cluster_id, env$a)
+  expect_equal(episodic_db_clusters_concurrent_with(env$con, env$a)$cluster_id, env$b)
+
+  html <- as.character(episodic_ui_concurrent_chips(
+    episodic_db_clusters_concurrent_with(env$con, env$b),
+    lang = "en"
+  ))
+  expect_match(html, paste0("At the same time as O-", env$a))
+  expect_null(episodic_ui_concurrent_chips(NULL))
+
+  panel <- as.character(episodic_ui_related_panel(env$con, env$b, lang = "en"))
+  expect_match(panel, "concurrent")
+})
+
+test_that("concurrency is widened by the incubation period, and stops at the scale boundary", {
+  env <- multi_site_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  con <- env$con
+  episodic_suppress_lattice(con, episodic_config_resolve())
+  # Move home B's outbreak to five days after home A's ends.
+  DBI::dbExecute(
+    con,
+    "UPDATE episodic_cluster SET first_day = '2026-07-25', last_day = '2026-08-02' WHERE cluster_id = ?",
+    params = list(env$b)
+  )
+  expect_equal(nrow(episodic_db_clusters_concurrent_with(con, env$a)), 0)
+
+  # With an incubation period of up to a week, a case at A could have
+  # seeded B: concurrent.
+  DBI::dbExecute(
+    con,
+    "INSERT INTO episodic_pathogen_config (pathogen, incub_max_days) VALUES ('Test pathogen', 7)"
+  )
+  expect_equal(episodic_db_clusters_concurrent_with(con, env$a)$cluster_id, env$b)
+
+  # An epidemic has its outbreaks through the epidemic link, not this.
+  DBI::dbExecute(con, "UPDATE episodic_cluster SET scale = 'epidemic' WHERE cluster_id = ?", params = list(env$a))
+  expect_equal(nrow(episodic_db_clusters_concurrent_with(con, env$a)), 0)
+  expect_equal(nrow(episodic_db_clusters_concurrent_with(con, env$b)), 0)
+})
+
+test_that("an outbreak of another pathogen in the same weeks is not concurrent", {
+  env <- multi_site_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  DBI::dbExecute(
+    env$con,
+    "UPDATE episodic_stream SET pathogen = 'Other pathogen'
+      WHERE stream_id = (SELECT stream_id FROM episodic_cluster WHERE cluster_id = ?)",
+    params = list(env$b)
+  )
+  expect_false(env$b %in% episodic_db_clusters_concurrent_with(env$con, env$a)$cluster_id)
+})

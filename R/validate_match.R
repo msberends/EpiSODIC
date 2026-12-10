@@ -481,11 +481,20 @@ episodic_validation_truth_value <- function(ob, column, missing) {
 #' One row per cluster raised: true positive or false alarm
 #'
 #' A cluster is a true positive when at least `min_precision` of *its
-#' own* cases belong to one seeded outbreak. Anything else is a false
-#' alarm - including a cluster that holds every case of a seeded outbreak
-#' and forty endemic ones besides, which is a real result and not a
-#' technicality: a dossier that is one part outbreak to five parts
+#' own* cases are excess: cases of seeded outbreaks, whichever (its
+#' `excess_share`). An outbreak is more than expected for its place and
+#' time, and so is a rise made of several: an area or a region whose
+#' cases are mostly two or three care homes' outbreaks is a correct
+#' signal at its own level, beside the homes' own. Anything else is a
+#' false alarm - including a cluster that holds every case of a seeded
+#' outbreak and forty endemic ones besides, which is a real result and
+#' not a technicality: a dossier that is one part outbreak to five parts
 #' background is not a dossier about the outbreak.
+#'
+#' Finding an outbreak asks more, and is decided elsewhere
+#' (`episodic_validation_outbreak_rows()`): a cluster that is mostly that
+#' one outbreak. `outbreak_id`, `n_overlap`, `precision` and
+#' `recall_full` describe the outbreak a cluster holds most of.
 #'
 #' A cluster merged into another is not counted at all. It is not an
 #' alarm an epidemiologist was ever shown; the survivor it merged into is
@@ -499,19 +508,34 @@ episodic_validation_truth_value <- function(ob, column, missing) {
 #' and are reported apart. A cluster an outbreak detector also raised is
 #' judged as an outbreak alarm like any other.
 #'
+#' Nor is a cluster opened before `evaluation_start`, during the warm-up
+#' runs (`opened_in_warmup`). Surveillance runs continuously; a replay
+#' starts cold, and its first run evaluates every detector's whole
+#' lookback at once, raising in one run what continuous surveillance
+#' raised over the preceding weeks. No seeded outbreak begins before the
+#' evaluation window, so those clusters can only ever score as false
+#' alarms, and would charge every strategy for the replay's start rather
+#' than for anything it does. Such a cluster still answers for an
+#' outbreak whose cases it later takes in: it is on the board, and the
+#' outbreak is matched on whatever the board holds.
+#'
 #' @param overlap From `episodic_validation_overlap()`, at any run.
 #' @param clusters One row per cluster, with `cluster_id`, `n_cases`,
 #'   `opened_run`, `suppressed`, `merged`, `priority_score`, `detectors`,
 #'   `level` and `pathogen`.
 #' @param min_precision The share of a cluster's own cases that must
 #'   belong to one outbreak.
+#' @param evaluation_start The first run that is scored, a `Date`; `NULL`
+#'   for a replay without warm-up runs, in which every cluster is scored.
 #' @return `clusters` with `outbreak_id`, `n_overlap`, `precision`,
-#'   `recall_full` and `true_positive` added.
+#'   `recall_full`, `excess_share`, `true_positive`, `season_signal`,
+#'   `opened_in_warmup` and `counted` added.
 #' @keywords internal
 #' @noRd
 episodic_validation_cluster_rows <- function(overlap,
                                              clusters,
-                                             min_precision = 0.5) {
+                                             min_precision = 0.5,
+                                             evaluation_start = NULL) {
   episodic_validation_require_columns(
     clusters,
     c("cluster_id", "n_cases", "merged"),
@@ -522,6 +546,7 @@ episodic_validation_cluster_rows <- function(overlap,
   clusters$n_overlap <- rep(0L, n)
   clusters$precision <- rep(0, n)
   clusters$recall_full <- rep(NA_real_, n)
+  clusters$excess_share <- rep(0, n)
   if (nrow(clusters) > 0 && nrow(overlap) > 0) {
     for (i in seq_len(nrow(clusters))) {
       mine <- overlap[overlap$cluster_id == clusters$cluster_id[i], ]
@@ -533,20 +558,33 @@ episodic_validation_cluster_rows <- function(overlap,
       clusters$n_overlap[i] <- best$n_overlap
       clusters$precision[i] <- best$precision
       clusters$recall_full[i] <- best$recall_full
+      clusters$excess_share[i] <- sum(mine$precision)
     }
   }
   # A cluster holding no seeded case at all has precision 0, and that is
   # a measurement: every one of its cases is background. Distinct from a
   # cluster with no cases at all, which cannot be scored and is NA.
-  clusters$precision[clusters$n_cases == 0] <- NA_real_
-  clusters$true_positive <- !is.na(clusters$precision) &
-    clusters$precision >= min_precision
+  empty <- clusters$n_cases == 0
+  clusters$precision[empty] <- NA_real_
+  clusters$excess_share[empty] <- NA_real_
+  clusters$true_positive <- !is.na(clusters$excess_share) &
+    clusters$excess_share >= min_precision
   clusters$season_signal <- if ("detectors" %in% names(clusters)) {
     episodic_validation_season_signal(clusters$detectors)
   } else {
     rep(FALSE, n)
   }
-  clusters$counted <- !clusters$merged & !clusters$season_signal
+  clusters$opened_in_warmup <- if (is.null(evaluation_start)) {
+    rep(FALSE, n)
+  } else {
+    if (!inherits(evaluation_start, "Date") || length(evaluation_start) != 1 ||
+      is.na(evaluation_start)) {
+      stop("`evaluation_start` must be NULL or a single Date.", call. = FALSE)
+    }
+    !is.na(clusters$opened_run) & as.Date(clusters$opened_run) < evaluation_start
+  }
+  clusters$counted <- !clusters$merged & !clusters$season_signal &
+    !clusters$opened_in_warmup
   clusters
 }
 
@@ -604,8 +642,9 @@ episodic_validation_require_columns <- function(x, columns, what) {
 #' run.
 #'
 #' A raw detection is attributed to the seeded outbreak holding the
-#' largest share of its own cases, and is a true alarm when that share is
-#' at least `min_precision`, which is the rule a cluster is held to. There
+#' largest share of its own cases, and is a true alarm when at least
+#' `min_precision` of its cases are excess, from whichever outbreaks,
+#' which is the rule a cluster is held to. There
 #' is no recall rule for it: a weekly detection of a three-month outbreak
 #' holds a week of it, and that is a correct alarm, not a partial one.
 #'
@@ -616,9 +655,10 @@ episodic_validation_require_columns <- function(x, columns, what) {
 #' @param min_precision The share of a detection's own cases that must
 #'   belong to one outbreak.
 #' @return `detections` with `outbreak_id`, `n_overlap`, `precision`,
-#'   `recall_full` and `true_positive` added. A detection holding no seeded
-#'   case has precision 0, a measurement; one holding no case at all has
-#'   precision `NA` and is not a true alarm.
+#'   `recall_full`, `excess_share` and `true_positive` added. A detection
+#'   holding no seeded case has precision and excess share 0, a
+#'   measurement; one holding no case at all has `NA` for both and is not
+#'   a true alarm.
 #' @keywords internal
 #' @noRd
 episodic_validation_detection_rows <- function(detections,
@@ -634,7 +674,11 @@ episodic_validation_detection_rows <- function(detections,
   detections$n_overlap <- rep(0L, n)
   detections$precision <- rep(0, n)
   detections$recall_full <- rep(NA_real_, n)
+  detections$excess_share <- rep(0, n)
   if (n > 0 && nrow(overlap) > 0) {
+    excess <- tapply(overlap$precision, overlap$cluster_id, sum)
+    at_excess <- match(as.character(detections$detection_id), names(excess))
+    detections$excess_share[!is.na(at_excess)] <- as.numeric(excess[at_excess[!is.na(at_excess)]])
     overlap <- overlap[order(overlap$cluster_id, -overlap$precision, overlap$outbreak_id), ]
     best <- overlap[!duplicated(overlap$cluster_id), , drop = FALSE]
     at <- match(detections$detection_id, best$cluster_id)
@@ -645,6 +689,7 @@ episodic_validation_detection_rows <- function(detections,
     detections$recall_full[hit] <- best$recall_full[at[hit]]
   }
   detections$precision[detections$n_cases == 0] <- NA_real_
+  detections$excess_share[detections$n_cases == 0] <- NA_real_
   episodic_validation_detection_classify(detections, min_precision)
 }
 
@@ -655,8 +700,15 @@ episodic_validation_detection_rows <- function(detections,
 #' @keywords internal
 #' @noRd
 episodic_validation_detection_classify <- function(detections, min_precision) {
-  detections$true_positive <- !is.na(detections$precision) &
-    detections$precision >= min_precision
+  if (!"excess_share" %in% names(detections)) {
+    stop(
+      "These detections carry no excess share to classify on. They come ",
+      "from an older version of the harness; re-run the replay.",
+      call. = FALSE
+    )
+  }
+  detections$true_positive <- !is.na(detections$excess_share) &
+    detections$excess_share >= min_precision
   detections
 }
 
@@ -698,6 +750,7 @@ episodic_validation_detections_empty <- function() {
     n_overlap = integer(0),
     precision = numeric(0),
     recall_full = numeric(0),
+    excess_share = numeric(0),
     true_positive = logical(0),
     stringsAsFactors = FALSE
   )

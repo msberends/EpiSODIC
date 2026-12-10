@@ -14,6 +14,10 @@
 - Schema version 18 admits `cusum` as a detector
 - `data-raw/validation/develop.R` tries changes to detection on development seeds (1001 upwards), never on the study's own
 - At area, province and region, a cluster holds only the cases at institutions carrying its excess (`localise`), and keeps its whole window where none stands out
+- Lattice suppression files two or more children of one scale behind a parent they make up together (`suppression.children_min_coverage`), so an outbreak on several wards is one dossier; across the scale boundary, such a parent and its children all stand, as outbreaks linked to one epidemic
+- Validation reports predictive value with each outbreak counted once, beside the predictive value per cluster
+- `episodic_validate_detection()` and `episodic_validate_comparator()` gain `warmup_weeks` (default 13): runs before the evaluation window that bring the state up to date and are not scored
+- `episodic_validate_comparator()` gains the improved Farrington method (`"farrington"`), as `surveillance::farringtonFlexible()` computes it with Noufaily and colleagues' settings
 
 ## Changed
 
@@ -28,6 +32,10 @@
 - Validation counts an outbreak as detected only by a cluster that holds at least half of it and is itself at least half outbreak; recall alone is reported beside it
 - Validation reports clusters raised by MEM alone as season signals, neither false alarms nor detections of an outbreak
 - When MEM and an outbreak detector flag the same stream, the cluster's window and case count come from the outbreak detectors, so an outbreak's dossier does not hold the whole season
+- Generated outbreaks of one pathogen may overlap in time, as real ones do, instead of being kept 28 days apart
+- Validation counts a cluster as real when most of its cases are excess from any seeded outbreaks, so an area or region made of concurrent outbreaks is a correct signal; finding an outbreak still takes a cluster that is mostly that one
+- A dossier whose cases come from several institutions breaks them down by institution
+- A dossier names the other outbreaks of the same pathogen elsewhere in the same weeks (widened by the incubation period), in its header and its related panel, so whether they are related is asked rather than missed
 
 # EpiSODIC 0.26.0
 

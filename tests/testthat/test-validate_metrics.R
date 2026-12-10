@@ -212,3 +212,22 @@ test_that("a percentage carries the decimals its denominator supports", {
   digits <- episodic_validation_percent_digits(c(10, 20, 120, 198, 200, 204, 1999, 2000, NA))
   expect_equal(digits, c(NA, 0L, 0L, 0L, 1L, 1L, 1L, 2L, NA))
 })
+
+test_that("an outbreak raised as several clusters is reached once", {
+  clusters <- data.frame(
+    seed = c(1, 1, 1, 2, 2),
+    outbreak_id = c("G001", "G001", NA, "G001", "G002"),
+    true_positive = c(TRUE, TRUE, FALSE, TRUE, FALSE)
+  )
+  # Two clusters on seed 1's G001 are one outbreak; seed 2's G001 is
+  # another outbreak with the same identifier; a cluster mostly an
+  # outbreak's background reaches nothing.
+  expect_identical(episodic_validation_outbreaks_reached(clusters), 2L)
+  expect_identical(episodic_validation_outbreaks_reached(clusters[3, ]), 0L)
+  expect_error(
+    episodic_validation_outbreaks_reached(data.frame(
+      seed = 1, outbreak_id = NA_character_, true_positive = TRUE
+    )),
+    "carries no outbreak"
+  )
+})

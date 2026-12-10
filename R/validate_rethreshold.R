@@ -72,7 +72,8 @@ episodic_validate_rethreshold <- function(result,
     clusters <- episodic_validation_cluster_rows(
       overlap[overlap$run_date == max(run_dates), , drop = FALSE],
       mine(result$clusters),
-      min_precision = min_precision
+      min_precision = min_precision,
+      evaluation_start = min(run_dates)
     )
     outbreaks <- episodic_validation_outbreak_rows(
       overlap,

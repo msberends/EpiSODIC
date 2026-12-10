@@ -116,7 +116,10 @@ and shares not one case with it.
 - An **outbreak is detected** when some cluster's final membership holds at
   least `min_recall` of its cases.
 - A **cluster is a true positive** when at least `min_precision` of *its
-  own* cases belong to one seeded outbreak. Anything else is a false
+  own* cases are excess, from whichever seeded outbreaks: an area or
+  region made of two concurrent outbreaks is a correct signal at its own
+  level. Finding an outbreak still takes a cluster that is mostly that
+  one. Anything else is a false
   alarm - including a cluster holding every case of an outbreak and forty
   endemic ones besides, because a dossier that is one part outbreak to
   five parts background is not a dossier about the outbreak.

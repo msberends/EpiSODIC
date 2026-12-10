@@ -23,11 +23,12 @@
 # say anything about detection performance, which is what
 # data-raw/validation/ is for.
 
-tiny <- function(...) {
+tiny <- function(..., warmup_weeks = 0) {
   episodic_validate_detection(
     end_date = as.Date("2026-06-28"),
     history_years = 0.6,
     evaluation_weeks = 2,
+    warmup_weeks = warmup_weeks,
     ...
   )
 }
@@ -118,6 +119,22 @@ test_that("what the replay found is matched to what was injected", {
   matched <- result$outbreaks[result$outbreaks$detected, ]
   expect_true(all(matched$recall_full >= result$meta$min_recall))
   expect_true(all(!is.na(matched$cluster_id)))
+  # Each outbreak counted once on the board: its numerator is the
+  # outbreaks reached, never more than the real clusters, and its false
+  # alarms are the same ones the cluster count holds.
+  row <- function(group) result$summary[result$summary$metric == "ppv" & result$summary$group == group, ]
+  for (board in c("", ", after lattice suppression")) {
+    clusters <- row(if (board == "") "all clusters raised" else "clusters left after lattice suppression")
+    once <- row(paste0("each outbreak counted once", board))
+    expect_equal(nrow(once), 1)
+    expect_lte(once$numerator, clusters$numerator)
+    expect_equal(once$denominator - once$numerator, clusters$denominator - clusters$numerator)
+  }
+  counted <- result$clusters[result$clusters$counted, ]
+  expect_equal(
+    row("each outbreak counted once")$numerator,
+    length(unique(counted$outbreak_id[counted$true_positive]))
+  )
 })
 
 test_that("a negative control has no outbreaks and still has an alarm rate", {
@@ -170,6 +187,12 @@ test_that("arguments that cannot mean anything are refused", {
   expect_error(episodic_validate_detection(min_precision = 1.5), "min_precision")
   expect_error(episodic_validate_detection(evaluation_weeks = 0), "evaluation_weeks")
   expect_error(episodic_validate_detection(history_years = -1), "history_years")
+  expect_error(episodic_validate_detection(warmup_weeks = -1), "warmup_weeks")
+  expect_error(episodic_validate_detection(warmup_weeks = 1.5), "warmup_weeks")
+  expect_error(
+    episodic_validate_detection(history_years = 0.2, warmup_weeks = 13),
+    "warm-up runs start before the generated history"
+  )
   expect_error(
     episodic_validate_detection(detectors = "clairvoyance"),
     "no such detector"
@@ -284,6 +307,7 @@ test_that("Farrington's tests are carried from each run, and missing ones stay m
     end_date = as.Date("2026-06-28"),
     history_years = 4,
     evaluation_weeks = 1,
+    warmup_weeks = 0,
     outbreaks = FALSE
   )
   expect_true(all(result$runs$n_farrington_tests > 0))
@@ -361,4 +385,34 @@ test_that("a pathogen configuration passed as a path is left where it was", {
   utils::write.csv(data.frame(pathogen = "RSV", case_free_days = 30), path, row.names = FALSE)
   tiny(outbreaks = FALSE, pathogen_config = path)
   expect_true(file.exists(path))
+})
+
+test_that("warm-up runs bring the state up to date and are not scored", {
+  skip_on_cran()
+  result <- tiny(warmup_weeks = 3, outbreaks = FALSE)
+  evaluation <- result$meta$run_dates
+
+  # Only the evaluation window is measured: its runs, its streams, its
+  # raw alarms.
+  expect_equal(result$meta$warmup_weeks, 3L)
+  expect_equal(sort(unique(result$runs$run_date)), sort(evaluation))
+  expect_true(all(result$stream_levels$run_date %in% evaluation))
+  expect_true(all(result$detections$run_date %in% evaluation))
+  expect_true(all(result$overlap$run_date %in% evaluation))
+
+  # A cluster first raised before the window is on the board but is not
+  # an alarm of the window; every other cluster is judged as before.
+  early <- !is.na(result$clusters$opened_run) &
+    result$clusters$opened_run < min(evaluation)
+  expect_equal(result$clusters$opened_in_warmup, early)
+  expect_false(any(result$clusters$counted[early]))
+})
+
+test_that("the warm-up runs are weekly and end a week before the window", {
+  evaluation <- as.Date(c("2026-06-21", "2026-06-28"))
+  expect_equal(
+    episodic_validation_warmup_dates(evaluation, 3),
+    as.Date(c("2026-05-31", "2026-06-07", "2026-06-14"))
+  )
+  expect_length(episodic_validation_warmup_dates(evaluation, 0), 0)
 })

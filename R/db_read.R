@@ -320,6 +320,71 @@ episodic_db_clusters_linked_to <- function(con, cluster_id) {
   )
 }
 
+#' Other outbreaks of the same pathogen at the same time, elsewhere
+#'
+#' Two care homes with norovirus in the same January weeks are two
+#' outbreaks, each with its own dossier, and they may or may not be
+#' related: a shared member of staff, a transfer, a common supplier, or
+#' nothing but the season. Whether they are is the epidemiologist's
+#' question; that they are concurrent is a fact, and each dossier names
+#' the other so the question is asked. No claim is made beyond that: the
+#' relation is never stored, never suppresses either, and is computed
+#' from the clusters as they stand whenever a dossier is read.
+#'
+#' Concurrent means: an outbreak-scale cluster of the same pathogen,
+#' shown as its own dossier (neither suppressed nor merged away), sharing
+#' no case with this one (those are linked, `episodic_db_clusters_linked_to()`),
+#' whose days overlap this one's, widened on both sides by the pathogen's
+#' longest incubation period (`incub_max_days`) where one is configured:
+#' a case in one place can seed another up to that long after. An
+#' epidemic has its outbreaks through the epidemic link instead, so for
+#' an epidemic-scale cluster this is empty.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param cluster_id The cluster being viewed.
+#' @return A data frame of clusters with their `pathogen` and `level`,
+#'   earliest first; no rows when there are none.
+#' @keywords internal
+#' @noRd
+episodic_db_clusters_concurrent_with <- function(con, cluster_id) {
+  me <- episodic_db_get_query(
+    con,
+    "SELECT c.cluster_id, c.first_day, c.last_day, c.scale, s.pathogen
+     FROM episodic_cluster c
+     INNER JOIN episodic_stream s ON s.stream_id = c.stream_id
+     WHERE c.cluster_id = ?",
+    params = list(cluster_id)
+  )
+  candidates <- episodic_db_get_query(
+    con,
+    "SELECT c.*, s.pathogen, s.level
+     FROM episodic_cluster c
+     INNER JOIN episodic_stream s ON s.stream_id = c.stream_id
+     WHERE s.pathogen = ?
+       AND c.cluster_id != ?
+       AND c.scale = 'outbreak'
+       AND c.merged_into IS NULL
+       AND c.suppressed_by IS NULL
+     ORDER BY c.first_day, c.cluster_id",
+    params = list(if (nrow(me) == 1) me$pathogen else NA_character_, cluster_id)
+  )
+  if (nrow(me) != 1 || !identical(me$scale, "outbreak") || nrow(candidates) == 0) {
+    return(candidates[0, , drop = FALSE])
+  }
+  incubation <- episodic_db_get_query(
+    con,
+    "SELECT incub_max_days FROM episodic_pathogen_config WHERE pathogen = ?",
+    params = list(me$pathogen)
+  )$incub_max_days
+  gap <- if (length(incubation) == 1 && !is.na(incubation)) ceiling(incubation) else 0
+  overlaps <- as.Date(candidates$first_day) <= as.Date(me$last_day) + gap &
+    as.Date(candidates$last_day) >= as.Date(me$first_day) - gap
+  shared <- episodic_db_clusters_linked_to(con, cluster_id)$cluster_id
+  out <- candidates[overlaps & !candidates$cluster_id %in% shared, , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
 #' The epidemics an outbreak is recorded as occurring during
 #'
 #' The other direction of `episodic_db_outbreaks_during_epidemic()`, and

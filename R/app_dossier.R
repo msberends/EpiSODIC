@@ -63,6 +63,7 @@ episodic_ui_dossier <- function(con,
     level = obj$level
   )
   linked <- episodic_db_clusters_linked_to(con, cluster_id)
+  concurrent <- episodic_db_clusters_concurrent_with(con, cluster_id)
   during <- episodic_db_epidemics_during_for_outbreak(con, cluster_id)
   pal <- episodic_palette()
 
@@ -75,7 +76,8 @@ episodic_ui_dossier <- function(con,
       state,
       lang = lang,
       linked = linked,
-      during = during
+      during = during,
+      concurrent = concurrent
     ),
     episodic_ui_stat_grid(obj, lang = lang),
     episodic_ui_trajectory(obj, timeline, lang = lang),
@@ -147,7 +149,8 @@ episodic_ui_dossier_header <- function(obj,
                                        state,
                                        lang = Sys.getenv("EPISODIC_LANGUAGE"),
                                        linked = NULL,
-                                       during = NULL) {
+                                       during = NULL,
+                                       concurrent = NULL) {
   pal <- episodic_palette()
   shiny::tagList(
     shiny::tags$div(
@@ -201,7 +204,11 @@ episodic_ui_dossier_header <- function(obj,
       # cannot see the other dossier is reading this one without knowing
       # what it is part of. Three at most, since a region-level cluster
       # can share cases with a good many; the rest are in the panel.
-      episodic_ui_linked_chips(linked, lang = lang)
+      episodic_ui_linked_chips(linked, lang = lang),
+      # Other outbreaks of this pathogen elsewhere in the same weeks:
+      # separate dossiers that share no case, named so that whether they
+      # are related is asked rather than missed.
+      episodic_ui_concurrent_chips(concurrent, lang = lang)
     ),
     shiny::tags$div(
       class = "episodic-dossier-meta",
@@ -1145,6 +1152,15 @@ episodic_ui_geo_bar_rows <- function(rows,
   rows
 }
 
+#' Where a cluster's cases are
+#'
+#' By institution when they come from two or more: an epidemic, or an
+#' area's outbreak, names the places its cases are at and how many each
+#' holds, so it reads as these homes and these practices rather than as a
+#' count. Within one place, by ward in a hospital and by specialism
+#' elsewhere.
+#' Cases with no institution recorded are not counted under an invented
+#' one.
 #' @keywords internal
 #' @noRd
 episodic_ui_places_panel <- function(con,
@@ -1152,6 +1168,20 @@ episodic_ui_places_panel <- function(con,
                                      obj,
                                      lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   cases <- episodic_db_cluster_cases(con, cluster_id)
+  institutions <- episodic_epidemic_institutions(con, cases, lang = lang)
+  if (nrow(institutions) >= 2) {
+    return(episodic_ui_panel(
+      episodic_tr("panel.places.title_institutions", lang = lang),
+      episodic_ui_bars(
+        data.frame(
+          label = institutions$display_name,
+          n = institutions$n_cases,
+          stringsAsFactors = FALSE
+        ),
+        lang = lang
+      )
+    ))
+  }
   is_hospital <- obj$level == "pathogen_ward" ||
     (nrow(cases) > 0 && !all(is.na(cases$ward)))
   title <- episodic_tr(
@@ -1234,6 +1264,53 @@ episodic_ui_linked_chips <- function(linked,
   shiny::tagList(chips)
 }
 
+#' "At the same time as O-123", once per concurrent outbreak elsewhere
+#'
+#' Beside the linked chips and in a colour of its own, because it says
+#' less than they do: these share no case with this dossier, only the
+#' pathogen and the weeks. Capped at three, like the linked chips; the
+#' related panel lists them all.
+#'
+#' @param concurrent From `episodic_db_clusters_concurrent_with()`, or
+#'   `NULL`.
+#' @param lang Session language.
+#' @param max_chips How many to name before counting the rest.
+#' @return A `shiny::tagList`, empty when there is none.
+#' @keywords internal
+#' @noRd
+episodic_ui_concurrent_chips <- function(concurrent,
+                                         lang = Sys.getenv("EPISODIC_LANGUAGE"),
+                                         max_chips = 3L) {
+  if (is.null(concurrent) || nrow(concurrent) == 0) {
+    return(NULL)
+  }
+  pal <- episodic_palette()
+  shown <- utils::head(concurrent, max_chips)
+  chips <- lapply(seq_len(nrow(shown)), function(i) {
+    episodic_ui_chip_link(
+      episodic_tr(
+        "dossier.concurrent_badge",
+        ref = episodic_object_ref(shown$cluster_id[i], shown$level[i], lang = lang),
+        lang = lang
+      ),
+      pal$chip_concurrent_cluster,
+      cluster_id = shown$cluster_id[i],
+      lang = lang
+    )
+  })
+  if (nrow(concurrent) > nrow(shown)) {
+    chips[[length(chips) + 1]] <- episodic_ui_chip(
+      episodic_tr(
+        "dossier.linked_more",
+        n = episodic_format_number(nrow(concurrent) - nrow(shown), lang = lang),
+        lang = lang
+      ),
+      pal$chip_concurrent_cluster
+    )
+  }
+  shiny::tagList(chips)
+}
+
 #' "During E-123", once per epidemic this outbreak ran during
 #'
 #' Beside `episodic_ui_linked_chips()` and deliberately not folded into
@@ -1296,7 +1373,9 @@ episodic_ui_during_chips <- function(during,
 #' of those levels becomes a dossier. This panel is where the others go,
 #' so that "one cluster" never has to mean "we threw the other views
 #' away" - an epidemiologist can see that the ward outbreak in front of them is
-#' also what the hospital-level stream was flagging.
+#' also what the hospital-level stream was flagging. Beside them, the
+#' outbreaks of the same pathogen elsewhere in the same weeks, which share
+#' no case and may or may not be related.
 #' @keywords internal
 #' @noRd
 episodic_ui_related_panel <- function(con,
@@ -1304,7 +1383,8 @@ episodic_ui_related_panel <- function(con,
                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   suppressed <- episodic_db_clusters_suppressed_by(con, cluster_id)
   linked <- episodic_db_clusters_linked_to(con, cluster_id)
-  if (nrow(suppressed) == 0 && nrow(linked) == 0) {
+  concurrent <- episodic_db_clusters_concurrent_with(con, cluster_id)
+  if (nrow(suppressed) == 0 && nrow(linked) == 0 && nrow(concurrent) == 0) {
     return(NULL)
   }
 
@@ -1329,6 +1409,15 @@ episodic_ui_related_panel <- function(con,
         linked[, cols],
         relation = "linked",
         shared_cases = linked$shared_cases,
+        unlinked_reason = NA_character_,
+        stringsAsFactors = FALSE
+      )
+    },
+    if (nrow(concurrent) > 0) {
+      cbind(
+        concurrent[, cols],
+        relation = "concurrent",
+        shared_cases = NA_integer_,
         unlinked_reason = NA_character_,
         stringsAsFactors = FALSE
       )

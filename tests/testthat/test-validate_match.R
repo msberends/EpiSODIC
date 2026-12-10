@@ -346,3 +346,109 @@ test_that("a merged cluster is not counted as an alarm", {
   )
   expect_equal(scored$counted, c(TRUE, FALSE))
 })
+
+test_that("a cluster opened during the warm-up is not counted as an alarm", {
+  clusters <- data.frame(
+    cluster_id = 1:3,
+    n_cases = c(3L, 3L, 3L),
+    merged = FALSE,
+    opened_run = as.Date(c("2025-01-05", "2025-01-12", NA)),
+    stringsAsFactors = FALSE
+  )
+  overlap <- episodic_validation_overlap(
+    cluster_cases(list("2025-01-12", 1L, c("a1", "a2", "a3"))),
+    truth_cases
+  )
+  scored <- episodic_validation_cluster_rows(
+    overlap,
+    clusters,
+    evaluation_start = as.Date("2025-01-12")
+  )
+  # Opened before the window: on the board, not an alarm of the window.
+  # A cluster whose opening is unknown is not assumed to be a warm-up one.
+  expect_equal(scored$opened_in_warmup, c(TRUE, FALSE, FALSE))
+  expect_equal(scored$counted, c(FALSE, TRUE, TRUE))
+  # Without a warm-up, every cluster is scored.
+  expect_true(all(episodic_validation_cluster_rows(overlap, clusters)$counted))
+  expect_error(
+    episodic_validation_cluster_rows(overlap, clusters, evaluation_start = "2025-01-12"),
+    "single Date"
+  )
+})
+
+test_that("a cluster mostly made of several outbreaks is real, and finds none of them", {
+  # Two outbreaks of the same weeks, three cases each, in one area
+  # cluster with one background case: six of its seven cases are excess,
+  # so the area's signal is correct at its own level. Neither outbreak is
+  # most of it, so it finds neither; that takes a cluster that is.
+  truth <- data.frame(
+    outbreak_id = c("A", "A", "A", "B", "B", "B"),
+    source_key = c("a1", "a2", "a3", "b1", "b2", "b3"),
+    sample_date = as.Date("2025-01-05") + 0:5,
+    stringsAsFactors = FALSE
+  )
+  membership <- cluster_cases(
+    list("2025-01-12", 1L, c("a1", "a2", "a3", "b1", "b2", "b3", "x1")),
+    list("2025-01-12", 2L, c("a1", "a2", "a3"))
+  )
+  overlap <- episodic_validation_overlap(membership, truth)
+  scored <- episodic_validation_cluster_rows(
+    overlap,
+    data.frame(cluster_id = 1:2, n_cases = c(7L, 3L), merged = FALSE),
+    min_precision = 0.5
+  )
+  expect_equal(scored$excess_share, c(6 / 7, 1))
+  expect_equal(scored$true_positive, c(TRUE, TRUE))
+
+  outbreaks <- data.frame(
+    outbreak_id = c("A", "B"),
+    label = "x",
+    pathogen = "P",
+    expected_channel = NA,
+    expected_level = NA,
+    n_cases = 3L,
+    first_day = as.Date(c("2025-01-05", "2025-01-08")),
+    peak_day = as.Date(c("2025-01-06", "2025-01-09")),
+    last_day = as.Date(c("2025-01-07", "2025-01-10")),
+    stringsAsFactors = FALSE
+  )
+  rows <- episodic_validation_outbreak_rows(
+    overlap, outbreaks, truth, as.Date("2025-01-12"),
+    min_recall = 0.5, min_precision = 0.5
+  )
+  # A is found by its own cluster; B only sits inside the area's.
+  expect_equal(rows$detected, c(TRUE, FALSE))
+})
+
+test_that("a raw detection is classified on its excess share", {
+  truth <- data.frame(
+    outbreak_id = c("A", "A", "B", "B"),
+    source_key = c("a1", "a2", "b1", "b2"),
+    sample_date = as.Date("2025-01-05") + 0:3,
+    stringsAsFactors = FALSE
+  )
+  detections <- data.frame(
+    detection_id = 1:2,
+    run_date = as.Date("2025-01-12"),
+    detector = "cusum",
+    level = "pathogen_area",
+    pathogen = "P",
+    n_cases = c(5L, 4L),
+    stringsAsFactors = FALSE
+  )
+  raw <- cluster_cases(
+    list("2025-01-12", 1L, c("a1", "a2", "b1", "b2", "x1")),
+    list("2025-01-12", 2L, c("a1", "x1", "x2", "x3"))
+  )
+  classified <- episodic_validation_detection_rows(
+    detections,
+    episodic_validation_overlap(raw, truth),
+    min_precision = 0.5
+  )
+  expect_equal(classified$excess_share, c(0.8, 0.25))
+  expect_equal(classified$true_positive, c(TRUE, FALSE))
+  expect_error(
+    episodic_validation_detection_classify(detections, 0.5),
+    "no excess share"
+  )
+})

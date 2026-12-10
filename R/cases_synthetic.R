@@ -248,8 +248,7 @@ episodic_synthetic_cases <- function(start_date = end_date - 5 * 365,
       pathogens = pathogens,
       window = generated_window,
       start_date = start_date,
-      end_date = end_date,
-      occupied = episodic_synthetic_occupied(injected)
+      end_date = end_date
     )
     cases <- rbind(cases, generated)
   }
@@ -1752,35 +1751,6 @@ episodic_synthetic_generated_window <- function(window, start_date, end_date) {
   window
 }
 
-#' The time each injected outbreak's pathogen is taken
-#'
-#' @param injected The reference outbreaks' cases, or `NULL`.
-#' @return A data frame of `pathogen`, `first_day` and `last_day`, one row
-#'   per outbreak, possibly with none.
-#' @keywords internal
-#' @noRd
-episodic_synthetic_occupied <- function(injected) {
-  empty <- data.frame(
-    pathogen = character(0),
-    first_day = as.Date(character(0)),
-    last_day = as.Date(character(0)),
-    stringsAsFactors = FALSE
-  )
-  if (is.null(injected) || nrow(injected) == 0) {
-    return(empty)
-  }
-  parts <- split(injected, injected$outbreak_id)
-  do.call(rbind, lapply(parts, function(part) {
-    days <- as.Date(part$sample_date)
-    data.frame(
-      pathogen = part$pathogen[1],
-      first_day = min(days),
-      last_day = max(days),
-      stringsAsFactors = FALSE
-    )
-  }))
-}
-
 #' Outbreaks drawn from a generative model that knows no detector
 #'
 #' The six reference shapes were each written for one detection channel,
@@ -1808,12 +1778,13 @@ episodic_synthetic_occupied <- function(injected) {
 #'   \item{Onset}{Uniform over `window`.}
 #' }
 #'
-#' Two outbreaks of one pathogen never overlap in time, nor come within
-#' 28 days of each other or of a reference outbreak of that pathogen: one
-#' cluster holding two seeded outbreaks would score as a false alarm for
-#' a reason that has nothing to do with detection. Where a draw cannot be
-#' placed, the onset is drawn again; when no placement is found in 200
-#' draws the call stops rather than inject fewer outbreaks than asked for.
+#' Outbreaks of one pathogen may overlap in time, with each other and
+#' with a reference outbreak, as two care homes have norovirus in the
+#' same January weeks: nothing keeps them apart but chance. A cluster
+#' holding several of them is then a real signal at its own level (an
+#' area or a region with more than expected), and the matching judges it
+#' so (`episodic_validation_cluster_rows()`), while each outbreak still
+#' counts as found only by a cluster that is mostly that outbreak.
 #'
 #' Drawn in sequence from one random stream seeded from `seed`, so the
 #' first `k` outbreaks of a history with `n > k` are exactly the outbreaks
@@ -1827,7 +1798,6 @@ episodic_synthetic_occupied <- function(injected) {
 #' @param window From `episodic_synthetic_generated_window()`.
 #' @param start_date,end_date The window generated; cases outside it are
 #'   clipped.
-#' @param occupied From `episodic_synthetic_occupied()`.
 #' @return Case rows with an `outbreak_id` column (`"G001"`, ...), or
 #'   `NULL` when every case was clipped.
 #' @keywords internal
@@ -1839,44 +1809,22 @@ episodic_synthetic_generated_outbreaks <- function(n,
                                                    pathogens,
                                                    window,
                                                    start_date,
-                                                   end_date,
-                                                   occupied) {
+                                                   end_date) {
   previous_seed <- episodic_seed_snapshot()
   on.exit(episodic_seed_restore(previous_seed), add = TRUE)
   set.seed(seed + 7919L)
 
   places <- episodic_synthetic_places(institutions)
-  buffer <- 28
   window_days <- as.numeric(window[2] - window[1])
   rows <- list()
   for (i in seq_len(n)) {
-    placed <- FALSE
-    for (attempt in seq_len(200)) {
-      setting <- c("hospital", "ltc", "community")[
-        sample.int(3, 1, prob = c(0.4, 0.3, 0.3))
-      ]
-      n_cases <- round(exp(stats::runif(1, log(2), log(60))))
-      duration <- round(exp(stats::runif(1, log(3), log(84))))
-      onset <- window[1] + floor(stats::runif(1) * (window_days + 1))
-      busy <- occupied$pathogen[
-        occupied$first_day <= onset + duration + buffer &
-          occupied$last_day >= onset - buffer
-      ]
-      free <- setdiff(pathogens$pathogen, busy)
-      if (length(free) > 0) {
-        placed <- TRUE
-        break
-      }
-    }
-    if (!placed) {
-      stop(
-        "Could not place generated outbreak ", i, " of ", n, " without ",
-        "overlapping another outbreak of the same pathogen in 200 draws. ",
-        "Ask for fewer generated outbreaks or widen `generated_window`.",
-        call. = FALSE
-      )
-    }
-    pathogen <- free[sample.int(length(free), 1)]
+    setting <- c("hospital", "ltc", "community")[
+      sample.int(3, 1, prob = c(0.4, 0.3, 0.3))
+    ]
+    n_cases <- round(exp(stats::runif(1, log(2), log(60))))
+    duration <- round(exp(stats::runif(1, log(3), log(84))))
+    onset <- window[1] + floor(stats::runif(1) * (window_days + 1))
+    pathogen <- pathogens$pathogen[sample.int(nrow(pathogens), 1)]
     n_places <- min(n_cases, round(exp(stats::runif(1, 0, log(20)))))
     where <- episodic_synthetic_generated_places(places, setting, n_places)
     # Every place drawn holds at least one case; the rest are dealt at
@@ -1909,12 +1857,6 @@ episodic_synthetic_generated_outbreaks <- function(n,
       age = pmin(pmax(round(stats::rnorm(n_cases, age_mean, age_sd)), 0), 101)
     )
     frame$outbreak_id <- sprintf("G%03d", i)
-    occupied <- rbind(occupied, data.frame(
-      pathogen = pathogen,
-      first_day = min(days),
-      last_day = max(days),
-      stringsAsFactors = FALSE
-    ))
     rows[[i]] <- frame
   }
   if (length(rows) == 0) {

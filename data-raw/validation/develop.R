@@ -111,7 +111,12 @@ variants <- list(
   ref_cusum_region = list(comparator = TRUE, method = "cusum", level = "region"),
   ref_scan = list(comparator = TRUE, method = "scan"),
   ref_shewhart_region = list(comparator = TRUE, method = "shewhart", level = "region"),
-  ref_ears_c2_region = list(comparator = TRUE, method = "ears_c2", level = "region")
+  ref_ears_c2_region = list(comparator = TRUE, method = "ears_c2", level = "region"),
+  ref_ears_c1_region = list(comparator = TRUE, method = "ears_c1", level = "region"),
+  ref_same_place_7 = list(comparator = TRUE, method = "same_place", n_cases = 3, k_days = 7),
+  ref_same_place_14 = list(comparator = TRUE, method = "same_place", n_cases = 3, k_days = 14),
+  ref_farrington_region = list(comparator = TRUE, method = "farrington", level = "region"),
+  ref_farrington_institution = list(comparator = TRUE, method = "farrington", level = "institution")
 )
 
 chosen <- strsplit(Sys.getenv("EPISODIC_DEVELOP_VARIANTS", unset = "shipped"), ",")[[1]]
@@ -150,13 +155,22 @@ if (summarise_only) {
 }
 develop_dir <- file.path("data-raw", "validation", "develop")
 raw_dir <- file.path(develop_dir, "raw", code)
+# A comparator reads none of the detection code, but it does read the
+# harness that replays and scores it and the generator that makes its
+# cases: its replicates are kept under a digest of those alone, so they
+# survive a change to detection and never one to how they are measured.
+harness_files <- sort(c(
+  list.files("R", pattern = "^(validate_|cases_synthetic).*[.]R$", full.names = TRUE)
+))
+listing <- tempfile()
+writeLines(unname(tools::md5sum(harness_files)), listing)
+harness <- substr(unname(tools::md5sum(listing)), 1, 10)
+unlink(listing)
 say("code digest ", code, "; seeds ", min(develop$seeds), " to ", max(develop$seeds))
 
 unit_path <- function(variant, seed) {
-  # A comparator reads none of the detection code, so it is kept apart
-  # from the digest and survives a change to it.
   base <- if (isTRUE(variants[[variant]]$comparator)) {
-    file.path(develop_dir, "raw", "comparators")
+    file.path(develop_dir, "raw", "comparators", harness)
   } else {
     raw_dir
   }
@@ -218,17 +232,13 @@ rows <- do.call(rbind, lapply(chosen, function(v) {
   result <- episodic_validate_combine(lapply(develop$seeds, function(s) readRDS(unit_path(v, s))))
   o <- result$outbreaks
   # Strict: found by a cluster that holds at least half the outbreak and
-  # is itself at least half outbreak, judged on the final state.
-  ov <- result$overlap
-  final <- ov[ov$run_date == max(ov$run_date) & ov$recall_full >= develop$min_recall &
-    ov$precision >= develop$min_precision, , drop = FALSE]
-  strict <- paste(o$seed, o$outbreak_id) %in% paste(final$seed, final$outbreak_id)
-  # Results from before the strict rule became the harness's own carry
-  # `detected` on recall alone; later ones carry both.
-  recall_only <- if ("detected_recall_only" %in% names(o)) o$detected_recall_only else o$detected
+  # is itself at least half outbreak, judged on the final state, by the
+  # harness's own matching, which leaves season signals out.
+  strict <- o$detected
+  recall_only <- o$detected_recall_only
   data.frame(
     variant = v,
-    code = if (isTRUE(variants[[v]]$comparator)) "comparator" else code,
+    code = if (isTRUE(variants[[v]]$comparator)) paste0("comparator:", harness) else code,
     seeds = paste0(min(develop$seeds), ":", max(develop$seeds)),
     outbreaks = nrow(o),
     detected = sum(strict),
@@ -243,6 +253,15 @@ rows <- do.call(rbind, lapply(chosen, function(v) {
     false_alarms_visible_per_run = round(
       sum(!result$clusters$true_positive & result$clusters$counted & !result$clusters$suppressed) /
         nrow(result$runs), 3
+    ),
+    # Each outbreak counted once: outbreaks reached over those and the
+    # false alarms, so an outbreak raised as several clusters is one
+    # real event on the board, not several.
+    ppv_once = round(get(result, "ppv", "each outbreak counted once"), 3),
+    ppv_once_visible = round(get(result, "ppv", "each outbreak counted once, after lattice suppression"), 3),
+    clusters_per_outbreak_visible = round(
+      get(result, "ppv", "clusters left after lattice suppression", "numerator") /
+        get(result, "ppv", "each outbreak counted once, after lattice suppression", "numerator"), 2
     ),
     km_median_delay = get(result, "time_to_detection_km_median", "outbreaks that began inside the window, misses censored"),
     sens_le5 = round(mean(strict[o$n_cases <= 5]), 3),

@@ -151,7 +151,7 @@ test_that("episodic_palette() returns every role, component and derived variant 
     "header_navbar", "header_brand_accent", "header_brand_bar",
     paste0("state_", c("new", "assessing", "monitoring", "closed", "reassess")),
     paste0("care_line_", c("first", "second", "third", "other")),
-    paste0("chip_", c("level", "season", "during_epidemic", "linked_cluster", "flag", "mute_reason")),
+    paste0("chip_", c("level", "season", "during_epidemic", "linked_cluster", "concurrent_cluster", "flag", "mute_reason")),
     paste0("trend_", c("rising", "falling", "steady")),
     "chart_bars", "chart_mem_start", "chart_mem_end",
     paste0(episodic_palette_text_roles, "_text"),

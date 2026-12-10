@@ -47,11 +47,27 @@
 #'   \item{`"cusum"`}{A cumulative sum of standardised weekly counts, as
 #'     `surveillance::cusum()` computes it with its default `"standard"`
 #'     transformation: the reference mean is the mean of the
-#'     `baseline_weeks` weeks before the evaluation window opens, the sum
-#'     runs from the window's first week with reference value `cusum_k`,
+#'     `baseline_weeks` weeks before the replay's first run (the first
+#'     warm-up run, if there is a warm-up), the sum runs from that week
+#'     with reference value `cusum_k`,
 #'     and the method alarms while it is at or above `cusum_h`. A series
 #'     with no case in its reference weeks has no Poisson mean to
 #'     standardise against and is not tested.}
+#'   \item{`"farrington"`}{The improved Farrington method (Noufaily and
+#'     colleagues, 2013) as `surveillance::farringtonFlexible()` computes
+#'     it, with the settings that paper recommends and the package's own
+#'     example of it uses: ten seasonal periods per year, a window of
+#'     `w = 3` weeks either side of the week in each of the `farrington_b`
+#'     years before, the 26 most recent weeks left out of the fit,
+#'     reweighting of past outbreaks above 2.58, the trend always kept,
+#'     and a negative binomial threshold (`"nbPlugin"`) at level `alpha`
+#'     (by default 0.05). No alarm with fewer than five cases in the last
+#'     four weeks, the method's own rule. EpiSODIC's Farrington detector
+#'     adds an eligibility gate and an effect-size floor to the original
+#'     method; this is the method without either, as it is published and
+#'     commonly run. A week with fewer than `farrington_b` years and
+#'     `w` weeks of history before it, or a series the model cannot be
+#'     fitted to, is not tested.}
 #'   \item{`"scan"`}{The prospective space-time permutation scan
 #'     statistic (Kulldorff and colleagues, 2005), the established method
 #'     for a geographic lattice, as `scanstatistics::scan_permutation()`
@@ -98,8 +114,12 @@
 #'   quiet gap ends one alarm and starts the next.
 #' @param baseline_weeks,sd_multiplier The `"shewhart"` rule's
 #'   parameters; `baseline_weeks` is also the `"cusum"` reference period.
-#' @param alpha The significance level of `"ears_*"` and `"scan"`, `NULL`
-#'   for each method's default.
+#' @param alpha The significance level of `"ears_*"`, `"farrington"` and
+#'   `"scan"`, `NULL` for each method's default.
+#' @param farrington_b Years of history the `"farrington"` method's
+#'   baseline reaches back. Noufaily and colleagues used five; the default
+#'   of three fits inside a four-year generated history with the warm-up
+#'   before the evaluation window.
 #' @param cusum_k,cusum_h The `"cusum"` reference value and decision
 #'   boundary, `surveillance`'s defaults.
 #' @param scan_weeks,scan_mcsim The `"scan"` window and number of Monte
@@ -118,13 +138,15 @@
 #' @export
 episodic_validate_comparator <- function(method = c(
                                            "same_place", "shewhart", "ears_c1",
-                                           "ears_c2", "ears_c3", "cusum", "scan"
+                                           "ears_c2", "ears_c3", "cusum",
+                                           "farrington", "scan"
                                          ),
                                          level = NULL,
                                          seeds = 1,
                                          end_date = Sys.Date(),
                                          history_years = 1,
                                          evaluation_weeks = 4,
+                                         warmup_weeks = 13,
                                          min_recall = 0.5,
                                          min_precision = 0.5,
                                          outbreaks = TRUE,
@@ -140,6 +162,7 @@ episodic_validate_comparator <- function(method = c(
                                          alpha = NULL,
                                          cusum_k = 1.04,
                                          cusum_h = 2.26,
+                                         farrington_b = 3,
                                          scan_weeks = 52,
                                          scan_mcsim = 999,
                                          quiet = TRUE) {
@@ -150,6 +173,7 @@ episodic_validate_comparator <- function(method = c(
   episodic_validation_check_threshold(min_precision, "min_precision")
   baseline <- episodic_synthetic_baseline_options(baseline)
   geography <- episodic_synthetic_geography_name(geography)
+  episodic_validation_check_warmup(warmup_weeks)
   if (identical(method, "scan") && !requireNamespace("scanstatistics", quietly = TRUE)) {
     stop(
       "The space-time scan comparator needs the 'scanstatistics' package, ",
@@ -170,6 +194,14 @@ episodic_validate_comparator <- function(method = c(
   )
   generate_from <- min(run_dates) - round(history_years * 365)
   generated_window <- episodic_validation_generated_window(run_dates)
+  warmup_dates <- episodic_validation_warmup_dates(run_dates, warmup_weeks)
+  if (length(warmup_dates) > 0 && min(warmup_dates) <= generate_from) {
+    stop(
+      "The warm-up runs start before the generated history does: lengthen ",
+      "`history_years` or shorten `warmup_weeks`.",
+      call. = FALSE
+    )
+  }
   params <- list(
     level = level,
     n_cases = n_cases,
@@ -180,6 +212,7 @@ episodic_validate_comparator <- function(method = c(
     alpha = alpha %||% episodic_validation_comparator_alpha(method),
     cusum_k = cusum_k,
     cusum_h = cusum_h,
+    farrington_b = farrington_b,
     scan_weeks = scan_weeks,
     scan_mcsim = scan_mcsim
   )
@@ -205,6 +238,7 @@ episodic_validate_comparator <- function(method = c(
       generate_from = generate_from,
       generate_to = last_run,
       run_dates = run_dates,
+      warmup_dates = warmup_dates,
       outbreaks = outbreaks,
       outbreak_offsets = outbreak_offsets,
       min_recall = min_recall,
@@ -258,6 +292,7 @@ episodic_validate_comparator <- function(method = c(
         n_seeds = length(seeds),
         run_dates = run_dates,
         n_runs = length(run_dates),
+        warmup_weeks = as.integer(warmup_weeks),
         generated_from = generate_from,
         generated_to = last_run,
         history_years = history_years,
@@ -292,6 +327,7 @@ episodic_validation_comparator_parameters <- function(method) {
     ears_c2 = "alpha",
     ears_c3 = "alpha",
     cusum = c("baseline_weeks", "cusum_k", "cusum_h"),
+    farrington = c("farrington_b", "alpha"),
     scan = c("scan_weeks", "scan_mcsim", "alpha"),
     stop("Unknown comparator method: ", method, call. = FALSE)
   )
@@ -301,7 +337,7 @@ episodic_validation_comparator_parameters <- function(method) {
 #' @keywords internal
 #' @noRd
 episodic_validation_series_methods <- function() {
-  c("shewhart", "ears_c1", "ears_c2", "ears_c3", "cusum")
+  c("shewhart", "ears_c1", "ears_c2", "ears_c3", "cusum", "farrington")
 }
 
 #' The level a comparator watches, checked
@@ -341,6 +377,7 @@ episodic_validation_comparator_alpha <- function(method) {
     ears_c1 = 0.001,
     ears_c2 = 0.001,
     ears_c3 = 0.025,
+    farrington = 0.05,
     scan = 1 / 52,
     NA_real_
   )
@@ -361,6 +398,7 @@ episodic_validation_comparator_replicate <- function(method,
                                                      generate_from,
                                                      generate_to,
                                                      run_dates,
+                                                     warmup_dates = as.Date(character(0)),
                                                      outbreaks,
                                                      outbreak_offsets,
                                                      min_recall,
@@ -393,7 +431,7 @@ episodic_validation_comparator_replicate <- function(method,
   cases$place_key <- episodic_validation_place_key(cases)
 
   series <- if (method %in% episodic_validation_series_methods()) {
-    episodic_validation_series_engine(cases, method, params, run_dates, region)
+    episodic_validation_series_engine(cases, method, params, c(warmup_dates, run_dates), region)
   } else {
     NULL
   }
@@ -415,7 +453,7 @@ episodic_validation_comparator_replicate <- function(method,
   next_detection <- 0L
   level_label <- episodic_validation_comparator_level_label(params$level)
 
-  for (run_date in as.list(run_dates)) {
+  for (run_date in as.list(c(warmup_dates, run_dates))) {
     extract <- cases[cases$sample_date <= run_date, , drop = FALSE]
     alarms <- switch(method,
       same_place = episodic_validation_rule_same_place(extract, run_date, params),
@@ -517,18 +555,31 @@ episodic_validation_comparator_replicate <- function(method,
     membership,
     c("run_date", "cluster_id", "source_key")
   )
-  runs <- do.call(rbind, run_rows)
-  stream_levels <- do.call(rbind, levels)
+  # When each alarm was first raised is read off every run, the warm-up
+  # included; everything else measures the evaluation window only, as in
+  # `episodic_validation_replicate()`.
+  opened <- vapply(
+    seq_along(registry),
+    function(id) {
+      seen <- membership$run_date[membership$cluster_id == id]
+      if (length(seen) == 0) NA_real_ else as.numeric(min(seen))
+    },
+    numeric(1)
+  )
+  scored <- function(x) x[as.Date(x$run_date) %in% run_dates, , drop = FALSE]
+  membership <- scored(membership)
+  runs <- scored(do.call(rbind, run_rows))
+  stream_levels <- scored(do.call(rbind, levels))
   overlap <- episodic_validation_overlap(membership, truth_cases)
 
-  detections <- episodic_validation_rbind(
+  detections <- scored(episodic_validation_rbind(
     raw,
     names(episodic_validation_detections_empty())[1:6]
-  )
-  raw_membership <- episodic_validation_rbind(
+  ))
+  raw_membership <- scored(episodic_validation_rbind(
     raw_membership,
     c("run_date", "cluster_id", "source_key")
-  )
+  ))
   detections <- if (nrow(detections) == 0) {
     episodic_validation_detections_empty()
   } else {
@@ -540,14 +591,6 @@ episodic_validation_comparator_replicate <- function(method,
   }
 
   final <- membership[membership$run_date == max(run_dates), , drop = FALSE]
-  opened <- vapply(
-    seq_along(registry),
-    function(id) {
-      seen <- membership$run_date[membership$cluster_id == id]
-      if (length(seen) == 0) NA_real_ else as.numeric(min(seen))
-    },
-    numeric(1)
-  )
   table_rows <- data.frame(
     cluster_id = seq_along(registry),
     level = rep(level_label, length(registry)),
@@ -572,7 +615,8 @@ episodic_validation_comparator_replicate <- function(method,
   clusters <- episodic_validation_cluster_rows(
     overlap[overlap$run_date == max(run_dates), , drop = FALSE],
     table_rows,
-    min_precision = min_precision
+    min_precision = min_precision,
+    evaluation_start = min(run_dates)
   )
   outbreak_rows <- episodic_validation_outbreak_rows(
     overlap,
@@ -848,12 +892,13 @@ episodic_validation_series_engine <- function(cases, method, params, run_dates, 
 #' reports as a missing alarm.
 #'
 #' @param counts A series x week matrix of counts, oldest week first.
-#' @param method `"shewhart"`, `"ears_c1"`, `"ears_c2"`, `"ears_c3"` or
-#'   `"cusum"`.
+#' @param method `"shewhart"`, `"ears_c1"`, `"ears_c2"`, `"ears_c3"`,
+#'   `"cusum"` or `"farrington"`.
 #' @param params `baseline_weeks`, `sd_multiplier`, `alpha`, `cusum_k`,
-#'   `cusum_h`.
-#' @param first_column The first week of the evaluation window, which is
-#'   where a CUSUM starts summing and what its reference period precedes.
+#'   `cusum_h`, `farrington_b`.
+#' @param first_column The week of the replay's first run, warm-up
+#'   included, which is where a CUSUM starts summing and what its
+#'   reference period precedes.
 #' @return A logical matrix the shape of `counts`.
 #' @keywords internal
 #' @noRd
@@ -926,6 +971,9 @@ episodic_validation_series_alarms <- function(counts, method, params, first_colu
       alarm[, w] <- decide(counts[, w] > upper)
     }
     return(alarm)
+  }
+  if (identical(method, "farrington")) {
+    return(episodic_validation_farrington_alarms(counts, params, first_column, alarm))
   }
   if (identical(method, "cusum")) {
     start <- first_column
@@ -1017,4 +1065,60 @@ episodic_validation_rule_scan <- function(extract, run_date, params) {
   })
   rows <- rows[!vapply(rows, is.null, logical(1))]
   if (length(rows) == 0) empty else do.call(rbind, rows)
+}
+
+#' Which weeks of which series the improved Farrington method alarms on
+#'
+#' One `surveillance::farringtonFlexible()` fit per series over every week
+#' from the first one tested, each week judged on the weeks before it
+#' only, so the result is what a weekly prospective run would have said.
+#' A series with no case at all, or one the model cannot be fitted to,
+#' is not tested and raises nothing.
+#'
+#' @inheritParams episodic_validation_series_alarms
+#' @param alarm The all-`FALSE` matrix to fill.
+#' @return `alarm`, filled.
+#' @keywords internal
+#' @noRd
+episodic_validation_farrington_alarms <- function(counts, params, first_column, alarm) {
+  n_weeks <- ncol(counts)
+  w <- 3L
+  start <- max(first_column, 52L * as.integer(params$farrington_b) + w + 1L)
+  if (start > n_weeks) {
+    return(alarm)
+  }
+  control <- list(
+    range = seq(start, n_weeks),
+    b = as.integer(params$farrington_b),
+    w = w,
+    noPeriods = 10L,
+    reweight = TRUE,
+    weightsThreshold = 2.58,
+    pastWeeksNotIncluded = 26L,
+    trend = TRUE,
+    pThresholdTrend = 1,
+    limit54 = c(5L, 4L),
+    powertrans = "2/3",
+    thresholdMethod = "nbPlugin",
+    alpha = params$alpha,
+    glmWarnings = FALSE
+  )
+  for (s in seq_len(nrow(counts))) {
+    if (sum(counts[s, ]) == 0) {
+      next
+    }
+    fit <- tryCatch(
+      suppressWarnings(surveillance::farringtonFlexible(
+        surveillance::sts(observed = matrix(counts[s, ], ncol = 1), frequency = 52),
+        control = control
+      )),
+      error = function(e) NULL
+    )
+    if (is.null(fit)) {
+      next
+    }
+    flagged <- as.logical(surveillance::alarms(fit)[, 1])
+    alarm[s, control$range] <- !is.na(flagged) & flagged
+  }
+  alarm
 }

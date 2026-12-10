@@ -19,11 +19,12 @@
 # Replicates are independent, so how they are spread over processes, or
 # over separate calls, must not change a single value of the result.
 
-tiny <- function(...) {
+tiny <- function(..., warmup_weeks = 0) {
   episodic_validate_detection(
     end_date = as.Date("2026-06-28"),
     history_years = 0.6,
     evaluation_weeks = 2,
+    warmup_weeks = warmup_weeks,
     ...
   )
 }

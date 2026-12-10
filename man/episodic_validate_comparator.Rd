@@ -5,12 +5,14 @@
 \title{Measure Other Detection Methods Against the Same Known Truth}
 \usage{
 episodic_validate_comparator(
-  method = c("same_place", "shewhart", "ears_c1", "ears_c2", "ears_c3", "cusum", "scan"),
+  method = c("same_place", "shewhart", "ears_c1", "ears_c2", "ears_c3", "cusum",
+    "farrington", "scan"),
   level = NULL,
   seeds = 1,
   end_date = Sys.Date(),
   history_years = 1,
   evaluation_weeks = 4,
+  warmup_weeks = 13,
   min_recall = 0.5,
   min_precision = 0.5,
   outbreaks = TRUE,
@@ -26,6 +28,7 @@ episodic_validate_comparator(
   alpha = NULL,
   cusum_k = 1.04,
   cusum_h = 2.26,
+  farrington_b = 3,
   scan_weeks = 52,
   scan_mcsim = 999,
   quiet = TRUE
@@ -53,6 +56,18 @@ window, for the detectors to build a baseline from.}
 
 \item{evaluation_weeks}{Weekly runs to replay.}
 
+\item{warmup_weeks}{Weekly runs made before the evaluation window and
+not scored. Surveillance runs continuously, and a replay that starts
+cold evaluates every detector's whole lookback in its first run,
+raising at once what would have been raised, and dealt with, over
+the weeks before. The default, 13 weeks, covers the longest lookback
+the shipped configuration uses (90 days). A cluster opened during
+the warm-up is not counted as an alarm
+(\code{episodic_validation_cluster_rows()}); no seeded or generated
+outbreak begins in it. Weekly whatever \code{run_interval_days} is: the
+warm-up exists to bring the state up to date, not to be measured.
+The generated history is the same whatever the warm-up.}
+
 \item{min_recall, min_precision}{The matching thresholds described
 above.}
 
@@ -75,11 +90,16 @@ quiet gap ends one alarm and starts the next.}
 \item{baseline_weeks, sd_multiplier}{The \code{"shewhart"} rule's
 parameters; \code{baseline_weeks} is also the \code{"cusum"} reference period.}
 
-\item{alpha}{The significance level of \code{"ears_*"} and \code{"scan"}, \code{NULL}
-for each method's default.}
+\item{alpha}{The significance level of \code{"ears_*"}, \code{"farrington"} and
+\code{"scan"}, \code{NULL} for each method's default.}
 
 \item{cusum_k, cusum_h}{The \code{"cusum"} reference value and decision
 boundary, \code{surveillance}'s defaults.}
+
+\item{farrington_b}{Years of history the \code{"farrington"} method's
+baseline reaches back. Noufaily and colleagues used five; the default
+of three fits inside a four-year generated history with the warm-up
+before the evaluation window.}
 
 \item{scan_weeks, scan_mcsim}{The \code{"scan"} window and number of Monte
 Carlo replicates. The smallest p-value \code{scan_mcsim} replicates can
@@ -125,11 +145,27 @@ the two before it. \code{alpha} is the one-sided level, by default
 \item{\code{"cusum"}}{A cumulative sum of standardised weekly counts, as
 \code{surveillance::cusum()} computes it with its default \code{"standard"}
 transformation: the reference mean is the mean of the
-\code{baseline_weeks} weeks before the evaluation window opens, the sum
-runs from the window's first week with reference value \code{cusum_k},
+\code{baseline_weeks} weeks before the replay's first run (the first
+warm-up run, if there is a warm-up), the sum runs from that week
+with reference value \code{cusum_k},
 and the method alarms while it is at or above \code{cusum_h}. A series
 with no case in its reference weeks has no Poisson mean to
 standardise against and is not tested.}
+\item{\code{"farrington"}}{The improved Farrington method (Noufaily and
+colleagues, 2013) as \code{surveillance::farringtonFlexible()} computes
+it, with the settings that paper recommends and the package's own
+example of it uses: ten seasonal periods per year, a window of
+\code{w = 3} weeks either side of the week in each of the \code{farrington_b}
+years before, the 26 most recent weeks left out of the fit,
+reweighting of past outbreaks above 2.58, the trend always kept,
+and a negative binomial threshold (\code{"nbPlugin"}) at level \code{alpha}
+(by default 0.05). No alarm with fewer than five cases in the last
+four weeks, the method's own rule. EpiSODIC's Farrington detector
+adds an eligibility gate and an effect-size floor to the original
+method; this is the method without either, as it is published and
+commonly run. A week with fewer than \code{farrington_b} years and
+\code{w} weeks of history before it, or a series the model cannot be
+fitted to, is not tested.}
 \item{\code{"scan"}}{The prospective space-time permutation scan
 statistic (Kulldorff and colleagues, 2005), the established method
 for a geographic lattice, as \code{scanstatistics::scan_permutation()}

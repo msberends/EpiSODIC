@@ -89,7 +89,7 @@ Lowering `default_k_days` requires cases to be more tightly clustered in time, w
 
 If the same real outbreak appears as separate clusters at multiple lattice levels (a ward cluster and its parent institution cluster), suppression is not aggressive enough.
 
-`suppression.child_dominance_threshold` (default: 0.40) is the share of a parent's rise that a single child must account for to suppress the parent; the rise is the parent's excess over its expectation in its latest detection's window, or its cases where that detection has no expectation. Lowering it makes it easier for a child to absorb its parent. `suppression.parent_diffuse_threshold` (default: 0.50) and `suppression.parent_min_flagged_children` (default: 1) control the reverse: a parent absorbs its children when each holds less than that share of its rise and at least that many children lie inside it. The default of 1 lets a region absorb a single flagged province whose rise is mostly outside it; raise it to require the rise to be seen in several children first. A cluster someone has already assessed is never suppressed, regardless of these thresholds.
+`suppression.child_dominance_threshold` (default: 0.40) is the share of a parent's rise that a single child must account for to suppress the parent; the rise is the parent's excess over its expectation in its latest detection's window, or its cases where that detection has no expectation. Lowering it makes it easier for a child to absorb its parent. `suppression.parent_diffuse_threshold` (default: 0.50) and `suppression.parent_min_flagged_children` (default: 1) control the reverse: a parent absorbs its children when each holds less than that share of its rise and at least that many children lie inside it. The default of 1 lets a region absorb a single flagged province whose rise is mostly outside it; raise it to require the rise to be seen in several children first. Before either rule, a parent takes two or more children of its own scale that lie mostly inside it when they hold at least `suppression.children_min_coverage` (default: 0.50) of its cases between them: two wards inside their hospital's cluster are then one outbreak dossier rather than one per ward. Across the scale boundary this rule does not apply: two care homes inside a regional cluster stay two outbreaks, each with its own dossier, linked to the one epidemic. A cluster someone has already assessed is never suppressed, regardless of these thresholds.
 
 ```yaml
 suppression:
@@ -525,6 +525,7 @@ When MEM opens a seasonal epidemic, the fit that set its thresholds also gives t
 | <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;child_dominance_threshold</code>   | 0.40    | Share of the parent's rise a child must hold to suppress it |
 | <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;parent_diffuse_threshold</code>    | 0.50    | Below this per child, the rise counts as diffuse           |
 | <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;parent_min_flagged_children</code> | 1       | Minimum overlapping children before the diffuse rule fires |
+| <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;children_min_coverage</code>       | 0.50    | Share of a parent's cases two or more children of its scale must hold for it to take them all |
 
 ### Localised dossiers
 

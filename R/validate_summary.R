@@ -145,6 +145,30 @@ episodic_validation_summarise <- function(outbreaks,
     per_seed(visible, function(d) sum(d$true_positive)),
     per_seed(visible, nrow)
   ))
+  # The same board with each outbreak counted once: a strategy that
+  # raises one outbreak as several clusters (one per institution it
+  # touches, or at two levels) shows the epidemiologist one real event,
+  # not several, and counting each of its clusters as another true
+  # positive rewards fragmentation. Over the outbreaks reached and the
+  # false alarms beside them.
+  add(episodic_validation_proportion_row(
+    "ppv",
+    "overall",
+    "each outbreak counted once",
+    per_seed(counted, episodic_validation_outbreaks_reached),
+    per_seed(counted, function(d) {
+      episodic_validation_outbreaks_reached(d) + sum(!d$true_positive)
+    })
+  ))
+  add(episodic_validation_proportion_row(
+    "ppv",
+    "overall",
+    "each outbreak counted once, after lattice suppression",
+    per_seed(visible, episodic_validation_outbreaks_reached),
+    per_seed(visible, function(d) {
+      episodic_validation_outbreaks_reached(d) + sum(!d$true_positive)
+    })
+  ))
   for (detector in episodic_validation_detector_groups(counted$first_detector)) {
     mine <- counted[which(counted$first_detector == detector), , drop = FALSE]
     add(episodic_validation_proportion_row(
@@ -634,4 +658,26 @@ episodic_validation_detector_groups <- function(x, split = FALSE) {
     x <- unlist(strsplit(x, "+", fixed = TRUE))
   }
   sort(unique(x))
+}
+
+#' How many distinct outbreaks a set of clusters reaches
+#'
+#' An outbreak is reached when at least one cluster is a true positive
+#' for it, that is, mostly its cases. Distinct per seed, because outbreak
+#' identifiers restart in every seed's history.
+#' @param clusters Per-cluster rows with `outbreak_id` and
+#'   `true_positive`, and `seed` when they come from more than one seed.
+#' @return One integer.
+#' @keywords internal
+#' @noRd
+episodic_validation_outbreaks_reached <- function(clusters) {
+  real <- clusters[clusters$true_positive, , drop = FALSE]
+  if (nrow(real) == 0) {
+    return(0L)
+  }
+  if (anyNA(real$outbreak_id)) {
+    stop("a true-positive cluster carries no outbreak", call. = FALSE)
+  }
+  seed <- if ("seed" %in% names(real)) real$seed else rep(NA, nrow(real))
+  nrow(unique(data.frame(seed = seed, outbreak_id = real$outbreak_id)))
 }

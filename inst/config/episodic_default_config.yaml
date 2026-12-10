@@ -230,11 +230,16 @@ notifications: ~
 stale_data:
   max_days_without_new_cases: 2
 
-# Suppression.
+# Suppression. children_min_coverage: a parent takes two or more children
+# of its own scale lying mostly inside it when they hold at least this
+# share of its cases between them, so an outbreak at several wards of one
+# hospital is one dossier. Outbreaks inside an epidemic stay their own
+# dossiers, linked to it.
 suppression:
   child_dominance_threshold: 0.40
   parent_diffuse_threshold: 0.50
   parent_min_flagged_children: 1
+  children_min_coverage: 0.50
 
 # Access.
 access:

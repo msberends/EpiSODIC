@@ -92,29 +92,23 @@ test_that("baseline options and reference outbreaks leave the generated outbreak
   expect_equal(varied, plain)
 })
 
-test_that("two outbreaks of one pathogen never come within four weeks of each other", {
-  cases <- generate(seed = 6, outbreaks = TRUE, generated_outbreaks = 12)
-  ob <- episodic_synthetic_ground_truth(cases)$outbreaks
-  # Every pair with a generated outbreak in it. The two reference
-  # norovirus shapes are a fixed design of their own and are not placed
-  # by this rule.
-  generated <- ob[ob$design == "generated", ]
-  for (i in seq_len(nrow(generated))) {
-    g <- generated[i, ]
-    others <- ob[ob$pathogen == g$pathogen & ob$outbreak_id != g$outbreak_id, ]
-    apart <- others$first_day > g$last_day + 28 | others$last_day < g$first_day - 28
-    expect_true(all(apart), info = g$outbreak_id)
-  }
-})
-
-test_that("a density that cannot be placed stops rather than injecting fewer", {
-  expect_error(
-    generate(
-      seed = 1, outbreaks = FALSE, generated_outbreaks = 60,
-      generated_window = as.Date(c("2025-05-01", "2025-05-10"))
-    ),
-    "Could not place generated outbreak"
+test_that("outbreaks of one pathogen may overlap, and every outbreak asked for is placed", {
+  # Sixty outbreaks in ten days: many share a pathogen and weeks, as in a
+  # norovirus January, and none is dropped or moved to keep them apart.
+  cases <- generate(
+    seed = 1, outbreaks = FALSE, generated_outbreaks = 60,
+    generated_window = as.Date(c("2025-05-01", "2025-05-10"))
   )
+  ob <- episodic_synthetic_ground_truth(cases)$outbreaks
+  expect_equal(nrow(ob), 60)
+  overlapping <- vapply(seq_len(nrow(ob)), function(i) {
+    others <- ob[ob$pathogen == ob$pathogen[i] & ob$outbreak_id != ob$outbreak_id[i], ]
+    any(others$first_day <= ob$last_day[i] & others$last_day >= ob$first_day[i])
+  }, logical(1))
+  expect_true(any(overlapping))
+  # Each case still belongs to exactly one outbreak.
+  truth <- episodic_synthetic_ground_truth(cases)$cases
+  expect_false(anyDuplicated(truth$source_key) > 0)
 })
 
 test_that("a generated window outside the history, or out of order, is refused", {

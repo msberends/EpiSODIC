@@ -112,6 +112,17 @@
 #' @param history_years Years of endemic history before the evaluation
 #'   window, for the detectors to build a baseline from.
 #' @param evaluation_weeks Weekly runs to replay.
+#' @param warmup_weeks Weekly runs made before the evaluation window and
+#'   not scored. Surveillance runs continuously, and a replay that starts
+#'   cold evaluates every detector's whole lookback in its first run,
+#'   raising at once what would have been raised, and dealt with, over
+#'   the weeks before. The default, 13 weeks, covers the longest lookback
+#'   the shipped configuration uses (90 days). A cluster opened during
+#'   the warm-up is not counted as an alarm
+#'   (`episodic_validation_cluster_rows()`); no seeded or generated
+#'   outbreak begins in it. Weekly whatever `run_interval_days` is: the
+#'   warm-up exists to bring the state up to date, not to be measured.
+#'   The generated history is the same whatever the warm-up.
 #' @param min_recall,min_precision The matching thresholds described
 #'   above.
 #' @param outbreaks,outbreak_offsets Passed to
@@ -212,6 +223,7 @@ episodic_validate_detection <- function(seeds = 1,
                                         end_date = Sys.Date(),
                                         history_years = 1,
                                         evaluation_weeks = 4,
+                                        warmup_weeks = 13,
                                         min_recall = 0.5,
                                         min_precision = 0.5,
                                         outbreaks = TRUE,
@@ -249,6 +261,7 @@ episodic_validate_detection <- function(seeds = 1,
     is.na(evaluation_weeks) || evaluation_weeks < 1) {
     stop("`evaluation_weeks` must be a single number of at least 1.", call. = FALSE)
   }
+  episodic_validation_check_warmup(warmup_weeks)
   if (!is.numeric(history_years) || length(history_years) != 1 ||
     is.na(history_years) || history_years <= 0) {
     stop("`history_years` must be a single positive number of years.", call. = FALSE)
@@ -287,6 +300,14 @@ episodic_validate_detection <- function(seeds = 1,
   )
   generate_from <- min(run_dates) - round(history_years * 365)
   generated_window <- episodic_validation_generated_window(run_dates)
+  warmup_dates <- episodic_validation_warmup_dates(run_dates, warmup_weeks)
+  if (length(warmup_dates) > 0 && min(warmup_dates) <= generate_from) {
+    stop(
+      "The warm-up runs start before the generated history does: lengthen ",
+      "`history_years` or shorten `warmup_weeks`.",
+      call. = FALSE
+    )
+  }
 
   replicates <- episodic_validation_lapply(seeds, function(seed) {
     episodic_validation_replicate(
@@ -294,6 +315,7 @@ episodic_validate_detection <- function(seeds = 1,
       generate_from = generate_from,
       generate_to = last_run,
       run_dates = run_dates,
+      warmup_dates = warmup_dates,
       outbreaks = outbreaks,
       outbreak_offsets = outbreak_offsets,
       config_path = config_path,
@@ -352,6 +374,7 @@ episodic_validate_detection <- function(seeds = 1,
         n_seeds = length(seeds),
         run_dates = run_dates,
         n_runs = length(run_dates),
+        warmup_weeks = as.integer(warmup_weeks),
         generated_from = generate_from,
         generated_to = last_run,
         history_years = history_years,
@@ -464,6 +487,7 @@ episodic_validation_replicate <- function(seed,
                                           generate_from,
                                           generate_to,
                                           run_dates,
+                                          warmup_dates = as.Date(character(0)),
                                           outbreaks,
                                           outbreak_offsets,
                                           config_path,
@@ -512,7 +536,7 @@ episodic_validation_replicate <- function(seed,
   raw_membership <- list()
   levels <- list()
 
-  for (run_date in as.list(run_dates)) {
+  for (run_date in as.list(c(warmup_dates, run_dates))) {
     extract <- cases[available <= run_date, , drop = FALSE]
     run <- function() {
       episodic_run_cron(
@@ -560,15 +584,22 @@ episodic_validation_replicate <- function(seed,
   )
   runs <- do.call(rbind, run_rows)
 
+  # Only the evaluation window is measured: the warm-up runs bring the
+  # database up to date and are then set aside, their own runs, streams
+  # and raw alarms with them. The clusters they opened stay on the board
+  # and are judged in `episodic_validation_cluster_rows()`.
+  scored <- function(x) x[as.Date(x$run_date) %in% run_dates, , drop = FALSE]
+  runs <- scored(runs)
+  membership <- scored(membership)
   overlap <- episodic_validation_overlap(membership, truth_cases)
-  detections <- episodic_validation_rbind(
+  detections <- scored(episodic_validation_rbind(
     raw,
     names(episodic_validation_detections_empty())[1:6]
-  )
-  raw_membership <- episodic_validation_rbind(
+  ))
+  raw_membership <- scored(episodic_validation_rbind(
     raw_membership,
     c("run_date", "cluster_id", "source_key")
-  )
+  ))
   detections <- if (nrow(detections) == 0) {
     episodic_validation_detections_empty()
   } else {
@@ -578,11 +609,12 @@ episodic_validation_replicate <- function(seed,
       min_precision = min_precision
     )
   }
-  stream_levels <- do.call(rbind, levels)
+  stream_levels <- scored(do.call(rbind, levels))
   clusters <- episodic_validation_cluster_rows(
     overlap[overlap$run_date == max(run_dates), , drop = FALSE],
     episodic_validation_cluster_table(db_path, snapshots),
-    min_precision = min_precision
+    min_precision = min_precision,
+    evaluation_start = min(run_dates)
   )
   outbreak_rows <- episodic_validation_outbreak_rows(
     overlap,
@@ -1088,6 +1120,35 @@ episodic_validation_copy_pathogen_config <- function(pathogen_config, copies) {
   out <- do.call(rbind, c(list(resolved), copied))
   rownames(out) <- NULL
   out
+}
+
+#' Refuse a warm-up that cannot mean anything
+#' @keywords internal
+#' @noRd
+episodic_validation_check_warmup <- function(warmup_weeks) {
+  if (!is.numeric(warmup_weeks) || length(warmup_weeks) != 1 ||
+    is.na(warmup_weeks) || warmup_weeks < 0 ||
+    warmup_weeks != round(warmup_weeks)) {
+    stop("`warmup_weeks` must be a single whole number of weeks, 0 or more.", call. = FALSE)
+  }
+  invisible(warmup_weeks)
+}
+
+#' The warm-up runs before a replay's evaluation window
+#'
+#' Weekly, ending one week before the first evaluation run, so the run
+#' after the last of them is the first one scored.
+#' @param run_dates The evaluation runs.
+#' @param warmup_weeks From `episodic_validation_check_warmup()`.
+#' @return A sorted `Date` vector, empty for no warm-up.
+#' @keywords internal
+#' @noRd
+episodic_validation_warmup_dates <- function(run_dates, warmup_weeks) {
+  episodic_validation_check_warmup(warmup_weeks)
+  if (warmup_weeks == 0) {
+    return(as.Date(character(0)))
+  }
+  min(run_dates) - 7L * rev(seq_len(as.integer(warmup_weeks)))
 }
 
 #' The last run date of a replay: the end of the last complete week
