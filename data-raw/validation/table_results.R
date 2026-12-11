@@ -1,0 +1,291 @@
+# ===================================================================== #
+#  This open-source project is publicly available at:                   #
+#  https://github.com/msberends/EpiSODIC                                #
+#                                                                       #
+#  Licensed as GPL-v2.0.                                                #
+#                                                                       #
+#  Developed at the University Medical Center Groningen, and non-profit #
+#  organisation Certe Medical Diagnostics & Advice, in the Netherlands. #
+#                                                                       #
+#  This R package is free software; you can freely use and distribute   #
+#  it for both personal and commercial purposes under the terms of the  #
+#  GNU General Public License version 2.0 (GNU GPL-2), as published by  #
+#  the Free Software Foundation.                                        #
+#                                                                       #
+#  We created this package for both routine data analysis and academic  #
+#  research and it was publicly released in the hope that it will be    #
+#  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
+# ===================================================================== #
+
+# The results table of the detection validation study, for the
+# manuscript: EpiSODIC and the strategies fixed before the results were
+# read (data-raw/abstract_escmid_2027/strategies.R), every measure the
+# study reports for them, with intervals, and a chance reference.
+#
+# Writes, to data-raw/validation/results/, named after the package
+# version of the study:
+#   table_results_<version>.csv   the numbers, unformatted
+#   table_results_<version>.html  the formatted table
+#   table_results_<version>.docx  the same, for the manuscript
+#
+# Run it from the package root after every study:
+#
+#   Rscript data-raw/validation/table_results.R
+
+suppressPackageStartupMessages(pkgload::load_all(quiet = TRUE))
+results_dir <- file.path("data-raw", "validation", "results")
+if (!dir.exists(results_dir)) stop("run table_results.R from the package root", call. = FALSE)
+read_required <- function(file) {
+  path <- file.path(results_dir, file)
+  if (!file.exists(path)) stop("missing results file: ", path, call. = FALSE)
+  utils::read.csv(path, stringsAsFactors = FALSE)
+}
+source(file.path("data-raw", "abstract_escmid_2027", "strategies.R"))
+summary_df <- read_required("summary.csv")
+outbreaks <- read_required("outbreaks.csv")
+km <- read_required("time_to_detection_km.csv")
+comparators <- read_required("comparators.csv")
+chance <- read_required("chance_reference.csv")
+
+# Fixed before the table was drawn: an outbreak counts as small below
+# five cases (the bin boundary of the study's size curves), timeliness is
+# read at 14 days (two weekly runs), and a Kaplan-Meier median resting on
+# fewer than 10 outbreaks still at risk is flagged, not dropped.
+small_below <- 5L
+horizon_days <- 14
+min_at_risk <- 10L
+
+overall <- function(scenario, metric, group) {
+  row <- summary_df[
+    summary_df$scenario == scenario & summary_df$group_type == "overall" &
+      summary_df$metric == metric & summary_df$group == group, ,
+    drop = FALSE
+  ]
+  if (nrow(row) != 1) stop("summary.csv holds no single row for ", scenario, " / ", metric, " / ", group, call. = FALSE)
+  row
+}
+
+f_beta <- function(found, precision, beta) {
+  ifelse(
+    found + precision > 0,
+    (1 + beta^2) * found * precision / (beta^2 * precision + found),
+    NA_real_
+  )
+}
+
+watches <- c(
+  episodic = "All levels, ward to region",
+  farrington = "Region", shewhart = "Region", ears_c1 = "Region", cusum = "Region",
+  scan = "Places and their wards", same_place = "Each place"
+)
+
+rows <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
+  scenario <- strategies$scenario[[i]]
+  on_board <- scenario == "main"
+  method <- comparators$method[comparators$scenario == scenario]
+  if (length(method) != 1 || !method %in% names(watches)) stop("no method for ", scenario, call. = FALSE)
+  found <- overall(scenario, "sensitivity", "all outbreaks")
+  recall_only <- overall(scenario, "sensitivity", "all outbreaks, recall only")
+  precision <- overall(
+    scenario, "ppv",
+    if (on_board) "each outbreak counted once, after lattice suppression" else "each outbreak counted once"
+  )
+  false_alarms <- overall(
+    scenario, "false_alarms",
+    if (on_board) "clusters left after lattice suppression" else "all clusters raised"
+  )
+  km_median <- overall(scenario, "time_to_detection_km_median", "outbreaks that began inside the window, misses censored")
+  runs_rows <- summary_df[summary_df$scenario == scenario, , drop = FALSE]
+  runs <- unique(runs_rows$n_runs * runs_rows$n_seeds_total)
+  if (length(runs) != 1) stop("cannot resolve the runs of ", scenario, call. = FALSE)
+
+  mine <- outbreaks[outbreaks$scenario == scenario, , drop = FALSE]
+  if (nrow(mine) != found$denominator) stop("outbreaks.csv and summary.csv disagree for ", scenario, call. = FALSE)
+  small <- mine$n_cases < small_below
+
+  curve <- km[km$scenario == scenario, , drop = FALSE]
+  if (nrow(curve) == 0) stop("no Kaplan-Meier curve for ", scenario, call. = FALSE)
+  by_horizon <- curve[curve$time <= horizon_days, , drop = FALSE]
+  within <- if (nrow(by_horizon) == 0) NA_real_ else by_horizon$detected[nrow(by_horizon)]
+  at_median <- if (is.na(km_median$estimate)) {
+    NA_integer_
+  } else {
+    curve$n_risk[curve$time == km_median$estimate][1]
+  }
+
+  fa_ci <- stats::poisson.test(false_alarms$numerator)$conf.int
+  data.frame(
+    scenario = scenario,
+    strategy = strategies$label[[i]],
+    watches = unname(watches[method]),
+    outbreaks = found$denominator,
+    found = found$numerator,
+    found_share = found$estimate,
+    found_ci_low = found$ci_low,
+    found_ci_high = found$ci_high,
+    found_recall_only = recall_only$numerator,
+    small_found = sum(mine$detected[small]),
+    small_outbreaks = sum(small),
+    large_found = sum(mine$detected[!small]),
+    large_outbreaks = sum(!small),
+    found_within_horizon = within,
+    km_median_days = km_median$estimate,
+    km_at_risk_at_median = at_median,
+    precision = precision$estimate,
+    precision_ci_low = precision$ci_low,
+    precision_ci_high = precision$ci_high,
+    false_alarms = false_alarms$numerator,
+    runs = runs,
+    false_alarms_per_100_runs = 100 * false_alarms$numerator / runs,
+    false_alarms_per_100_runs_ci_low = 100 * fa_ci[1] / runs,
+    false_alarms_per_100_runs_ci_high = 100 * fa_ci[2] / runs,
+    f2 = f_beta(found$estimate, precision$estimate, 2),
+    f1 = f_beta(found$estimate, precision$estimate, 1),
+    f05 = f_beta(found$estimate, precision$estimate, 0.5),
+    package_version = found$package_version,
+    config_hash = found$config_hash,
+    n_seeds = found$n_seeds_total,
+    stringsAsFactors = FALSE
+  )
+}))
+if (length(unique(rows$outbreaks)) != 1 || length(unique(rows$runs)) != 1) {
+  stop("strategies were not measured on the same outbreaks and runs", call. = FALSE)
+}
+if (length(unique(rows$package_version)) != 1) stop("the results mix package versions", call. = FALSE)
+rows <- rows[order(-rows$f2), ]
+version <- rows$package_version[1]
+utils::write.csv(rows, file.path(results_dir, sprintf("table_results_%s.csv", version)), row.names = FALSE)
+
+# ---- the formatted table ----
+num <- function(x, digits = 0) episodic_format_number(x, digits = digits, fixed = TRUE, lang = "en")
+# A share of the 204 outbreaks moves in steps of half a percentage point
+# and carries one decimal; precision, out of fewer than 200, whole ones.
+pct1 <- function(x) paste0(num(100 * x, 1), "%")
+pct0 <- function(x) paste0(num(100 * x), "%")
+ci <- function(low, high, f) sprintf("%s to %s", f(low), f(high))
+dash <- "–"
+
+shown <- data.frame(
+  strategy = rows$strategy,
+  watches = rows$watches,
+  found = sprintf("%s (%s)", rows$found, pct1(rows$found_share)),
+  found_ci = ci(rows$found_ci_low, rows$found_ci_high, pct1),
+  recall_only = sprintf("%s (%s)", rows$found_recall_only, pct1(rows$found_recall_only / rows$outbreaks)),
+  small = sprintf("%s/%s", rows$small_found, rows$small_outbreaks),
+  large = sprintf("%s/%s", rows$large_found, rows$large_outbreaks),
+  within = ifelse(is.na(rows$found_within_horizon), dash, pct1(rows$found_within_horizon)),
+  median = ifelse(
+    is.na(rows$km_median_days),
+    "not reached",
+    paste0(num(rows$km_median_days), ifelse(rows$km_at_risk_at_median < min_at_risk, "†", ""))
+  ),
+  precision = pct0(rows$precision),
+  precision_ci = ci(rows$precision_ci_low, rows$precision_ci_high, pct0),
+  false_alarms = num(rows$false_alarms_per_100_runs, 1),
+  false_alarms_ci = ci(rows$false_alarms_per_100_runs_ci_low, rows$false_alarms_per_100_runs_ci_high, function(x) num(x, 1)),
+  f2 = num(rows$f2, 2),
+  f1 = num(rows$f1, 2),
+  f05 = num(rows$f05, 2),
+  stringsAsFactors = FALSE
+)
+
+# Chance: as many alarms as EpiSODIC at the same levels and pathogens,
+# each at a random place and week. Its intervals are the middle 95% of
+# draws, its shares means over draws, so no counts are shown.
+if (!identical(as.integer(chance$min_cases_large), small_below)) {
+  stop("chance_reference.csv splits outbreaks at ", chance$min_cases_large, " cases, not ", small_below, call. = FALSE)
+}
+shown <- rbind(shown, data.frame(
+  strategy = "Chance reference",
+  watches = "As EpiSODIC, at random",
+  found = pct1(chance$sensitivity),
+  found_ci = ci(chance$sensitivity_low, chance$sensitivity_high, pct1),
+  recall_only = dash,
+  small = dash,
+  large = pct1(chance$sensitivity_large),
+  within = dash,
+  median = dash,
+  precision = pct0(chance$ppv_once),
+  precision_ci = ci(chance$ppv_once_low, chance$ppv_once_high, pct0),
+  false_alarms = dash,
+  false_alarms_ci = dash,
+  f2 = num(f_beta(chance$sensitivity, chance$ppv_once, 2), 2),
+  f1 = num(f_beta(chance$sensitivity, chance$ppv_once, 1), 2),
+  f05 = num(f_beta(chance$sensitivity, chance$ppv_once, 0.5), 2),
+  stringsAsFactors = FALSE
+))
+
+n <- rows$outbreaks[1]
+table <- gt::gt(shown) |>
+  gt::tab_header(
+    title = sprintf("Table 1. Detection of %d generated outbreaks by EpiSODIC and seven comparators", n),
+    subtitle = sprintf(
+      "%d simulated regions, %d weekly runs each (%s runs in all); ordered by F2",
+      rows$n_seeds[1], rows$runs[1] / rows$n_seeds[1], num(rows$runs[1])
+    )
+  ) |>
+  gt::cols_label(
+    strategy = "Method",
+    watches = "Watches",
+    found = gt::html("n (%)"),
+    found_ci = "95% CI",
+    recall_only = gt::html("Recall only<sup>b</sup>"),
+    small = sprintf("2%s%d cases", dash, small_below - 1),
+    large = sprintf("%d+ cases", small_below),
+    within = gt::html(sprintf("Within %d days<sup>c</sup>", horizon_days)),
+    median = gt::html("Median, days<sup>d</sup>"),
+    precision = gt::html("%<sup>e</sup>"),
+    precision_ci = "95% CI",
+    false_alarms = gt::html("Per 100 runs<sup>f</sup>"),
+    false_alarms_ci = "95% CI",
+    f2 = "F2",
+    f1 = "F1",
+    f05 = "F0.5"
+  ) |>
+  gt::tab_spanner(label = gt::html("Outbreaks found<sup>a</sup>"), columns = c(found, found_ci, recall_only, small, large)) |>
+  gt::tab_spanner(label = "Timeliness", columns = c(within, median)) |>
+  gt::tab_spanner(label = "Precision", columns = c(precision, precision_ci)) |>
+  gt::tab_spanner(label = "False alarms", columns = c(false_alarms, false_alarms_ci)) |>
+  gt::tab_spanner(label = gt::html("Overall<sup>g</sup>"), columns = c(f2, f1, f05)) |>
+  gt::cols_align(align = "left", columns = c(strategy, watches)) |>
+  gt::cols_align(align = "right", columns = -c(strategy, watches)) |>
+  gt::tab_style(
+    style = gt::cell_text(weight = "bold"),
+    locations = gt::cells_body(columns = f2, rows = shown$strategy != "Chance reference" & rows$f2[match(shown$strategy, rows$strategy)] == max(rows$f2))
+  ) |>
+  gt::tab_style(
+    style = gt::cell_text(style = "italic"),
+    locations = gt::cells_body(rows = shown$strategy == "Chance reference")
+  ) |>
+  gt::tab_source_note(gt::html(paste0(
+    "<sup>a</sup> Strict: one cluster holds at least half of the outbreak's cases and is itself at least half that outbreak. ",
+    "Matched on case sets, never on overlapping dates; 95% CI exact (Clopper-Pearson). ",
+    sprintf("Outbreaks of 2%s%d and %d+ cases: found over present.<br>", dash, small_below - 1, small_below),
+    "<sup>b</sup> One cluster holds at least half of the outbreak, whatever else it holds.<br>",
+    sprintf("<sup>c</sup> Share of outbreaks detected within %d days of their first case, Kaplan-Meier, outbreaks never detected censored. ", horizon_days),
+    "Detection is the first weekly run at which any cluster on the board, as it stood that day, met the strict rule. ",
+    "It can exceed the share found, because an outbreak that began late in the window is censored rather than counted as missed.<br>",
+    "<sup>d</sup> Kaplan-Meier median from the first case; not reached when fewer than half the outbreaks were ever detected. ",
+    sprintf("† Rests on fewer than %d outbreaks still at risk.<br>", min_at_risk),
+    "<sup>e</sup> Each outbreak counted once: outbreaks reached over outbreaks reached plus false alarms. ",
+    "A cluster is real when at least half its cases belong to seeded outbreaks. EpiSODIC as its board shows it, after lattice suppression; ",
+    "the comparators have no lattice to suppress. Clusters raised by the season detector (MEM) alone are season signals, counted as neither.<br>",
+    "<sup>f</sup> Clusters that were no outbreak, per 100 weekly runs; 95% CI exact Poisson.<br>",
+    "<sup>g</sup> F-beta of the share found and precision; F2 weighs finding an outbreak twice as heavily as precision, F0.5 precision twice as heavily as finding.<br>",
+    "Chance reference: as many alarms as EpiSODIC raised, at the same levels and pathogens, each at a random place and week; ",
+    sprintf("means and the middle 95%% of %d draws.<br>", chance$n_draws),
+    sprintf("EpiSODIC %s, configuration hash %s; synthetic data, %d outbreaks drawn from a model that encodes no detector's trigger.", version, substr(rows$config_hash[rows$scenario == "main"], 1, 10), n)
+  ))) |>
+  gt::tab_options(
+    table.font.size = gt::px(12),
+    heading.title.font.size = gt::px(15),
+    heading.subtitle.font.size = gt::px(12),
+    heading.align = "left",
+    source_notes.font.size = gt::px(10),
+    data_row.padding = gt::px(4),
+    column_labels.font.weight = "bold"
+  )
+
+gt::gtsave(table, normalizePath(file.path(results_dir, sprintf("table_results_%s.html", version)), mustWork = FALSE))
+gt::gtsave(table, normalizePath(file.path(results_dir, sprintf("table_results_%s.docx", version)), mustWork = FALSE))
+message("wrote table_results_", version, ".csv, .html and .docx to ", results_dir)
