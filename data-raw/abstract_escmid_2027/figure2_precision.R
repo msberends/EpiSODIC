@@ -162,7 +162,7 @@ f_score <- function(sensitivity, ppv) {
 }
 named$label <- sprintf("%s\nF%s %.2f", named$name, beta_name, f_score(named$sensitivity, named$ppv))
 ours$label <- sprintf("%s\nF%s %.2f", ours$name, beta_name, f_score(ours$sensitivity, ours$ppv))
-contours <- do.call(rbind, lapply(c(0.3, 0.4, 0.5, 0.6, 0.7, 0.8), function(f) {
+contours <- do.call(rbind, lapply(c(0.25, 0.375, 0.5, 0.625, 0.75), function(f) {
   r <- seq(0.01, 1, length.out = 400)
   p <- f * r / ((1 + f_beta^2) * r - f_beta^2 * f)
   keep <- p > 0 & p <= 1
@@ -176,7 +176,7 @@ chance_mark <- mark(style$danger)
 panel_a <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
   geom_line(data = contours, aes(group = f), colour = contour_mark, linetype = "22", linewidth = 0.6) +
   geom_text(
-    data = contour_labels, aes(label = sprintf("F%s = %.2f", beta_name, f)),
+    data = contour_labels, aes(label = sprintf("F%s = %s", beta_name, format(f, drop0trailing = TRUE))),
     colour = contour_text, size = 2.7, hjust = 0, vjust = -0.4
   ) +
   geom_point(data = others, colour = style$muted, size = 1.7, alpha = 0.6) +
