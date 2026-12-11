@@ -30,7 +30,15 @@
 #
 # Run it from the package root after every study:
 #
-#   Rscript data-raw/validation/table_results.R
+#   Rscript data-raw/validation/table_results.R [min_cases]
+#
+# min_cases (default 2, every generated outbreak) restricts the outbreaks
+# counted as found and timed to those of at least that many cases, and
+# names the files table_results_<min_cases>plus_<version>. Precision and
+# false alarms stay over every alarm: an alarm on a smaller outbreak is
+# still a real alarm, and counting it as false would be wrong. The
+# chance reference must have been drawn at the same threshold
+# (chance_reference.R's size_thresholds).
 
 suppressPackageStartupMessages(pkgload::load_all(quiet = TRUE))
 results_dir <- file.path("data-raw", "validation", "results")
@@ -46,6 +54,11 @@ outbreaks <- read_required("outbreaks.csv")
 km <- read_required("time_to_detection_km.csv")
 comparators <- read_required("comparators.csv")
 chance <- read_required("chance_reference.csv")
+
+args <- commandArgs(trailingOnly = TRUE)
+min_cases <- if (length(args) >= 1) suppressWarnings(as.integer(args[[1]])) else 2L
+if (length(min_cases) != 1 || is.na(min_cases) || min_cases < 2) stop("min_cases must be a whole number of at least 2", call. = FALSE)
+tag <- if (min_cases > 2) sprintf("_%dplus", min_cases) else ""
 
 # Fixed before the table was drawn: an outbreak counts as small below
 # five cases (the bin boundary of the study's size curves), timeliness is
@@ -85,7 +98,6 @@ rows <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
   method <- comparators$method[comparators$scenario == scenario]
   if (length(method) != 1 || !method %in% names(watches)) stop("no method for ", scenario, call. = FALSE)
   found <- overall(scenario, "sensitivity", "all outbreaks")
-  recall_only <- overall(scenario, "sensitivity", "all outbreaks, recall only")
   precision <- overall(
     scenario, "ppv",
     if (on_board) "each outbreak counted once, after lattice suppression" else "each outbreak counted once"
@@ -94,42 +106,49 @@ rows <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
     scenario, "false_alarms",
     if (on_board) "clusters left after lattice suppression" else "all clusters raised"
   )
-  km_median <- overall(scenario, "time_to_detection_km_median", "outbreaks that began inside the window, misses censored")
+  km_median_all <- overall(scenario, "time_to_detection_km_median", "outbreaks that began inside the window, misses censored")
   runs_rows <- summary_df[summary_df$scenario == scenario, , drop = FALSE]
   runs <- unique(runs_rows$n_runs * runs_rows$n_seeds_total)
   if (length(runs) != 1) stop("cannot resolve the runs of ", scenario, call. = FALSE)
 
-  mine <- outbreaks[outbreaks$scenario == scenario, , drop = FALSE]
-  if (nrow(mine) != found$denominator) stop("outbreaks.csv and summary.csv disagree for ", scenario, call. = FALSE)
+  every <- outbreaks[outbreaks$scenario == scenario, , drop = FALSE]
+  if (nrow(every) != found$denominator || sum(every$detected) != found$numerator) {
+    stop("outbreaks.csv and summary.csv disagree for ", scenario, call. = FALSE)
+  }
+  mine <- every[every$n_cases >= min_cases, , drop = FALSE]
+  if (nrow(mine) == 0) stop("no outbreak of ", min_cases, "+ cases for ", scenario, call. = FALSE)
+  found_ci <- stats::binom.test(sum(mine$detected), nrow(mine))$conf.int
   small <- mine$n_cases < small_below
 
-  curve <- km[km$scenario == scenario, , drop = FALSE]
-  if (nrow(curve) == 0) stop("no Kaplan-Meier curve for ", scenario, call. = FALSE)
+  # The censored curve over the outbreaks counted, by the study's own
+  # estimator, so the timing at any threshold is computed as the study's.
+  curve <- episodic_validation_km_from(mine)
+  km_median <- episodic_validation_km_median(curve)
+  if (min_cases == 2 && !identical(km_median, km_median_all$estimate)) {
+    stop("the Kaplan-Meier median of ", scenario, " does not reproduce the study's", call. = FALSE)
+  }
   by_horizon <- curve[curve$time <= horizon_days, , drop = FALSE]
   within <- if (nrow(by_horizon) == 0) NA_real_ else by_horizon$detected[nrow(by_horizon)]
-  at_median <- if (is.na(km_median$estimate)) {
-    NA_integer_
-  } else {
-    curve$n_risk[curve$time == km_median$estimate][1]
-  }
+  at_median <- if (is.na(km_median)) NA_integer_ else curve$n_risk[curve$time == km_median][1]
 
   fa_ci <- stats::poisson.test(false_alarms$numerator)$conf.int
   data.frame(
     scenario = scenario,
     strategy = strategies$label[[i]],
     watches = unname(watches[method]),
-    outbreaks = found$denominator,
-    found = found$numerator,
-    found_share = found$estimate,
-    found_ci_low = found$ci_low,
-    found_ci_high = found$ci_high,
-    found_recall_only = recall_only$numerator,
+    min_cases = min_cases,
+    outbreaks = nrow(mine),
+    found = sum(mine$detected),
+    found_share = mean(mine$detected),
+    found_ci_low = found_ci[1],
+    found_ci_high = found_ci[2],
+    found_recall_only = sum(mine$detected_recall_only),
     small_found = sum(mine$detected[small]),
     small_outbreaks = sum(small),
     large_found = sum(mine$detected[!small]),
     large_outbreaks = sum(!small),
     found_within_horizon = within,
-    km_median_days = km_median$estimate,
+    km_median_days = km_median,
     km_at_risk_at_median = at_median,
     precision = precision$estimate,
     precision_ci_low = precision$ci_low,
@@ -139,9 +158,9 @@ rows <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
     false_alarms_per_100_runs = 100 * false_alarms$numerator / runs,
     false_alarms_per_100_runs_ci_low = 100 * fa_ci[1] / runs,
     false_alarms_per_100_runs_ci_high = 100 * fa_ci[2] / runs,
-    f2 = f_beta(found$estimate, precision$estimate, 2),
-    f1 = f_beta(found$estimate, precision$estimate, 1),
-    f05 = f_beta(found$estimate, precision$estimate, 0.5),
+    f2 = f_beta(mean(mine$detected), precision$estimate, 2),
+    f1 = f_beta(mean(mine$detected), precision$estimate, 1),
+    f05 = f_beta(mean(mine$detected), precision$estimate, 0.5),
     package_version = found$package_version,
     config_hash = found$config_hash,
     n_seeds = found$n_seeds_total,
@@ -154,7 +173,7 @@ if (length(unique(rows$outbreaks)) != 1 || length(unique(rows$runs)) != 1) {
 if (length(unique(rows$package_version)) != 1) stop("the results mix package versions", call. = FALSE)
 rows <- rows[order(-rows$f2), ]
 version <- rows$package_version[1]
-utils::write.csv(rows, file.path(results_dir, sprintf("table_results_%s.csv", version)), row.names = FALSE)
+utils::write.csv(rows, file.path(results_dir, sprintf("table_results%s_%s.csv", tag, version)), row.names = FALSE)
 
 # ---- the formatted table ----
 num <- function(x, digits = 0) episodic_format_number(x, digits = digits, fixed = TRUE, lang = "en")
@@ -192,33 +211,42 @@ shown <- data.frame(
 # Chance: as many alarms as EpiSODIC at the same levels and pathogens,
 # each at a random place and week. Its intervals are the middle 95% of
 # draws, its shares means over draws, so no counts are shown.
-if (!identical(as.integer(chance$min_cases_large), small_below)) {
-  stop("chance_reference.csv splits outbreaks at ", chance$min_cases_large, " cases, not ", small_below, call. = FALSE)
+chance_share <- function(k, part = "") {
+  column <- if (k == 2) paste0("sensitivity", part) else sprintf("sensitivity_%dplus%s", k, part)
+  if (!column %in% names(chance)) {
+    stop("chance_reference.csv carries no share found at ", k, "+ cases; add it to chance_reference.R's size_thresholds", call. = FALSE)
+  }
+  chance[[column]]
 }
+chance_found <- chance_share(min_cases)
 shown <- rbind(shown, data.frame(
   strategy = "Chance reference",
   watches = "As EpiSODIC, at random",
-  found = pct1(chance$sensitivity),
-  found_ci = ci(chance$sensitivity_low, chance$sensitivity_high, pct1),
+  found = pct1(chance_found),
+  found_ci = ci(chance_share(min_cases, "_low"), chance_share(min_cases, "_high"), pct1),
   recall_only = dash,
   small = dash,
-  large = pct1(chance$sensitivity_large),
+  large = pct1(chance_share(small_below)),
   within = dash,
   median = dash,
   precision = pct0(chance$ppv_once),
   precision_ci = ci(chance$ppv_once_low, chance$ppv_once_high, pct0),
   false_alarms = dash,
   false_alarms_ci = dash,
-  f2 = num(f_beta(chance$sensitivity, chance$ppv_once, 2), 2),
-  f1 = num(f_beta(chance$sensitivity, chance$ppv_once, 1), 2),
-  f05 = num(f_beta(chance$sensitivity, chance$ppv_once, 0.5), 2),
+  f2 = num(f_beta(chance_found, chance$ppv_once, 2), 2),
+  f1 = num(f_beta(chance_found, chance$ppv_once, 1), 2),
+  f05 = num(f_beta(chance_found, chance$ppv_once, 0.5), 2),
   stringsAsFactors = FALSE
 ))
 
 n <- rows$outbreaks[1]
 table <- gt::gt(shown) |>
   gt::tab_header(
-    title = sprintf("Detection of %d generated outbreaks by EpiSODIC and seven comparators", n),
+    title = if (min_cases > 2) {
+      sprintf("Detection of %d generated outbreaks of %d or more cases by EpiSODIC and seven comparators", n, min_cases)
+    } else {
+      sprintf("Detection of %d generated outbreaks by EpiSODIC and seven comparators", n)
+    },
     subtitle = sprintf(
       "%d simulated regions, %d weekly runs each (%s runs in all); ordered by F2",
       rows$n_seeds[1], rows$runs[1] / rows$n_seeds[1], num(rows$runs[1])
@@ -230,7 +258,7 @@ table <- gt::gt(shown) |>
     found = "n (%)",
     found_ci = "95% CI",
     recall_only = "Recall only\u1d47",
-    small = sprintf("2%s%d cases", dash, small_below - 1),
+    small = sprintf("%d%s%d cases", min_cases, dash, small_below - 1),
     large = sprintf("%d+ cases", small_below),
     within = sprintf("Within %d days\u1d9c", horizon_days),
     median = "Median, days\u1d48",
@@ -262,7 +290,15 @@ table <- gt::gt(shown) |>
   gt::tab_source_note(paste0(
     "\u1d43 Strict: one cluster holds at least half of the outbreak's cases and is itself at least half that outbreak. ",
     "Matched on case sets, never on overlapping dates; 95% CI exact (Clopper-Pearson). ",
-    sprintf("Outbreaks of 2%s%d and %d+ cases: found over present.", dash, small_below - 1, small_below)
+    sprintf("Outbreaks of %d%s%d and %d+ cases: found over present.", min_cases, dash, small_below - 1, small_below),
+    if (min_cases > 2) {
+      sprintf(
+        " Outbreaks of fewer than %d cases are left out of what is found and timed, not of precision or false alarms: an alarm on one is still a real alarm.",
+        min_cases
+      )
+    } else {
+      ""
+    }
   )) |>
   gt::tab_source_note("\u1d47 One cluster holds at least half of the outbreak, whatever else it holds.") |>
   gt::tab_source_note(paste0(
@@ -301,6 +337,8 @@ table <- gt::gt(shown) |>
     column_labels.font.weight = "bold"
   )
 
-gt::gtsave(table, normalizePath(file.path(results_dir, sprintf("table_results_%s.html", version)), mustWork = FALSE))
-gt::gtsave(table, normalizePath(file.path(results_dir, sprintf("table_results_%s.docx", version)), mustWork = FALSE))
-message("wrote table_results_", version, ".csv, .html and .docx to ", results_dir)
+# At a threshold of five or more there is no smaller size class to show.
+if (min_cases >= small_below) table <- gt::cols_hide(table, small)
+gt::gtsave(table, normalizePath(file.path(results_dir, sprintf("table_results%s_%s.html", tag, version)), mustWork = FALSE))
+gt::gtsave(table, normalizePath(file.path(results_dir, sprintf("table_results%s_%s.docx", tag, version)), mustWork = FALSE))
+message("wrote table_results", tag, "_", version, ".csv, .html and .docx to ", results_dir)

@@ -2,7 +2,7 @@
 
 # Figure 2 for the ESCMID Global 2027 abstract: precision.
 #
-# Panel A: precision against sensitivity on outbreaks of five cases or
+# Panel A: precision against sensitivity on outbreaks of min_cases (five) or
 #          more, one point per method and lattice level in
 #          comparators.csv, with F-beta contours (F2 by default) and a
 #          chance reference; each named method carries its own score.
@@ -11,19 +11,25 @@
 #          lattice to suppress on. Precision counts each outbreak once
 #          (outbreaks reached over those plus false alarms) and is over
 #          all alarms: an alarm has no outbreak size until it is matched.
-# Panel B: false alarms per outbreak of five cases or more found, the
+# Panel B: false alarms per outbreak of min_cases or more cases found, the
 #          noise an epidemiologist reads through for each one.
 #
-# Five is a bin boundary of the study's own size curves. Methods shown by
+# Five, the default, is a bin boundary of the study's own size curves. Methods shown by
 # name: the strategies fixed in strategies.R before the results were
 # read, and every configuration that finds at least as many outbreaks of
-# five cases or more as EpiSODIC, whichever it is. Every other
+# min_cases or more as EpiSODIC, whichever it is. Every other
 # configuration is drawn unlabelled in panel A, so no level is hidden.
 #
 # Needs chance_reference.csv beside the results (chance_reference.R).
 #
 # Usage:
-#   Rscript figure2_precision.R [results_dir] [output_png] [beta]
+#   Rscript figure2_precision.R [results_dir] [output_png] [beta] [min_cases]
+#
+# min_cases (default 5) is the smallest outbreak counted on the
+# sensitivity axis; the chance reference must have been drawn at it
+# (chance_reference.R's size_thresholds). A value other than 5 is named
+# in the file. Precision is over every alarm whatever min_cases is: an
+# alarm on a smaller outbreak is still a real alarm.
 #
 # beta weighs sensitivity beta times as heavily as precision: 2 (the
 # default) favours finding outbreaks, which matters more to infection
@@ -53,12 +59,16 @@ study_version <- meta$value[meta$key == "package_version"]
 f_beta <- if (length(args) >= 3) suppressWarnings(as.numeric(args[[3]])) else 2
 if (length(f_beta) != 1 || is.na(f_beta) || f_beta <= 0) stop("beta must be a positive number", call. = FALSE)
 beta_name <- format(f_beta, drop0trailing = TRUE)
+cut_cases <- if (length(args) >= 4) suppressWarnings(as.integer(args[[4]])) else 5L
+if (length(cut_cases) != 1 || is.na(cut_cases) || cut_cases < 2) stop("min_cases must be a whole number of at least 2", call. = FALSE)
+suffix <- paste0(
+  if (f_beta != 2) sprintf("_f%s", beta_name) else "",
+  if (cut_cases != 5L) sprintf("_%dplus", cut_cases) else ""
+)
 out_png <- if (length(args) >= 2 && nzchar(args[[2]])) {
   path.expand(args[[2]])
-} else if (f_beta == 2) {
-  file.path(script_dir, sprintf("figure2_precision_%s.png", study_version))
 } else {
-  file.path(script_dir, sprintf("figure2_precision_f%s_%s.png", beta_name, study_version))
+  file.path(script_dir, sprintf("figure2_precision%s_%s.png", suffix, study_version))
 }
 source(file.path(script_dir, "strategies.R"))
 
@@ -72,10 +82,13 @@ if (!all(c("ppv_once", "ppv_once_low", "ppv_once_high") %in% names(chance))) {
 chance$ppv <- chance$ppv_once
 chance$ppv_low <- chance$ppv_once_low
 chance$ppv_high <- chance$ppv_once_high
-cut_cases <- 5L
-if (!identical(as.integer(chance$min_cases_large), cut_cases)) {
-  stop("chance_reference.csv counts outbreaks of ", chance$min_cases_large, "+ cases, not ", cut_cases, call. = FALSE)
+chance_columns <- sprintf(c("sensitivity_%dplus", "sensitivity_%dplus_low", "sensitivity_%dplus_high"), cut_cases)
+if (!all(chance_columns %in% names(chance))) {
+  stop("chance_reference.csv carries no share found at ", cut_cases, "+ cases; add it to chance_reference.R's size_thresholds", call. = FALSE)
 }
+chance$sensitivity_large <- chance[[chance_columns[1]]]
+chance$sensitivity_large_low <- chance[[chance_columns[2]]]
+chance$sensitivity_large_high <- chance[[chance_columns[3]]]
 
 one_row <- function(metric, group) {
   row <- summary_df[
@@ -127,7 +140,7 @@ methods$ppv_ci_low[main] <- visible_ppv$ci_low
 methods$ppv_ci_high[main] <- visible_ppv$ci_high
 methods$false_alarms[main] <- visible_fa$numerator
 
-# Sensitivity on outbreaks of five cases or more, with exact intervals.
+# Sensitivity on outbreaks of min_cases or more, with exact intervals.
 large <- outbreaks_df[outbreaks_df$n_cases >= cut_cases, ]
 by_scenario <- split(large, large$scenario)
 for (i in seq_len(nrow(methods))) {

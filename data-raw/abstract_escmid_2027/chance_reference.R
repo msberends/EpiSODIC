@@ -29,9 +29,10 @@ script_dir <- dirname(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), v
 results_dir <- if (length(args) >= 1) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
 n_draws <- if (length(args) >= 2) as.integer(args[[2]]) else 20L
 window_days <- 14L
-# Outbreaks of at least this many cases are also counted apart, a bin
-# boundary of the study's own size curves.
-min_cases_large <- 5L
+# The share found is also reported over outbreaks of at least these many
+# cases, the thresholds the figures and the results table can be drawn
+# at (written as sensitivity_<k>plus).
+size_thresholds <- c(3L, 5L)
 workers <- as.integer(Sys.getenv("EPISODIC_VALIDATION_WORKERS", unset = "1"))
 
 main <- readRDS(file.path(results_dir, "raw", "main.rds"))
@@ -134,18 +135,21 @@ one_seed <- function(seed) {
       }
       if (precision >= 0.5 && recall >= 0.5) found <- union(found, best)
     }
-    large <- names(outbreak_size)[outbreak_size >= min_cases_large]
-    data.frame(
+    row <- data.frame(
       seed = seed,
       draw = draw,
       alarms = nrow(mine),
       true_alarms = true_alarms,
       reached = length(reached),
       outbreaks = length(outbreak_size),
-      found = length(found),
-      outbreaks_large = length(large),
-      found_large = length(intersect(found, large))
+      found = length(found)
     )
+    for (k in size_thresholds) {
+      at_least <- names(outbreak_size)[outbreak_size >= k]
+      row[[sprintf("outbreaks_%dplus", k)]] <- length(at_least)
+      row[[sprintf("found_%dplus", k)]] <- length(intersect(found, at_least))
+    }
+    row
   })
   message(format(Sys.time(), "%H:%M:%S"), " seed ", seed, " done")
   do.call(rbind, draws)
@@ -163,12 +167,8 @@ if (any(failed)) stop("chance reference failed for seed(s) ", paste(seeds[failed
 per_draw <- do.call(rbind, rows)
 
 pooled <- do.call(rbind, lapply(split(per_draw, per_draw$draw), function(d) {
-  data.frame(
-    draw = d$draw[1], found = sum(d$found), outbreaks = sum(d$outbreaks),
-    found_large = sum(d$found_large), outbreaks_large = sum(d$outbreaks_large),
-    true_alarms = sum(d$true_alarms), alarms = sum(d$alarms),
-    reached = sum(d$reached)
-  )
+  sums <- colSums(d[, setdiff(names(d), c("seed", "draw")), drop = FALSE])
+  data.frame(draw = d$draw[1], as.list(sums))
 }))
 ppv_once <- pooled$reached / (pooled$reached + pooled$alarms - pooled$true_alarms)
 out <- data.frame(
@@ -180,11 +180,6 @@ out <- data.frame(
   sensitivity = mean(pooled$found / pooled$outbreaks),
   sensitivity_low = stats::quantile(pooled$found / pooled$outbreaks, 0.025, names = FALSE),
   sensitivity_high = stats::quantile(pooled$found / pooled$outbreaks, 0.975, names = FALSE),
-  min_cases_large = min_cases_large,
-  outbreaks_large = pooled$outbreaks_large[1],
-  sensitivity_large = mean(pooled$found_large / pooled$outbreaks_large),
-  sensitivity_large_low = stats::quantile(pooled$found_large / pooled$outbreaks_large, 0.025, names = FALSE),
-  sensitivity_large_high = stats::quantile(pooled$found_large / pooled$outbreaks_large, 0.975, names = FALSE),
   ppv = mean(pooled$true_alarms / pooled$alarms),
   ppv_low = stats::quantile(pooled$true_alarms / pooled$alarms, 0.025, names = FALSE),
   ppv_high = stats::quantile(pooled$true_alarms / pooled$alarms, 0.975, names = FALSE),
@@ -194,5 +189,12 @@ out <- data.frame(
   ppv_once_low = stats::quantile(ppv_once, 0.025, names = FALSE),
   ppv_once_high = stats::quantile(ppv_once, 0.975, names = FALSE)
 )
+for (k in size_thresholds) {
+  share <- pooled[[sprintf("found_%dplus", k)]] / pooled[[sprintf("outbreaks_%dplus", k)]]
+  out[[sprintf("outbreaks_%dplus", k)]] <- pooled[[sprintf("outbreaks_%dplus", k)]][1]
+  out[[sprintf("sensitivity_%dplus", k)]] <- mean(share)
+  out[[sprintf("sensitivity_%dplus_low", k)]] <- stats::quantile(share, 0.025, names = FALSE)
+  out[[sprintf("sensitivity_%dplus_high", k)]] <- stats::quantile(share, 0.975, names = FALSE)
+}
 utils::write.csv(out, file.path(results_dir, "chance_reference.csv"), row.names = FALSE)
 print(out)
