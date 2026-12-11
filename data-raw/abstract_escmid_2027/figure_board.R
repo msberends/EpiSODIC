@@ -19,7 +19,10 @@
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 # ===================================================================== #
 
-# The board figure: every event of the study, drawn as itself.
+# The board figure: every event of the study, drawn as itself, for a
+# reader who is a medical scientist but not a surveillance specialist.
+# The text is plain language; the technical definitions are in the
+# caption.
 #
 # Each strategy is one column of squares. Above the line, the 204
 # generated outbreaks: filled when the strategy found it, outlined when
@@ -130,17 +133,24 @@ heads <- data.frame(
   x = centres,
   y = top,
   # Long names break after their comma, so neighbouring headings keep apart.
-  label = sprintf("%s\nF1 %.2f", sub(", ", ",\n", tally$strategy, fixed = TRUE), tally$f1),
+  label = sub(", ", ",\n", tally$strategy, fixed = TRUE),
   face = ifelse(seq_len(nrow(tally)) == 1, "bold", "plain")
 )
 feet <- data.frame(
   x = centres,
   y = -1.5 - ceiling(tally$false_alarms / width) - 0.6,
-  label = sprintf("%d found\n%d missed\n%d false alarms\n%.0f%% precision", tally$found, tally$outbreaks - tally$found, tally$false_alarms, 100 * tally$precision)
+  label = sprintf(
+    "%d of %d found\n%d false alarms\n%.0f%% of signals real",
+    tally$found, tally$outbreaks, tally$false_alarms, 100 * tally$precision
+  )
 )
 
 seeds <- unique(summary_df$n_seeds_total[summary_df$scenario == "main"])
 if (length(seeds) != 1) stop("cannot resolve the number of seeds", call. = FALSE)
+weeks <- as.integer(meta$value[meta$key == "evaluation_weeks"])
+if (length(weeks) != 1 || is.na(weeks) || seeds * weeks != tally$runs[1]) {
+  stop("the weekly runs do not add up to seeds times evaluation weeks", call. = FALSE)
+}
 found_fill <- style$primary
 alarm_fill <- style$danger
 figure <- ggplot(cells, aes(x = x, y = y)) +
@@ -149,21 +159,23 @@ figure <- ggplot(cells, aes(x = x, y = y)) +
     colour = style$ink, linewidth = 0.6
   ) +
   annotate("text",
-    x = -2, y = 0.5 + tally$outbreaks[1] / width / 2, label = sprintf("The %d outbreaks", tally$outbreaks[1]),
+    x = -2, y = 0.5 + tally$outbreaks[1] / width / 2, label = sprintf("The %d real outbreaks", tally$outbreaks[1]),
     angle = 90, colour = style$muted, size = 3.4, vjust = 0
   ) +
   annotate("text",
-    x = -2, y = -1.5 - 6, label = "False alarms on the board",
+    x = -2, y = -1.5 - 6, label = "Alarms that were no outbreak",
     angle = 90, colour = style$muted, size = 3.4, vjust = 0, hjust = 1
   ) +
   geom_tile(aes(fill = kind, colour = kind), width = 0.78, height = 0.78, linewidth = 0.35) +
   geom_text(data = heads, aes(label = label, fontface = face), colour = style$ink, size = 3.1, vjust = 0, lineheight = 0.9) +
   geom_text(data = feet, aes(label = label), colour = style$muted, size = 2.7, vjust = 1, lineheight = 0.95) +
   scale_fill_manual(
+    labels = c(`Outbreak found` = "Outbreak found", `Outbreak missed` = "Outbreak missed", `False alarm` = "False alarm: no outbreak there"),
     values = c(`Outbreak found` = found_fill, `Outbreak missed` = style$surface, `False alarm` = alarm_fill),
     name = NULL
   ) +
   scale_colour_manual(
+    labels = c(`Outbreak found` = "Outbreak found", `Outbreak missed` = "Outbreak missed", `False alarm` = "False alarm: no outbreak there"),
     values = c(`Outbreak found` = found_fill, `Outbreak missed` = style$faint, `False alarm` = alarm_fill),
     name = NULL
   ) +
@@ -171,20 +183,31 @@ figure <- ggplot(cells, aes(x = x, y = y)) +
   scale_y_continuous(expand = expansion(add = c(6, 4))) +
   scale_x_continuous(expand = expansion(add = c(4, 1))) +
   labs(
-    title = "Everything each strategy put in front of the epidemiologist",
+    title = "What each method would have shown the infection-prevention team",
     subtitle = sprintf(
       paste0(
-        "One square per event in the study: %d generated outbreaks over %d seeds and %d weekly runs.\n",
-        "Above the line, the outbreaks, filled when found (a cluster holding at least half of it and being at least half outbreak).\n",
-        "Below the line, every false alarm raised over the same runs. Ordered by F1; precision counts each outbreak once."
+        "Every square is one event in %d weekly checks of simulated laboratory data: %d weeks in each of %d simulated regions.\n",
+        "Above the line: the %d outbreaks that really happened, filled in when the method found them.\n",
+        "Below the line: every alarm the method raised where there was no outbreak. Best overall balance on the left."
       ),
-      tally$outbreaks[1], seeds, tally$runs[1]
+      tally$runs[1], weeks, seeds, tally$outbreaks[1]
+    ),
+    caption = sprintf(
+      paste0(
+        "%d replicates of %d weekly runs. Found: one cluster holds at least half of the outbreak and is itself at least half outbreak. ",
+        "Signals real: outbreaks reached over outbreaks reached plus false alarms,\n",
+        "each outbreak counted once. EpiSODIC as its board shows it, after lattice suppression. ",
+        "Order: F1 of the share found and the share of signals real:\n%s."
+      ),
+      seeds, weeks, paste(sprintf("%s %.2f", tally$strategy, tally$f1), collapse = "; ")
     )
   ) +
   theme_void(base_size = 11) +
   theme(
     plot.title = element_text(face = "bold", colour = style$ink, size = 14, margin = margin(b = 4)),
-    plot.subtitle = element_text(colour = style$muted, size = 9, lineheight = 1.05, margin = margin(b = 8)),
+    plot.subtitle = element_text(colour = style$muted, size = 9.5, lineheight = 1.1, margin = margin(b = 8)),
+    plot.caption = element_text(colour = style$muted, size = 6.5, hjust = 0, lineheight = 1.1, margin = margin(t = 6)),
+    plot.caption.position = "plot",
     plot.title.position = "plot",
     legend.position = "top",
     legend.justification = "left",
