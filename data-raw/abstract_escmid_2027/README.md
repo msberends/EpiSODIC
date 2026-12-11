@@ -31,9 +31,9 @@ optional arguments.
 | `figure2_detection_burden_0.26.0.png` | `figure2_detection_burden.R` | `data-raw/validation/results/` |
 | `figure3_coverage_0.26.0.png` | `figure3_coverage.R` (before 0.27.1) | the 0.26.0 study |
 | `figure2_precision_0.26.0.png` | `figure2_precision.R` (before 0.27.1) | the 0.26.0 study |
-| `figure2_precision_0.27.1.png` | `figure2_precision.R` | `data-raw/validation/results/` |
+| `figure2_precision_0.27.1.png` (F2) | `figure2_precision.R` | `data-raw/validation/results/` |
 | `figure2_precision_f1_0.27.1.png` | `figure2_precision.R "" "" 1` | `data-raw/validation/results/` |
-| `figure2_precision_f2_0.27.1.png` | `figure2_precision.R "" "" 2` | `data-raw/validation/results/` |
+| `figure2_precision_f0.5_0.27.1.png` | `figure2_precision.R "" "" 0.5` | `data-raw/validation/results/` |
 | `figure3_coverage_0.27.1.png` | `figure3_coverage.R` | `data-raw/validation/results/` |
 | `figure_recall_0.27.1.png` | `figure_recall.R` | `data-raw/validation/results/` |
 | `figure_overall_0.27.1.png` | `figure_overall.R` | `data-raw/validation/results/` |
@@ -71,12 +71,15 @@ drawn alike for every strategy, beside precision and the share found,
 not cluster counts, which rewarded raising one outbreak as several
 dossiers. Two figures are new: the recall figure (the share found,
 strict; the share on recall only is quoted in the text) and the overall
-figure (outbreaks found against precision, every strategy, with F1
-contours and false alarms per run as colour). Figure 2 takes beta as a third argument (default 0.5, the abstract's
-figure); the F1 and F2 versions are drawn for review. The board figure draws
+figure (outbreaks found against precision, every strategy, with F2
+contours and false alarms per run as colour). Figure 2 takes beta as a third argument. The default is 2: a missed
+outbreak costs infection prevention more than a false alarm, so finding
+weighs twice as heavily as precision. F2 was chosen after the results
+were seen; the F1 and F0.5 versions are drawn beside it, and EpiSODIC
+ranks first under all three. The board and overall figures order by F2. The board figure draws
 every event of the study as one square: the 204 outbreaks above a line,
 filled when found, and every false alarm below it, per strategy, ordered
-by F1.
+by F2.
 
 ## Colours
 

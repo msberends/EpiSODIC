@@ -22,9 +22,10 @@
 # The overall figure for the ESCMID Global 2027 abstract: every strategy
 # on the two measures at once, outbreaks found against precision, over
 # all 204 generated outbreaks, with the false alarms each puts on the
-# board per weekly run as colour. Contours are the F1 score, the
-# harmonic mean of the two, which weighs neither above the other; each
-# named strategy carries its own F1, so the overall best is read off the
+# board per weekly run as colour. Contours are the F2 score, which weighs
+# finding an outbreak twice as heavily as precision, because a missed
+# outbreak costs infection prevention more than a false alarm; each
+# named strategy carries its own F2, so the overall best is read off the
 # figure rather than asserted. Strategies are those fixed in
 # strategies.R; every other method and lattice level in comparators.csv
 # is drawn as a small unlabelled point, so no level is hidden.
@@ -91,25 +92,25 @@ methods$precision_low[main] <- visible_ppv$ci_low
 methods$precision_high[main] <- visible_ppv$ci_high
 methods$false_alarms_run[main] <- visible_fa$numerator / runs
 
-# A strategy that finds nothing, or reaches nothing, has no F1: a score of
+# A strategy that finds nothing, or reaches nothing, has no F2: a score of
 # zero would read as a measurement. It is left without one.
-methods$f1 <- ifelse(
+methods$f2 <- ifelse(
   methods$sensitivity + methods$precision > 0,
-  2 * methods$sensitivity * methods$precision / (methods$sensitivity + methods$precision),
+  5 * methods$sensitivity * methods$precision / (4 * methods$precision + methods$sensitivity),
   NA_real_
 )
 missing <- setdiff(strategies$scenario, methods$scenario)
 if (length(missing)) stop("comparators.csv holds no scenario called: ", paste(missing, collapse = ", "), call. = FALSE)
 named <- methods[match(strategies$scenario, methods$scenario), ]
 named$label <- strategies$label
-if (anyNA(named$f1)) stop("a named strategy has no F1", call. = FALSE)
+if (anyNA(named$f2)) stop("a named strategy has no F2", call. = FALSE)
 others <- methods[!methods$scenario %in% strategies$scenario, ]
 outbreaks <- unique(methods$sensitivity_outbreaks)
 if (length(outbreaks) != 1) stop("methods were not measured on the same outbreaks", call. = FALSE)
 
-contours <- do.call(rbind, lapply(c(0.3, 0.4, 0.5, 0.6, 0.7), function(f) {
+contours <- do.call(rbind, lapply(c(0.25, 0.375, 0.5, 0.625, 0.75), function(f) {
   r <- seq(0.01, 1, length.out = 400)
-  p <- f * r / (2 * r - f)
+  p <- f * r / (5 * r - 4 * f)
   keep <- p > 0 & p <= 1
   data.frame(f = f, sensitivity = r[keep], precision = p[keep])
 }))
@@ -117,12 +118,12 @@ contour_labels <- do.call(rbind, lapply(split(contours, contours$f), function(d)
 contour_mark <- episodic_colour_readable(style$warning, style$surface, min_ratio = 3)
 contour_text <- episodic_colour_readable(style$warning, style$surface, min_ratio = 4.5)
 pct <- function(x) paste0(round(x * 100), "%")
-best <- named$label[which.max(named$f1)]
+best <- named$label[which.max(named$f2)]
 
 figure <- ggplot(mapping = aes(x = sensitivity, y = precision)) +
   geom_line(data = contours, aes(group = f), colour = contour_mark, linetype = "22", linewidth = 0.5) +
   geom_text(
-    data = contour_labels, aes(label = sprintf("F1 = %.1f", f)),
+    data = contour_labels, aes(label = sprintf("F2 = %s", format(f, drop0trailing = TRUE))),
     colour = contour_text, size = 2.7, hjust = 1, vjust = -0.9
   ) +
   geom_point(data = others, colour = style$faint, size = 1.5, alpha = 0.7) +
@@ -133,7 +134,7 @@ figure <- ggplot(mapping = aes(x = sensitivity, y = precision)) +
   ) +
   geom_point(data = named, aes(fill = false_alarms_run), shape = 21, colour = style$ink, size = 4, stroke = 0.6) +
   ggrepel::geom_text_repel(
-    data = named, aes(label = sprintf("%s\nF1 %.2f", label, f1), fontface = ifelse(label == best, "bold", "plain")),
+    data = named, aes(label = sprintf("%s\nF2 %.2f", label, f2), fontface = ifelse(label == best, "bold", "plain")),
     colour = style$ink, size = 2.9, lineheight = 0.9,
     min.segment.length = 0.2, segment.colour = style$faint, segment.size = 0.3,
     box.padding = 0.6, seed = 3
@@ -150,8 +151,8 @@ figure <- ggplot(mapping = aes(x = sensitivity, y = precision)) +
     subtitle = sprintf(
       paste0(
         "%d generated outbreaks, %d weekly runs; 95%% exact intervals. Found: a cluster holding at least half of the\n",
-        "outbreak and being at least half outbreak. Precision counts each outbreak once. Contours: F1, the\n",
-        "harmonic mean of the two; highest F1 in bold. Small points: every other method and lattice level."
+        "outbreak and being at least half outbreak. Precision counts each outbreak once. Contours: F2, finding\n",
+        "weighed twice as heavily as precision; highest F2 in bold. Small points: every other method and lattice level."
       ),
       outbreaks, runs
     ),
@@ -168,8 +169,8 @@ figure <- ggplot(mapping = aes(x = sensitivity, y = precision)) +
 
 ggsave(out_png, figure, width = 9, height = 7, dpi = 300, bg = style$surface)
 message("wrote ", out_png)
-named <- named[order(-named$f1), ]
+named <- named[order(-named$f2), ]
 print(data.frame(
   strategy = named$label, found = round(named$sensitivity, 3), precision = round(named$precision, 3),
-  f1 = round(named$f1, 3), false_alarms_per_run = round(named$false_alarms_run, 3)
+  f2 = round(named$f2, 3), false_alarms_per_run = round(named$false_alarms_run, 3)
 ), row.names = FALSE)

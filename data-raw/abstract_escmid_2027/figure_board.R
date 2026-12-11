@@ -31,8 +31,10 @@
 # is rounded: the reader counts what an epidemiologist would have seen.
 # EpiSODIC as its board shows it, after lattice suppression; the
 # comparators raise no lattice, so their board is every cluster.
-# Strategies are those fixed in strategies.R, ordered by F1 (the share
-# found and precision, each outbreak counted once, weighed equally).
+# Strategies are those fixed in strategies.R, ordered by F2: the share
+# found and precision (each outbreak counted once), finding weighed
+# twice as heavily, because a missed outbreak costs infection prevention
+# more than a false alarm does.
 #
 # Usage:
 #   Rscript figure_board.R [results_dir] [output_png]
@@ -92,15 +94,15 @@ tally <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
     found = found$numerator,
     false_alarms = false_alarms$numerator,
     precision = precision$estimate,
-    f1 = 2 * found$estimate * precision$estimate / (found$estimate + precision$estimate),
+    f2 = 5 * found$estimate * precision$estimate / (4 * precision$estimate + found$estimate),
     runs = unique(rows$n_runs * rows$n_seeds_total),
     stringsAsFactors = FALSE
   )
 }))
 if (length(unique(tally$outbreaks)) != 1) stop("strategies were not measured on the same outbreaks", call. = FALSE)
 if (length(unique(tally$runs)) != 1) stop("strategies were not replayed over the same runs", call. = FALSE)
-if (anyNA(tally$f1)) stop("a strategy has no F1", call. = FALSE)
-tally <- tally[order(-tally$f1), ]
+if (anyNA(tally$f2)) stop("a strategy has no F2", call. = FALSE)
+tally <- tally[order(-tally$f2), ]
 
 # Each column is `width` squares wide; outbreaks fill upwards from the
 # line, false alarms downwards, row by row.
@@ -197,9 +199,9 @@ figure <- ggplot(cells, aes(x = x, y = y)) +
         "%d replicates of %d weekly runs. Found: one cluster holds at least half of the outbreak and is itself at least half outbreak. ",
         "Signals real: outbreaks reached over outbreaks reached plus false alarms,\n",
         "each outbreak counted once. EpiSODIC as its board shows it, after lattice suppression. ",
-        "Order: F1 of the share found and the share of signals real:\n%s."
+        "Order: F2 of the share found and the share of signals real, finding weighed twice as heavily:\n%s."
       ),
-      seeds, weeks, paste(sprintf("%s %.2f", tally$strategy, tally$f1), collapse = "; ")
+      seeds, weeks, paste(sprintf("%s %.2f", tally$strategy, tally$f2), collapse = "; ")
     )
   ) +
   theme_void(base_size = 11) +

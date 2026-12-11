@@ -163,7 +163,9 @@ pct0 <- function(x) paste0(num(100 * x), "%")
 row <- function(strategy) headline[headline$strategy == strategy, ]
 ep <- row("EpiSODIC")
 fa <- row("Improved Farrington")
+best_f2 <- headline[which.max(headline$f2), ]
 best_f1 <- headline[which.max(headline$f1), ]
+best_f05 <- headline[which.max(headline$f05), ]
 most_recall <- headline[which.max(headline$found_recall_only), ]
 most_precise <- headline[which.max(headline$precision), ]
 fastest <- headline[which.min(headline$km_median_delay_days), ]
@@ -171,7 +173,7 @@ fastest <- headline[which.min(headline$km_median_delay_days), ]
 
 The study of version `r ep$package_version` (`config_hash` `r substr(ep$config_hash, 1, 10)`) replays `r ep$n_seeds` generated histories, `r ep$outbreaks` outbreaks in all, over `r num(ep$runs)` weekly runs, for EpiSODIC and for every comparator alike. The strategies below were fixed before its results were read; every method at every lattice level is in the study's `comparators.csv`.
 
-EpiSODIC found `r ep$found` of the `r ep$outbreaks` outbreaks (`r pct1(ep$found_share)`, 95% CI `r pct1(ep$found_ci_low)` to `r pct1(ep$found_ci_high)`), at a precision of `r pct0(ep$precision)` (`r pct0(ep$precision_ci_low)` to `r pct0(ep$precision_ci_high)`) and `r num(ep$false_alarms_per_run, 2)` false alarms per weekly run. Improved Farrington at region, the comparator to beat, found `r fa$found` (`r pct1(fa$found_share)`), at a precision of `r pct0(fa$precision)` and `r num(fa$false_alarms_per_run, 2)` false alarms per run. The highest F1, the harmonic mean of the share found and precision, is `r best_f1$strategy`'s (`r num(best_f1$f1, 2)`).
+EpiSODIC found `r ep$found` of the `r ep$outbreaks` outbreaks (`r pct1(ep$found_share)`, 95% CI `r pct1(ep$found_ci_low)` to `r pct1(ep$found_ci_high)`), at a precision of `r pct0(ep$precision)` (`r pct0(ep$precision_ci_low)` to `r pct0(ep$precision_ci_high)`) and `r num(ep$false_alarms_per_run, 2)` false alarms per weekly run. Improved Farrington at region, the comparator to beat, found `r fa$found` (`r pct1(fa$found_share)`), at a precision of `r pct0(fa$precision)` and `r num(fa$false_alarms_per_run, 2)` false alarms per run. The highest F2, which weighs finding an outbreak twice as heavily as precision because a missed outbreak costs infection prevention more than a false alarm, is `r best_f2$strategy`'s (`r num(best_f2$f2, 2)`). Weighed equally (F1) the highest is `r best_f1$strategy`'s (`r num(best_f1$f1, 2)`), and with precision weighed twice as heavily (F0.5), `r best_f05$strategy`'s (`r num(best_f05$f05, 2)`).
 
 Where EpiSODIC does not lead, that is a result too. On recall alone, `r most_recall$strategy` reaches the most outbreaks (`r most_recall$found_recall_only`, against EpiSODIC's `r ep$found_recall_only`). `r most_precise$strategy` has the highest precision (`r pct0(most_precise$precision)`) and finds `r pct1(most_precise$found_share)` of the outbreaks. The shortest Kaplan-Meier median time to detection is `r fastest$strategy`'s, `r num(fastest$km_median_delay_days)` days, against EpiSODIC's `r num(ep$km_median_delay_days)`.
 
@@ -182,7 +184,9 @@ shown <- data.frame(
   `Recall only` = as.character(headline$found_recall_only),
   Precision = pct0(headline$precision),
   `False alarms per run` = num(headline$false_alarms_per_run, 2),
+  F2 = num(headline$f2, 2),
   F1 = num(headline$f1, 2),
+  F0.5 = num(headline$f05, 2),
   `Median days to detection` = ifelse(
     is.na(headline$km_median_delay_days),
     "not reached",
@@ -190,7 +194,7 @@ shown <- data.frame(
   ),
   check.names = FALSE
 )
-knitr::kable(shown[order(-headline$f1), ], row.names = FALSE)
+knitr::kable(shown[order(-headline$f2), ], row.names = FALSE)
 ```
 
 Three rules carry these numbers, and each has an alternative reported beside it rather than in its place.

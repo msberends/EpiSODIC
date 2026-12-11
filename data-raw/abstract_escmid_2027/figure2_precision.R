@@ -4,7 +4,7 @@
 #
 # Panel A: precision against sensitivity on outbreaks of five cases or
 #          more, one point per method and lattice level in
-#          comparators.csv, with F-beta contours (F0.5 by default) and a
+#          comparators.csv, with F-beta contours (F2 by default) and a
 #          chance reference; each named method carries its own score.
 #          EpiSODIC as its board shows it, after lattice suppression;
 #          every comparator as it raises its alarms, since none has a
@@ -25,10 +25,11 @@
 # Usage:
 #   Rscript figure2_precision.R [results_dir] [output_png] [beta]
 #
-# beta weighs sensitivity beta times as heavily as precision: 0.5 (the
-# default, the abstract's figure) favours precision, 1 weighs them
-# equally, 2 favours sensitivity. Pass "" for the first two arguments
-# to keep their defaults; a beta other than 0.5 is named in the file.
+# beta weighs sensitivity beta times as heavily as precision: 2 (the
+# default) favours finding outbreaks, which matters more to infection
+# prevention than a false alarm; 1 weighs them equally, 0.5 favours
+# precision. Pass "" for the first two arguments
+# to keep their defaults; a beta other than 2 is named in the file.
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -49,12 +50,12 @@ read_required <- function(file) {
 
 meta <- read_required("study_meta.csv")
 study_version <- meta$value[meta$key == "package_version"]
-f_beta <- if (length(args) >= 3) suppressWarnings(as.numeric(args[[3]])) else 0.5
+f_beta <- if (length(args) >= 3) suppressWarnings(as.numeric(args[[3]])) else 2
 if (length(f_beta) != 1 || is.na(f_beta) || f_beta <= 0) stop("beta must be a positive number", call. = FALSE)
 beta_name <- format(f_beta, drop0trailing = TRUE)
 out_png <- if (length(args) >= 2 && nzchar(args[[2]])) {
   path.expand(args[[2]])
-} else if (f_beta == 0.5) {
+} else if (f_beta == 2) {
   file.path(script_dir, sprintf("figure2_precision_%s.png", study_version))
 } else {
   file.path(script_dir, sprintf("figure2_precision_f%s_%s.png", beta_name, study_version))

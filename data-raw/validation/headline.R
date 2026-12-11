@@ -85,12 +85,15 @@ headline <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
   first <- overall(scenario, "delay_from_first_case", "detected outbreaks that began inside the window")
   matched <- overall(scenario, "delay_from_first_case_matched_cluster", "detected outbreaks that began inside the window")
   runs <- runs_of(scenario)
-  # No F1 where nothing was found and nothing reached: a zero there would
-  # read as a measurement.
-  f1 <- if (found$estimate + precision$estimate > 0) {
-    2 * found$estimate * precision$estimate / (found$estimate + precision$estimate)
-  } else {
-    NA_real_
+  # F-beta weighs finding beta times as heavily as precision. None where
+  # nothing was found and nothing reached: a zero there would read as a
+  # measurement.
+  f_beta <- function(beta) {
+    if (found$estimate + precision$estimate > 0) {
+      (1 + beta^2) * found$estimate * precision$estimate / (beta^2 * precision$estimate + found$estimate)
+    } else {
+      NA_real_
+    }
   }
   data.frame(
     scenario = scenario,
@@ -108,7 +111,9 @@ headline <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
     false_alarms = false_alarms$numerator,
     runs = runs,
     false_alarms_per_run = false_alarms$numerator / runs,
-    f1 = f1,
+    f2 = f_beta(2),
+    f1 = f_beta(1),
+    f05 = f_beta(0.5),
     # NA where fewer than half the outbreaks were ever found: the
     # censored median is then not reached, which is not a delay.
     km_median_delay_days = km$estimate,
