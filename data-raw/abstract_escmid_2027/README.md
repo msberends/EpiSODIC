@@ -31,10 +31,9 @@ optional arguments.
 | `figure2_detection_burden_0.26.0.png` | `figure2_detection_burden.R` | `data-raw/validation/results/` |
 | `figure3_coverage_0.26.0.png` | `figure3_coverage.R` (before 0.27.1) | the 0.26.0 study |
 | `figure2_precision_0.26.0.png` | `figure2_precision.R` (before 0.27.1) | the 0.26.0 study |
-| `figure2_precision_0.27.1.png` (F2) | `figure2_precision.R` | `data-raw/validation/results/` |
+| `figure2_precision_0.27.1.png` (F2; facets all, 3+ and 5+ cases) | `figure2_precision.R` | `data-raw/validation/results/` |
 | `figure2_precision_f1_0.27.1.png` | `figure2_precision.R "" "" 1` | `data-raw/validation/results/` |
 | `figure2_precision_f0.5_0.27.1.png` | `figure2_precision.R "" "" 0.5` | `data-raw/validation/results/` |
-| `figure2_precision_3plus_0.27.1.png` | `figure2_precision.R "" "" 2 3` | `data-raw/validation/results/` |
 | `figure3_coverage_0.27.1.png` | `figure3_coverage.R` | `data-raw/validation/results/` |
 | `figure_recall_0.27.1.png` | `figure_recall.R` | `data-raw/validation/results/` |
 | `figure_overall_0.27.1.png` | `figure_overall.R` | `data-raw/validation/results/` |
