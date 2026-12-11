@@ -10,7 +10,12 @@ Run from this directory, with no arguments:
 Rscript figure1_dossier.R
 Rscript figure2_detection_burden.R
 Rscript figure3_coverage.R
+Rscript figure_recall.R
 ```
+
+`figure2_precision.R` needs `chance_reference.csv` beside the results;
+`chance_reference.R` writes it from the study's `results/raw/main.rds`
+(run it from the package root with 50 draws, as the figures quote).
 
 Each resolves its inputs relative to its own location, so the directory
 moves as one piece. Each takes an input path and an output path as
@@ -22,7 +27,11 @@ optional arguments.
 | `figure2_detection_burden_0.25.0.png` | `figure2_detection_burden.R` (before 0.26.0) | the 0.25.0 study |
 | `figure3_coverage_0.25.0.png` | `figure3_coverage.R` (before 0.26.0) | the 0.25.0 study |
 | `figure2_detection_burden_0.26.0.png` | `figure2_detection_burden.R` | `data-raw/validation/results/` |
-| `figure3_coverage_0.26.0.png` | `figure3_coverage.R` | `data-raw/validation/results/` |
+| `figure3_coverage_0.26.0.png` | `figure3_coverage.R` (before 0.27.1) | the 0.26.0 study |
+| `figure2_precision_0.26.0.png` | `figure2_precision.R` (before 0.27.1) | the 0.26.0 study |
+| `figure2_precision_0.27.1.png` | `figure2_precision.R` | `data-raw/validation/results/` |
+| `figure3_coverage_0.27.1.png` | `figure3_coverage.R` | `data-raw/validation/results/` |
+| `figure_recall_0.27.1.png` | `figure_recall.R` | `data-raw/validation/results/` |
 
 The version in each file name is the package version of the validation
 study that produced the numbers, read from `results/study_meta.csv`, not
@@ -42,6 +51,18 @@ every rule's threshold, and EpiSODIC finds 108 of the 204. The
 strategies compared are fixed in `strategies.R`, chosen before the
 results were read; every method at every lattice level is in
 `comparators.csv`.
+
+The 0.27.1 figures differ from the 0.26.0 ones in three ways, each
+following the study's definitions (`data-raw/validation/HANDOVER.md`,
+section 0.2). Precision counts each outbreak once (outbreaks reached
+over those plus false alarms), for every method and for the chance
+reference, which now judges an alarm real on its excess from any seeded
+outbreak, as the study does. Improved Farrington at region is among the
+named strategies: it was named the comparator to beat before the study
+ran (section 0.3). Figure 3, panel B shows false alarms per weekly run
+beside outbreaks found, not cluster counts, which rewarded raising one
+outbreak as several dossiers. The recall figure is new: strict, with
+recall only beside it.
 
 ## Colours
 

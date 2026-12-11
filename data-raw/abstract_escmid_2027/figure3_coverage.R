@@ -2,12 +2,11 @@
 
 # Figure 3 for the ESCMID Global 2027 abstract.
 #
-# Panel A: which kinds of outbreak each strategy finds, ordered from a
-#          single case to a regional wave. A naive rule is deterministic
-#          per type, so its cells are 20/20 or 0/20 and the blanks are
-#          whole classes of outbreak it cannot see.
-# Panel B: what one weekly run puts in front of an epidemiologist, split
-#          into clusters that were real and alarms that were not.
+# Panel A: which generated outbreaks each strategy finds, by outbreak
+#          size, from two cases (below every rule's threshold) to sixty.
+# Panel B: the false alarms one weekly run puts in front of an
+#          epidemiologist, beside the outbreaks found and the precision
+#          with each outbreak counted once.
 #
 # Usage:
 #   Rscript figure3_coverage.R [results_dir] [output_png]
@@ -85,32 +84,54 @@ coverage$strategy <- factor(coverage$strategy, levels = rev(strategies$label))
 coverage$type <- factor(coverage$type, levels = c(size_labels, " ", total_label))
 coverage$shown <- sprintf("%d/%d", coverage$found, coverage$total)
 
-# One weekly run's output, split by whether the cluster was real. The run
-# count is the study's own, not assumed.
+# What each strategy costs, per weekly run: the false alarms on its board
+# (EpiSODIC's after lattice suppression, as the epidemiologist sees it;
+# the comparators raise no lattice), beside the outbreaks it found and
+# its precision with each outbreak counted once. Cluster counts are not
+# drawn: a strategy that files one outbreak as several dossiers would
+# read as doing more work, not as noisier. The run count is the study's
+# own, not assumed.
 runs <- unique(summary_df$n_runs[summary_df$scenario == "main"]) *
   unique(summary_df$n_seeds_total[summary_df$scenario == "main"])
 if (length(runs) != 1 || !is.finite(runs)) stop("cannot resolve the number of runs", call. = FALSE)
 
-workload <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
-  p <- summary_df[
-    summary_df$scenario == strategies$scenario[[i]] &
-      summary_df$metric == "ppv" &
-      summary_df$group == "all clusters raised",
+one_overall <- function(scenario, metric, group) {
+  row <- summary_df[
+    summary_df$scenario == scenario & summary_df$group_type == "overall" &
+      summary_df$metric == metric & summary_df$group == group, ,
+    drop = FALSE
   ]
-  if (nrow(p) != 1) stop("expected one predictive-value row", call. = FALSE)
+  if (nrow(row) != 1) stop("summary.csv holds no single row for ", scenario, " / ", metric, " / ", group, call. = FALSE)
+  row
+}
+
+workload <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
+  scenario <- strategies$scenario[[i]]
+  board <- if (scenario == "main") "clusters left after lattice suppression" else "all clusters raised"
+  precision_group <- if (scenario == "main") {
+    "each outbreak counted once, after lattice suppression"
+  } else {
+    "each outbreak counted once"
+  }
+  false_alarms <- one_overall(scenario, "false_alarms", board)
+  precision <- one_overall(scenario, "ppv", precision_group)
+  found <- one_overall(scenario, "sensitivity", "all outbreaks")
+  if (unique(summary_df$n_runs[summary_df$scenario == scenario]) *
+    unique(summary_df$n_seeds_total[summary_df$scenario == scenario]) != runs) {
+    stop(scenario, " was not replayed over the same runs as EpiSODIC", call. = FALSE)
+  }
   data.frame(
-    strategy = rep(strategies$label[[i]], 2),
-    kind = c("Real clusters", "False alarms"),
-    per_run = c(p$numerator, p$denominator - p$numerator) / runs,
-    ppv = p$numerator / p$denominator,
+    strategy = strategies$label[[i]],
+    per_run = false_alarms$numerator / runs,
+    found = found$numerator,
+    outbreaks = found$denominator,
+    precision = precision$estimate,
     stringsAsFactors = FALSE
   )
 }))
 workload$strategy <- factor(workload$strategy, levels = rev(strategies$label))
-workload$kind <- factor(workload$kind, levels = c("Real clusters", "False alarms"))
 
 blue <- style$primary
-rust <- style$danger
 
 base <- episodic_theme(style) +
   theme(axis.text.y = element_text(size = 9.5, lineheight = 0.95, hjust = 1, colour = style$muted))
@@ -145,37 +166,27 @@ panel_a <- ggplot(coverage, aes(x = type, y = strategy, fill = share)) +
     axis.text.y = element_text(face = emphasise(levels(coverage$strategy)))
   )
 
-labels_b <- workload[workload$kind == "Real clusters", ]
-labels_b$total <- vapply(
-  labels_b$strategy,
-  function(s) sum(workload$per_run[workload$strategy == s]),
-  numeric(1)
-)
-
-panel_b <- ggplot(workload, aes(x = per_run, y = strategy, fill = kind)) +
-  geom_col(width = 0.62, position = position_stack(reverse = TRUE)) +
+panel_b <- ggplot(workload, aes(x = per_run, y = strategy)) +
+  geom_col(aes(fill = strategy == "EpiSODIC"), width = 0.62, show.legend = FALSE) +
   geom_text(
-    data = labels_b,
-    aes(x = total, y = strategy, label = sprintf("%.0f%% real", 100 * ppv)),
-    inherit.aes = FALSE, hjust = -0.18, size = 3.2, colour = style$muted
+    aes(label = sprintf("%.2f  (%d/%d found, %.0f%% precision)", per_run, found, outbreaks, 100 * precision)),
+    hjust = -0.06, size = 3.1, colour = style$muted
   ) +
-  scale_fill_manual(values = c(`Real clusters` = blue, `False alarms` = rust), name = NULL) +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.16))) +
+  scale_fill_manual(values = c(`TRUE` = blue, `FALSE` = style$ink)) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.9))) +
   labs(
-    title = "What one weekly run puts in front of the epidemiologist",
-    subtitle = sprintf("Clusters opened per run, across %d runs", runs),
-    x = "Clusters per weekly run", y = NULL
+    title = "False alarms per weekly run, against outbreaks found",
+    subtitle = sprintf(
+      "False alarms on the board per run, across %d runs.\nPrecision counts each outbreak once",
+      runs
+    ),
+    x = "False alarms per weekly run", y = NULL
   ) +
   base +
   theme(
     panel.grid.major.y = element_blank(),
     panel.grid.major.x = element_line(colour = style$border, linewidth = 0.3),
-    axis.text.y = element_text(face = emphasise(levels(workload$strategy))),
-    legend.position = "top",
-    legend.justification = "left",
-    legend.margin = margin(b = -4),
-    legend.key.size = unit(10, "pt"),
-    legend.text = element_text(size = 9)
+    axis.text.y = element_text(face = emphasise(levels(workload$strategy)))
   )
 
 figure <- (panel_a / panel_b) +

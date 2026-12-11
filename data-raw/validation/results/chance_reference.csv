@@ -1,2 +1,2 @@
-"reference","window_days","n_draws","alarms","outbreaks","sensitivity","sensitivity_low","sensitivity_high","min_cases_large","outbreaks_large","sensitivity_large","sensitivity_large_low","sensitivity_large_high","ppv","ppv_low","ppv_high"
-"chance",14,50,341,204,0.0593137254901961,0.0343137254901961,0.0931372549019608,5,157,0.0624203821656051,0.0318471337579618,0.100477707006369,0.167272727272727,0.141422287390029,0.189956011730205
+"reference","window_days","n_draws","alarms","outbreaks","sensitivity","sensitivity_low","sensitivity_high","min_cases_large","outbreaks_large","sensitivity_large","sensitivity_large_low","sensitivity_large_high","ppv","ppv_low","ppv_high","ppv_once","ppv_once_low","ppv_once_high"
+"chance",14,50,341,204,0.0593137254901961,0.0343137254901961,0.0931372549019608,5,157,0.0624203821656051,0.0318471337579618,0.100477707006369,0.167859237536657,0.143695014662757,0.190615835777126,0.131446320112199,0.106426318807339,0.147842337750595

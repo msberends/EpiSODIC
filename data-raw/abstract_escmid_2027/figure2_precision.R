@@ -2,13 +2,14 @@
 
 # Figure 2 for the ESCMID Global 2027 abstract: precision.
 #
-# Panel A: predictive value against sensitivity on outbreaks of five
-#          cases or more, one point per method and lattice level in
+# Panel A: precision against sensitivity on outbreaks of five cases or
+#          more, one point per method and lattice level in
 #          comparators.csv, with F0.5 contours and a chance reference.
 #          EpiSODIC as its board shows it, after lattice suppression;
 #          every comparator as it raises its alarms, since none has a
-#          lattice to suppress on. The predictive value is over all
-#          alarms: an alarm has no outbreak size until it is matched.
+#          lattice to suppress on. Precision counts each outbreak once
+#          (outbreaks reached over those plus false alarms) and is over
+#          all alarms: an alarm has no outbreak size until it is matched.
 # Panel B: false alarms per outbreak of five cases or more found, the
 #          noise an epidemiologist reads through for each one.
 #
@@ -53,6 +54,12 @@ comparators <- read_required("comparators.csv")
 summary_df <- read_required("summary.csv")
 outbreaks_df <- read_required("outbreaks.csv")
 chance <- read_required("chance_reference.csv")
+if (!all(c("ppv_once", "ppv_once_low", "ppv_once_high") %in% names(chance))) {
+  stop("chance_reference.csv carries no per-outbreak precision; re-run chance_reference.R", call. = FALSE)
+}
+chance$ppv <- chance$ppv_once
+chance$ppv_low <- chance$ppv_once_low
+chance$ppv_high <- chance$ppv_once_high
 cut_cases <- 5L
 if (!identical(as.integer(chance$min_cases_large), cut_cases)) {
   stop("chance_reference.csv counts outbreaks of ", chance$min_cases_large, "+ cases, not ", cut_cases, call. = FALSE)
@@ -69,19 +76,29 @@ one_row <- function(metric, group) {
 }
 
 # EpiSODIC as its board shows it: the clusters left after lattice
-# suppression, which is the predictive value the paper leads with.
-visible_ppv <- one_row("ppv", "clusters left after lattice suppression")
+# suppression. Precision is the study's headline measure, each outbreak
+# counted once: the outbreaks reached over those plus the false alarms,
+# so no method gains by raising one outbreak as several clusters. The
+# comparators have no lattice to suppress, so their board is every
+# cluster they raise.
+visible_ppv <- one_row("ppv", "each outbreak counted once, after lattice suppression")
 visible_fa <- one_row("false_alarms", "clusters left after lattice suppression")
 
 methods <- comparators
+method_names <- c(
+  farrington = "Improved Farrington",
+  shewhart = "Shewhart", ears_c1 = "EARS C1", ears_c2 = "EARS C2", ears_c3 = "EARS C3",
+  cusum = "CUSUM", scan = "Space-time scan", same_place = "Same-place"
+)
+unnamed <- setdiff(methods$method[methods$scenario != "main"], names(method_names))
+if (length(unnamed)) {
+  stop("comparators.csv holds a method this figure has no name for: ", paste(unnamed, collapse = ", "), call. = FALSE)
+}
 methods$name <- ifelse(
   methods$scenario == "main",
   "EpiSODIC",
   paste0(
-    c(
-      shewhart = "Shewhart", ears_c1 = "EARS C1", ears_c2 = "EARS C2", ears_c3 = "EARS C3",
-      cusum = "CUSUM", scan = "Space-time scan", same_place = "Same-place"
-    )[methods$method],
+    method_names[methods$method],
     ifelse(
       methods$method == "same_place",
       ifelse(grepl("_7$", methods$scenario), ", 3 in 7 days", ", 3 in 14 days"),
@@ -89,8 +106,10 @@ methods$name <- ifelse(
     )
   )
 )
-if (anyNA(methods$name)) stop("comparators.csv holds a method this figure has no name for", call. = FALSE)
 main <- methods$scenario == "main"
+methods$ppv <- methods$ppv_once
+methods$ppv_ci_low <- methods$ppv_once_ci_low
+methods$ppv_ci_high <- methods$ppv_once_ci_high
 methods$ppv[main] <- visible_ppv$estimate
 methods$ppv_ci_low[main] <- visible_ppv$ci_low
 methods$ppv_ci_high[main] <- visible_ppv$ci_high
@@ -158,7 +177,7 @@ panel_a <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
   geom_errorbar(data = chance, aes(y = ppv, xmin = sensitivity_large_low, xmax = sensitivity_large_high), inherit.aes = FALSE, colour = chance_mark, width = 0, linewidth = 0.6, orientation = "y") +
   geom_point(data = chance, aes(x = sensitivity_large, y = ppv), inherit.aes = FALSE, colour = chance_mark, size = 3.4) +
   geom_text(
-    data = chance, aes(x = sensitivity_large, y = ppv, label = sprintf("Chance: %s found, %s real", pct(sensitivity_large), pct(ppv))),
+    data = chance, aes(x = sensitivity_large, y = ppv, label = sprintf("Chance: %s found, %s precision", pct(sensitivity_large), pct(ppv))),
     inherit.aes = FALSE, colour = style$ink, size = 2.9, hjust = -0.08, vjust = -0.9
   ) +
   geom_errorbar(data = ours, aes(ymin = ppv_ci_low, ymax = ppv_ci_high), colour = blue, width = 0, linewidth = 0.8) +
@@ -168,17 +187,18 @@ panel_a <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
   scale_x_continuous(labels = pct, limits = c(0, 1), expand = expansion(mult = c(0.01, 0.02))) +
   scale_y_continuous(labels = pct, limits = c(0, 1), expand = expansion(mult = c(0.01, 0.02))) +
   labs(
-    title = sprintf("Outbreaks of %d+ cases found, against alarms that were real", cut_cases),
+    title = sprintf("Outbreaks of %d+ cases found, against precision", cut_cases),
     subtitle = sprintf(
       paste0(
         "One point per method and lattice level; small points unlabelled. 95%% exact intervals.\n",
         "%d of %d seeded outbreaks over %s seeds have %d cases or more. Found: a cluster holding at least\n",
-        "half of the outbreak and being at least half outbreak. EpiSODIC as its board shows it."
+        "half of the outbreak and being at least half outbreak. Precision: outbreaks reached over outbreaks\n",
+        "reached plus false alarms, each outbreak counted once. EpiSODIC as its board shows it."
       ),
       n_large, ours$sensitivity_outbreaks, ours$n_seeds, cut_cases
     ),
     x = sprintf("Sensitivity (outbreaks of %d+ cases found)", cut_cases),
-    y = "Positive predictive value (alarms that are a real outbreak)",
+    y = "Precision (each outbreak counted once)",
     caption = sprintf(
       "Chance: as many alarms as EpiSODIC at the same levels and pathogens, each at a random place and week (%d draws; 95%% of draws).",
       chance$n_draws
@@ -189,6 +209,12 @@ panel_a <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
 
 shown <- methods[methods$role != "other", ]
 shown$noise_per_found <- shown$false_alarms / shown$found
+# A log axis has no place for zero false alarms, nor for a method that
+# found nothing; either is a real result this panel cannot draw, so it
+# stops rather than drop the point.
+if (any(shown$false_alarms == 0 | shown$found == 0)) {
+  stop("a named method has no false alarms or found nothing; panel B cannot draw it on a log scale", call. = FALSE)
+}
 shown <- shown[order(shown$noise_per_found), ]
 shown$name <- factor(shown$name, levels = rev(shown$name))
 shown$fill <- ifelse(shown$role == "EpiSODIC", blue, style$ink)
@@ -208,8 +234,8 @@ panel_b <- ggplot(shown, aes(y = name, x = noise_per_found)) +
   geom_text(aes(label = label), colour = style$muted, size = 2.8, hjust = -0.15) +
   scale_colour_identity() +
   scale_x_log10(
-    limits = c(0.3, max(shown$noise_per_found) * 12),
-    breaks = c(0.3, 1, 3, 10, 30, 100, 300),
+    limits = c(min(0.3, min(shown$noise_per_found) * 0.7), max(shown$noise_per_found) * 12),
+    breaks = c(0.03, 0.1, 0.3, 1, 3, 10, 30, 100, 300),
     labels = function(x) format(x, drop0trailing = TRUE, scientific = FALSE)
   ) +
   labs(

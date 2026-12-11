@@ -90,6 +90,7 @@ one_seed <- function(seed) {
   set.seed(seed + 7919L)
   draws <- lapply(seq_len(n_draws), function(draw) {
     found <- character(0)
+    reached <- character(0)
     true_alarms <- 0L
     for (i in seq_len(nrow(mine))) {
       level <- mine$level[i]
@@ -124,7 +125,13 @@ one_seed <- function(seed) {
       best <- names(counts)[which.max(counts)]
       precision <- max(counts) / length(members)
       recall <- max(counts) / outbreak_size[[best]]
-      if (precision >= 0.5) true_alarms <- true_alarms + 1L
+      # Real as the study judges a cluster (`episodic_validation_match()`):
+      # at least half its cases excess from any seeded outbreaks, and
+      # attributed to the one it holds most of.
+      if (length(ids) / length(members) >= 0.5) {
+        true_alarms <- true_alarms + 1L
+        reached <- union(reached, best)
+      }
       if (precision >= 0.5 && recall >= 0.5) found <- union(found, best)
     }
     large <- names(outbreak_size)[outbreak_size >= min_cases_large]
@@ -133,6 +140,7 @@ one_seed <- function(seed) {
       draw = draw,
       alarms = nrow(mine),
       true_alarms = true_alarms,
+      reached = length(reached),
       outbreaks = length(outbreak_size),
       found = length(found),
       outbreaks_large = length(large),
@@ -158,9 +166,11 @@ pooled <- do.call(rbind, lapply(split(per_draw, per_draw$draw), function(d) {
   data.frame(
     draw = d$draw[1], found = sum(d$found), outbreaks = sum(d$outbreaks),
     found_large = sum(d$found_large), outbreaks_large = sum(d$outbreaks_large),
-    true_alarms = sum(d$true_alarms), alarms = sum(d$alarms)
+    true_alarms = sum(d$true_alarms), alarms = sum(d$alarms),
+    reached = sum(d$reached)
   )
 }))
+ppv_once <- pooled$reached / (pooled$reached + pooled$alarms - pooled$true_alarms)
 out <- data.frame(
   reference = "chance",
   window_days = window_days,
@@ -177,7 +187,12 @@ out <- data.frame(
   sensitivity_large_high = stats::quantile(pooled$found_large / pooled$outbreaks_large, 0.975, names = FALSE),
   ppv = mean(pooled$true_alarms / pooled$alarms),
   ppv_low = stats::quantile(pooled$true_alarms / pooled$alarms, 0.025, names = FALSE),
-  ppv_high = stats::quantile(pooled$true_alarms / pooled$alarms, 0.975, names = FALSE)
+  ppv_high = stats::quantile(pooled$true_alarms / pooled$alarms, 0.975, names = FALSE),
+  # Each outbreak counted once, as the study's headline precision: the
+  # outbreaks reached over those plus the false alarms beside them.
+  ppv_once = mean(ppv_once),
+  ppv_once_low = stats::quantile(ppv_once, 0.025, names = FALSE),
+  ppv_once_high = stats::quantile(ppv_once, 0.975, names = FALSE)
 )
 utils::write.csv(out, file.path(results_dir, "chance_reference.csv"), row.names = FALSE)
 print(out)
