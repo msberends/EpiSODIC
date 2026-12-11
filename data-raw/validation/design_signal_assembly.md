@@ -21,7 +21,7 @@ What the repeats are, per outbreak with more than one visible cluster:
 Two things follow.
 
 1. In 42 of the 78, the coarse cluster that should be the one dossier
-   already exists, and since 0.27.0 it holds only the places carrying the
+   already exists, and since 0.27.1 it holds only the places carrying the
    excess. What keeps the institution clusters beside it is the
    suppression rule: a parent files children behind itself only along
    ward to institution and area to province to region, never institution

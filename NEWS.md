@@ -1,4 +1,4 @@
-# EpiSODIC 0.27.0
+# EpiSODIC 0.27.1
 
 ## New
 
