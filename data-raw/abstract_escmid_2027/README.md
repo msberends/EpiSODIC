@@ -32,6 +32,8 @@ optional arguments.
 | `figure3_coverage_0.26.0.png` | `figure3_coverage.R` (before 0.27.1) | the 0.26.0 study |
 | `figure2_precision_0.26.0.png` | `figure2_precision.R` (before 0.27.1) | the 0.26.0 study |
 | `figure2_precision_0.27.1.png` | `figure2_precision.R` | `data-raw/validation/results/` |
+| `figure2_precision_f1_0.27.1.png` | `figure2_precision.R "" "" 1` | `data-raw/validation/results/` |
+| `figure2_precision_f2_0.27.1.png` | `figure2_precision.R "" "" 2` | `data-raw/validation/results/` |
 | `figure3_coverage_0.27.1.png` | `figure3_coverage.R` | `data-raw/validation/results/` |
 | `figure_recall_0.27.1.png` | `figure_recall.R` | `data-raw/validation/results/` |
 | `figure_overall_0.27.1.png` | `figure_overall.R` | `data-raw/validation/results/` |
@@ -70,7 +72,8 @@ not cluster counts, which rewarded raising one outbreak as several
 dossiers. Two figures are new: the recall figure (the share found,
 strict; the share on recall only is quoted in the text) and the overall
 figure (outbreaks found against precision, every strategy, with F1
-contours and false alarms per run as colour). The board figure draws
+contours and false alarms per run as colour). Figure 2 takes beta as a third argument (default 0.5, the abstract's
+figure); the F1 and F2 versions are drawn for review. The board figure draws
 every event of the study as one square: the 204 outbreaks above a line,
 filled when found, and every false alarm below it, per strategy, ordered
 by F1.

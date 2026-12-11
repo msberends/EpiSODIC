@@ -4,7 +4,8 @@
 #
 # Panel A: precision against sensitivity on outbreaks of five cases or
 #          more, one point per method and lattice level in
-#          comparators.csv, with F0.5 contours and a chance reference.
+#          comparators.csv, with F-beta contours (F0.5 by default) and a
+#          chance reference; each named method carries its own score.
 #          EpiSODIC as its board shows it, after lattice suppression;
 #          every comparator as it raises its alarms, since none has a
 #          lattice to suppress on. Precision counts each outbreak once
@@ -22,7 +23,12 @@
 # Needs chance_reference.csv beside the results (chance_reference.R).
 #
 # Usage:
-#   Rscript figure2_precision.R [results_dir] [output_png]
+#   Rscript figure2_precision.R [results_dir] [output_png] [beta]
+#
+# beta weighs sensitivity beta times as heavily as precision: 0.5 (the
+# default, the abstract's figure) favours precision, 1 weighs them
+# equally, 2 favours sensitivity. Pass "" for the first two arguments
+# to keep their defaults; a beta other than 0.5 is named in the file.
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -33,7 +39,7 @@ source(file.path(script_dir, "episodic_palette.R"))
 style <- episodic_style(file.path(script_dir, "..", "..", "inst", "config", "episodic_default_style.yaml"))
 
 args <- commandArgs(trailingOnly = TRUE)
-results_dir <- if (length(args) >= 1) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
+results_dir <- if (length(args) >= 1 && nzchar(args[[1]])) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
 
 read_required <- function(file) {
   path <- file.path(results_dir, file)
@@ -43,10 +49,15 @@ read_required <- function(file) {
 
 meta <- read_required("study_meta.csv")
 study_version <- meta$value[meta$key == "package_version"]
-out_png <- if (length(args) >= 2) {
+f_beta <- if (length(args) >= 3) suppressWarnings(as.numeric(args[[3]])) else 0.5
+if (length(f_beta) != 1 || is.na(f_beta) || f_beta <= 0) stop("beta must be a positive number", call. = FALSE)
+beta_name <- format(f_beta, drop0trailing = TRUE)
+out_png <- if (length(args) >= 2 && nzchar(args[[2]])) {
   path.expand(args[[2]])
-} else {
+} else if (f_beta == 0.5) {
   file.path(script_dir, sprintf("figure2_precision_%s.png", study_version))
+} else {
+  file.path(script_dir, sprintf("figure2_precision_f%s_%s.png", beta_name, study_version))
 }
 source(file.path(script_dir, "strategies.R"))
 
@@ -144,10 +155,14 @@ base <- episodic_theme(style) +
   # Titles start at the plot's own left edge, beside its panel tag.
   theme(plot.title.position = "plot", plot.caption.position = "plot")
 
-# F0.5 weighs precision twice as heavily as sensitivity: the contours are
-# where a method would have to sit to match a given balance of the two.
-f_beta <- 0.5
-contours <- do.call(rbind, lapply(c(0.3, 0.4, 0.5, 0.6, 0.7), function(f) {
+# The contours are where a method would have to sit to match a given
+# F-beta: beta below 1 favours precision, above 1 sensitivity.
+f_score <- function(sensitivity, ppv) {
+  (1 + f_beta^2) * ppv * sensitivity / (f_beta^2 * ppv + sensitivity)
+}
+named$label <- sprintf("%s\nF%s %.2f", named$name, beta_name, f_score(named$sensitivity, named$ppv))
+ours$label <- sprintf("%s\nF%s %.2f", ours$name, beta_name, f_score(ours$sensitivity, ours$ppv))
+contours <- do.call(rbind, lapply(c(0.3, 0.4, 0.5, 0.6, 0.7, 0.8), function(f) {
   r <- seq(0.01, 1, length.out = 400)
   p <- f * r / ((1 + f_beta^2) * r - f_beta^2 * f)
   keep <- p > 0 & p <= 1
@@ -161,7 +176,7 @@ chance_mark <- mark(style$danger)
 panel_a <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
   geom_line(data = contours, aes(group = f), colour = contour_mark, linetype = "22", linewidth = 0.6) +
   geom_text(
-    data = contour_labels, aes(label = sprintf("F0.5 = %.2f", f)),
+    data = contour_labels, aes(label = sprintf("F%s = %.2f", beta_name, f)),
     colour = contour_text, size = 2.7, hjust = 0, vjust = -0.4
   ) +
   geom_point(data = others, colour = style$muted, size = 1.7, alpha = 0.6) +
@@ -169,7 +184,7 @@ panel_a <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
   geom_errorbar(data = named, aes(xmin = sensitivity_ci_low, xmax = sensitivity_ci_high), colour = style$muted, width = 0, linewidth = 0.4, orientation = "y") +
   geom_point(data = named, colour = style$ink, size = 2.4) +
   ggrepel::geom_text_repel(
-    data = named, aes(label = name), colour = style$ink, size = 2.8,
+    data = named, aes(label = label), colour = style$ink, size = 2.8, lineheight = 0.9,
     min.segment.length = 0.3, segment.colour = style$faint, segment.size = 0.3,
     box.padding = 0.4, seed = 2
   ) +
@@ -183,7 +198,7 @@ panel_a <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
   geom_errorbar(data = ours, aes(ymin = ppv_ci_low, ymax = ppv_ci_high), colour = blue, width = 0, linewidth = 0.8) +
   geom_errorbar(data = ours, aes(xmin = sensitivity_ci_low, xmax = sensitivity_ci_high), colour = blue, width = 0, linewidth = 0.8, orientation = "y") +
   geom_point(data = ours, colour = blue, size = 4) +
-  geom_text(data = ours, aes(label = name), colour = style$ink, fontface = "bold", size = 3.6, hjust = -0.15, vjust = -0.9) +
+  geom_text(data = ours, aes(label = label), colour = style$ink, fontface = "bold", size = 3.6, hjust = -0.15, vjust = -0.3, lineheight = 0.9) +
   scale_x_continuous(labels = pct, limits = c(0, 1), expand = expansion(mult = c(0.01, 0.02))) +
   scale_y_continuous(labels = pct, limits = c(0, 1), expand = expansion(mult = c(0.01, 0.02))) +
   labs(
@@ -256,5 +271,8 @@ panel_b <- ggplot(shown, aes(y = name, x = noise_per_found)) +
 figure <- (panel_a | panel_b) +
   plot_layout(widths = c(1.15, 1)) +
   plot_annotation(tag_levels = "A", theme = theme(plot.background = element_rect(fill = style$surface, colour = NA)))
+scores <- rbind(ours, named)
+scores$f <- f_score(scores$sensitivity, scores$ppv)
+print(scores[order(-scores$f), c("name", "sensitivity", "ppv", "f")], row.names = FALSE)
 ggsave(out_png, figure, width = 13, height = 6.2, dpi = 300, bg = style$surface)
 message("wrote ", out_png)
