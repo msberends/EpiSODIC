@@ -213,7 +213,7 @@ incubation period), in its header and its related panel.
 | 1 | Decided: shipped unchanged (see below) |
 | 2 | Done: three weaknesses found (see below) |
 | 3 | Done: 3a shipped (size-aware same-place rule), 3b rejected; trend and dispersed outbreaks recorded as known limitations |
-| 4 | Next: freeze and run the study |
+| 4 | Frozen; study run started 11 December 2026 (see below) |
 | 5 to 6 | Not started |
 
 **Step 1, first run (code digest `4ba81453ec`): void for the gate.** Both
@@ -362,6 +362,17 @@ it would close the outbreaks only Farrington finds.
 
 Step 3 is closed. Step 4 starts from the commit that carries this
 section.
+
+**Step 4, the freeze.** Code and configuration are frozen at commit
+`e5d19d71cc` (package version 0.27.0). The resolved `config_hash` of the
+shipped defaults is `0e7407be444c0febc06b9ae4cd789ed4f6a92c6d`, and
+`episodic_validate_detection()` with its default detectors resolves to
+the same hash. Each scenario's own hash is written beside its numbers in
+`data-raw/validation/results/`. The study was started on 11 December
+2026 with `EPISODIC_VALIDATION_FRESH=true` and
+`EPISODIC_VALIDATION_WORKERS=14`, log in `logs/study_0270.log`. From
+here on, nothing in `R/`, `inst/config` or `inst/sql` changes before
+its results are read and recorded.
 
 Never edit `develop.R` while it runs either: Rscript reads a script
 expression by expression, and an edit mid-run broke the summary step of
