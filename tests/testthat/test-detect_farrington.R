@@ -276,3 +276,82 @@ test_that("a Farrington result says how many weeks it tested and at which level,
   )
   expect_null(episodic_farrington_tested(short))
 })
+
+test_that("the improved Farrington settings reach farringtonFlexible(), and an unknown threshold method is refused", {
+  set.seed(3)
+  counts <- stats::rpois(52 * 4, 6)
+  counts[length(counts)] <- 25
+  weekly <- list(
+    week_start = as.Date("2022-01-03") + 7 * (seq_along(counts) - 1),
+    counts = counts
+  )
+  fc <- episodic_config_resolve()$farrington
+  fc$noPeriods <- 10
+  fc$thresholdMethod <- "nbPlugin"
+  fc$pThresholdTrend <- 1
+  improved <- episodic_farrington_fit(weekly, range_idx = length(counts), fc = fc)
+  direct <- surveillance::farringtonFlexible(
+    surveillance::sts(observed = counts, start = c(2022, 1), frequency = 52),
+    control = list(
+      range = length(counts), b = fc$b, w = fc$w, reweight = TRUE,
+      weightsThreshold = fc$weightsThreshold, trend = TRUE,
+      pastWeeksNotIncluded = fc$pastWeeksNotIncluded, limit54 = unlist(fc$limit54),
+      alpha = fc$alpha, noPeriods = 10L, pThresholdTrend = 1,
+      thresholdMethod = "nbPlugin"
+    )
+  )
+  expect_equal(improved@upperbound[1, 1], direct@upperbound[1, 1])
+  expect_equal(improved@control$pvalue[1, 1], direct@control$pvalue[1, 1])
+  expect_true(as.logical(improved@alarm[1, 1]))
+  # Under the negative binomial the bound is a count, and the p-value is
+  # the probability of at least the observed count.
+  expect_equal(improved@upperbound[1, 1], round(improved@upperbound[1, 1]))
+
+  fc$thresholdMethod <- "muan"
+  expect_error(episodic_farrington_fit(weekly, range_idx = length(counts), fc = fc), "thresholdMethod")
+})
+
+cusum_gate_config <- function(levels = list("pathogen_region")) {
+  config <- episodic_config_resolve()
+  config$farrington$require_cusum_levels <- levels
+  config
+}
+
+cusum_gate_detections <- function() {
+  rbind(
+    # Shared: CUSUM's window covers this week.
+    episodic_detection_record(1L, "farrington", "2026-01-12", "2026-01-18", 25),
+    # Not shared: CUSUM's window ends before it.
+    episodic_detection_record(1L, "farrington", "2026-02-02", "2026-02-08", 20),
+    episodic_detection_record(1L, "cusum", "2025-12-22", "2026-01-18", 60),
+    episodic_detection_record(1L, "mem", "2026-02-02", "2026-02-08", 40)
+  )
+}
+
+test_that("at a listed level, a Farrington alarm CUSUM does not share is held back", {
+  gated <- episodic_farrington_cusum_gate(cusum_gate_detections(), "pathogen_region", cusum_gate_config())
+  expect_equal(gated$n_held, 1L)
+  expect_setequal(gated$detections$detector, c("farrington", "cusum", "mem"))
+  expect_equal(gated$detections$last_day[gated$detections$detector == "farrington"], "2026-01-18")
+})
+
+test_that("Farrington alarms stand at other levels, with the list empty, and without CUSUM nothing is shared", {
+  detections <- cusum_gate_detections()
+  expect_equal(episodic_farrington_cusum_gate(detections, "pathogen_province", cusum_gate_config())$n_held, 0L)
+  expect_equal(episodic_farrington_cusum_gate(detections, "pathogen_region", cusum_gate_config(list()))$n_held, 0L)
+  # The shipped default holds nothing back.
+  expect_equal(episodic_farrington_cusum_gate(detections, "pathogen_region", episodic_config_resolve())$n_held, 0L)
+  alone <- detections[detections$detector != "cusum", ]
+  expect_equal(episodic_farrington_cusum_gate(alone, "pathogen_region", cusum_gate_config())$n_held, 2L)
+})
+
+test_that("a level CUSUM does not run at, or CUSUM switched off, is refused", {
+  detections <- cusum_gate_detections()
+  expect_error(
+    episodic_farrington_cusum_gate(detections, "pathogen_area", cusum_gate_config(list("pathogen_area"))),
+    "does not run at: pathogen_area"
+  )
+  config <- cusum_gate_config()
+  config$cusum$enabled <- FALSE
+  expect_error(episodic_farrington_cusum_gate(detections, "pathogen_region", config), "does not run at")
+})

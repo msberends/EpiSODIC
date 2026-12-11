@@ -1,3 +1,54 @@
+# EpiSODIC 0.27.1
+
+## New
+
+- `episodic_synthetic_cases()` gains `generated_outbreaks`: outbreaks drawn from a generative model that encodes no detector's trigger condition
+- `episodic_synthetic_cases()` gains `baseline` (overdispersion, trend, holiday dips, a second winter wave) and `geography` (a second, metropolitan region)
+- The ground truth describes every outbreak by its setting, size, duration, places, institutions and excess over its baseline, and flags functional checks such as RARE
+- Validation results carry every run's raw detections, so reconciliation is ablated from the same replay: alarms per outbreak and false alarms per run, with and without
+- The validation summary reports each detector alone at each lattice level, unreconciled
+- `episodic_validate_comparator()` gains EARS C1 to C3, CUSUM and the space-time permutation scan statistic (Monte Carlo p-value, 999 replicates), and runs the weekly-count methods at every lattice level
+- The validation study reports sensitivity as curves over the outbreak design, predictive value by seeding density, and robustness to other baselines and a second region
+- A fifth detector, `cusum`: a cumulative sum of the evidence that a stream has risen above its own fitted baseline, run on sparse streams the Farrington eligibility gate leaves out
+- Below the region, `cusum` expects at least a stream's usual share of what the rest of the catchment holds that week (`cusum.space_adjust`), so a season shared by every institution is not an alarm at each one
+- Schema version 18 admits `cusum` as a detector
+- `data-raw/validation/develop.R` tries changes to detection on development seeds (1001 upwards), never on the study's own
+- At area, province and region, a cluster holds only the cases at institutions carrying its excess (`localise`), and keeps its whole window where none stands out
+- Lattice suppression files two or more children of one scale behind a parent they make up together (`suppression.children_min_coverage`), so an outbreak on several wards is one dossier; across the scale boundary, such a parent and its children all stand, as outbreaks linked to one epidemic
+- Validation reports predictive value with each outbreak counted once, beside the predictive value per cluster
+- `episodic_validate_detection()` and `episodic_validate_comparator()` gain `warmup_weeks` (default 13): runs before the evaluation window that bring the state up to date and are not scored
+- `episodic_validate_comparator()` gains the improved Farrington method (`"farrington"`), as `surveillance::farringtonFlexible()` computes it with Noufaily and colleagues' settings
+
+## Changed
+
+- `vignette("detection-validation")` quotes the validation study's results, read from `vignettes/validation_headline.csv`, which `data-raw/validation/headline.R` writes from the study
+- Proportions in validation results carry an exact binomial (Clopper-Pearson) interval instead of a Wilson interval
+- False alarms in validation results are a rate per 1,000 stream-weeks, the stream-weeks still stated in `denominator`
+- The validation study's headline is measured on generated outbreaks; the six reference shapes are a scenario of their own and RARE is reported apart as a functional check
+- The validation study runs 34 seeds, so its 204 seeded outbreaks let a pooled proportion carry one decimal
+- The priority score's detector-agreement component is scored out of every registered detector rather than a fixed four
+- Lattice suppression measures a child's share against its parent's excess over expectation in the parent's detection window, not against all the parent's cases
+- Lattice suppression decides which cluster is whose child by the cases they share, at any two levels, and files children behind a parent only along the ward-institution and geographic chains
+- `suppression.child_dominance_threshold` ships at 0.40 instead of 0.70, below the diffuse threshold, so a child holding 40 to 50% of its parent's rise keeps the dossier
+- Validation counts an outbreak as detected only by a cluster that holds at least half of it and is itself at least half outbreak; recall alone is reported beside it
+- Validation reports clusters raised by MEM alone as season signals, neither false alarms nor detections of an outbreak
+- When MEM and an outbreak detector flag the same stream, the cluster's window and case count come from the outbreak detectors, so an outbreak's dossier does not hold the whole season
+- Generated outbreaks of one pathogen may overlap in time, as real ones do, instead of being kept 28 days apart
+- Validation counts a cluster as real when most of its cases are excess from any seeded outbreaks, so an area or region made of concurrent outbreaks is a correct signal; finding an outbreak still takes a cluster that is mostly that one
+- A dossier whose cases come from several institutions breaks them down by institution
+- CUSUM restarts after an alarm at the first week that adds no evidence (`cusum.restart_after_alarm`), so a later rise is not filed in an earlier outbreak's dossier
+- Farrington's seasonal periods, threshold method and trend threshold are configurable (`farrington.noPeriods`, `farrington.thresholdMethod`, `farrington.pThresholdTrend`), so the improved Farrington method can be run
+- `mem.in_season_expectation` holds back Farrington and CUSUM alarms on weeks within a season's expected intensity
+- `farrington.require_cusum_levels` holds back Farrington alarms CUSUM does not share at the levels it names
+- A same-place hit must also exceed what the place itself would expect from its share of the cases elsewhere (`same_place.expected`), so three cases at a large hospital or a city's general practice no longer fire on the ordinary background
+- Validation times an outbreak by the first visible dossier that was mostly it, with the matched cluster's timing reported beside it
+- A dossier names the other outbreaks of the same pathogen elsewhere in the same weeks (widened by the incubation period), in its header and its related panel, so whether they are related is asked rather than missed
+
+## Fixed
+
+- MEM judges the same week as the other detectors on a Sunday run, rather than the week before, so a season's start reaches the board a week earlier
+- A configuration setting whose default is an empty list accepts a list of names, rather than refusing every value but the empty one
+
 # EpiSODIC 0.26.0
 
 ## New

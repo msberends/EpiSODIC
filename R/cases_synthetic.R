@@ -62,6 +62,25 @@
 #' for, so a short window returns a partial one rather than cases outside
 #' the range you asked for.
 #'
+#' @section What it shares with what the detectors assume:
+#'
+#' Stated, because a detector measured on data built the way it expects
+#' measures partly that. The default baseline draws Poisson counts around
+#' a season that repeats smoothly from year to year, which is close to
+#' Farrington's quasi-Poisson comparison with the same weeks of earlier
+#' years, and gives the epidemic-shaped pathogens one winter wave a year,
+#' which is the single epidemic per season the Moving Epidemic Method
+#' fits. Its places are independent of one another and report every case
+#' at once. The six reference outbreaks were each written for one
+#' detector, as the table above says.
+#'
+#' `baseline` breaks those assumptions one at a time (overdispersed
+#' counts, a trend, holiday dips, a second winter wave), reporting delay
+#' is simulated by [episodic_validate_detection()], and
+#' `generated_outbreaks` draws outbreaks from a model that knows no
+#' detector, with sizes and spreads running from well below every rule's
+#' threshold to well above it.
+#'
 #' @section What was injected, as data:
 #'
 #' The result carries its own ground truth: which outbreaks were injected,
@@ -103,6 +122,30 @@
 #'   for measuring how the false-alarm burden grows as an instance watches
 #'   more pathogens: the cases of the first copy, and the outbreaks, are
 #'   identical whatever the number of copies.
+#' @param generated_outbreaks How many outbreaks to draw from a generative
+#'   model that encodes no detector's trigger condition, on top of any of
+#'   the six reference outbreaks: 2 to 60 cases, over 3 to 84 days, at 1
+#'   to 20 places in hospital, long-term care or the community, of any
+#'   endemic pathogen. Their identifiers are `"G001"`, `"G002"` and so on,
+#'   and the ground truth describes each by its size, duration, spread and
+#'   excess over its baseline, so detection can be measured along each of
+#'   those. Drawn from a random stream of their own, so for one seed the
+#'   first `k` of them are the same whatever is asked for beyond them and
+#'   whatever the baseline options. 0 (the default) for none.
+#' @param generated_window The first and last day a generated outbreak may
+#'   begin on, as two dates inside the window generated. `NULL` (the
+#'   default) is the last half year less its final fortnight.
+#' @param baseline Departures from the plain seasonal Poisson baseline, as
+#'   a named list: `overdispersion` (a negative binomial size, `NULL` for
+#'   Poisson), `trend` (relative change per year), `holidays` (fewer cases
+#'   over a stylised Christmas and summer) and `season` (`"unimodal"`, or
+#'   `"double"` for a second winter wave). The default, an empty list, is
+#'   the baseline described above.
+#' @param geography The synthetic region: `"northern"` (the default),
+#'   modelled on the northern Netherlands, or `"metropolitan"`, one city
+#'   and its hinterland with three large hospitals, forty-five long-term
+#'   care institutions, twelve municipalities dominated by one, and about
+#'   ten postcode areas instead of thirty.
 #' @return A data frame satisfying [episodic_check_cases()], carrying the
 #'   ground truth of what was injected as an attribute - see
 #'   [episodic_synthetic_ground_truth()].
@@ -122,32 +165,52 @@ episodic_synthetic_cases <- function(start_date = end_date - 5 * 365,
                                      seed = 1,
                                      outbreaks = TRUE,
                                      outbreak_offsets = NULL,
-                                     pathogen_copies = 1L) {
+                                     pathogen_copies = 1L,
+                                     generated_outbreaks = 0L,
+                                     generated_window = NULL,
+                                     baseline = list(),
+                                     geography = "northern") {
   if (!is.numeric(pathogen_copies) || length(pathogen_copies) != 1 ||
     is.na(pathogen_copies) || pathogen_copies < 1 ||
     pathogen_copies != round(pathogen_copies)) {
     stop("`pathogen_copies` must be a single whole number of at least 1.", call. = FALSE)
   }
+  if (!is.numeric(generated_outbreaks) || length(generated_outbreaks) != 1 ||
+    is.na(generated_outbreaks) || generated_outbreaks < 0 ||
+    generated_outbreaks != round(generated_outbreaks)) {
+    stop("`generated_outbreaks` must be a single whole number, 0 or more.", call. = FALSE)
+  }
+  baseline <- episodic_synthetic_baseline_options(baseline)
+  geography <- episodic_synthetic_geography_name(geography)
+  generated_window <- episodic_synthetic_generated_window(
+    generated_window,
+    start_date,
+    end_date
+  )
   previous_seed <- episodic_seed_snapshot()
   on.exit(episodic_seed_restore(previous_seed), add = TRUE)
   set.seed(seed)
 
-  institutions <- episodic_synthetic_institutions()
-  pc_pool <- episodic_synthetic_pc_pool()
+  region <- episodic_synthetic_geography(geography)
+  institutions <- region$institutions
+  pc_pool <- region$pc_pool
   pathogens <- episodic_synthetic_pathogen_profiles()
 
   dates <- seq(start_date, end_date, by = "day")
 
-  baseline <- episodic_synthetic_baseline_cases(
+  endemic <- episodic_synthetic_baseline_cases(
     dates,
     institutions,
     pc_pool,
-    pathogens
+    pathogens,
+    options = baseline
   )
+  daily_mean <- attr(endemic, "daily_mean", exact = TRUE)
+  attr(endemic, "daily_mean") <- NULL
   # rep(), not a bare NA: assigning a length-1 value to a zero-row data
   # frame is an error, and a window short enough to draw no baseline case
   # at all is a real thing to ask for.
-  baseline$outbreak_id <- rep(NA_character_, nrow(baseline))
+  endemic$outbreak_id <- rep(NA_character_, nrow(endemic))
   injected <- episodic_synthetic_outbreaks(
     institutions,
     pc_pool,
@@ -157,7 +220,7 @@ episodic_synthetic_cases <- function(start_date = end_date - 5 * 365,
     offsets = outbreak_offsets
   )
 
-  cases <- rbind(baseline, injected)
+  cases <- rbind(endemic, injected)
   # Drawn after everything else, so the first copy and the outbreaks are
   # the same cases whatever the number of copies.
   if (pathogen_copies > 1) {
@@ -165,10 +228,29 @@ episodic_synthetic_cases <- function(start_date = end_date - 5 * 365,
       dates,
       institutions,
       pc_pool,
-      episodic_synthetic_pathogen_copies(pathogens, pathogen_copies)
+      episodic_synthetic_pathogen_copies(pathogens, pathogen_copies),
+      options = baseline
     )
+    attr(copies, "daily_mean") <- NULL
     copies$outbreak_id <- rep(NA_character_, nrow(copies))
     cases <- rbind(cases, copies)
+  }
+  # From a random stream of their own, seeded from `seed`: one seed gives
+  # the same generated outbreaks whatever the baseline options and however
+  # many copies are watched, so a baseline variant is measured on the
+  # outbreaks the plain baseline was measured on.
+  if (generated_outbreaks > 0) {
+    generated <- episodic_synthetic_generated_outbreaks(
+      n = generated_outbreaks,
+      seed = seed,
+      institutions = institutions,
+      pc_pool = pc_pool,
+      pathogens = pathogens,
+      window = generated_window,
+      start_date = start_date,
+      end_date = end_date
+    )
+    cases <- rbind(cases, generated)
   }
   cases$source_key <- sprintf("SYN-%08d", seq_len(nrow(cases)))
   cases$lab_number <- sprintf("LABSYN-%08d", seq_len(nrow(cases)))
@@ -176,7 +258,12 @@ episodic_synthetic_cases <- function(start_date = end_date - 5 * 365,
   cases <- cases[order(cases$sample_date), ]
   rownames(cases) <- NULL
 
-  truth <- episodic_synthetic_truth(cases)
+  truth <- episodic_synthetic_truth(
+    cases,
+    daily_mean = daily_mean,
+    dates = dates,
+    institutions = institutions
+  )
   cases$outbreak_id <- NULL
 
   cases <- episodic_validate_cases(cases)
@@ -417,6 +504,100 @@ episodic_synthetic_pc_pool <- function() {
   ) # Drenthe
 }
 
+#' The synthetic regions a history can be generated for
+#' @keywords internal
+#' @noRd
+episodic_synthetic_geographies <- function() {
+  c("northern", "metropolitan")
+}
+
+#' Check a `geography` argument
+#' @keywords internal
+#' @noRd
+episodic_synthetic_geography_name <- function(geography) {
+  known <- episodic_synthetic_geographies()
+  if (!is.character(geography) || length(geography) != 1 || is.na(geography) ||
+    !geography %in% known) {
+    stop(
+      "`geography` must be one of ",
+      paste0("\"", known, "\"", collapse = ", "),
+      ".",
+      call. = FALSE
+    )
+  }
+  geography
+}
+
+#' Who reports, and from which postcodes, in one synthetic region
+#'
+#' Two regions that differ in structure, so that a result measured in one
+#' can be checked in the other rather than assumed to carry over.
+#'
+#' `"northern"` is modelled on the northern Netherlands: eight hospitals
+#' of 200 to 850 beds, twenty long-term care institutions, 36
+#' municipalities of broadly similar size, and postcodes spread over three
+#' leading digits, so about thirty postcode areas.
+#'
+#' `"metropolitan"` is one city and its hinterland: three large hospitals
+#' (more wards each, fewer hospitals), forty-five long-term care
+#' institutions, twelve municipalities of which the city draws as many
+#' first-line cases as the other eleven together, and postcodes under a
+#' single leading digit, so about ten postcode areas, each larger.
+#' @return A list of `institutions` and `pc_pool`.
+#' @keywords internal
+#' @noRd
+episodic_synthetic_geography <- function(geography = "northern") {
+  if (identical(geography, "northern")) {
+    # In this order: the institutions draw from the random stream first.
+    institutions <- episodic_synthetic_institutions()
+    return(list(institutions = institutions, pc_pool = episodic_synthetic_pc_pool()))
+  }
+  beds <- c(1150, 820, 560)
+  hospitals <- data.frame(
+    institution_key = sprintf("HOSP-%02d", seq_along(beds)),
+    institution_display_name = paste("Hospital", LETTERS[seq_along(beds)]),
+    institution_type = "hospital",
+    care_line = "second",
+    municipality = NA_character_,
+    n_beds = beds,
+    # The ward names run out at 25, so the largest hospital has 25.
+    n_wards = pmin(round(beds / 35), length(episodic_synthetic_wards())),
+    weight = 60 * beds / sum(beds),
+    is_monitored = TRUE,
+    stringsAsFactors = FALSE
+  )
+  ltc <- data.frame(
+    institution_key = sprintf("LTC-%02d", 1:45),
+    institution_display_name = paste("Care home", 1:45),
+    institution_type = "ltc_institution",
+    care_line = "first",
+    municipality = NA_character_,
+    n_beds = sample(30:140, 45, replace = TRUE),
+    n_wards = NA_integer_,
+    weight = 10 / 45,
+    is_monitored = FALSE,
+    stringsAsFactors = FALSE
+  )
+  municipalities <- sprintf("Municipality %02d", 1:12)
+  share <- c(11, rep(1, 11))
+  gp <- data.frame(
+    institution_key = sprintf("GP-%02d", seq_along(municipalities)),
+    institution_display_name = municipalities,
+    institution_type = "gp_municipality",
+    care_line = "first",
+    municipality = municipalities,
+    n_beds = NA_integer_,
+    n_wards = NA_integer_,
+    weight = 30 * share / sum(share),
+    is_monitored = FALSE,
+    stringsAsFactors = FALSE
+  )
+  list(
+    institutions = rbind(hospitals, ltc, gp),
+    pc_pool = paste0("1", sprintf("%03d", sample(0:999, 110)))
+  )
+}
+
 #' The endemic baseline: eight pathogens, each with its own season
 #'
 #' `mean_daily` is the region-wide baseline mean before seasonality, and
@@ -506,7 +687,7 @@ episodic_synthetic_copy_name <- function(pathogen, j) {
 #'   heights make any one year larger or smaller than that).
 #' @keywords internal
 #' @noRd
-episodic_synthetic_seasonal_mean <- function(dates, profile) {
+episodic_synthetic_seasonal_mean <- function(dates, profile, season = "unimodal") {
   if (identical(profile$shape, "sinusoid")) {
     doy <- as.integer(format(dates, "%j"))
     return(profile$mean_daily *
@@ -531,13 +712,28 @@ episodic_synthetic_seasonal_mean <- function(dates, profile) {
   kappa <- profile$concentration
   # Normalised to a mean of one over a whole cycle: exp(kappa) / I0(kappa)
   # is the von Mises density at its peak relative to its mean.
-  wave <- numeric(length(dates))
-  for (i in seq_along(peaks)) {
-    offset <- as.numeric(dates - peaks[i])
+  bump <- function(peak, height) {
+    offset <- as.numeric(dates - peak)
     near <- abs(offset) <= 365.25 / 2
-    wave[near] <- wave[near] + heights[i] *
+    out <- numeric(length(dates))
+    out[near] <- height *
       exp(kappa * (cos(2 * pi * offset[near] / 365.25) - 1)) *
       exp(kappa) / besselI(kappa, 0)
+    out
+  }
+  wave <- numeric(length(dates))
+  for (i in seq_along(peaks)) {
+    wave <- wave + bump(peaks[i], heights[i])
+  }
+  if (identical(season, "double")) {
+    # A second wave eight weeks after each first one, at half its
+    # height, with the year's total rescaled so the mean is unchanged.
+    # No further random draws: the first waves are those of the unimodal
+    # season of the same seed.
+    for (i in seq_along(peaks)) {
+      wave <- wave + bump(peaks[i] + 56, heights[i] / 2)
+    }
+    wave <- wave / 1.5
   }
   profile$mean_daily * (profile$background + (1 - profile$background) * wave)
 }
@@ -640,17 +836,36 @@ episodic_synthetic_patient_keys <- function(pathogen, n) {
 }
 
 #' The endemic background every detector is measured against
+#'
+#' @param options From `episodic_synthetic_baseline_options()`. The
+#'   defaults draw the Poisson baseline described at
+#'   [episodic_synthetic_cases()], and are the only setting under which
+#'   that baseline shares no structure beyond a Poisson count and a
+#'   season with what Farrington and MEM model.
+#' @return The cases, carrying as attribute `daily_mean` a named list of
+#'   the expected count per day of each pathogen, the mean its counts
+#'   were drawn around. That is what an outbreak's excess over its
+#'   baseline is measured against.
 #' @keywords internal
 #' @noRd
 episodic_synthetic_baseline_cases <- function(dates,
                                               institutions,
                                               pc_pool,
-                                              pathogens) {
+                                              pathogens,
+                                              options = episodic_synthetic_baseline_options()) {
   rows <- list()
+  daily_mean <- list()
+  multiplier <- episodic_synthetic_baseline_multiplier(dates, options)
   for (i in seq_len(nrow(pathogens))) {
     org <- pathogens[i, ]
-    seasonal_mean <- episodic_synthetic_seasonal_mean(dates, org)
-    n_per_day <- stats::rpois(length(dates), lambda = pmax(seasonal_mean, 0.01))
+    seasonal_mean <- episodic_synthetic_seasonal_mean(dates, org, season = options$season)
+    lambda <- pmax(seasonal_mean * multiplier, 0.01)
+    daily_mean[[org$pathogen]] <- lambda
+    n_per_day <- if (is.null(options$overdispersion)) {
+      stats::rpois(length(dates), lambda = lambda)
+    } else {
+      stats::rnbinom(length(dates), size = options$overdispersion, mu = lambda)
+    }
     n_total <- sum(n_per_day)
     if (n_total == 0) {
       next
@@ -698,14 +913,14 @@ episodic_synthetic_baseline_cases <- function(dates,
     }
     rows[[length(rows) + 1]] <- frame
   }
-  if (length(rows) == 0) {
+  out <- if (length(rows) == 0) {
     # Every pathogen drew zero cases - a one-day window, or a negative
     # control over a very short one. `do.call(rbind, list())` is `NULL`,
     # and a `NULL` baseline turns the caller's `baseline$outbreak_id <-`
     # into a list rather than a data frame, which then fails somewhere
     # else entirely. An empty case set is a real answer; it gets a
     # zero-row frame of the right shape.
-    return(episodic_synthetic_case_rows(
+    episodic_synthetic_case_rows(
       patient_key = character(0),
       sample_date = as.Date(character(0)),
       pathogen = character(0),
@@ -714,9 +929,128 @@ episodic_synthetic_baseline_cases <- function(dates,
       pc = character(0),
       sex = character(0),
       age = integer(0)
-    ))
+    )
+  } else {
+    do.call(rbind, rows)
   }
-  do.call(rbind, rows)
+  attr(out, "daily_mean") <- daily_mean
+  out
+}
+
+#' The baseline's departures from a plain seasonal Poisson process
+#'
+#' The default baseline shares its structure with what the statistical
+#' detectors model: Poisson counts around a smooth season that repeats
+#' every year, which is close to what Farrington's quasi-Poisson model
+#' and MEM's single-wave season assume. A result on it alone says how the
+#' detectors do on data built the way they expect. Each option here
+#' breaks one of those assumptions, so a study can measure what that
+#' costs.
+#'
+#' @param options A named list, any of:
+#'   \describe{
+#'     \item{`overdispersion`}{`NULL` (the default) for Poisson counts, or
+#'       the size parameter of a negative binomial with the same mean:
+#'       the smaller, the more overdispersed (variance mean + mean^2 /
+#'       size).}
+#'     \item{`trend`}{Relative change in every pathogen's mean per year,
+#'       0 (the default) for none: 0.1 is ten per cent more each year,
+#'       compounded, as when testing grows.}
+#'     \item{`holidays`}{`TRUE` to draw fewer cases over holidays, when
+#'       fewer samples are taken: 40 per cent of the usual over
+#'       24 December to 1 January, 80 per cent over the four summer
+#'       weeks of ISO weeks 30 to 33. A stylised calendar, not any one
+#'       country's. `FALSE` (the default) for none.}
+#'     \item{`season`}{`"unimodal"` (the default), one winter wave a
+#'       year for the epidemic-shaped pathogens; `"double"`, a second
+#'       wave of half the height eight weeks after the first, which is
+#'       not the single wave a season is in MEM's model.}
+#'   }
+#' @return The options, complete and checked.
+#' @keywords internal
+#' @noRd
+episodic_synthetic_baseline_options <- function(options = list()) {
+  defaults <- list(overdispersion = NULL, trend = 0, holidays = FALSE, season = "unimodal")
+  if (is.null(options)) {
+    options <- list()
+  }
+  if (!is.list(options) || (length(options) > 0 && is.null(names(options)))) {
+    stop(
+      "`baseline` must be a named list of baseline options (",
+      paste(names(defaults), collapse = ", "),
+      "), or an empty list for the default baseline.",
+      call. = FALSE
+    )
+  }
+  unknown <- setdiff(names(options), names(defaults))
+  if (length(unknown) > 0) {
+    stop(
+      "`baseline` has no option called ",
+      paste0("'", unknown, "'", collapse = ", "),
+      ". Known options are ",
+      paste(names(defaults), collapse = ", "),
+      ".",
+      call. = FALSE
+    )
+  }
+  out <- defaults
+  for (key in names(options)) {
+    out[key] <- list(options[[key]])
+  }
+  k <- out$overdispersion
+  if (!is.null(k) && (!is.numeric(k) || length(k) != 1 || is.na(k) ||
+    !is.finite(k) || k <= 0)) {
+    stop(
+      "`baseline$overdispersion` must be NULL (Poisson) or a single ",
+      "positive negative binomial size.",
+      call. = FALSE
+    )
+  }
+  if (!is.numeric(out$trend) || length(out$trend) != 1 || is.na(out$trend) ||
+    !is.finite(out$trend) || out$trend <= -1) {
+    stop(
+      "`baseline$trend` must be a single relative change per year, ",
+      "above -1.",
+      call. = FALSE
+    )
+  }
+  if (!is.logical(out$holidays) || length(out$holidays) != 1 || is.na(out$holidays)) {
+    stop("`baseline$holidays` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.character(out$season) || length(out$season) != 1 ||
+    !out$season %in% c("unimodal", "double")) {
+    stop("`baseline$season` must be \"unimodal\" or \"double\".", call. = FALSE)
+  }
+  out
+}
+
+#' What the baseline options multiply every pathogen's mean by, per day
+#'
+#' The trend is anchored to the first day generated, so a longer history
+#' is a longer climb to the same final years rather than the same climb.
+#' @param dates The days generated.
+#' @param options From `episodic_synthetic_baseline_options()`.
+#' @return A numeric vector the length of `dates`.
+#' @keywords internal
+#' @noRd
+episodic_synthetic_baseline_multiplier <- function(dates, options) {
+  multiplier <- rep(1, length(dates))
+  if (length(dates) == 0) {
+    return(multiplier)
+  }
+  if (options$trend != 0) {
+    years <- as.numeric(dates - min(dates)) / 365.25
+    multiplier <- multiplier * (1 + options$trend)^years
+  }
+  if (isTRUE(options$holidays)) {
+    month_day <- format(dates, "%m-%d")
+    christmas <- month_day >= "12-24" | month_day <= "01-01"
+    week <- as.integer(format(dates, "%V"))
+    summer <- week >= 30 & week <= 33
+    multiplier[christmas] <- multiplier[christmas] * 0.4
+    multiplier[summer] <- multiplier[summer] * 0.8
+  }
+  multiplier
 }
 
 #' What each of the six injected outbreaks is, and what it is for
@@ -760,6 +1094,10 @@ episodic_synthetic_outbreak_catalogue <- function() {
       "pathogen_institution",
       "pathogen_region"
     ),
+    # A single case of an organism a rule alarms on at a single case is
+    # found by definition: a functional check of that rule, not a
+    # sensitivity estimate, and kept out of pooled proportions.
+    functional_check = c(TRUE, FALSE, FALSE, FALSE, FALSE, FALSE),
     stringsAsFactors = FALSE
   )
 }
@@ -926,8 +1264,17 @@ episodic_synthetic_outbreaks <- function(institutions,
 #'     \item{`outbreaks`}{One row per injected outbreak: `outbreak_id`,
 #'       `label`, `pathogen`, `institution_key` and `ward` (both `NA`
 #'       where the outbreak was not confined to one), `first_day`,
-#'       `peak_day`, `last_day`, `n_cases`, and the `expected_channel`
-#'       and `expected_level` the shape was designed to exercise.}
+#'       `peak_day`, `last_day`, `n_cases`, the `expected_channel` and
+#'       `expected_level` a reference shape was designed to exercise (`NA`
+#'       for a generated outbreak, which was designed for none), `design`
+#'       (`"reference"` or `"generated"`), `functional_check` (`TRUE` for
+#'       an outbreak a rule finds by definition, such as one case of an
+#'       organism alarmed on at one case), `setting` (`"hospital"`,
+#'       `"ltc"`, `"community"` or `"mixed"`), `n_places`,
+#'       `n_institutions`, `duration_days`, and `excess_catchment` and
+#'       `excess_local`: its cases over the endemic cases expected over the
+#'       same days across the catchment and at its own places, `NA` for a
+#'       pathogen with no endemic baseline.}
 #'     \item{`cases`}{One row per injected case: `outbreak_id` and the
 #'       `source_key` it carries in the case data, which is what joins it
 #'       to `episodic_case` once a run has loaded it.}
@@ -966,15 +1313,31 @@ episodic_synthetic_ground_truth <- function(cases) {
 #' @return The list `episodic_synthetic_ground_truth()` returns.
 #' @keywords internal
 #' @noRd
-episodic_synthetic_truth <- function(cases) {
+episodic_synthetic_truth <- function(cases,
+                                     daily_mean = NULL,
+                                     dates = NULL,
+                                     institutions = NULL) {
   catalogue <- episodic_synthetic_outbreak_catalogue()
   injected <- cases[!is.na(cases$outbreak_id), , drop = FALSE]
-  ids <- catalogue$outbreak_id[
-    catalogue$outbreak_id %in% unique(injected$outbreak_id)
-  ]
+  present <- unique(injected$outbreak_id)
+  ids <- c(
+    catalogue$outbreak_id[catalogue$outbreak_id %in% present],
+    sort(setdiff(present, catalogue$outbreak_id))
+  )
   rows <- lapply(ids, function(id) {
     part <- injected[injected$outbreak_id == id, , drop = FALSE]
-    meta <- catalogue[catalogue$outbreak_id == id, ]
+    reference <- id %in% catalogue$outbreak_id
+    meta <- if (reference) {
+      catalogue[catalogue$outbreak_id == id, ]
+    } else {
+      data.frame(
+        label = "Generated outbreak",
+        expected_channel = NA_character_,
+        expected_level = NA_character_,
+        functional_check = FALSE,
+        stringsAsFactors = FALSE
+      )
+    }
     if (length(unique(part$pathogen)) != 1) {
       stop(
         "Injected outbreak '",
@@ -987,6 +1350,7 @@ episodic_synthetic_truth <- function(cases) {
     }
     days <- as.Date(part$sample_date)
     per_day <- table(days)
+    excess <- episodic_synthetic_truth_excess(part, daily_mean, dates, institutions)
     data.frame(
       outbreak_id = id,
       label = meta$label,
@@ -999,6 +1363,18 @@ episodic_synthetic_truth <- function(cases) {
       n_cases = nrow(part),
       expected_channel = meta$expected_channel,
       expected_level = meta$expected_level,
+      design = if (reference) "reference" else "generated",
+      functional_check = meta$functional_check,
+      setting = episodic_synthetic_truth_setting(part$institution_type),
+      n_places = length(unique(paste(
+        part$institution_key,
+        ifelse(is.na(part$ward), "", part$ward),
+        sep = "\r"
+      ))),
+      n_institutions = length(unique(part$institution_key)),
+      duration_days = as.numeric(max(days) - min(days)) + 1,
+      excess_catchment = excess[["catchment"]],
+      excess_local = excess[["local"]],
       stringsAsFactors = FALSE
     )
   })
@@ -1054,7 +1430,85 @@ episodic_synthetic_truth_empty <- function() {
     n_cases = integer(0),
     expected_channel = character(0),
     expected_level = character(0),
+    design = character(0),
+    functional_check = logical(0),
+    setting = character(0),
+    n_places = integer(0),
+    n_institutions = integer(0),
+    duration_days = numeric(0),
+    excess_catchment = numeric(0),
+    excess_local = numeric(0),
     stringsAsFactors = FALSE
+  )
+}
+
+#' Where an outbreak happened, as one word
+#' @param type The `institution_type` of each of its cases.
+#' @return `"hospital"`, `"ltc"`, `"community"`, or `"mixed"` for an
+#'   outbreak spanning more than one kind of place.
+#' @keywords internal
+#' @noRd
+episodic_synthetic_truth_setting <- function(type) {
+  mapped <- unique(c(
+    hospital = "hospital",
+    ltc_institution = "ltc",
+    gp_municipality = "community"
+  )[type])
+  if (length(mapped) == 1 && !is.na(mapped)) mapped else "mixed"
+}
+
+#' An outbreak's size relative to the baseline it stands on
+#'
+#' Two ratios of the outbreak's cases to the endemic cases expected over
+#' the same days: across the whole catchment, which is what a
+#' region-level statistical detector compares against, and at the
+#' outbreak's own places, which is what a local rule sees. Expected
+#' counts are the means the baseline was drawn around, not a count of the
+#' cases it happened to draw.
+#'
+#' @param part The outbreak's cases.
+#' @param daily_mean,dates The baseline's means per day per pathogen, and
+#'   the days they are for.
+#' @param institutions The region's institutions, for each place's share
+#'   of the baseline: an institution's share of the weights, divided over
+#'   its wards for a ward.
+#' @return A list of `catchment` and `local`. Both `NA` for a pathogen
+#'   with no endemic baseline, or when the means were not supplied: an
+#'   outbreak of an organism that is never otherwise seen has no excess
+#'   over anything, which is not an excess of zero or of infinity.
+#' @keywords internal
+#' @noRd
+episodic_synthetic_truth_excess <- function(part, daily_mean, dates, institutions) {
+  none <- list(catchment = NA_real_, local = NA_real_)
+  mean_daily <- if (is.null(daily_mean)) NULL else daily_mean[[part$pathogen[1]]]
+  if (is.null(mean_daily) || is.null(dates) || is.null(institutions)) {
+    return(none)
+  }
+  days <- as.Date(part$sample_date)
+  span <- seq(min(days), max(days), by = "day")
+  expected <- sum(mean_daily[match(span, dates)], na.rm = TRUE)
+  if (!is.finite(expected) || expected <= 0) {
+    return(none)
+  }
+  share <- institutions$weight / sum(institutions$weight)
+  names(share) <- institutions$institution_key
+  n_wards <- institutions$n_wards
+  names(n_wards) <- institutions$institution_key
+  where <- unique(data.frame(
+    institution_key = part$institution_key,
+    ward = part$ward,
+    stringsAsFactors = FALSE
+  ))
+  place_share <- share[where$institution_key] /
+    ifelse(is.na(where$ward), 1, n_wards[where$institution_key])
+  local_expected <- expected * sum(place_share)
+  list(
+    catchment = nrow(part) / expected,
+    local = if (is.finite(local_expected) && local_expected > 0) {
+      nrow(part) / local_expected
+    } else {
+      NA_real_
+    }
   )
 }
 
@@ -1259,6 +1713,188 @@ episodic_synthetic_places <- function(institutions) {
   others <- institutions[institutions$institution_type != "hospital", ]
   others$ward <- NA_character_
   rbind(do.call(rbind, per_hospital), others)
+}
+
+#' Where generated outbreaks may begin, checked
+#'
+#' @param window `NULL`, or two dates: the first and last day a generated
+#'   outbreak may begin on.
+#' @param start_date,end_date The window generated.
+#' @return Two `Date`s. `NULL` resolves to the last half year of the
+#'   window less its final fortnight, so an outbreak beginning on the
+#'   last allowed day still has two weeks of cases inside it.
+#' @keywords internal
+#' @noRd
+episodic_synthetic_generated_window <- function(window, start_date, end_date) {
+  if (is.null(window)) {
+    window <- c(max(start_date, end_date - 182), end_date - 14)
+    if (window[2] < window[1]) {
+      window[2] <- window[1]
+    }
+    return(as.Date(window))
+  }
+  window <- tryCatch(as.Date(window), error = function(e) as.Date(NA))
+  if (length(window) != 2 || anyNA(window) || window[1] > window[2]) {
+    stop(
+      "`generated_window` must be two dates, the first and last day a ",
+      "generated outbreak may begin on, in order.",
+      call. = FALSE
+    )
+  }
+  if (window[1] < start_date || window[2] > end_date) {
+    stop(
+      "`generated_window` must lie inside the window generated (",
+      format(start_date), " to ", format(end_date), ").",
+      call. = FALSE
+    )
+  }
+  window
+}
+
+#' Outbreaks drawn from a generative model that knows no detector
+#'
+#' The six reference shapes were each written for one detection channel,
+#' so a study that measures detection on them measures, in part, its own
+#' design. These are not. Every parameter of an outbreak is drawn from a
+#' distribution that encodes no detector's trigger condition, over ranges
+#' that run deliberately below and well past every rule's threshold:
+#'
+#' \describe{
+#'   \item{Setting}{Hospital (40 per cent), long-term care (30) or
+#'     community (30).}
+#'   \item{Pathogen}{Any of the eight endemic pathogens, so every outbreak
+#'     stands on a baseline of its own pathogen, never one that alone
+#'     would be notable.}
+#'   \item{Size}{2 to 60 cases, log-uniform.}
+#'   \item{Duration}{The span the cases are drawn over: 3 to 84 days,
+#'     log-uniform.}
+#'   \item{Spread}{1 to 20 places, log-uniform, never more than the
+#'     cases: wards of one hospital (spilling into other hospitals' wards
+#'     when it has too few), long-term care institutions, or general
+#'     practices.}
+#'   \item{Epidemic curve}{Case days drawn from a beta distribution over
+#'     the duration, both shape parameters uniform on 1 to 3, so a curve
+#'     may rise early, late, or be flat.}
+#'   \item{Onset}{Uniform over `window`.}
+#' }
+#'
+#' Outbreaks of one pathogen may overlap in time, with each other and
+#' with a reference outbreak, as two care homes have norovirus in the
+#' same January weeks: nothing keeps them apart but chance. A cluster
+#' holding several of them is then a real signal at its own level (an
+#' area or a region with more than expected), and the matching judges it
+#' so (`episodic_validation_cluster_rows()`), while each outbreak still
+#' counts as found only by a cluster that is mostly that outbreak.
+#'
+#' Drawn in sequence from one random stream seeded from `seed`, so the
+#' first `k` outbreaks of a history with `n > k` are exactly the outbreaks
+#' of the history with `k`: a density variant adds outbreaks to the
+#' single-density history rather than drawing a different one.
+#'
+#' @param n The number of outbreaks.
+#' @param seed The history's seed.
+#' @param institutions,pc_pool The region.
+#' @param pathogens `episodic_synthetic_pathogen_profiles()`.
+#' @param window From `episodic_synthetic_generated_window()`.
+#' @param start_date,end_date The window generated; cases outside it are
+#'   clipped.
+#' @return Case rows with an `outbreak_id` column (`"G001"`, ...), or
+#'   `NULL` when every case was clipped.
+#' @keywords internal
+#' @noRd
+episodic_synthetic_generated_outbreaks <- function(n,
+                                                   seed,
+                                                   institutions,
+                                                   pc_pool,
+                                                   pathogens,
+                                                   window,
+                                                   start_date,
+                                                   end_date) {
+  previous_seed <- episodic_seed_snapshot()
+  on.exit(episodic_seed_restore(previous_seed), add = TRUE)
+  set.seed(seed + 7919L)
+
+  places <- episodic_synthetic_places(institutions)
+  window_days <- as.numeric(window[2] - window[1])
+  rows <- list()
+  for (i in seq_len(n)) {
+    setting <- c("hospital", "ltc", "community")[
+      sample.int(3, 1, prob = c(0.4, 0.3, 0.3))
+    ]
+    n_cases <- round(exp(stats::runif(1, log(2), log(60))))
+    duration <- round(exp(stats::runif(1, log(3), log(84))))
+    onset <- window[1] + floor(stats::runif(1) * (window_days + 1))
+    pathogen <- pathogens$pathogen[sample.int(nrow(pathogens), 1)]
+    n_places <- min(n_cases, round(exp(stats::runif(1, 0, log(20)))))
+    where <- episodic_synthetic_generated_places(places, setting, n_places)
+    # Every place drawn holds at least one case; the rest are dealt at
+    # random, so spread is a property of the outbreak and not of a rule.
+    assigned <- c(
+      seq_len(nrow(where)),
+      sample.int(nrow(where), n_cases - nrow(where), replace = TRUE)
+    )
+    at <- where[assigned, , drop = FALSE]
+    shape <- stats::runif(2, 1, 3)
+    days <- onset + floor(duration * stats::rbeta(n_cases, shape[1], shape[2]))
+    age_mean <- switch(setting,
+      hospital = 65,
+      ltc = 84,
+      community = 40
+    )
+    age_sd <- switch(setting,
+      hospital = 20,
+      ltc = 7,
+      community = 25
+    )
+    frame <- episodic_synthetic_case_rows(
+      patient_key = sprintf("PT-GEN-%03d-%03d", i, seq_len(n_cases)),
+      sample_date = days,
+      pathogen = pathogen,
+      institution = at,
+      ward = at$ward,
+      pc = sample(pc_pool, n_cases, replace = TRUE),
+      sex = sample(c("M", "F"), n_cases, replace = TRUE),
+      age = pmin(pmax(round(stats::rnorm(n_cases, age_mean, age_sd)), 0), 101)
+    )
+    frame$outbreak_id <- sprintf("G%03d", i)
+    rows[[i]] <- frame
+  }
+  if (length(rows) == 0) {
+    return(NULL)
+  }
+  out <- do.call(rbind, rows)
+  dates <- as.Date(out$sample_date)
+  out <- out[dates >= start_date & dates <= end_date, , drop = FALSE]
+  if (nrow(out) == 0) NULL else out
+}
+
+#' The places one generated outbreak spreads over
+#'
+#' @param places `episodic_synthetic_places()`.
+#' @param setting `"hospital"`, `"ltc"` or `"community"`.
+#' @param n_places How many.
+#' @return `n_places` rows of `places`, or as many as the setting has.
+#' @keywords internal
+#' @noRd
+episodic_synthetic_generated_places <- function(places, setting, n_places) {
+  if (identical(setting, "hospital")) {
+    hospitals <- unique(places[places$institution_type == "hospital", c("institution_key", "weight")])
+    home <- hospitals$institution_key[
+      sample.int(nrow(hospitals), 1, prob = hospitals$weight)
+    ]
+    own <- which(places$institution_key == home)
+    others <- which(places$institution_type == "hospital" & places$institution_key != home)
+    candidates <- c(
+      own[sample.int(length(own))],
+      others[sample.int(length(others))]
+    )
+    return(places[candidates[seq_len(min(n_places, length(candidates)))], , drop = FALSE])
+  }
+  type <- if (identical(setting, "ltc")) "ltc_institution" else "gp_municipality"
+  pool <- which(places$institution_type == type)
+  take <- min(n_places, length(pool))
+  chosen <- pool[sample.int(length(pool), take, prob = places$weight[pool])]
+  places[chosen, , drop = FALSE]
 }
 
 #' Generate Synthetic Data at Tunable Cluster Volume

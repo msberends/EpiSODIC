@@ -398,10 +398,13 @@ episodic_farrington_fit <- function(weekly, range_idx, fc, population = NULL) {
     limit54 = unlist(fc$limit54),
     alpha = fc$alpha,
     populationOffset = use_population,
-    # Both are farringtonFlexible()'s defaults, written out because the
-    # p-value rests on them: the bound and the p-value come from the same
-    # 2/3-power normal approximation only under the delta method.
-    thresholdMethod = "delta",
+    noPeriods = as.integer(fc$noPeriods),
+    pThresholdTrend = fc$pThresholdTrend,
+    # The bound and the p-value come from one distribution under either
+    # method: the 2/3-power normal approximation under "delta", the
+    # negative binomial under "nbPlugin". `powertrans` is read only by
+    # "delta".
+    thresholdMethod = episodic_farrington_threshold_method(fc),
     powertrans = "2/3"
   )
   tryCatch(
@@ -587,4 +590,89 @@ episodic_last_complete_week_start <- function(run_date) {
   run_date <- as.Date(run_date)
   this_week <- episodic_week_start(run_date)
   if (run_date >= this_week + 6) this_week else this_week - 7
+}
+
+#' The Farrington threshold method, refused unless it is one this package reads
+#'
+#' `"delta"` is the original method's normal approximation and
+#' `"nbPlugin"` the improved method's negative binomial (Noufaily and
+#' colleagues, 2013). `farringtonFlexible()` also offers `"muan"`, which
+#' this package has not been validated with, so it is refused rather
+#' than run.
+#'
+#' @param fc The `farrington` configuration section.
+#' @return The method, a single string.
+#' @keywords internal
+#' @noRd
+episodic_farrington_threshold_method <- function(fc) {
+  method <- fc$thresholdMethod
+  if (!is.character(method) || length(method) != 1 || !method %in% c("delta", "nbPlugin")) {
+    stop(
+      "farrington.thresholdMethod must be \"delta\" or \"nbPlugin\", not ",
+      paste(format(method), collapse = ", "),
+      call. = FALSE
+    )
+  }
+  method
+}
+
+#' Hold back Farrington alarms CUSUM does not share
+#'
+#' At the levels in `config$farrington$require_cusum_levels`, a
+#' Farrington alarm stands only where CUSUM alarms on the same stream, in
+#' the same run, over a window that overlaps the Farrington alarm's week.
+#' CUSUM accumulates evidence over weeks, so a real excess at a coarse
+#' level that persists reaches it too; a Farrington alarm it does not
+#' share is one week above a threshold that the next weeks do not
+#' sustain, and at regional level, with MEM signalling the season, that
+#' is usually the season itself. The alternative, letting every
+#' Farrington alarm stand, raises those weeks as signals of their own.
+#' The cost is time: an excess Farrington sees first waits until CUSUM
+#' sees it as well.
+#'
+#' Each listed level must be one CUSUM runs at, with CUSUM enabled:
+#' otherwise no Farrington alarm could ever stand there, and the setting
+#' would switch Farrington off at that level without saying so.
+#'
+#' @param detections One stream's detections for this run.
+#' @param level The stream's level.
+#' @param config The resolved configuration.
+#' @return A list of `detections` (what stands) and `n_held`.
+#' @keywords internal
+#' @noRd
+episodic_farrington_cusum_gate <- function(detections, level, config) {
+  levels <- unlist(config$farrington$require_cusum_levels)
+  if (length(levels) > 0 && (!is.character(levels) || anyNA(levels))) {
+    stop("farrington.require_cusum_levels must be a list of levels", call. = FALSE)
+  }
+  without_cusum <- setdiff(levels, unlist(config$cusum$levels))
+  if (length(without_cusum) > 0 ||
+    (length(levels) > 0 && !episodic_detector_enabled(config, "cusum"))) {
+    stop(
+      "farrington.require_cusum_levels names level(s) CUSUM does not run at: ",
+      paste(if (length(without_cusum) > 0) without_cusum else levels, collapse = ", "),
+      call. = FALSE
+    )
+  }
+  unchanged <- list(detections = detections, n_held = 0L)
+  if (!level %in% levels || nrow(detections) == 0) {
+    return(unchanged)
+  }
+  is_farrington <- detections$detector == "farrington"
+  if (!any(is_farrington)) {
+    return(unchanged)
+  }
+  cusum <- detections[detections$detector == "cusum", , drop = FALSE]
+  shared <- vapply(which(is_farrington), function(i) {
+    any(as.Date(cusum$first_day) <= as.Date(detections$last_day[i]) &
+      as.Date(cusum$last_day) >= as.Date(detections$first_day[i]))
+  }, logical(1))
+  held <- which(is_farrington)[!shared]
+  if (length(held) == 0) {
+    return(unchanged)
+  }
+  list(
+    detections = detections[-held, , drop = FALSE],
+    n_held = length(held)
+  )
 }

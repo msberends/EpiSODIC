@@ -19,20 +19,17 @@
 
 #' How many detectors the agreement component is scored out of
 #'
-#' The four in `R/detect_*.R`: Farrington, `same_place`, `rare_trigger`
-#' and MEM. `agreement_component` is `detector_agreement / n_detectors`,
-#' so the denominator *is* the scale that component is expressed on, and
-#' every caller has to use the same one or the scores are not comparable.
-#' `episodic_add_manual_cluster()` passed 1, which handed every manual
-#' cluster a full agreement component where an equivalent
-#' single-detector cluster scores a quarter of one - contradicting that
-#' function's own promise that manual and detected clusters sort
-#' comparably. A manual cluster's `detector_agreement` now means what it
-#' means everywhere else: how much corroboration there is, on the scale
-#' the four built-in detectors define.
+#' Every detector in `episodic_detectors`. `agreement_component` is
+#' `detector_agreement / n_detectors`, so the denominator *is* the scale
+#' that component is expressed on, and every caller has to use the same
+#' one or the scores are not comparable: a manual cluster's
+#' `detector_agreement` means what it means everywhere else, how much
+#' corroboration there is, on the scale the built-in detectors define.
+#' Derived from the registry rather than written down, so a detector
+#' added there moves the scale with it.
 #' @keywords internal
 #' @noRd
-episodic_n_detectors <- 4L
+episodic_n_detectors <- length(episodic_detectors)
 
 #' Priority score
 #'

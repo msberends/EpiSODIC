@@ -85,11 +85,13 @@ same_place:
 
 Lowering `default_k_days` requires cases to be more tightly clustered in time, which reduces noise from background endemic rates.
 
+For a place whose size alone makes the fixed count ordinary (a large hospital without ward data, a general practice serving a city), `same_place.expected.method: catchment_share` requires a window to exceed what the place itself would expect, from its share of the pathogen's cases elsewhere, so the rule scales with the place rather than with a per-pathogen count. It ships on; `none` turns it off.
+
 ### Suppression lets redundant signals through
 
 If the same real outbreak appears as separate clusters at multiple lattice levels (a ward cluster and its parent institution cluster), suppression is not aggressive enough.
 
-`suppression.child_dominance_threshold` (default: 0.70) is the share of a parent's cases that a single child must account for to suppress the parent. Lowering it makes it easier for a child to absorb its parent. `suppression.parent_diffuse_threshold` (default: 0.50) and `suppression.parent_min_flagged_children` (default: 1) control the reverse: a parent absorbs its children when each holds less than that share of its cases and at least that many children overlap it. The default of 1 lets a region absorb a single flagged province whose rise is mostly outside it; raise it to require the rise to be seen in several children first. A cluster someone has already assessed is never suppressed, regardless of these thresholds.
+`suppression.child_dominance_threshold` (default: 0.40) is the share of a parent's rise that a single child must account for to suppress the parent; the rise is the parent's excess over its expectation in its latest detection's window, or its cases where that detection has no expectation. Lowering it makes it easier for a child to absorb its parent. `suppression.parent_diffuse_threshold` (default: 0.50) and `suppression.parent_min_flagged_children` (default: 1) control the reverse: a parent absorbs its children when each holds less than that share of its rise and at least that many children lie inside it. The default of 1 lets a region absorb a single flagged province whose rise is mostly outside it; raise it to require the rise to be seen in several children first. Before either rule, a parent takes two or more children of its own scale that lie mostly inside it when they hold at least `suppression.children_min_coverage` (default: 0.50) of its cases between them: two wards inside their hospital's cluster are then one outbreak dossier rather than one per ward. Across the scale boundary this rule does not apply: two care homes inside a regional cluster stay two outbreaks, each with its own dossier, linked to the one epidemic. A cluster someone has already assessed is never suppressed, regardless of these thresholds.
 
 ```yaml
 suppression:
@@ -108,7 +110,7 @@ If Farrington reports nothing and the run log says a stream does not have enough
 
 `farrington.b` (default: 2) is the number of reference years. The model needs `(b + 1) * 52` weeks before it fits at all, so at `b: 2` a stream needs three years of history. Lowering it to 1 reduces the requirement to two years, at the cost of a less stable model. Raise it as history accrues: 5 is the conventional choice for a mature instance.
 
-The three eligibility gates (`eligibility.min_baseline_weeks`, `eligibility.min_median_weekly_count`, `eligibility.min_nonzero_week_share`) determine whether a stream reaches the statistical detectors at all. Streams that fail still run through `same_place` and `rare_trigger`. Loosening these lets the model fit on sparser streams, where it may not be meaningful.
+The three eligibility gates (`eligibility.min_baseline_weeks`, `eligibility.min_median_weekly_count`, `eligibility.min_nonzero_week_share`) determine whether a stream reaches Farrington at all. Streams that fail still run through `cusum`, `same_place` and `rare_trigger`. Loosening these lets the model fit on sparser streams, where it may not be meaningful.
 
 ```yaml
 farrington:
@@ -364,6 +366,10 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;default_n_cases</code>      | 3              | Cases at one institution within K days to fire                  |
 | <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;default_k_days</code>       | 14             | Time window in days                                             |
 | <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;lookback_days</code>        | 90             | How far back a run reports hits; `~` unbounds (not recommended) |
+| <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;expected:<br>&nbsp;&nbsp;&nbsp;&nbsp;method</code> | `catchment_share` | `catchment_share` also requires more cases than the place would expect from its share of the cases elsewhere; `none` applies the fixed rule alone |
+| <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;expected:<br>&nbsp;&nbsp;&nbsp;&nbsp;baseline_days</code> | 365 | Period over which the place's share is measured |
+| <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;expected:<br>&nbsp;&nbsp;&nbsp;&nbsp;guard_days</code> | 28 | Days between the end of that period and the window, so a rising outbreak does not raise its own expectation |
+| <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;expected:<br>&nbsp;&nbsp;&nbsp;&nbsp;alpha</code> | 0.001 | A window needs more cases than the upper `1 - alpha` Poisson quantile of the expectation |
 | <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;overrides:<br>&nbsp;&nbsp;&nbsp;&nbsp;&lt;pathogen&gt;</code> | (per pathogen) | `{n_cases, k_days}` per raw pathogen string                     |
 
 ### Farrington detector
@@ -381,6 +387,10 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;limit54</code>              | [5, 4]  | Low-count safeguard                                                                 |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;alpha</code>                | 0.05    | Significance level; lower = wider bound = fewer alarms                              |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;max_weeks_tested</code>     | 8       | Cap on trailing weeks tested per run                                                |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;noPeriods</code>            | 1       | Seasonal periods per year; 1 is the original method, 10 the improved one (Noufaily and colleagues, 2013) |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;thresholdMethod</code>      | delta   | `delta` (original, normal approximation) or `nbPlugin` (improved, negative binomial) |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;pThresholdTrend</code>      | 0.05    | Significance a trend needs to be kept; 1 keeps it always, as the improved method does |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;require_cusum_levels</code> | `[]` | Levels at which a Farrington alarm stands only where CUSUM alarms on the same stream over the same weeks; each must be a CUSUM level. Fewer false alarms at the price of the outbreaks only Farrington sees |
 
 ### MEM detector
 
@@ -395,6 +405,23 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">mem:<br>&nbsp;&nbsp;seasonality_peak_weeks</code>     | 8                                    | Peak-concentration window width for the seasonality test                    |
 | <code style="white-space: nowrap;">mem:<br>&nbsp;&nbsp;seasonality_min_peak_share</code> | 0.40                                 | Minimum share of detrended cases in the peak window for `mem_mode = 'auto'` |
 | <code style="white-space: nowrap;">mem:<br>&nbsp;&nbsp;typical_curve</code>              | `median`                             | Statistic the typical past season is summarised by: `median`, `geometric_mean` or `arithmetic_mean`; see "Typical past season" below |
+| <code style="white-space: nowrap;">mem:<br>&nbsp;&nbsp;in_season_expectation</code>      | `none`                               | While a season is under way, Farrington and CUSUM do not alarm on a week below this intensity band of the stream's past seasons: `medium`, `high`, `very_high`, or `none` |
+
+### CUSUM detector
+
+| Key                               | Default | Effect                                                                              |
+| --------------------------------- | ------: | ----------------------------------------------------------------------------------- |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;enabled</code>            | `TRUE`  | Master switch                                                                        |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;levels</code>             | [pathogen_institution, pathogen_province, pathogen_region] | Lattice levels CUSUM runs at                 |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;shift</code>              | 2       | The multiple of the expected count the statistic accumulates evidence for            |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;threshold</code>          | 4       | The statistic at which a week alarms; higher = fewer, later alarms                   |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;window_weeks</code>       | 12      | Weeks summed; the baseline is fitted on the weeks before them                        |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;min_history_weeks</code>  | 26      | Baseline weeks a stream needs before it is watched                                   |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;min_model_cases</code>    | 10      | Below this many baseline cases the expectation is the baseline mean, not a regression |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;reweight_threshold</code> | 2.58    | Anscombe residual above which a past week is down-weighted as an outbreak            |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;harmonics</code>          | 2       | Annual harmonics in the baseline once there are two years of it                      |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;space_adjust</code>       | `TRUE`  | Below the region, expect at least the stream's usual share of what the rest of the catchment holds that week |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;restart_after_alarm</code> | `TRUE` | An alarm lasts while the weeks add to the evidence; at the first week that does not, the statistic restarts from zero |
 
 ### rare_trigger detector
 
@@ -507,9 +534,20 @@ When MEM opens a seasonal epidemic, the fit that set its thresholds also gives t
 
 | Key                                       | Default | Effect                                                     |
 | ----------------------------------------- | ------: | ---------------------------------------------------------- |
-| <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;child_dominance_threshold</code>   | 0.70    | Case-overlap share for a child to suppress its parent      |
+| <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;child_dominance_threshold</code>   | 0.40    | Share of the parent's rise a child must hold to suppress it |
 | <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;parent_diffuse_threshold</code>    | 0.50    | Below this per child, the rise counts as diffuse           |
 | <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;parent_min_flagged_children</code> | 1       | Minimum overlapping children before the diffuse rule fires |
+| <code style="white-space: nowrap;">suppression:<br>&nbsp;&nbsp;children_min_coverage</code>       | 0.50    | Share of a parent's cases two or more children of its scale must hold for it to take them all |
+
+### Localised dossiers
+
+| Key                                       | Default | Effect                                                     |
+| ----------------------------------------- | ------: | ---------------------------------------------------------- |
+| <code style="white-space: nowrap;">localise:<br>&nbsp;&nbsp;enabled</code>         | `TRUE`  | At the listed levels, a cluster holds only the cases at institutions carrying its excess |
+| <code style="white-space: nowrap;">localise:<br>&nbsp;&nbsp;levels</code>          | area, province, region | Levels at which clusters are localised |
+| <code style="white-space: nowrap;">localise:<br>&nbsp;&nbsp;alpha</code>           | 0.01    | Poisson probability below which a place's count is excess  |
+| <code style="white-space: nowrap;">localise:<br>&nbsp;&nbsp;min_place_cases</code> | 2       | Fewest cases in the window for a place to carry excess     |
+| <code style="white-space: nowrap;">localise:<br>&nbsp;&nbsp;history_weeks</code>   | 52      | Weeks before the window that set each place's usual share  |
 
 ### Notifications
 

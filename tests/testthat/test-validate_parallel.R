@@ -19,11 +19,12 @@
 # Replicates are independent, so how they are spread over processes, or
 # over separate calls, must not change a single value of the result.
 
-tiny <- function(...) {
+tiny <- function(..., warmup_weeks = 0) {
   episodic_validate_detection(
     end_date = as.Date("2026-06-28"),
     history_years = 0.6,
     evaluation_weeks = 2,
+    warmup_weeks = warmup_weeks,
     ...
   )
 }
@@ -87,6 +88,54 @@ test_that("a parallel plan gives the sequential result", {
   old_plan <- future::plan("multicore", workers = 2)
   on.exit(future::plan(old_plan), add = TRUE)
   expect_identical(measured(tiny(seeds = 1:2)), measured(sequential))
+})
+
+test_that("the new scenario types give the sequential result in parallel and combine exactly", {
+  skip_on_cran()
+  skip_if_not_installed("future")
+  skip_if_not_installed("future.apply")
+  skip_if_not(parallelly::supportsMulticore(), "forked workers are unavailable")
+  generated <- function(seeds) {
+    tiny(
+      seeds = seeds,
+      outbreaks = FALSE,
+      generated_outbreaks = 3,
+      baseline = list(overdispersion = 2, holidays = TRUE),
+      geography = "metropolitan"
+    )
+  }
+  comparator <- function(seeds, method = "ears_c1", level = "ward") {
+    episodic_validate_comparator(
+      method,
+      level = level,
+      seeds = seeds,
+      end_date = as.Date("2026-06-28"),
+      history_years = 1.2,
+      evaluation_weeks = 2,
+      outbreaks = FALSE,
+      generated_outbreaks = 3
+    )
+  }
+  sequential <- generated(1:2)
+  sequential_comparator <- comparator(1:2)
+  old_plan <- future::plan("multicore", workers = 2)
+  on.exit(future::plan(old_plan), add = TRUE)
+  expect_identical(measured(generated(1:2)), measured(sequential))
+  expect_identical(measured(comparator(1:2)), measured(sequential_comparator))
+  expect_identical(
+    measured(episodic_validate_combine(generated(1), generated(2))),
+    measured(sequential)
+  )
+  expect_identical(
+    measured(episodic_validate_combine(comparator(1), comparator(2))),
+    measured(sequential_comparator)
+  )
+  skip_if_not_installed("scanstatistics")
+  scan_sequential <- withr::with_seed(99, comparator(1:2, "scan", NULL))
+  expect_identical(
+    measured(episodic_validate_combine(comparator(1, "scan", NULL), comparator(2, "scan", NULL))),
+    measured(scan_sequential)
+  )
 })
 
 test_that("a worker running other EpiSODIC code is refused", {

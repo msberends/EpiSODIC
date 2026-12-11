@@ -26,16 +26,66 @@
 #' one depends on where the rise actually sits:
 #'
 #' - A child suppresses its parent when it accounts for most of the
-#'   parent's cases. The rise is local; the wider view is a restatement.
-#' - A parent suppresses its children when each of them holds under half
-#'   of its cases. The rise is diffuse; separate dossiers per area would
-#'   be the same outbreak, filed five times. That holds for a single
-#'   flagged child as much as for several: a region whose rise lies
-#'   mostly outside the one province that crossed its own threshold is a
-#'   regional rise, and the province is part of it.
-#' - Between the two - a child holding more than half of its parent but
-#'   not dominating it - both stay, since neither view clearly explains
-#'   the other.
+#'   parent's rise. The rise is local; the wider view is a restatement.
+#' - A parent suppresses its children when each of them accounts for
+#'   under half of its rise. The rise is diffuse; separate dossiers per
+#'   area would be the same outbreak, filed five times. That holds for a
+#'   single flagged child as much as for several: a region whose rise
+#'   lies mostly outside the one province that crossed its own threshold
+#'   is a regional rise, and the province is part of it.
+#' - Between the two - a child holding more than half of its parent's
+#'   rise but not dominating it - both stay, since neither view clearly
+#'   explains the other.
+#' - Before either, and only within one scale (`scale.epidemic_levels`):
+#'   a parent takes its children when two or more of them lie mostly
+#'   inside it and together hold at least `children_min_coverage` of its
+#'   cases. Two wards of one hospital inside its institution cluster are
+#'   one hospital outbreak, and the institution, being mostly those wards,
+#'   is the one dossier that describes it whole. Left to the rules above,
+#'   one ward would take the institution and the other stand beside it,
+#'   the same event filed again. Across the scale boundary the rule does
+#'   not apply: two care homes inside a regional cluster are two outbreaks
+#'   and one epidemic, each home its own dossier for the help it needs and
+#'   the region tracked as a whole, tied together by the epidemic link
+#'   (`episodic_cluster_link`) rather than filed one behind the other. Nor
+#'   does any one of the homes take the region there, however much of its
+#'   rise it holds: a parent made of several children is the sum of them,
+#'   a restatement of none.
+#'
+#' A parent's rise is its excess over expectation where the detection
+#' behind it supplies one: the cases of that detection's window, less
+#' the number its baseline expected there, both from the one detection
+#' so that the two cover the same weeks. A regional cluster holds every
+#' case of its weeks, background included, and measured against all of
+#' them a whole care-home outbreak that is the entire reason the region
+#' alarmed is a minority of its cases. Measured that way, the outbreak
+#' read as one part of a diffuse rise and was filed behind the regional
+#' dossier, and the dossier left standing was mostly background. Where no
+#' detection supplies an expectation (`same_place`, `rare_trigger`), the
+#' rise is the parent's cases, as there is nothing else to measure it
+#' by. See `episodic_suppression_basis()`.
+#'
+#' Which cluster is a child of which is decided by the cases they share,
+#' at any two levels, not by a fixed list of level pairs: shared cases
+#' are what nesting means, and a fixed list misses every pair it does not
+#' name. An institution's outbreak and the area alarm it causes share
+#' their cases although no geographic chain runs from one to the other,
+#' and where no province is configured an area and the region would
+#' otherwise never be compared at all.
+#'
+#' The two directions are not symmetric. A child explaining most of a
+#' parent's rise makes the parent a restatement at any two levels. A
+#' parent files children behind itself only along the chains where a
+#' child is part of it by construction, ward into institution and area
+#' into province into region (`episodic_suppression_absorbs()`), and only
+#' children that lie mostly inside it
+#' (`episodic_suppression_containment()`). A ward or institution outbreak
+#' built into a diffuse regional rise is the more actionable of the two,
+#' and filing it behind the vaguer one would hide it; and a hospital's
+#' patients live in many areas, so its outbreak is not part of any one
+#' area's rise. The rule for several children is the exception, at any
+#' two levels of one scale: a parent that is mostly its children's cases
+#' is no vaguer than they are.
 #'
 #' Nothing is discarded. A suppressed cluster keeps its cases, its
 #' history and its assessment, and is attached to the cluster that
@@ -53,7 +103,11 @@
 #' the far end is shown on no dossier at all. First writer wins, and the
 #' effect of the rule is always to leave a cluster visible rather than
 #' to hide it - which is the direction a surveillance system should err
-#' in.
+#' in. The rule for several children is the one exception to "never
+#' itself suppressed": an institution that took two of its wards can be
+#' one of the places an area outbreak is made of (where the area is
+#' outbreak scale). It then hands its wards up to the area, so every
+#' cluster still points straight at the one dossier it is shown on.
 #'
 #' Recomputed from scratch every run: a rise that was local last week and
 #' has spread this week must be able to change which cluster survives, and
@@ -79,6 +133,7 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
   child_dominance <- as.numeric(sup$child_dominance_threshold %||% 0.7)
   parent_diffuse <- as.numeric(sup$parent_diffuse_threshold %||% 0.5)
   min_children <- as.integer(sup$parent_min_flagged_children %||% 1L)
+  min_coverage <- as.numeric(sup$children_min_coverage %||% 0.5)
 
   clusters <- episodic_db_clusters_for_suppression(con)
   if (nrow(clusters) == 0) {
@@ -115,12 +170,16 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
     length(pathogens),
     " pathogen(s)"
   )
-  links <- episodic_db_cluster_case_ids_batch(con, clusters$cluster_id)
+  links <- episodic_db_cluster_case_dates_batch(con, clusters$cluster_id)
   case_ids_of <- split(links$case_id, links$cluster_id)
+  case_dates <- stats::setNames(as.Date(links$sample_date), links$case_id)
   cases_of <- function(id) {
     ids <- case_ids_of[[as.character(id)]]
     if (is.null(ids)) integer(0) else ids
   }
+  windows <- episodic_suppression_windows(
+    episodic_db_cluster_detection_windows(con, clusters$cluster_id)
+  )
   assessed_ids <- episodic_db_assessed_cluster_ids(con, clusters$cluster_id)
   episodic_trace(
     "Suppressing lattice: ",
@@ -140,14 +199,27 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
   # rather than whichever parent happens to be weighed last.
   suppressed_ids <- integer(0)
   suppressor_ids <- integer(0)
+  # Who each suppressed cluster was filed behind, for the one rule that
+  # may file a suppressor itself and so has to move what it held.
+  filed_behind <- integer(0)
   free_to_suppress <- function(id) !(id %in% suppressed_ids)
   free_to_be_suppressed <- function(id) {
     !(id %in% suppressor_ids) && !(id %in% suppressed_ids)
+  }
+  file_behind <- function(child_id, parent_id) {
+    applied <- episodic_suppression_apply(con, child_id, parent_id, assessed_ids)
+    if (applied > 0L) {
+      suppressed_ids <<- c(suppressed_ids, child_id)
+      suppressor_ids <<- union(suppressor_ids, parent_id)
+      filed_behind[as.character(child_id)] <<- parent_id
+    }
+    applied
   }
 
   n_suppressed <- 0L
   n_by_child <- 0L
   n_by_parent <- 0L
+  n_by_children <- 0L
   last_progress <- Sys.time()
   for (i in seq_along(pathogens)) {
     pathogen <- pathogens[i]
@@ -191,10 +263,22 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
           next
         }
 
+        basis <- episodic_suppression_basis(
+          parent_cases,
+          windows[windows$cluster_id == parent$cluster_id, , drop = FALSE],
+          case_dates
+        )
         shares <- vapply(
           overlapping$cluster_id,
           function(child_id) {
-            episodic_suppression_share(parent_cases, cases_of(child_id))
+            length(intersect(basis$cases, cases_of(child_id))) / basis$rise
+          },
+          numeric(1)
+        )
+        contained <- vapply(
+          overlapping$cluster_id,
+          function(child_id) {
+            episodic_suppression_containment(parent_cases, cases_of(child_id))
           },
           numeric(1)
         )
@@ -205,10 +289,58 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
         # spread thinly across this parent - there is nothing of the
         # parent in it to measure - so it is no child of this parent,
         # neither counted towards a diffuse rise nor suppressed by one.
-        own <- shares > 0
+        own <- contained > 0
         overlapping <- overlapping[own, , drop = FALSE]
         shares <- shares[own]
+        contained <- contained[own]
         if (length(shares) == 0) {
+          next
+        }
+
+        # Several children that together are most of the parent: one
+        # outbreak at several places, which the parent, holding exactly
+        # those places, describes whole. It takes them all, and is
+        # weighed before any one child may take the parent.
+        inside_any <- contained >= child_dominance
+        covered <- if (sum(inside_any) >= 2L) {
+          episodic_suppression_coverage(
+            parent_cases,
+            lapply(overlapping$cluster_id[inside_any], cases_of)
+          )
+        } else {
+          0
+        }
+        if (covered >= min_coverage) {
+          same_scale <- identical(
+            episodic_scale_for_level(pair$child, config),
+            episodic_scale_for_level(pair$parent, config)
+          )
+          # Across the scale boundary the parent is the sum of several
+          # outbreaks, a restatement of none of them: all stand.
+          if (!same_scale) {
+            next
+          }
+          if (free_to_suppress(parent$cluster_id)) {
+            for (child_id in overlapping$cluster_id[inside_any]) {
+              if (child_id %in% suppressed_ids) {
+                next
+              }
+              # A child that has already taken clusters of its own hands
+              # them up to this parent, so every link stays one step.
+              held <- as.integer(names(filed_behind)[filed_behind == child_id])
+              applied <- file_behind(child_id, parent$cluster_id)
+              if (applied == 0L) {
+                next
+              }
+              n_suppressed <- n_suppressed + applied
+              n_by_children <- n_by_children + applied
+              suppressor_ids <- setdiff(suppressor_ids, child_id)
+              for (grandchild_id in held) {
+                episodic_db_cluster_set_suppressed_by(con, grandchild_id, parent$cluster_id)
+                filed_behind[as.character(grandchild_id)] <- parent$cluster_id
+              }
+            }
+          }
           next
         }
 
@@ -222,41 +354,25 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
             free_to_suppress(winner) &&
               free_to_be_suppressed(parent$cluster_id)
           ) {
-            applied <- episodic_suppression_apply(
-              con,
-              parent$cluster_id,
-              winner,
-              assessed_ids
-            )
-            if (applied > 0L) {
-              suppressed_ids <- c(suppressed_ids, parent$cluster_id)
-              suppressor_ids <- c(suppressor_ids, winner)
-              n_suppressed <- n_suppressed + applied
-              n_by_child <- n_by_child + applied
-            }
+            applied <- file_behind(parent$cluster_id, winner)
+            n_suppressed <- n_suppressed + applied
+            n_by_child <- n_by_child + applied
           }
           next
         }
 
+        inside <- contained >= child_dominance &
+          episodic_suppression_absorbs(pair$child, pair$parent)
         diffuse <- all(shares < parent_diffuse) &&
-          length(shares) >= min_children
+          sum(inside) >= min_children
         if (diffuse && free_to_suppress(parent$cluster_id)) {
-          for (child_id in overlapping$cluster_id) {
+          for (child_id in overlapping$cluster_id[inside]) {
             if (!free_to_be_suppressed(child_id)) {
               next
             }
-            applied <- episodic_suppression_apply(
-              con,
-              child_id,
-              parent$cluster_id,
-              assessed_ids
-            )
-            if (applied > 0L) {
-              suppressed_ids <- c(suppressed_ids, child_id)
-              suppressor_ids <- c(suppressor_ids, parent$cluster_id)
-              n_suppressed <- n_suppressed + applied
-              n_by_parent <- n_by_parent + applied
-            }
+            applied <- file_behind(child_id, parent$cluster_id)
+            n_suppressed <- n_suppressed + applied
+            n_by_parent <- n_by_parent + applied
           }
         }
       }
@@ -270,25 +386,158 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
     n_by_child,
     " parent(s) behind a dominant child, ",
     n_by_parent,
-    " child(ren) behind a diffuse parent)"
+    " child(ren) behind a diffuse parent, ",
+    n_by_children,
+    " child(ren) behind a parent they make up together)"
   )
   invisible(n_suppressed)
 }
 
-#' Which level is contained in which
+#' Which levels are weighed against which
 #'
-#' Two chains, not one: a ward is part of a hospital, and an area is part
-#' of a province is part of the region. A hospital is not part of an area
-#' here - the geographic levels group on the *patient's* postcode, so a
-#' hospital's cases are scattered across areas rather than sitting in one.
+#' Every finer level against every coarser one, parents from the finest
+#' up and, for each, children from the nearest down: shared cases decide
+#' whether two clusters are nested (see `episodic_suppress_lattice()`),
+#' so no pair of levels is ruled out in advance. The order is what makes
+#' "first writer wins" deterministic, and it settles each restatement at
+#' the lowest level that explains it before a coarser parent is weighed.
 #' @keywords internal
 #' @noRd
 episodic_suppression_pairs <- function() {
-  list(
-    list(child = "pathogen_ward", parent = "pathogen_institution"),
-    list(child = "pathogen_area", parent = "pathogen_province"),
-    list(child = "pathogen_province", parent = "pathogen_region")
+  levels <- c(
+    "pathogen_ward", "pathogen_institution", "pathogen_area",
+    "pathogen_province", "pathogen_region"
   )
+  pairs <- list()
+  for (p in seq(2, length(levels))) {
+    for (ch in rev(seq_len(p - 1))) {
+      pairs[[length(pairs) + 1]] <- list(child = levels[ch], parent = levels[p])
+    }
+  }
+  pairs
+}
+
+#' Whether a parent may file a child of this level behind itself
+#'
+#' Along the chains where every case of the child level lies in one unit
+#' of the parent level: ward in institution, and the geographic chain.
+#' See `episodic_suppress_lattice()`.
+#' @keywords internal
+#' @noRd
+episodic_suppression_absorbs <- function(child_level, parent_level) {
+  chains <- list(
+    c("pathogen_ward", "pathogen_institution"),
+    c("pathogen_area", "pathogen_province", "pathogen_region")
+  )
+  any(vapply(
+    chains,
+    function(chain) {
+      child_level %in% chain && parent_level %in% chain &&
+        match(child_level, chain) < match(parent_level, chain)
+    },
+    logical(1)
+  ))
+}
+
+#' The rise a parent's children are measured against
+#'
+#' The parent's excess in the window of its most recent detection that
+#' supplies an expectation: that detection's own case count less its own
+#' expected count, so both cover the same weeks, and the cases counted
+#' towards it are the parent's cases inside that window. The cluster's
+#' own `expected` cannot serve: it belongs to the run that last detected
+#' the cluster, while the cluster's cases accumulate over its lifetime.
+#' Several detections of that run supply one: the widest window is taken,
+#' and of equally wide ones the largest expected count, the cautious
+#' direction as in `episodic_reconcile_merge_detections()`.
+#'
+#' An excess under one case is taken as one: a parent its baseline
+#' accounts for entirely has no rise of its own, and any child sharing a
+#' case with it in that window explains all there is.
+#'
+#' With no detection supplying an expectation, the rise is the parent's
+#' cases, all of them.
+#'
+#' @param parent_cases The parent's `case_id`s.
+#' @param window The parent's row of `episodic_suppression_windows()`, or
+#'   no row.
+#' @param case_dates Sample dates, named by `case_id`.
+#' @return A list: `cases` (the parent's cases the rise is made of) and
+#'   `rise` (the number they are measured against).
+#' @keywords internal
+#' @noRd
+episodic_suppression_basis <- function(parent_cases, window, case_dates) {
+  if (nrow(window) == 0) {
+    return(list(cases = parent_cases, rise = length(parent_cases)))
+  }
+  dates <- case_dates[as.character(parent_cases)]
+  inside <- !is.na(dates) &
+    dates >= as.Date(window$first_day[1]) &
+    dates <= as.Date(window$last_day[1])
+  list(
+    cases = parent_cases[inside],
+    rise = max(1, window$n_cases[1] - window$expected[1])
+  )
+}
+
+#' Each cluster's measuring window, from its detections
+#'
+#' @param detections From `episodic_db_cluster_detection_windows()`.
+#' @return One row per cluster that has a detection with an expectation:
+#'   `cluster_id`, `first_day`, `last_day`, `n_cases`, `expected`.
+#' @keywords internal
+#' @noRd
+episodic_suppression_windows <- function(detections) {
+  empty <- data.frame(
+    cluster_id = integer(0),
+    first_day = character(0),
+    last_day = character(0),
+    n_cases = integer(0),
+    expected = numeric(0),
+    stringsAsFactors = FALSE
+  )
+  detections <- detections[!is.na(detections$expected), , drop = FALSE]
+  if (nrow(detections) == 0) {
+    return(empty)
+  }
+  width <- as.numeric(as.Date(detections$last_day) - as.Date(detections$first_day))
+  detections <- detections[order(
+    detections$cluster_id,
+    -detections$run_id,
+    -width,
+    -detections$expected
+  ), , drop = FALSE]
+  best <- detections[!duplicated(detections$cluster_id), , drop = FALSE]
+  rownames(best) <- NULL
+  best[, names(empty)]
+}
+
+#' How much of a child lies inside its parent
+#'
+#' @return The share of the child's cases the parent also holds, 0 to 1;
+#'   0 for a child with no cases.
+#' @keywords internal
+#' @noRd
+episodic_suppression_containment <- function(parent_cases, child_cases) {
+  if (length(child_cases) == 0) {
+    return(0)
+  }
+  length(intersect(parent_cases, child_cases)) / length(child_cases)
+}
+
+#' How much of a parent its children hold between them
+#'
+#' @param parent_cases The parent's `case_id`s.
+#' @param children_cases A list of each child's `case_id`s.
+#' @return The share of the parent's cases that some child also holds,
+#'   0 to 1; 0 for a parent with no cases.
+#' @keywords internal
+#' @noRd
+episodic_suppression_coverage <- function(parent_cases, children_cases) {
+  if (length(parent_cases) == 0) {
+    return(0)
+  }
+  length(intersect(parent_cases, unlist(children_cases))) / length(parent_cases)
 }
 
 #' Do two clusters describe the same episode in time?
@@ -297,25 +546,6 @@ episodic_suppression_pairs <- function() {
 episodic_suppression_overlaps <- function(parent, children) {
   as.Date(children$first_day) <= as.Date(parent$last_day) &
     as.Date(children$last_day) >= as.Date(parent$first_day)
-}
-
-#' How much of the parent is the child?
-#'
-#' Counted in cases the two actually share, not in the size of each: two
-#' unrelated clusters of similar size in the same weeks would otherwise
-#' read as one dominating the other.
-#'
-#' @param parent_cases The parent's own `case_id`s.
-#' @param child_cases The child's own `case_id`s.
-#' @return The share of the parent's cases the child also holds, 0 to 1;
-#'   `NA` for a parent with no cases, which has no share to measure.
-#' @keywords internal
-#' @noRd
-episodic_suppression_share <- function(parent_cases, child_cases) {
-  if (length(parent_cases) == 0) {
-    return(NA_real_)
-  }
-  length(intersect(parent_cases, child_cases)) / length(parent_cases)
 }
 
 #' Record one suppression, unless it would suppress an assessed cluster

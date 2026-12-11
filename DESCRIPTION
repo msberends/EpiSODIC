@@ -1,5 +1,5 @@
 Package: EpiSODIC
-Version: 0.26.0
+Version: 0.27.1
 Date: 2026-11-18
 Type: Package
 Title: Epidemiological Signal Observation, Detection, Identification,
@@ -62,6 +62,7 @@ Suggests:
     quarto,
     RMariaDB,
     rmarkdown,
+    scanstatistics,
     sf,
     testthat (>= 3.0.0),
     withr,

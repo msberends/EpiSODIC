@@ -121,6 +121,20 @@ test_that("a value of the wrong type is refused rather than reaching arithmetic"
   expect_error(episodic_config_resolve(path), "must be a number, but is text")
 })
 
+test_that("a list of names is accepted where the default is an empty list, and nothing else is", {
+  path <- tempfile(fileext = ".yaml")
+  on.exit(unlink(path))
+  writeLines(c("farrington:", "  require_cusum_levels: [pathogen_region]"), path)
+  expect_identical(
+    unlist(episodic_config_resolve(path)$farrington$require_cusum_levels),
+    "pathogen_region"
+  )
+  writeLines(c("farrington:", "  require_cusum_levels: [pathogen_province, pathogen_region]"), path)
+  expect_length(unlist(episodic_config_resolve(path)$farrington$require_cusum_levels), 2)
+  writeLines(c("farrington:", "  require_cusum_levels: 5"), path)
+  expect_error(episodic_config_resolve(path), "must be a list of names, but is a number")
+})
+
 test_that("null is refused where it would leave a caller holding NULL", {
   path <- tempfile(fileext = ".yaml")
   on.exit(unlink(path))

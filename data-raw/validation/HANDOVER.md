@@ -10,22 +10,391 @@ tuned after seeing a result.
 
 > [!WARNING]
 > **This document describes the study run against EpiSODIC 0.17.0 in
-> September 2026, and has not yet been rewritten for the study that
-> replaced it.** The CSVs in `results/` were re-run against 0.25.0 on
-> 18 November 2026, after the scale boundary, the lattice suppression
-> change, the bounded re-runs and the MEM rework, so every number below
-> is superseded by the file beside it.
+> September 2026, and has not been rewritten for the studies that
+> replaced it.** Every number in it is superseded by the CSVs in
+> `results/`, and from 0.26.0 the design is superseded as well (issues
+> #98, #90, #91):
 >
-> Two conclusions reversed, not only the figures. MEM found nothing of
-> its own in 0.17.0 and removing it cost no sensitivity; in 0.25.0
-> removing it costs thirteen seasonal waves. Farrington cost five points
-> of sensitivity when removed in 0.17.0 and costs none in 0.25.0. Section
-> 4.4 argues the first of those at length and is now wrong about it.
+> - The headline is measured on outbreaks drawn from a generative model
+>   that encodes no detector's trigger condition, six per history over
+>   34 seeds (204 outbreaks), and sensitivity is reported as curves over
+>   size, duration, spread and excess. The six reference shapes this
+>   document describes are now a scenario of their own, and RARE is a
+>   functional check, not part of any pooled sensitivity.
+> - False alarms are per 1,000 stream-weeks, PPV is quoted beside the
+>   seeding density that produced it, and proportions carry exact
+>   binomial (Clopper-Pearson) intervals rather than Wilson intervals.
+> - Reconciliation is ablated from the same replay, each detector is
+>   reported alone per lattice level, and the comparators include EARS
+>   C1 to C3, CUSUM and a space-time permutation scan at every level.
+> - Alternative baselines and a second synthetic region test what the
+>   generator shares with the detectors.
 >
-> Section 2 (design), section 5 (what is wrong with this) and section 7
-> (what was deliberately not done) are about the harness rather than a
-> particular run, and still hold. Section 3 and section 4 are a record of
-> one superseded run.
+> `data-raw/validation/README.md` describes the current design and
+> `vignette("detection-validation")` the harness. Section 5 (what is
+> wrong with this) and section 7 (what was deliberately not done) are
+> partly answered by the redesign; sections 3 and 4 are a record of one
+> superseded run.
+
+---
+
+## 0. Where the work stands, and how to pick it up (December 2026)
+
+This section is the pickup point for the next session. It is written so
+that steps 4 to 6 below can be done by someone who was not there.
+
+### 0.1 The goal
+
+EpiSODIC is to become the reference method for laboratory-based outbreak
+detection: ahead of every established comparator on **outbreaks found and
+precision at once**, and a filing and audit system with everything an
+infection-control epidemiologist needs. A result below the top is a
+reason to go back to the design, never to present it more kindly: the
+metrics stay honest, and an unflattering number is reported.
+
+### 0.2 The definitions every number rests on
+
+- **An outbreak** is anything more than expected for its time and place.
+  MEM is not an outbreak detector: it says when a season has started,
+  which is expected, and a cluster raised by MEM alone is a season signal,
+  neither a detection nor a false alarm.
+- **Found (strict)**: some cluster's final membership holds at least half
+  the outbreak and is itself at least half that outbreak. Recall-only is
+  reported beside it, never instead of it.
+- **A cluster is real** when at least half its cases are excess from any
+  seeded outbreaks. Outbreaks of one pathogen may overlap in time, and an
+  area or region made of two concurrent outbreaks is a correct signal at
+  its own level: two outbreaks and one epidemic, linked
+  (`episodic_cluster_link`), which only EpiSODIC files that way.
+- **Precision** is per outbreak on the visible board ("each outbreak
+  counted once"): outbreaks reached over outbreaks reached plus false
+  alarms, unaffected by repeat dossiers. Per-cluster PPV is beside it.
+- **Detection time** is the first run at which a dossier on the board was
+  mostly the outbreak and held half of it as it stood that day: any
+  cluster visible that day (read from per-run snapshots, so a cluster
+  already suppressed or merged does not count), same thresholds, only for
+  outbreaks that are found, applied to every comparator alike. The
+  matched cluster's own timing is reported beside it
+  (`detected_run_matched`, `delay_from_first_case_matched_cluster`).
+- **Warm-up**: 13 weekly runs before the evaluation window are run and
+  not scored (`warmup_weeks`), for EpiSODIC and comparators alike.
+
+### 0.3 Development protocol
+
+- Tune only on development seeds 1001 to 1034 with
+  `data-raw/validation/develop.R`; never on the study seeds 1 to 34.
+  Variants are named in its `variants` list; any field of a variant other
+  than `comparator` is passed to `episodic_validate_detection()` or
+  `episodic_validate_comparator()`, so `config`, `baseline` and
+  `geography` all work.
+- Run it detached, for example:
+  `EPISODIC_VALIDATION_WORKERS=14 EPISODIC_DEVELOP_SEEDS=1001:1034
+  EPISODIC_DEVELOP_VARIANTS=shipped,ref_farrington_region setsid nohup
+  Rscript data-raw/validation/develop.R > logs/develop.log 2>&1 < /dev/null & disown`.
+  About 20 minutes per 34 EpiSODIC replicates on 14 workers.
+- Everything runs parallelised on 14 or 15 of the server's 16 cores, never
+  on one: `EPISODIC_VALIDATION_WORKERS=14` for `develop.R`,
+  `run_study.R` and any direct replay (give it several seeds), and the
+  test suite with `TESTTHAT_PARALLEL=true TESTTHAT_CPUS=14`. One parallel
+  job at a time; queue the next rather than sharing the cores.
+- Replicates are cached under a digest of `R/`, `inst/config` and
+  `inst/sql` (comparators under a digest of the harness and generator
+  only), and results are appended to `develop/summary.csv`. Never edit
+  package files while a run is in flight: workers read them.
+- Improved Farrington at region level (`ref_farrington_region`) is the
+  comparator to beat. It finds the most outbreaks of the comparators and
+  is the fastest.
+
+### 0.4 What changed in this round, and what it measured
+
+On seeds 1001 to 1034 (204 generated outbreaks), PR #100:
+
+| Change | Found (strict) | Per-outbreak PPV, visible | False alarms per run | Median delay (days) |
+|---|---|---|---|---|
+| 0.27.0 at the start of the round | 142 under the old scoring | 0.667 | 0.083 | 10 |
+| New scoring, overlap generator, warm-up, multi-child rule | 126 | 0.734 | 0.055 | 10 |
+| CUSUM restart after an alarm (`cusum.restart_after_alarm: true`) | 129 | 0.737 | 0.057 | 9 |
+| Timing from the first dossier (a measurement change) | 129 | 0.737 | 0.057 | 8 |
+| Improved Farrington, region (comparator) | 120 | 0.401 | 0.222 | 7 |
+| Shewhart, region (comparator) | 112 | 0.324 | 0.302 | 8 |
+| Scan statistic (comparator) | 91 | 0.437 | 0.188 | 13 |
+
+Tried and rejected: lowering the effect-size floor to 1 case above the
+bound (one outbreak more for 0.06 to 0.08 of per-outbreak PPV), removing
+it (0.555 PPV), and CUSUM alarming only on rising weeks without a restart
+(no effect on clusters: the sum never reaches zero at a low-count regional
+stream, so a later rise inherited the earlier outbreak's window).
+
+Where EpiSODIC still trailed at this point: outbreaks spread over three
+or more institutions (43 of 80 against Farrington's 52), median delay (8
+days against 7), and small hospital outbreaks of fewer than five cases.
+Of the visible false alarms, about 16 are influenza A or RSV at province
+or region (an early or strong season; the generator varies season height,
+sdlog 0.35, and peak, sd 14 days) and about 20 are other pathogens at
+region, at roughly the rate a CUSUM threshold of 4 implies (Poisson
+noise). The regional threshold is deliberately left alone: raising it
+costs exactly the dispersed outbreaks where EpiSODIC trails.
+
+### 0.5 The plan
+
+**1. Choose defaults by rules fixed before the results** (the run
+`develop_v7`, variants `shipped`, `farrington_improved`, `season_high`,
+`season_very_high`, `farrington_improved_season_high`). Written down
+before any of its results was read:
+
+- A variant becomes the shipped default only if it finds at least as many
+  outbreaks (strict) as `shipped` and loses no more than 0.01 of
+  per-outbreak visible PPV; among those, the most outbreaks found, then
+  the highest PPV, then the shortest median delay.
+- The in-season gate's cost on influenza A and RSV outbreaks found is
+  reported whatever it is, beside its gain in false alarms.
+- `farrington_improved` is EpiSODIC's own Farrington with the improved
+  method (Noufaily and colleagues, 2013: `noPeriods = 10`,
+  `thresholdMethod = "nbPlugin"`, `pThresholdTrend = 1`), `b = 2` because
+  EpiSODIC needs `(b + 1) * 52` weeks and four generated years with warm-up
+  do not hold `b = 3`. The in-season gate is `mem.in_season_expectation`:
+  while MEM finds a stream's season under way, Farrington and CUSUM do not
+  alarm on a week below that intensity band of the stream's own past
+  seasons; nothing is held back where the bands cannot be computed.
+
+**2. Robustness on development seeds.** The chosen configuration and every
+comparator under each stress baseline (`overdispersion = 2`,
+`trend = 0.1`, `holidays = TRUE`, `season = "double"`, the last being the
+real test of the in-season gate) and under `geography = "metropolitan"`.
+A lead that holds only on the clean baseline is reported as such, not
+claimed.
+
+**3. One diagnostic round on the remaining gap** (dispersed outbreaks;
+small hospital outbreaks), and then stop: past that point changes fit the
+development seeds rather than improve detection.
+
+**4. Freeze, then measure once.** For the next session:
+
+- Commit and push the frozen configuration; record the commit, the
+  package version and `config_hash` here.
+- Run `Rscript data-raw/validation/run_study.R` detached (several hours;
+  `EPISODIC_VALIDATION_FRESH=true`, because the cache knows nothing of
+  the code). It includes the Improved Farrington comparator at every
+  level automatically (`episodic_validation_series_methods()`).
+- No change of code or configuration after its results have been seen.
+  Anything found then is a limitation in the paper or work for the next
+  version, recorded here.
+
+**5. Then the results material.**
+
+- Figures from the study run, in `data-raw/abstract_escmid_2027/` (scripts
+  read `data-raw/validation/results/`; output names carry the study
+  version): figure 2 (precision against a chance reference) and figure 3
+  (coverage), redrawn. Figure 3 as drawn for 0.26.0 is stale (drawn before
+  the strict rule) and invites a misreading of cluster counts; redraw it
+  around outbreaks found and false alarms per run against the comparators.
+- A simple recall figure: share of outbreaks found, EpiSODIC against each
+  comparator, strict with recall-only beside it. No script exists yet (the
+  earlier draft was not kept); write `figure_recall.R` beside the others.
+- The numbers in `README.md`, the abstract and
+  `vignette("detection-validation")`, all read from the study CSVs, none
+  typed in.
+- A methods paragraph on the three rules a reviewer will ask about: the
+  strict matching rule, timing from the first visible dossier, and the
+  season as the expectation (if the gate is shipped), each with the
+  alternative reported beside it.
+
+**6. Then the other half of the goal.** A review of the dossier, the
+audit trail and the reports from an infection-control epidemiologist's
+daily work, to find what is still missing. Done so far in this round: a
+dossier breaks multi-institution cases down by institution, and names
+concurrent outbreaks of the same pathogen elsewhere (widened by the
+incubation period), in its header and its related panel.
+
+### 0.6 Status
+
+| Step | Status |
+|---|---|
+| 1 | Decided: shipped unchanged (see below) |
+| 2 | Done: three weaknesses found (see below) |
+| 3 | Done: 3a shipped (size-aware same-place rule), 3b rejected; trend and dispersed outbreaks recorded as known limitations |
+| 4 | Done: study run on 0.27.1, 11 December 2026 (see below) |
+| 5 | Done: figures redrawn and added (figure 2 faceted over all, 3+ and 5+ cases), F2 as the overall measure, results table with tests against EpiSODIC (`table_results.R`), vignette quotes the study (`headline.R`) with the methods paragraph |
+| 6 | Not started; moved to the next pull request, for 0.28.0 |
+
+**Step 1, first run (code digest `4ba81453ec`): void for the gate.** Both
+gate variants came out identical to `shipped` to the last digit. An
+instrumented replay showed why: MEM judged the week before the one
+Farrington and CUSUM judge on a Sunday run (`episodic_mem_evaluation_week()`
+took the week before this Monday; the others use
+`episodic_last_complete_week_start()`), so the gate's same-week condition
+never held. That is a bug in the product as well (MEM's season start
+reached the board a week late on Sunday runs) and is fixed. The same
+replay showed the intensity bands of this generator's regional series to
+be low against its weekly counts (high 8.7 against in-season weeks of 11
+to 13 for one seed), so a `season_medium` variant was added before the
+re-run. No result of the gate had been seen: it had never acted. The
+decision rules above apply unchanged to the re-run, which repeats every
+step-1 variant, because the MEM fix changes `shipped` too.
+
+**Step 1, decided on the re-run (code digest `769d5d1dbc`, seeds 1001 to
+1034, 204 outbreaks).** By the rules fixed beforehand (at least as many
+found as `shipped`, at most 0.01 of per-outbreak visible PPV lost), no
+variant qualifies, and the shipped configuration stays: original
+Farrington, `mem.in_season_expectation: none`.
+
+| Variant | Found | Per-outbreak PPV, visible | Visible false alarms | Influenza A and RSV found (of 49) | Verdict |
+|---|---|---|---|---|---|
+| `shipped` (with the MEM week fix) | 130 | 0.746 | 48 | 26 | reference |
+| `farrington_improved` | 131 | 0.732 | 52 | 26 | fails: PPV 0.014 lower |
+| `season_medium` | 129 | 0.745 | 48 | 25 | fails: one fewer found |
+| `season_high` | 127 | 0.771 | 41 | 24 | fails: three fewer found |
+| `season_very_high` | 127 | 0.784 | 38 | 24 | fails: three fewer found |
+| `farrington_improved_season_high` | 128 | 0.751 | 44 | 24 | fails: two fewer found |
+
+The gate does what it was meant to (at "high", 8 fewer influenza and RSV
+false alarms, PPV +0.025) at the price of 2 influenza/RSV outbreaks and 1
+other, and the rules put outbreaks found first. The improved Farrington
+finds one more outbreak at the price of four more false alarms. The MEM
+week fix alone moved `shipped` from 129 found and 0.737 to 130 and 0.746.
+Both options stay in the package, documented, at the shipped values.
+
+**Step 2, robustness (code digest `769d5d1dbc`, seeds 1001 to 1034, 204
+outbreaks under every stress).** Shipped and four comparators, each under
+five stresses. Found / per-outbreak PPV, visible / visible false alarms per run:
+
+| Stress | EpiSODIC | Farrington, region | Shewhart, region | Scan | Same place, 7 days |
+|---|---|---|---|---|---|
+| none | 130 / 0.746 / 0.054 | 120 / 0.401 / 0.222 | 112 / 0.324 / 0.302 | 91 / 0.437 / 0.188 | 52 / 0.937 / 0.009 |
+| overdispersed | 131 / 0.713 / 0.063 | 119 / 0.361 / 0.262 | 115 / 0.337 / 0.292 | 91 / 0.450 / 0.180 | 52 / 0.952 / 0.007 |
+| trend | 122 / 0.554 / 0.121 | 111 / 0.342 / 0.274 | 98 / 0.286 / 0.319 | 95 / 0.464 / 0.176 | 52 / 0.869 / 0.020 |
+| holidays | 126 / 0.702 / 0.064 | 128 / 0.413 / 0.226 | 120 / 0.329 / 0.311 | 93 / 0.413 / 0.206 | 52 / 0.952 / 0.007 |
+| double season | 131 / 0.751 / 0.052 | 119 / 0.396 / 0.227 | 122 / 0.333 / 0.308 | 94 / 0.405 / 0.209 | 52 / 0.952 / 0.007 |
+| metropolitan | 137 / 0.423 / 0.234 | 134 / 0.399 / 0.247 | 121 / 0.332 / 0.317 | 86 / 0.444 / 0.187 | 60 / 0.570 / 0.114 |
+
+EpiSODIC holds its lead under overdispersion and a double season. Three
+weaknesses, in order of size:
+
+- Metropolitan geography: false alarms per run rise from 0.054 to 0.234 and PPV falls to 0.423, below the scan (0.444); the lead in outbreaks found shrinks to 3 over Farrington.
+- A yearly trend: 8 fewer found, PPV 0.554, false alarms more than double; still ahead of every comparator, but the drop is the largest of any detector bar Shewhart.
+- Holidays: Farrington at region finds 2 more (128 against 126).
+
+These feed step 3, which now has the metropolitan false alarms first, the
+trend second, and the dispersed outbreaks third.
+
+The full test suite passed in parallel on 14 cores before the run (25,978
+pass, 0 fail, 2 warnings and 5 skips that predate this work).
+
+**Step 3a, the size-aware same-place rule (code digest `b0c656ebbf`,
+seeds 1001 to 1034).** The metropolitan false alarms were 159 of 207 from
+the same-place rule at institution level: a fixed 3 cases in 14 days is
+the ordinary background at a 1,150-bed hospital without ward data or a
+general practice serving half a city. `same_place.expected` (method
+`catchment_share`) also requires a window to exceed the place's own
+expectation, its share of the pathogen's cases elsewhere over the past
+year (ending 28 days before the window) applied to the cases elsewhere in
+the window, at the upper `1 - alpha` Poisson quantile. Found / PPV
+(each outbreak once, visible) / false alarms:
+
+| Setting | Fixed rule | `catchment_share`, alpha 0.01 | `catchment_share`, alpha 0.001 |
+|---|---|---|---|
+| northern | 130 / 0.746 / 48 | 130 / 0.749 / 47 | 130 / 0.758 / 44 |
+| metropolitan | 137 / 0.423 / 207 | 137 / 0.537 / 131 | 137 / 0.614 / 95 |
+| trend | 122 / 0.554 / 107 | 122 / 0.561 / 104 | 122 / 0.576 / 98 |
+
+No outbreak lost or gained in any setting; delays unchanged. Shipped:
+`catchment_share` at alpha 0.001 (it passes the step-1 rules on the
+northern setting and is the better of the two everywhere). No lower alpha
+was tried: two values were set beforehand, and going further would be
+tuning on these seeds. Metropolitan still has 41 same-place-only false
+alarms and its PPV (0.614) now leads every comparator (scan 0.444).
+Remaining in step 3: the trend stress, then the dispersed outbreaks.
+
+**Step 3b, Farrington needs CUSUM at region (code digest `57672b3c87`,
+fresh development seeds 1035 to 1068).** On seeds 1001 to 1034 a
+regional cluster raised by Farrington without CUSUM had been false 18
+times out of 18 across the northern, trend and metropolitan settings. As
+the pattern was found by looking at those seeds, it was judged on fresh
+ones, by the same rules (no outbreak lost in any setting, precision
+gained). `farrington.require_cusum_levels: [pathogen_region]` holds back
+a regional Farrington alarm unless CUSUM alarms over the same weeks in
+the same run. Found / PPV (each outbreak once, visible) / false alarms:
+
+| Setting | Shipped | Farrington needs CUSUM at region |
+|---|---|---|
+| northern | 121 / 0.740 / 47 | 119 / 0.751 / 44 |
+| trend | 118 / 0.542 / 115 | 115 / 0.567 / 103 |
+| metropolitan | 117 / 0.647 / 72 | 117 / 0.647 / 72 |
+
+Rejected: it loses 2 outbreaks in the northern setting (community
+Salmonella, 6 cases; community norovirus, 7) and 3 under the trend. The
+18-of-18 pattern did not hold on fresh seeds, which is what the check was
+for. The option stays in the package, documented, shipped empty.
+
+The same replicates answer whether a provisional tier (open on Farrington
+at once, close if CUSUM does not confirm) would pay: of the real regional
+clusters both detectors raised, Farrington was first alone in 3 of 42
+(northern), 6 of 46 (trend) and 4 of 50 (metropolitan); in the rest
+CUSUM was first or they fired in the same run. Not pursued.
+
+Voting on detector patterns in general (two detectors required) was
+estimated on the cached replicates of seeds 1001 to 1034 and halves what
+is found (130 to 61 in the northern setting): the detectors mostly find
+different outbreaks, and at region only CUSUM, Farrington and MEM can
+fire at all. Not pursued.
+
+The generator produces no province (L4) streams: across the development
+replicates there is not one L4 detection from any detector, so no rule at
+L4 can be judged with it. Giving the generator a province layer is an
+open question.
+
+**Known limitations left after step 3.** Under a 10% yearly trend,
+false alarms roughly double, mostly regional clusters CUSUM and Farrington
+raise together. The probable cause, not confirmed by an instrumented run:
+both keep a trend only if its prediction stays at or below the largest
+count in the reference data (Farrington's rule; `noExtrapolation` in
+`surveillance`, copied in `episodic_cusum_baseline()`), so in a series
+that grows every year the trend is dropped exactly when a season exceeds
+every earlier one. EpiSODIC still leads every comparator under the trend.
+Dispersed outbreaks (EpiSODIC 43 against Farrington's 52 on seeds 1001 to
+1034) were not diagnosed further.
+
+The fresh seeds also show step 3a holding out of sample: `shipped`, with
+the size-aware same-place rule, reaches 0.647 in the metropolitan
+setting on seeds 1035 to 1068, against 0.614 on seeds 1001 to 1034 and
+0.423 before the rule. Auto-closing a Farrington dossier after N days
+without CUSUM was considered with the provisional tier and falls with it:
+it would close the outbreaks only Farrington finds.
+
+Step 3 is closed. Step 4 starts from the commit that carries this
+section.
+
+**Step 4, the freeze.** Code and configuration are frozen at commit
+`e5d19d71cc`, released as 0.27.1 (the bump from 0.27.0 changes only
+`DESCRIPTION` and `NEWS.md`, outside the code digest). The resolved `config_hash` of the
+shipped defaults is `0e7407be444c0febc06b9ae4cd789ed4f6a92c6d`, and
+`episodic_validate_detection()` with its default detectors resolves to
+the same hash. Each scenario's own hash is written beside its numbers in
+`data-raw/validation/results/`. The study was started on 11 December
+2026 with `EPISODIC_VALIDATION_FRESH=true` and
+`EPISODIC_VALIDATION_WORKERS=14`, log in `logs/study_0270.log`. From
+here on, nothing in `R/`, `inst/config` or `inst/sql` changes before
+its results are read and recorded.
+
+The run finished the same evening in 253 minutes, all 1,442 replicates
+over 59 scenarios, exit status 0. The chance reference
+(`data-raw/abstract_escmid_2027/chance_reference.R`, 50 draws) was
+regenerated from it. The results in `data-raw/validation/results/` are
+the 0.27.1 study results.
+
+**Step 5, the overall measure.** The study's figures and its results
+table rank strategies by F2, which weighs finding an outbreak twice as
+heavily as precision: in infection prevention a missed outbreak costs
+patients, a false alarm costs the team an assessment. F2 was chosen
+after the results were read, so F1 and F0.5 are always reported beside
+it; EpiSODIC ranks first under all three (all 204 outbreaks: F2 0.64,
+F1 0.69, F0.5 0.74; the runner-up under F2 is Improved Farrington at
+0.54, under F0.5 the 3-in-7-days same-place rule at 0.64). The results
+table is `data-raw/validation/table_results.R`.
+
+Never edit `develop.R` while it runs either: Rscript reads a script
+expression by expression, and an edit mid-run broke the summary step of
+the first run (the replicates were intact and were summarised again).
 
 ---
 
@@ -107,7 +476,10 @@ and shares not one case with it.
 - An **outbreak is detected** when some cluster's final membership holds at
   least `min_recall` of its cases.
 - A **cluster is a true positive** when at least `min_precision` of *its
-  own* cases belong to one seeded outbreak. Anything else is a false
+  own* cases are excess, from whichever seeded outbreaks: an area or
+  region made of two concurrent outbreaks is a correct signal at its own
+  level. Finding an outbreak still takes a cluster that is mostly that
+  one. Anything else is a false
   alarm - including a cluster holding every case of an outbreak and forty
   endemic ones besides, because a dossier that is one part outbreak to
   five parts background is not a dossier about the outbreak.
@@ -569,3 +941,4 @@ fitting the evaluation to the answer.
 
 **No unflattering result was dropped.** The ones in §4 that reflect badly
 on the system are there because they are what came out.
+

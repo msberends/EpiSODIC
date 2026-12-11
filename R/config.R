@@ -378,6 +378,19 @@ episodic_config_validate <- function(instance, defaults, path = "<instance confi
         }
         next
       }
+      # An empty list as the default is a list of names that ships with
+      # none; YAML delivers a written one (`[pathogen_region]`) as text.
+      if (is.list(expected) && length(expected) == 0 && is.null(names(expected))) {
+        if (!(is.character(value) || (is.list(value) && length(value) == 0))) {
+          problems <<- c(problems, paste0(
+            "`",
+            dotted,
+            "` must be a list of names, but is ",
+            type_of(value)
+          ))
+        }
+        next
+      }
       if (!identical(type_of(value), type_of(expected))) {
         problems <<- c(problems, paste0(
           "`",

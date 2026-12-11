@@ -112,6 +112,17 @@
 #' @param history_years Years of endemic history before the evaluation
 #'   window, for the detectors to build a baseline from.
 #' @param evaluation_weeks Weekly runs to replay.
+#' @param warmup_weeks Weekly runs made before the evaluation window and
+#'   not scored. Surveillance runs continuously, and a replay that starts
+#'   cold evaluates every detector's whole lookback in its first run,
+#'   raising at once what would have been raised, and dealt with, over
+#'   the weeks before. The default, 13 weeks, covers the longest lookback
+#'   the shipped configuration uses (90 days). A cluster opened during
+#'   the warm-up is not counted as an alarm
+#'   (`episodic_validation_cluster_rows()`); no seeded or generated
+#'   outbreak begins in it. Weekly whatever `run_interval_days` is: the
+#'   warm-up exists to bring the state up to date, not to be measured.
+#'   The generated history is the same whatever the warm-up.
 #' @param min_recall,min_precision The matching thresholds described
 #'   above.
 #' @param outbreaks,outbreak_offsets Passed to
@@ -150,6 +161,12 @@
 #'   in by its date. 0 (the default) hands every run every case sampled on
 #'   or before it. With a delay and a nightly `run_interval_days`, a week
 #'   is retested as its late results arrive, which is what this measures.
+#' @param generated_outbreaks,baseline,geography Passed to
+#'   [episodic_synthetic_cases()]: how many outbreaks to draw from the
+#'   generative model that encodes no detector's trigger condition, the
+#'   baseline's departures from a seasonal Poisson process, and the
+#'   synthetic region. Generated outbreaks begin inside the evaluation
+#'   window and at least four weeks before its last run.
 #' @param quiet If `TRUE` (the default), the per-run progress
 #'   [episodic_run_cron()] writes is suppressed; a replay is hundreds of
 #'   lines of it. Warnings and errors are not suppressed.
@@ -166,6 +183,16 @@
 #'       stream-weeks they stand for, the hypotheses Farrington tested and
 #'       the false alarms that implied, clusters raised, and how many of
 #'       those survived lattice suppression.}
+#'     \item{`detections`}{One row per (seed, run, raw detection): every
+#'       detection every run reported, counted as an alarm of its own as
+#'       it would be without reconciliation, lattice suppression or
+#'       persistence across runs, with the seeded outbreak it is
+#'       attributed to and whether it is a true alarm (at least
+#'       `min_precision` of its cases from that outbreak). Detections do
+#'       not depend on cluster state, so this unreconciled view comes
+#'       from the same replay as the reconciled one.}
+#'     \item{`stream_levels`}{Streams watched per (seed, run, lattice
+#'       level), the denominator for rates per level.}
 #'     \item{`overlap`}{Every (run, cluster, outbreak) that shared a
 #'       case, which is the raw material both tables above are derived
 #'       from.}
@@ -196,6 +223,7 @@ episodic_validate_detection <- function(seeds = 1,
                                         end_date = Sys.Date(),
                                         history_years = 1,
                                         evaluation_weeks = 4,
+                                        warmup_weeks = 13,
                                         min_recall = 0.5,
                                         min_precision = 0.5,
                                         outbreaks = TRUE,
@@ -206,8 +234,13 @@ episodic_validate_detection <- function(seeds = 1,
                                         pathogen_copies = 1L,
                                         run_interval_days = 7L,
                                         reporting_delay_days = 0,
+                                        generated_outbreaks = 0L,
+                                        baseline = list(),
+                                        geography = "northern",
                                         quiet = TRUE) {
   seeds <- episodic_validation_check_seeds(seeds)
+  baseline <- episodic_synthetic_baseline_options(baseline)
+  geography <- episodic_synthetic_geography_name(geography)
   if (!is.numeric(pathogen_copies) || length(pathogen_copies) != 1 ||
     is.na(pathogen_copies) || pathogen_copies < 1 ||
     pathogen_copies != round(pathogen_copies)) {
@@ -228,6 +261,7 @@ episodic_validate_detection <- function(seeds = 1,
     is.na(evaluation_weeks) || evaluation_weeks < 1) {
     stop("`evaluation_weeks` must be a single number of at least 1.", call. = FALSE)
   }
+  episodic_validation_check_warmup(warmup_weeks)
   if (!is.numeric(history_years) || length(history_years) != 1 ||
     is.na(history_years) || history_years <= 0) {
     stop("`history_years` must be a single positive number of years.", call. = FALSE)
@@ -249,6 +283,7 @@ episodic_validate_detection <- function(seeds = 1,
     )
   }
   config_hash <- episodic_config_hash(resolved)$hash
+  region <- episodic_geography_config(resolved)
 
   pc_path <- episodic_validation_pathogen_config_file(pathogen_config)
   # Only the file written here from a data frame; a path the caller
@@ -264,6 +299,15 @@ episodic_validate_detection <- function(seeds = 1,
     by = as.integer(run_interval_days)
   )
   generate_from <- min(run_dates) - round(history_years * 365)
+  generated_window <- episodic_validation_generated_window(run_dates)
+  warmup_dates <- episodic_validation_warmup_dates(run_dates, warmup_weeks)
+  if (length(warmup_dates) > 0 && min(warmup_dates) <= generate_from) {
+    stop(
+      "The warm-up runs start before the generated history does: lengthen ",
+      "`history_years` or shorten `warmup_weeks`.",
+      call. = FALSE
+    )
+  }
 
   replicates <- episodic_validation_lapply(seeds, function(seed) {
     episodic_validation_replicate(
@@ -271,6 +315,7 @@ episodic_validate_detection <- function(seeds = 1,
       generate_from = generate_from,
       generate_to = last_run,
       run_dates = run_dates,
+      warmup_dates = warmup_dates,
       outbreaks = outbreaks,
       outbreak_offsets = outbreak_offsets,
       config_path = config_path,
@@ -280,7 +325,12 @@ episodic_validate_detection <- function(seeds = 1,
       quiet = quiet,
       pathogen_copies = pathogen_copies,
       run_interval_days = run_interval_days,
-      reporting_delay_days = reporting_delay_days
+      reporting_delay_days = reporting_delay_days,
+      generated_outbreaks = generated_outbreaks,
+      generated_window = generated_window,
+      baseline = baseline,
+      geography = geography,
+      region = region
     )
   })
 
@@ -293,12 +343,16 @@ episodic_validate_detection <- function(seeds = 1,
   outbreak_rows <- bind("outbreaks")
   cluster_rows <- bind("clusters")
   run_rows <- bind("runs")
+  detection_rows <- bind("detections")
+  stream_levels <- bind("stream_levels")
 
   structure(
     list(
       outbreaks = outbreak_rows,
       clusters = cluster_rows,
       runs = run_rows,
+      detections = detection_rows,
+      stream_levels = stream_levels,
       overlap = bind("overlap"),
       truth = list(
         outbreaks = bind("truth_outbreaks"),
@@ -308,7 +362,9 @@ episodic_validate_detection <- function(seeds = 1,
       summary = episodic_validation_summarise(
         outbreak_rows,
         cluster_rows,
-        run_rows
+        run_rows,
+        detections = detection_rows,
+        stream_levels = stream_levels
       ),
       meta = list(
         package_version = as.character(utils::packageVersion("EpiSODIC")),
@@ -318,6 +374,7 @@ episodic_validate_detection <- function(seeds = 1,
         n_seeds = length(seeds),
         run_dates = run_dates,
         n_runs = length(run_dates),
+        warmup_weeks = as.integer(warmup_weeks),
         generated_from = generate_from,
         generated_to = last_run,
         history_years = history_years,
@@ -328,6 +385,14 @@ episodic_validate_detection <- function(seeds = 1,
         pathogen_copies = pathogen_copies,
         run_interval_days = run_interval_days,
         reporting_delay_days = reporting_delay_days,
+        generated_outbreaks = generated_outbreaks,
+        generated_window = generated_window,
+        baseline = baseline,
+        geography = geography,
+        outbreaks_per_history = episodic_validation_outbreaks_per_history(
+          outbreaks,
+          generated_outbreaks
+        ),
         n_stream_weeks = sum(run_rows$stream_weeks),
         generated_at = Sys.time()
       )
@@ -402,7 +467,7 @@ episodic_validation_km_from <- function(outbreaks) {
   )
 }
 
-#' The four detectors, as configuration section names
+#' Every detector, as configuration section names
 #' @keywords internal
 #' @noRd
 episodic_validation_detectors <- function() {
@@ -422,6 +487,7 @@ episodic_validation_replicate <- function(seed,
                                           generate_from,
                                           generate_to,
                                           run_dates,
+                                          warmup_dates = as.Date(character(0)),
                                           outbreaks,
                                           outbreak_offsets,
                                           config_path,
@@ -431,14 +497,25 @@ episodic_validation_replicate <- function(seed,
                                           quiet,
                                           pathogen_copies = 1L,
                                           run_interval_days = 7L,
-                                          reporting_delay_days = 0) {
+                                          reporting_delay_days = 0,
+                                          generated_outbreaks = 0L,
+                                          generated_window = NULL,
+                                          baseline = list(),
+                                          geography = "northern",
+                                          region = episodic_geography_config(
+                                            episodic_config_resolve(config_path)
+                                          )) {
   cases <- episodic_synthetic_cases(
     start_date = generate_from,
     end_date = generate_to,
     seed = seed,
     outbreaks = outbreaks,
     outbreak_offsets = outbreak_offsets,
-    pathogen_copies = pathogen_copies
+    pathogen_copies = pathogen_copies,
+    generated_outbreaks = generated_outbreaks,
+    generated_window = generated_window,
+    baseline = baseline,
+    geography = geography
   )
   truth <- episodic_synthetic_ground_truth(cases)
   truth_cases <- merge(
@@ -455,8 +532,11 @@ episodic_validation_replicate <- function(seed,
   membership <- list()
   cluster_snapshots <- list()
   run_rows <- list()
+  raw <- list()
+  raw_membership <- list()
+  levels <- list()
 
-  for (run_date in as.list(run_dates)) {
+  for (run_date in as.list(c(warmup_dates, run_dates))) {
     extract <- cases[available <= run_date, , drop = FALSE]
     run <- function() {
       episodic_run_cron(
@@ -476,11 +556,15 @@ episodic_validation_replicate <- function(seed,
       db_path,
       run_id,
       run_date,
-      run_interval_days
+      run_interval_days,
+      region = region
     )
     membership[[length(membership) + 1]] <- captured$membership
     cluster_snapshots[[length(cluster_snapshots) + 1]] <- captured$clusters
     run_rows[[length(run_rows) + 1]] <- captured$run
+    raw[[length(raw) + 1]] <- captured$detections
+    raw_membership[[length(raw_membership) + 1]] <- captured$detection_membership
+    levels[[length(levels) + 1]] <- captured$stream_levels
   }
 
   membership <- episodic_validation_rbind(
@@ -500,11 +584,40 @@ episodic_validation_replicate <- function(seed,
   )
   runs <- do.call(rbind, run_rows)
 
-  overlap <- episodic_validation_overlap(membership, truth_cases)
+  # Only the evaluation window is measured: the warm-up runs bring the
+  # database up to date and are then set aside, their own runs, streams
+  # and raw alarms with them. The clusters they opened stay on the board
+  # and are judged in `episodic_validation_cluster_rows()`.
+  scored <- function(x) x[as.Date(x$run_date) %in% run_dates, , drop = FALSE]
+  runs <- scored(runs)
+  membership <- scored(membership)
+  overlap <- episodic_validation_mark_visible(
+    episodic_validation_overlap(membership, truth_cases),
+    snapshots
+  )
+  detections <- scored(episodic_validation_rbind(
+    raw,
+    names(episodic_validation_detections_empty())[1:6]
+  ))
+  raw_membership <- scored(episodic_validation_rbind(
+    raw_membership,
+    c("run_date", "cluster_id", "source_key")
+  ))
+  detections <- if (nrow(detections) == 0) {
+    episodic_validation_detections_empty()
+  } else {
+    episodic_validation_detection_rows(
+      detections,
+      episodic_validation_overlap(raw_membership, truth_cases),
+      min_precision = min_precision
+    )
+  }
+  stream_levels <- scored(do.call(rbind, levels))
   clusters <- episodic_validation_cluster_rows(
     overlap[overlap$run_date == max(run_dates), , drop = FALSE],
     episodic_validation_cluster_table(db_path, snapshots),
-    min_precision = min_precision
+    min_precision = min_precision,
+    evaluation_start = min(run_dates)
   )
   outbreak_rows <- episodic_validation_outbreak_rows(
     overlap,
@@ -515,6 +628,7 @@ episodic_validation_replicate <- function(seed,
     min_precision = min_precision,
     clusters = clusters
   )
+  outbreak_rows <- episodic_validation_outbreak_raw_alarms(outbreak_rows, detections)
 
   # How many clusters each run put in front of an epidemiologist, before
   # and after lattice suppression. Counted from first appearance rather
@@ -542,14 +656,47 @@ episodic_validation_replicate <- function(seed,
   overlap$seed <- rep(seed, nrow(overlap))
   truth$outbreaks$seed <- rep(seed, nrow(truth$outbreaks))
   truth_cases$seed <- rep(seed, nrow(truth_cases))
+  detections$seed <- rep(seed, nrow(detections))
+  stream_levels$seed <- rep(seed, nrow(stream_levels))
   list(
     outbreaks = outbreak_rows,
     clusters = clusters,
     runs = runs,
+    detections = detections,
+    stream_levels = stream_levels,
     overlap = overlap,
     truth_outbreaks = truth$outbreaks,
     truth_cases = truth_cases
   )
+}
+
+#' Where generated outbreaks may begin in a replay
+#'
+#' Inside the evaluation window, and at least four weeks before its last
+#' run, so every generated outbreak is watched from its first case and for
+#' long enough to have a chance of being found. A window shorter than four
+#' weeks puts every onset on the first run.
+#' @param run_dates The replay's run dates.
+#' @return Two `Date`s, as `episodic_synthetic_cases()` takes them.
+#' @keywords internal
+#' @noRd
+episodic_validation_generated_window <- function(run_dates) {
+  first <- min(run_dates)
+  last <- max(max(run_dates) - 28, first)
+  c(first, last)
+}
+
+#' How many outbreaks a history was seeded with
+#'
+#' The seeding density, which predictive value depends on and which is
+#' therefore reported beside it.
+#' @param outbreaks The `outbreaks` argument: `TRUE`, `FALSE` or ids.
+#' @param generated_outbreaks How many generated ones.
+#' @return A whole number.
+#' @keywords internal
+#' @noRd
+episodic_validation_outbreaks_per_history <- function(outbreaks, generated_outbreaks) {
+  length(episodic_synthetic_outbreak_ids(outbreaks)) + as.integer(generated_outbreaks)
 }
 
 #' Days from sampling until each result is in the extract
@@ -580,7 +727,8 @@ episodic_validation_reporting_delays <- function(n, mean_days, seed) {
 episodic_validation_capture <- function(db_path,
                                         run_id,
                                         run_date,
-                                        run_interval_days = 7L) {
+                                        run_interval_days = 7L,
+                                        region = episodic_geography_config()) {
   con <- episodic_db_connect(db_path)
   on.exit(DBI::dbDisconnect(con), add = TRUE)
 
@@ -628,6 +776,32 @@ episodic_validation_capture <- function(db_path,
        FROM episodic_cluster_case cc
        JOIN episodic_case c ON c.case_id = cc.case_id"
   )
+  # This run's raw detections, each with the cases of its stream between
+  # its own first and last day: the alarm it would have been on its own,
+  # by the membership rule reconciliation itself links cases by.
+  detections <- episodic_db_get_query(
+    con,
+    "SELECT d.detection_id, d.detector, d.stream_id, d.cluster_id,
+            d.first_day, d.last_day, d.expected, d.params, s.level, s.pathogen
+       FROM episodic_detection d
+       JOIN episodic_stream s ON s.stream_id = d.stream_id
+      WHERE d.run_id = ?",
+    params = list(run_id)
+  )
+  detection_cases <- lapply(seq_len(nrow(detections)), function(i) {
+    episodic_db_cases_for_stream_id(
+      con,
+      detections$stream_id[i],
+      columns = "source_key",
+      first_day = detections$first_day[i],
+      last_day = detections$last_day[i],
+      geography = region
+    )$source_key
+  })
+  streams <- episodic_db_get_query(
+    con,
+    "SELECT level, COUNT(*) AS n_streams FROM episodic_stream GROUP BY level"
+  )
   list(
     run = data.frame(
       run_date = run_date,
@@ -663,6 +837,35 @@ episodic_validation_capture <- function(db_path,
         source_key = membership$source_key,
         stringsAsFactors = FALSE
       )
+    ),
+    detections = data.frame(
+      detection_id = as.integer(detections$detection_id),
+      run_date = rep(as.Date(run_date), nrow(detections)),
+      detector = as.character(detections$detector),
+      level = as.character(detections$level),
+      pathogen = as.character(detections$pathogen),
+      n_cases = lengths(detection_cases),
+      # What the detector itself said: its expectation over the window
+      # and its parameters, and the cluster reconciliation filed it in.
+      expected = as.numeric(detections$expected),
+      params = as.character(detections$params),
+      filed_in = as.integer(detections$cluster_id),
+      stringsAsFactors = FALSE
+    ),
+    detection_membership = episodic_validation_stamp(
+      run_date,
+      data.frame(
+        cluster_id = rep(as.integer(detections$detection_id), lengths(detection_cases)),
+        source_key = as.character(unlist(detection_cases, use.names = FALSE)),
+        stringsAsFactors = FALSE
+      )
+    ),
+    stream_levels = data.frame(
+      run_date = rep(as.Date(run_date), nrow(streams)),
+      level = as.character(streams$level),
+      n_streams = as.integer(streams$n_streams),
+      stream_weeks = as.integer(streams$n_streams) * run_interval_days / 7,
+      stringsAsFactors = FALSE
     )
   )
 }
@@ -920,6 +1123,35 @@ episodic_validation_copy_pathogen_config <- function(pathogen_config, copies) {
   out <- do.call(rbind, c(list(resolved), copied))
   rownames(out) <- NULL
   out
+}
+
+#' Refuse a warm-up that cannot mean anything
+#' @keywords internal
+#' @noRd
+episodic_validation_check_warmup <- function(warmup_weeks) {
+  if (!is.numeric(warmup_weeks) || length(warmup_weeks) != 1 ||
+    is.na(warmup_weeks) || warmup_weeks < 0 ||
+    warmup_weeks != round(warmup_weeks)) {
+    stop("`warmup_weeks` must be a single whole number of weeks, 0 or more.", call. = FALSE)
+  }
+  invisible(warmup_weeks)
+}
+
+#' The warm-up runs before a replay's evaluation window
+#'
+#' Weekly, ending one week before the first evaluation run, so the run
+#' after the last of them is the first one scored.
+#' @param run_dates The evaluation runs.
+#' @param warmup_weeks From `episodic_validation_check_warmup()`.
+#' @return A sorted `Date` vector, empty for no warm-up.
+#' @keywords internal
+#' @noRd
+episodic_validation_warmup_dates <- function(run_dates, warmup_weeks) {
+  episodic_validation_check_warmup(warmup_weeks)
+  if (warmup_weeks == 0) {
+    return(as.Date(character(0)))
+  }
+  min(run_dates) - 7L * rev(seq_len(as.integer(warmup_weeks)))
 }
 
 #' The last run date of a replay: the end of the last complete week

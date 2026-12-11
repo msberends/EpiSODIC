@@ -30,7 +30,7 @@ case data (data frame)
   -> episodic_run_cron()          # scheduled detection run
     -> fetch registered import sources (a failing source marks the run partial)
     -> validate + deduplicate (own cases and imported ones together)
-    -> detect (4 detectors, per stream)
+    -> detect (5 detectors, per stream)
     -> reconcile (match detections to persistent outbreaks/epidemics)
     -> route on scale (outbreak at L1-L3, epidemic at L4-L5)
     -> score priority
@@ -47,7 +47,7 @@ case data (data frame)
 
 ### Detectors
 
-Four independent detectors, each producing detections per stream:
+Five independent detectors, each producing detections per stream:
 
 | Detector | Method | File |
 |---|---|---|
@@ -55,6 +55,7 @@ Four independent detectors, each producing detections per stream:
 | same_place | Rule-based: N cases at one location within K days | `R/detect_same_place.R` |
 | rare_trigger | Single-case alert for curated rare pathogens | `R/detect_rare_trigger.R` |
 | MEM | Moving Epidemic Method seasonal threshold (mem::memmodel), derived anchor and eligibility | `R/detect_mem.R` |
+| CUSUM | Cumulative sum of the evidence for a rise over the stream's own fitted baseline; no eligibility gate | `R/detect_cusum.R` |
 
 Both rule-based detectors and Farrington are bounded by configured lookback windows and report only hits whose most recent case falls inside. Unbounded, they re-emit the whole case history on every run, resetting `runs_since_detected` and making `reconciliation.close_after_runs` unreachable.
 

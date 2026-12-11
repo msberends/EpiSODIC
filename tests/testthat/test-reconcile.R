@@ -1362,3 +1362,21 @@ test_that("staleness is judged as of the run date, not the wall clock", {
   )
   expect_true(episodic_reconcile_is_closed(env$con, cluster_id))
 })
+
+test_that("a season detector's window does not become an outbreak's, but a season signal alone keeps its own", {
+  detections <- rbind(
+    episodic_detection_record(1L, "mem", "2025-01-01", "2025-03-30", 140),
+    episodic_detection_record(1L, "cusum", "2025-02-10", "2025-02-23", 11)
+  )
+  candidates <- episodic_reconcile_merge_detections(detections)
+  expect_equal(nrow(candidates), 1)
+  expect_equal(candidates$first_day, "2025-02-10")
+  expect_equal(candidates$last_day, "2025-02-23")
+  expect_equal(candidates$n_cases, 11)
+  expect_equal(candidates$detector_agreement, 2L)
+
+  season <- episodic_reconcile_merge_detections(detections[1, , drop = FALSE])
+  expect_equal(season$first_day, "2025-01-01")
+  expect_equal(season$last_day, "2025-03-30")
+  expect_equal(season$n_cases, 140)
+})

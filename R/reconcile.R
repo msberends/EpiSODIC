@@ -120,6 +120,9 @@
 #'   enumerated under: resolved separately from `EPISODIC_CONFIG` here, a
 #'   run given a different configuration opened area- and region-level
 #'   clusters with no cases linked to them at all, and said nothing.
+#' @param localise The `localise` configuration section: at the levels it
+#'   lists, a cluster holds only the cases at the places carrying its
+#'   excess (`episodic_reconcile_cluster_cases()`). `NULL` for none.
 #' @param events_fn A function `(cluster_id) -> data frame`, the cluster's
 #'   assessment events as `episodic_db_assessment_events()` returns them.
 #'   Injected so a run can answer it from one batched read; the default
@@ -153,6 +156,7 @@ episodic_reconcile_stream <- function(con,
                                       stale_open_days = NA,
                                       today = Sys.Date(),
                                       geography = episodic_geography_config(),
+                                      localise = NULL,
                                       backfill = FALSE,
                                       scale = "outbreak",
                                       events_fn = function(cluster_id) {
@@ -216,7 +220,8 @@ episodic_reconcile_stream <- function(con,
         new_last,
         existing,
         candidate,
-        geography = geography
+        geography = geography,
+        localise = localise
       )
       metrics <- episodic_reconcile_candidate_metrics(candidate)
 
@@ -259,7 +264,8 @@ episodic_reconcile_stream <- function(con,
         cluster_id,
         as.character(new_first),
         as.character(new_last),
-        geography = geography
+        geography = geography,
+        localise = localise
       )
     } else if (length(matches) == 0) {
       metrics <- episodic_reconcile_candidate_metrics(candidate)
@@ -280,12 +286,22 @@ episodic_reconcile_stream <- function(con,
       # Forced before the write opens a statement, never inline - see the
       # cool-down branch above for why.
       priority_score <- priority_score_fn(candidate)
+      # A localised dossier holds fewer cases than the detector counted
+      # over the whole window, and its count is what it holds.
+      held <- episodic_reconcile_cluster_cases(
+        con,
+        stream_id,
+        candidate$first_day,
+        candidate$last_day,
+        geography = geography,
+        localise = localise
+      )
       cluster_id <- episodic_db_cluster_insert(
         con,
         stream_id = stream_id,
         first_day = candidate$first_day,
         last_day = candidate$last_day,
-        n_cases = candidate$n_cases,
+        n_cases = if (isTRUE(attr(held, "episodic_localised"))) nrow(held) else candidate$n_cases,
         expected = metrics$expected,
         excess = metrics$excess,
         ratio = metrics$ratio,
@@ -305,7 +321,8 @@ episodic_reconcile_stream <- function(con,
         cluster_id,
         candidate$first_day,
         candidate$last_day,
-        geography = geography
+        geography = geography,
+        localise = localise
       )
     } else if (length(matches) == 1) {
       cluster_id <- open_clusters$cluster_id[matches]
@@ -322,7 +339,8 @@ episodic_reconcile_stream <- function(con,
         new_last,
         existing,
         candidate,
-        geography = geography
+        geography = geography,
+        localise = localise
       )
 
       # A cluster that is already closed counts here exactly as an
@@ -371,7 +389,8 @@ episodic_reconcile_stream <- function(con,
         cluster_id,
         as.character(new_first),
         as.character(new_last),
-        geography = geography
+        geography = geography,
+        localise = localise
       )
     } else {
       survivor_idx <- matches[which.min(as.Date(open_clusters$opened_at[
@@ -395,7 +414,8 @@ episodic_reconcile_stream <- function(con,
         all_last,
         open_clusters[survivor_idx, ],
         candidate,
-        geography = geography
+        geography = geography,
+        localise = localise
       )
 
       # A merge is the largest change a cluster can undergo without a
@@ -450,7 +470,8 @@ episodic_reconcile_stream <- function(con,
         survivor_id,
         as.character(all_first),
         as.character(all_last),
-        geography = geography
+        geography = geography,
+        localise = localise
       )
     }
   }
@@ -585,7 +606,9 @@ episodic_reconcile_is_closed <- function(con,
 #'
 #' @param detections A data frame of detections (any number of detectors).
 #' @return A data frame with one row per candidate episode: `first_day`,
-#'   `last_day`, `n_cases` (max across the merged detections, since
+#'   `last_day` and `n_cases` from the outbreak detectors in the group
+#'   when there are any, a season detector's own otherwise
+#'   (`episodic_season_detectors`); `n_cases` is the max across them, since
 #'   different detectors may report slightly different counts for
 #'   overlapping windows), `expected` and `upperbound` (the baseline and
 #'   alarm threshold the merged detections were judged against, `NA`
@@ -645,10 +668,18 @@ episodic_reconcile_merge_detections <- function(detections) {
   do.call(
     rbind,
     lapply(groups, function(grp) {
+      # A season detector's window is the season's. Where an outbreak
+      # detector flagged the same stream, the episode is what the outbreak
+      # detectors saw, and the season's window would hand its dossier every
+      # case of the season; a season signal alone keeps its own window.
+      core <- grp[!grp$detector %in% episodic_season_detectors, , drop = FALSE]
+      if (nrow(core) == 0) {
+        core <- grp
+      }
       data.frame(
-        first_day = as.character(min(as.Date(grp$first_day))),
-        last_day = as.character(max(as.Date(grp$last_day))),
-        n_cases = max(grp$n_cases),
+        first_day = as.character(min(as.Date(core$first_day))),
+        last_day = as.character(max(as.Date(core$last_day))),
+        n_cases = max(core$n_cases),
         expected = max_or_na(grp$expected),
         upperbound = max_or_na(grp$upperbound),
         detector_agreement = length(unique(grp$detector)),
@@ -888,18 +919,19 @@ episodic_reconcile_link_cases <- function(con,
                                           cluster_id,
                                           first_day,
                                           last_day,
-                                          geography = episodic_geography_config()) {
-  # Membership comes from episodic_db_cases_for_stream_id(), which is the
+                                          geography = episodic_geography_config(),
+                                          localise = NULL) {
+  # Membership comes from episodic_reconcile_cluster_cases(), which is the
   # one place the rule lives. Spelling it out a second time here is how
   # two functions on the same question come to disagree - one counting a
   # ward, the other the whole building.
-  cases <- episodic_db_cases_for_stream_id(
+  cases <- episodic_reconcile_cluster_cases(
     con,
     stream_id,
-    columns = c("case_id", "sample_date"),
-    first_day = first_day,
-    last_day = last_day,
-    geography = geography
+    first_day,
+    last_day,
+    geography = geography,
+    localise = localise
   )
   episodic_db_cluster_case_link_many(con, cluster_id, cases$case_id)
   invisible(NULL)
@@ -911,7 +943,7 @@ episodic_reconcile_link_cases <- function(con,
 #' than summing detector-reported counts, since detectors may double-count
 #' at their boundaries.
 #'
-#' Counted through `episodic_db_cases_for_stream_id()`, so a ward stream is
+#' Counted through `episodic_reconcile_cluster_cases()`, so a ward stream is
 #' counted over its ward and an area stream over its area - the same
 #' filters `episodic_reconcile_link_cases()` applies, from the same
 #' place. Filtering on pathogen and institution alone would record a
@@ -932,14 +964,15 @@ episodic_reconcile_case_count <- function(con,
                                           last_day,
                                           existing,
                                           candidate,
-                                          geography = episodic_geography_config()) {
-  cases <- episodic_db_cases_for_stream_id(
+                                          geography = episodic_geography_config(),
+                                          localise = NULL) {
+  cases <- episodic_reconcile_cluster_cases(
     con,
     stream_id,
-    columns = c("case_id", "sample_date"),
-    first_day = as.character(first_day),
-    last_day = as.character(last_day),
-    geography = geography
+    first_day,
+    last_day,
+    geography = geography,
+    localise = localise
   )
   if (is.null(attr(cases, "episodic_stream_exists", exact = TRUE))) {
     return(max(existing$n_cases, candidate$n_cases))

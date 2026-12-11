@@ -76,7 +76,7 @@
 #'   a detected cluster whose detector cannot produce one.
 #' @param detector_agreement How many independent sources agree on this
 #'   cluster. Defaults to `1L` (a single external source). Scored on the
-#'   same scale as a detected cluster's, i.e. out of the four built-in
+#'   same scale as a detected cluster's, i.e. out of the built-in
 #'   detectors, so `2L` here carries the weight of two detectors
 #'   agreeing and the two kinds of cluster rank against each other
 #'   honestly.

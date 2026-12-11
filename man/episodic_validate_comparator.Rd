@@ -2,28 +2,45 @@
 % Please edit documentation in R/validate_comparator.R
 \name{episodic_validate_comparator}
 \alias{episodic_validate_comparator}
-\title{Measure a Trivial Rule Against the Same Known Truth}
+\title{Measure Other Detection Methods Against the Same Known Truth}
 \usage{
 episodic_validate_comparator(
-  method = c("same_place", "shewhart"),
+  method = c("same_place", "shewhart", "ears_c1", "ears_c2", "ears_c3", "cusum",
+    "farrington", "scan"),
+  level = NULL,
   seeds = 1,
   end_date = Sys.Date(),
   history_years = 1,
   evaluation_weeks = 4,
+  warmup_weeks = 13,
   min_recall = 0.5,
   min_precision = 0.5,
   outbreaks = TRUE,
   outbreak_offsets = NULL,
+  generated_outbreaks = 0L,
+  baseline = list(),
+  geography = "northern",
   n_cases = 3,
   k_days = 7,
   case_free_days = 14,
   baseline_weeks = 52,
   sd_multiplier = 2,
+  alpha = NULL,
+  cusum_k = 1.04,
+  cusum_h = 2.26,
+  farrington_b = 3,
+  scan_weeks = 52,
+  scan_mcsim = 999,
   quiet = TRUE
 )
 }
 \arguments{
-\item{method}{Which rule to run.}
+\item{method}{Which method to run.}
+
+\item{level}{The lattice level a weekly-count method watches:
+\code{"region"}, \code{"area"}, \code{"institution"} or \code{"ward"}. \code{NULL} (the
+default) is \code{"region"} for those; \code{"same_place"} and \code{"scan"} have a
+spatial unit of their own and take no level.}
 
 \item{seeds}{RNG seeds to replicate over. Seeds are the replicates:
 one realisation of a stochastic generator is an anecdote, so the
@@ -39,6 +56,18 @@ window, for the detectors to build a baseline from.}
 
 \item{evaluation_weeks}{Weekly runs to replay.}
 
+\item{warmup_weeks}{Weekly runs made before the evaluation window and
+not scored. Surveillance runs continuously, and a replay that starts
+cold evaluates every detector's whole lookback in its first run,
+raising at once what would have been raised, and dealt with, over
+the weeks before. The default, 13 weeks, covers the longest lookback
+the shipped configuration uses (90 days). A cluster opened during
+the warm-up is not counted as an alarm
+(\code{episodic_validation_cluster_rows()}); no seeded or generated
+outbreak begins in it. Weekly whatever \code{run_interval_days} is: the
+warm-up exists to bring the state up to date, not to be measured.
+The generated history is the same whatever the warm-up.}
+
 \item{min_recall, min_precision}{The matching thresholds described
 above.}
 
@@ -47,12 +76,34 @@ above.}
 with nothing seeded in it, which is the negative control: every
 alarm raised on it is a false one.}
 
+\item{generated_outbreaks, baseline, geography}{Passed to
+\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}: how many outbreaks to draw from the
+generative model that encodes no detector's trigger condition, the
+baseline's departures from a seasonal Poisson process, and the
+synthetic region. Generated outbreaks begin inside the evaluation
+window and at least four weeks before its last run.}
+
 \item{n_cases, k_days, case_free_days}{The \code{"same_place"} rule's
 parameters: how many cases, within how many days, and how long a
 quiet gap ends one alarm and starts the next.}
 
 \item{baseline_weeks, sd_multiplier}{The \code{"shewhart"} rule's
-parameters.}
+parameters; \code{baseline_weeks} is also the \code{"cusum"} reference period.}
+
+\item{alpha}{The significance level of \code{"ears_*"}, \code{"farrington"} and
+\code{"scan"}, \code{NULL} for each method's default.}
+
+\item{cusum_k, cusum_h}{The \code{"cusum"} reference value and decision
+boundary, \code{surveillance}'s defaults.}
+
+\item{farrington_b}{Years of history the \code{"farrington"} method's
+baseline reaches back. Noufaily and colleagues used five; the default
+of three fits inside a four-year generated history with the warm-up
+before the evaluation window.}
+
+\item{scan_weeks, scan_mcsim}{The \code{"scan"} window and number of Monte
+Carlo replicates. The smallest p-value \code{scan_mcsim} replicates can
+give is 1 / (\code{scan_mcsim} + 1), so it must leave room below \code{alpha}.}
 
 \item{quiet}{If \code{TRUE} (the default), the per-run progress
 \code{\link[=episodic_run_cron]{episodic_run_cron()}} writes is suppressed; a replay is hundreds of
@@ -60,21 +111,20 @@ lines of it. Warnings and errors are not suppressed.}
 }
 \value{
 An \code{episodic_validation} object, in the same shape
-\code{\link[=episodic_validate_detection]{episodic_validate_detection()}} returns, with \code{meta$method} naming
-the rule and \code{meta$config_hash} absent - a rule this simple has no
-configuration to hash.
+\code{\link[=episodic_validate_detection]{episodic_validate_detection()}} returns, with \code{meta$method} and
+\code{meta$level} naming the method and \code{meta$config_hash} absent - a
+method outside EpiSODIC has no configuration to hash.
 }
 \description{
 A sensitivity of 0.8 and one false alarm per two thousand
 stream-weeks mean very little on their own. They mean a great deal
-next to what a rule anyone could write in an afternoon gets on the
-same data. This runs such a rule over exactly the same generated
-history, week by week, and reports it through the same matching and
-the same metrics as \code{\link[=episodic_validate_detection]{episodic_validate_detection()}}, so the two sit in
-one table.
+next to what established methods get on the same data. This runs such
+a method over exactly the same generated history, week by week, and
+reports it through the same matching and the same metrics as
+\code{\link[=episodic_validate_detection]{episodic_validate_detection()}}, so the two sit in one table.
 }
-\details{
-Two rules are available:
+\section{Methods}{
+
 
 \describe{
 \item{\code{"same_place"}}{Any \code{n_cases} cases of one pathogen at one
@@ -82,19 +132,76 @@ place within \code{k_days}. A place is a ward inside a hospital and the
 institution itself everywhere else, which is what
 \code{episodic_detect_same_place()} watches. Cases at one place more
 than \code{case_free_days} apart belong to separate alarms.}
-\item{\code{"shewhart"}}{A plain control limit on weekly counts: the
-whole catchment's count for one pathogen in the week just
-completed, against the mean plus \code{sd_multiplier} standard
-deviations of the \code{baseline_weeks} weeks before it. Consecutive
-alarming weeks are one alarm, not one each.}
+\item{\code{"shewhart"}}{A control limit on weekly counts: the count in
+the week just completed against the mean plus \code{sd_multiplier}
+standard deviations of the \code{baseline_weeks} weeks before it.}
+\item{\code{"ears_c1"}, \code{"ears_c2"}, \code{"ears_c3"}}{The CDC's Early
+Aberration Reporting System on weekly counts, as
+\code{surveillance::earsC()} computes it: a baseline of the seven weeks
+before the week tested (C1), or the seven before a two-week guard
+band (C2), and C3 summing the C2 statistics of the week tested and
+the two before it. \code{alpha} is the one-sided level, by default
+\code{surveillance}'s own: 0.001 for C1 and C2, 0.025 for C3.}
+\item{\code{"cusum"}}{A cumulative sum of standardised weekly counts, as
+\code{surveillance::cusum()} computes it with its default \code{"standard"}
+transformation: the reference mean is the mean of the
+\code{baseline_weeks} weeks before the replay's first run (the first
+warm-up run, if there is a warm-up), the sum runs from that week
+with reference value \code{cusum_k},
+and the method alarms while it is at or above \code{cusum_h}. A series
+with no case in its reference weeks has no Poisson mean to
+standardise against and is not tested.}
+\item{\code{"farrington"}}{The improved Farrington method (Noufaily and
+colleagues, 2013) as \code{surveillance::farringtonFlexible()} computes
+it, with the settings that paper recommends and the package's own
+example of it uses: ten seasonal periods per year, a window of
+\code{w = 3} weeks either side of the week in each of the \code{farrington_b}
+years before, the 26 most recent weeks left out of the fit,
+reweighting of past outbreaks above 2.58, the trend always kept,
+and a negative binomial threshold (\code{"nbPlugin"}) at level \code{alpha}
+(by default 0.05). No alarm with fewer than five cases in the last
+four weeks, the method's own rule. EpiSODIC's Farrington detector
+adds an eligibility gate and an effect-size floor to the original
+method; this is the method without either, as it is published and
+commonly run. A week with fewer than \code{farrington_b} years and
+\code{w} weeks of history before it, or a series the model cannot be
+fitted to, is not tested.}
+\item{\code{"scan"}}{The prospective space-time permutation scan
+statistic (Kulldorff and colleagues, 2005), the established method
+for a geographic lattice, as \code{scanstatistics::scan_permutation()}
+computes it. Each run scans each pathogen's last \code{scan_weeks} weeks
+for the most likely cluster ending in the week just completed, over
+zones of the lattice's own nesting: every place on its own, and
+every hospital's wards together, since the synthetic region has no
+coordinates. It alarms when the cluster's Monte Carlo p-value,
+its rank among \code{scan_mcsim} permuted replicates, is at most
+\code{alpha} (by default 1/52: a recurrence interval of one year per
+pathogen tested weekly). The Monte Carlo p-value is exact for any
+data; the Gumbel approximation, which resolves smaller p-values
+from fewer replicates, cannot be fitted when the replicates' scores
+are degenerate, as they are for a pathogen with few cases. At the
+default 999 replicates (as in SaTScan) the p-value moves in steps
+of 0.001, fine enough for an \code{alpha} of 1/52. Needs the
+\code{scanstatistics} package.}
 }
 
-Neither reconciles, scores, suppresses or ages anything, which is the
-point: they are the floor a four-detector design has to clear to be
-worth its complexity. Their false-alarm denominator is their own -
-places watched, or pathogens watched - and not EpiSODIC's stream
-count, so read \code{denominator} before comparing two rates.
+The weekly-count methods watch one series per pathogen at the lattice
+level \code{level} names: the whole catchment (\code{"region"}, the default),
+each postcode area (\code{"area"}), each institution (\code{"institution"}) or
+each hospital ward (\code{"ward"}). A method run only catchment-wide would
+lose to the lattice merely by watching one series per pathogen, so
+each can be run at every level. Consecutive alarming weeks of one
+series are one alarm, not one each.
+
+None of them reconciles, scores, suppresses or ages anything: an alarm,
+once raised, stays on the board holding the cases it held, which is
+what a cluster does. Each run's own alarms are also kept as raw
+detections, so they can be read the way EpiSODIC's unreconciled
+detections are. Their false-alarm denominator is their own - places,
+series or pathogens watched - and not EpiSODIC's stream count, so read
+\code{denominator} before comparing two rates.
 }
+
 \examples{
 \donttest{
 naive <- episodic_validate_comparator()

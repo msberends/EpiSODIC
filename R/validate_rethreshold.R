@@ -54,7 +54,7 @@ episodic_validate_rethreshold <- function(result,
       call. = FALSE
     )
   }
-  if (is.null(result$truth)) {
+  if (is.null(result$truth) || is.null(result$detections)) {
     stop(
       "This result carries no ground truth to re-match against. It was ",
       "produced by an older version of the harness; re-run it.",
@@ -72,7 +72,8 @@ episodic_validate_rethreshold <- function(result,
     clusters <- episodic_validation_cluster_rows(
       overlap[overlap$run_date == max(run_dates), , drop = FALSE],
       mine(result$clusters),
-      min_precision = min_precision
+      min_precision = min_precision,
+      evaluation_start = min(run_dates)
     )
     outbreaks <- episodic_validation_outbreak_rows(
       overlap,
@@ -83,20 +84,36 @@ episodic_validate_rethreshold <- function(result,
       min_precision = min_precision,
       clusters = clusters
     )
+    detections <- episodic_validation_detection_classify(
+      mine(result$detections),
+      min_precision
+    )
+    outbreaks <- episodic_validation_outbreak_raw_alarms(outbreaks, detections)
     outbreaks$seed <- rep(seed, nrow(outbreaks))
-    list(outbreaks = outbreaks, clusters = clusters)
+    list(outbreaks = outbreaks, clusters = clusters, detections = detections)
   })
 
-  outbreaks <- do.call(rbind, lapply(rematched, function(x) x$outbreaks))
-  clusters <- do.call(rbind, lapply(rematched, function(x) x$clusters))
-  rownames(outbreaks) <- NULL
-  rownames(clusters) <- NULL
+  gather <- function(part) {
+    out <- do.call(rbind, lapply(rematched, function(x) x[[part]]))
+    rownames(out) <- NULL
+    out
+  }
+  outbreaks <- gather("outbreaks")
+  clusters <- gather("clusters")
+  detections <- gather("detections")
 
   out <- result
   out$outbreaks <- outbreaks
   out$clusters <- clusters
+  out$detections <- detections
   out$time_to_detection <- episodic_validation_km_from(outbreaks)
-  out$summary <- episodic_validation_summarise(outbreaks, clusters, result$runs)
+  out$summary <- episodic_validation_summarise(
+    outbreaks,
+    clusters,
+    result$runs,
+    detections = detections,
+    stream_levels = result$stream_levels
+  )
   out$meta$rethresholded_from <- c(
     min_recall = result$meta$min_recall,
     min_precision = result$meta$min_precision
