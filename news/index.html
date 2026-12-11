@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.26.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.27.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -32,6 +32,69 @@
       <small>Source: <a href="https://github.com/msberends/EpiSODIC/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.27.1" id="episodic-0271">EpiSODIC 0.27.1<a class="anchor" aria-label="anchor" href="#episodic-0271"></a></h2>
+<div class="section level3">
+<h3 id="new-0-27-1">New<a class="anchor" aria-label="anchor" href="#new-0-27-1"></a></h3>
+<ul><li>
+<code><a href="../reference/episodic_synthetic_cases.html">episodic_synthetic_cases()</a></code> gains <code>generated_outbreaks</code>: outbreaks drawn from a generative model that encodes no detector’s trigger condition</li>
+<li>
+<code><a href="../reference/episodic_synthetic_cases.html">episodic_synthetic_cases()</a></code> gains <code>baseline</code> (overdispersion, trend, holiday dips, a second winter wave) and <code>geography</code> (a second, metropolitan region)</li>
+<li>The ground truth describes every outbreak by its setting, size, duration, places, institutions and excess over its baseline, and flags functional checks such as RARE</li>
+<li>Validation results carry every run’s raw detections, so reconciliation is ablated from the same replay: alarms per outbreak and false alarms per run, with and without</li>
+<li>The validation summary reports each detector alone at each lattice level, unreconciled</li>
+<li>
+<code><a href="../reference/episodic_validate_comparator.html">episodic_validate_comparator()</a></code> gains EARS C1 to C3, CUSUM and the space-time permutation scan statistic (Monte Carlo p-value, 999 replicates), and runs the weekly-count methods at every lattice level</li>
+<li>The validation study reports sensitivity as curves over the outbreak design, predictive value by seeding density, and robustness to other baselines and a second region</li>
+<li>A fifth detector, <code>cusum</code>: a cumulative sum of the evidence that a stream has risen above its own fitted baseline, run on sparse streams the Farrington eligibility gate leaves out</li>
+<li>Below the region, <code>cusum</code> expects at least a stream’s usual share of what the rest of the catchment holds that week (<code>cusum.space_adjust</code>), so a season shared by every institution is not an alarm at each one</li>
+<li>Schema version 18 admits <code>cusum</code> as a detector</li>
+<li>
+<code>data-raw/validation/develop.R</code> tries changes to detection on development seeds (1001 upwards), never on the study’s own</li>
+<li>At area, province and region, a cluster holds only the cases at institutions carrying its excess (<code>localise</code>), and keeps its whole window where none stands out</li>
+<li>Lattice suppression files two or more children of one scale behind a parent they make up together (<code>suppression.children_min_coverage</code>), so an outbreak on several wards is one dossier; across the scale boundary, such a parent and its children all stand, as outbreaks linked to one epidemic</li>
+<li>Validation reports predictive value with each outbreak counted once, beside the predictive value per cluster</li>
+<li>
+<code><a href="../reference/episodic_validate_detection.html">episodic_validate_detection()</a></code> and <code><a href="../reference/episodic_validate_comparator.html">episodic_validate_comparator()</a></code> gain <code>warmup_weeks</code> (default 13): runs before the evaluation window that bring the state up to date and are not scored</li>
+<li>
+<code><a href="../reference/episodic_validate_comparator.html">episodic_validate_comparator()</a></code> gains the improved Farrington method (<code>"farrington"</code>), as <code><a href="https://rdrr.io/pkg/surveillance/man/farringtonFlexible.html" class="external-link">surveillance::farringtonFlexible()</a></code> computes it with Noufaily and colleagues’ settings</li>
+</ul></div>
+<div class="section level3">
+<h3 id="changed-0-27-1">Changed<a class="anchor" aria-label="anchor" href="#changed-0-27-1"></a></h3>
+<ul><li>
+<code><a href="../articles/detection-validation.html">vignette("detection-validation")</a></code> quotes the validation study’s results, read from <code>vignettes/validation_headline.csv</code>, which <code>data-raw/validation/headline.R</code> writes from the study</li>
+<li>Proportions in validation results carry an exact binomial (Clopper-Pearson) interval instead of a Wilson interval</li>
+<li>False alarms in validation results are a rate per 1,000 stream-weeks, the stream-weeks still stated in <code>denominator</code>
+</li>
+<li>The validation study’s headline is measured on generated outbreaks; the six reference shapes are a scenario of their own and RARE is reported apart as a functional check</li>
+<li>The validation study runs 34 seeds, so its 204 seeded outbreaks let a pooled proportion carry one decimal</li>
+<li>The priority score’s detector-agreement component is scored out of every registered detector rather than a fixed four</li>
+<li>Lattice suppression measures a child’s share against its parent’s excess over expectation in the parent’s detection window, not against all the parent’s cases</li>
+<li>Lattice suppression decides which cluster is whose child by the cases they share, at any two levels, and files children behind a parent only along the ward-institution and geographic chains</li>
+<li>
+<code>suppression.child_dominance_threshold</code> ships at 0.40 instead of 0.70, below the diffuse threshold, so a child holding 40 to 50% of its parent’s rise keeps the dossier</li>
+<li>Validation counts an outbreak as detected only by a cluster that holds at least half of it and is itself at least half outbreak; recall alone is reported beside it</li>
+<li>Validation reports clusters raised by MEM alone as season signals, neither false alarms nor detections of an outbreak</li>
+<li>When MEM and an outbreak detector flag the same stream, the cluster’s window and case count come from the outbreak detectors, so an outbreak’s dossier does not hold the whole season</li>
+<li>Generated outbreaks of one pathogen may overlap in time, as real ones do, instead of being kept 28 days apart</li>
+<li>Validation counts a cluster as real when most of its cases are excess from any seeded outbreaks, so an area or region made of concurrent outbreaks is a correct signal; finding an outbreak still takes a cluster that is mostly that one</li>
+<li>A dossier whose cases come from several institutions breaks them down by institution</li>
+<li>CUSUM restarts after an alarm at the first week that adds no evidence (<code>cusum.restart_after_alarm</code>), so a later rise is not filed in an earlier outbreak’s dossier</li>
+<li>Farrington’s seasonal periods, threshold method and trend threshold are configurable (<code>farrington.noPeriods</code>, <code>farrington.thresholdMethod</code>, <code>farrington.pThresholdTrend</code>), so the improved Farrington method can be run</li>
+<li>
+<code>mem.in_season_expectation</code> holds back Farrington and CUSUM alarms on weeks within a season’s expected intensity</li>
+<li>
+<code>farrington.require_cusum_levels</code> holds back Farrington alarms CUSUM does not share at the levels it names</li>
+<li>A same-place hit must also exceed what the place itself would expect from its share of the cases elsewhere (<code>same_place.expected</code>), so three cases at a large hospital or a city’s general practice no longer fire on the ordinary background</li>
+<li>Validation times an outbreak by the first visible dossier that was mostly it, with the matched cluster’s timing reported beside it</li>
+<li>A dossier names the other outbreaks of the same pathogen elsewhere in the same weeks (widened by the incubation period), in its header and its related panel, so whether they are related is asked rather than missed</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixed-0-27-1">Fixed<a class="anchor" aria-label="anchor" href="#fixed-0-27-1"></a></h3>
+<ul><li>MEM judges the same week as the other detectors on a Sunday run, rather than the week before, so a season’s start reaches the board a week earlier</li>
+<li>A configuration setting whose default is an empty list accepts a list of names, rather than refusing every value but the empty one</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.26.0" id="episodic-0260">EpiSODIC 0.26.0<a class="anchor" aria-label="anchor" href="#episodic-0260"></a></h2>
 <div class="section level3">

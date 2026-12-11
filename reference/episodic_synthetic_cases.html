@@ -19,7 +19,7 @@ episodic_case_data)."><meta property="og:image" content="https://msberends.githu
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.26.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.27.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -63,7 +63,11 @@ worked example of the shape your own data should have (see
 <span>  seed <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  outbreaks <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  outbreak_offsets <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  pathogen_copies <span class="op">=</span> <span class="fl">1L</span></span>
+<span>  pathogen_copies <span class="op">=</span> <span class="fl">1L</span>,</span>
+<span>  generated_outbreaks <span class="op">=</span> <span class="fl">0L</span>,</span>
+<span>  generated_window <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  baseline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  geography <span class="op">=</span> <span class="st">"northern"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -119,6 +123,42 @@ for measuring how the false-alarm burden grows as an instance watches
 more pathogens: the cases of the first copy, and the outbreaks, are
 identical whatever the number of copies.</p></dd>
 
+
+<dt id="arg-generated-outbreaks">generated_outbreaks<a class="anchor" aria-label="anchor" href="#arg-generated-outbreaks"></a></dt>
+<dd><p>How many outbreaks to draw from a generative
+model that encodes no detector's trigger condition, on top of any of
+the six reference outbreaks: 2 to 60 cases, over 3 to 84 days, at 1
+to 20 places in hospital, long-term care or the community, of any
+endemic pathogen. Their identifiers are <code>"G001"</code>, <code>"G002"</code> and so on,
+and the ground truth describes each by its size, duration, spread and
+excess over its baseline, so detection can be measured along each of
+those. Drawn from a random stream of their own, so for one seed the
+first <code>k</code> of them are the same whatever is asked for beyond them and
+whatever the baseline options. 0 (the default) for none.</p></dd>
+
+
+<dt id="arg-generated-window">generated_window<a class="anchor" aria-label="anchor" href="#arg-generated-window"></a></dt>
+<dd><p>The first and last day a generated outbreak may
+begin on, as two dates inside the window generated. <code>NULL</code> (the
+default) is the last half year less its final fortnight.</p></dd>
+
+
+<dt id="arg-baseline">baseline<a class="anchor" aria-label="anchor" href="#arg-baseline"></a></dt>
+<dd><p>Departures from the plain seasonal Poisson baseline, as
+a named list: <code>overdispersion</code> (a negative binomial size, <code>NULL</code> for
+Poisson), <code>trend</code> (relative change per year), <code>holidays</code> (fewer cases
+over a stylised Christmas and summer) and <code>season</code> (<code>"unimodal"</code>, or
+<code>"double"</code> for a second winter wave). The default, an empty list, is
+the baseline described above.</p></dd>
+
+
+<dt id="arg-geography">geography<a class="anchor" aria-label="anchor" href="#arg-geography"></a></dt>
+<dd><p>The synthetic region: <code>"northern"</code> (the default),
+modelled on the northern Netherlands, or <code>"metropolitan"</code>, one city
+and its hinterland with three large hospitals, forty-five long-term
+care institutions, twelve municipalities dominated by one, and about
+ten postcode areas instead of thirty.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -150,6 +190,27 @@ reason the statistical detectors exist.</p>
 <p>Outbreaks are anchored to <code>end_date</code> and clipped to the window you ask
 for, so a short window returns a partial one rather than cases outside
 the range you asked for.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="what-it-shares-with-what-the-detectors-assume">What it shares with what the detectors assume<a class="anchor" aria-label="anchor" href="#what-it-shares-with-what-the-detectors-assume"></a></h2>
+
+
+
+<p>Stated, because a detector measured on data built the way it expects
+measures partly that. The default baseline draws Poisson counts around
+a season that repeats smoothly from year to year, which is close to
+Farrington's quasi-Poisson comparison with the same weeks of earlier
+years, and gives the epidemic-shaped pathogens one winter wave a year,
+which is the single epidemic per season the Moving Epidemic Method
+fits. Its places are independent of one another and report every case
+at once. The six reference outbreaks were each written for one
+detector, as the table above says.</p>
+<p><code>baseline</code> breaks those assumptions one at a time (overdispersed
+counts, a trend, holiday dips, a second winter wave), reporting delay
+is simulated by <code><a href="episodic_validate_detection.html">episodic_validate_detection()</a></code>, and
+<code>generated_outbreaks</code> draws outbreaks from a model that knows no
+detector, with sizes and spreads running from well below every rule's
+threshold to well above it.</p>
     </div>
     <div class="section level2">
     <h2 id="what-was-injected-as-data">What was injected, as data<a class="anchor" aria-label="anchor" href="#what-was-injected-as-data"></a></h2>

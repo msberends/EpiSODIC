@@ -29,7 +29,7 @@
 
     <a class="navbar-brand me-2" href="index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.26.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.27.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -131,7 +131,7 @@ they also render on the CRAN page), regenerated against episodic_demo().
 </h2>
 <ul>
 <li>
-<strong>Detection performance</strong> has been measured on synthetic data with known, injected outbreaks: sensitivity, timeliness and false alarms per stream-week, with a negative control and naive comparators (<a href="https://msberends.github.io/EpiSODIC/articles/detection-validation.html">Measuring detection against known truth</a>). It has not yet been evaluated retrospectively against documented outbreaks in real laboratory data.</li>
+<strong>Detection performance</strong> has been measured on synthetic data with known, generated outbreaks: outbreaks found, precision, timeliness and false alarms, with a negative control and established comparators including the Improved Farrington method and the space-time scan statistic. The latest study’s numbers, and the rules behind them, are in <a href="https://msberends.github.io/EpiSODIC/articles/detection-validation.html">Measuring detection against known truth</a>. It has not yet been evaluated retrospectively against documented outbreaks in real laboratory data.</li>
 <li>
 <strong>Testing intensity</strong> is not corrected for. Farrington takes a patient-day offset at institution level where activity data is supplied; every other detection counts cases, so a rise in testing can raise a signal. Repeat samples within one episode are deduplicated before detection, and test counts, if supplied, are shown on the dossier as an aid to judgement but never enter detection (<a href="https://msberends.github.io/EpiSODIC/articles/detection-reconciliation.html">Detection and reconciliation</a>).</li>
 <li>
@@ -172,7 +172,7 @@ they also render on the CRAN page), regenerated against episodic_demo().
 </tr>
 <tr>
 <td><a href="https://msberends.github.io/EpiSODIC/articles/detection-reconciliation.html">Detection and reconciliation</a></td>
-<td>How a laboratory result becomes a dossier: the four detectors, denominators, reconciliation, and suppression.</td>
+<td>How a laboratory result becomes a dossier: the five detectors, denominators, reconciliation, and suppression.</td>
 </tr>
 <tr>
 <td><a href="https://msberends.github.io/EpiSODIC/articles/detection-validation.html">Measuring detection against known truth</a></td>

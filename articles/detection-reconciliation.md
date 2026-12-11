@@ -24,7 +24,7 @@ Each level is a strict partition of the one above it - a ward sits
 inside exactly one hospital, a hospital inside exactly one area, and so
 on - which is what makes suppression (below) meaningful.
 
-## Four detectors, not one algorithm
+## Five detectors, not one algorithm
 
 - **`farrington`**
   ([`surveillance::farringtonFlexible()`](https://rdrr.io/pkg/surveillance/man/farringtonFlexible.html)) -
@@ -34,6 +34,20 @@ on - which is what makes suppression (below) meaningful.
   offset where institution activity is supplied, so a busy month and a
   quiet one at identical transmission-per-patient-day read as the same
   signal strength; see “Denominators and testing intensity” below.
+- **`cusum`** - a cumulative sum of the evidence that a stream’s weekly
+  counts have risen to a configured multiple (`cusum.shift`) of what its
+  own history leads one to expect, alarming at `cusum.threshold`. Below
+  the region, the expectation is at least the stream’s usual share of
+  what the rest of the catchment holds that week (`cusum.space_adjust`):
+  an outbreak is more than expected for its place as well as its time,
+  and a season every institution shares is not. Farrington judges each
+  week on its own, and a small excess sustained over several weeks never
+  crosses its bound in any single one; the sum adds those weeks up. It
+  has no eligibility gate, so it watches the sparse streams Farrington
+  leaves out, and an alarm covers the weeks since the sum last stood at
+  zero, so its dossier holds the cases of the excess rather than of the
+  stream’s whole recent history. It runs from institution (L2) to region
+  (L5) by default, configurable via `cusum.levels`.
 - **`same_place`** - a rule-based detector needing no baseline at all:
   *n* or more cases of the same organism at the same place within *k*
   days. This is what catches long-term care institutions, which are
@@ -124,7 +138,10 @@ small number of *persistent* outbreaks and epidemics an epidemiologist
 can actually track:
 
 1.  Detections from different detectors whose intervals overlap merge
-    into one candidate episode.
+    into one candidate episode. Where MEM and an outbreak detector flag
+    the same stream, the episode’s window is the outbreak detectors’:
+    MEM’s window is the season’s, and an outbreak’s dossier is not the
+    whole season. MEM alone keeps its own window.
 2.  Each candidate is matched against currently open clusters in the
     same stream by interval overlap (or proximity within
     `case_free_days`): no match creates a new cluster; one match extends
@@ -139,6 +156,17 @@ can actually track:
     watching, is never auto-closed by any verdict of its own, closing it
     always takes a person’s deliberate decision from the assessment
     form’s own closure checkbox.
+
+A cluster holds its stream’s cases in its window. At area, province and
+region (`localise.levels`) that window holds every case of the pathogen
+across the whole area, the outbreak and the background together, so
+there it holds only the cases at the institutions carrying the excess: a
+place whose count is at least `localise.min_place_cases` and improbably
+high (Poisson, below `localise.alpha`) against its usual share, over the
+`localise.history_weeks` before, of what every other place holds in the
+window. Where no place stands out, as in a season every place shares, or
+a rise of one case at each of many places, the cluster keeps its whole
+window rather than guess.
 
 ### Epidemic closure
 
@@ -181,10 +209,22 @@ signals, one per level, burying the actual signal in restatements of
 itself. After reconciliation:
 
 - A child cluster suppresses its parent when it accounts for most of the
-  parent’s excess (the rise is local; the wider view adds nothing).
+  parent’s excess (the rise is local; the wider view adds nothing). The
+  excess is the parent’s cases in the window of its latest detection
+  less the number its baseline expected there; a regional cluster holds
+  every case of its weeks, background included, and a whole care-home
+  outbreak can be a minority of those cases while being all of the
+  excess. Where the detection supplies no expectation (`same_place`,
+  `rare_trigger`), the parent’s cases stand in for it.
 - A parent suppresses its children when the rise is spread across
   several of them with no single dominant one (the rise is diffuse; five
   separate area-level outbreaks would be noise).
+- Which cluster is whose child is decided by the cases they share, at
+  any two levels: an institution’s outbreak and the area alarm it causes
+  are compared although no geographic chain runs between them. A parent
+  only files children behind itself along the chains where a child is
+  part of it by construction (ward into institution, area into province
+  into region).
 - The suppressed clusters are never discarded, they stay attached as
   context, visible on the surviving cluster’s detail screen.
 

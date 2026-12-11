@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.26.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.27.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -163,6 +163,13 @@ usually the better lever:</p>
 <p>Lowering <code>default_k_days</code> requires cases to be more
 tightly clustered in time, which reduces noise from background endemic
 rates.</p>
+<p>For a place whose size alone makes the fixed count ordinary (a large
+hospital without ward data, a general practice serving a city),
+<code>same_place.expected.method: catchment_share</code> requires a
+window to exceed what the place itself would expect, from its share of
+the pathogen’s cases elsewhere, so the rule scales with the place rather
+than with a per-pathogen count. It ships on; <code>none</code> turns it
+off.</p>
 </div>
 <div class="section level3">
 <h3 id="suppression-lets-redundant-signals-through">Suppression lets redundant signals through<a class="anchor" aria-label="anchor" href="#suppression-lets-redundant-signals-through"></a>
@@ -170,17 +177,27 @@ rates.</p>
 <p>If the same real outbreak appears as separate clusters at multiple
 lattice levels (a ward cluster and its parent institution cluster),
 suppression is not aggressive enough.</p>
-<p><code>suppression.child_dominance_threshold</code> (default: 0.70) is
-the share of a parent’s cases that a single child must account for to
-suppress the parent. Lowering it makes it easier for a child to absorb
-its parent. <code>suppression.parent_diffuse_threshold</code> (default:
-0.50) and <code>suppression.parent_min_flagged_children</code> (default:
-1) control the reverse: a parent absorbs its children when each holds
-less than that share of its cases and at least that many children
-overlap it. The default of 1 lets a region absorb a single flagged
-province whose rise is mostly outside it; raise it to require the rise
-to be seen in several children first. A cluster someone has already
-assessed is never suppressed, regardless of these thresholds.</p>
+<p><code>suppression.child_dominance_threshold</code> (default: 0.40) is
+the share of a parent’s rise that a single child must account for to
+suppress the parent; the rise is the parent’s excess over its
+expectation in its latest detection’s window, or its cases where that
+detection has no expectation. Lowering it makes it easier for a child to
+absorb its parent. <code>suppression.parent_diffuse_threshold</code>
+(default: 0.50) and <code>suppression.parent_min_flagged_children</code>
+(default: 1) control the reverse: a parent absorbs its children when
+each holds less than that share of its rise and at least that many
+children lie inside it. The default of 1 lets a region absorb a single
+flagged province whose rise is mostly outside it; raise it to require
+the rise to be seen in several children first. Before either rule, a
+parent takes two or more children of its own scale that lie mostly
+inside it when they hold at least
+<code>suppression.children_min_coverage</code> (default: 0.50) of its
+cases between them: two wards inside their hospital’s cluster are then
+one outbreak dossier rather than one per ward. Across the scale boundary
+this rule does not apply: two care homes inside a regional cluster stay
+two outbreaks, each with its own dossier, linked to the one epidemic. A
+cluster someone has already assessed is never suppressed, regardless of
+these thresholds.</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">suppression</span><span class="kw">:</span></span>
 <span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="at">  </span><span class="fu">child_dominance_threshold</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.60</span></span>
 <span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="at">  </span><span class="fu">parent_min_flagged_children</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span></span></code></pre></div>
@@ -208,10 +225,10 @@ choice for a mature instance.</p>
 (<code>eligibility.min_baseline_weeks</code>,
 <code>eligibility.min_median_weekly_count</code>,
 <code>eligibility.min_nonzero_week_share</code>) determine whether a
-stream reaches the statistical detectors at all. Streams that fail still
-run through <code>same_place</code> and <code>rare_trigger</code>.
-Loosening these lets the model fit on sparser streams, where it may not
-be meaningful.</p>
+stream reaches Farrington at all. Streams that fail still run through
+<code>cusum</code>, <code>same_place</code> and
+<code>rare_trigger</code>. Loosening these lets the model fit on sparser
+streams, where it may not be meaningful.</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">farrington</span><span class="kw">:</span></span>
 <span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="at">  </span><span class="fu">b</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span></span>
 <span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="fu">eligibility</span><span class="kw">:</span></span>
@@ -702,6 +719,31 @@ Farrington/MEM</td>
 recommended)</td>
 </tr>
 <tr class="odd">
+<td><code style="white-space: nowrap;">same_place:<br>  expected:<br>    method</code></td>
+<td align="right"><code>catchment_share</code></td>
+<td>
+<code>catchment_share</code> also requires more cases than the place
+would expect from its share of the cases elsewhere; <code>none</code>
+applies the fixed rule alone</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">same_place:<br>  expected:<br>    baseline_days</code></td>
+<td align="right">365</td>
+<td>Period over which the place’s share is measured</td>
+</tr>
+<tr class="odd">
+<td><code style="white-space: nowrap;">same_place:<br>  expected:<br>    guard_days</code></td>
+<td align="right">28</td>
+<td>Days between the end of that period and the window, so a rising
+outbreak does not raise its own expectation</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">same_place:<br>  expected:<br>    alpha</code></td>
+<td align="right">0.001</td>
+<td>A window needs more cases than the upper <code>1 - alpha</code>
+Poisson quantile of the expectation</td>
+</tr>
+<tr class="odd">
 <td><code style="white-space: nowrap;">same_place:<br>  overrides:<br>    &lt;pathogen&gt;</code></td>
 <td align="right">(per pathogen)</td>
 <td>
@@ -782,6 +824,32 @@ year</td>
 <td align="right">8</td>
 <td>Cap on trailing weeks tested per run</td>
 </tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">farrington:<br>  noPeriods</code></td>
+<td align="right">1</td>
+<td>Seasonal periods per year; 1 is the original method, 10 the improved
+one (Noufaily and colleagues, 2013)</td>
+</tr>
+<tr class="odd">
+<td><code style="white-space: nowrap;">farrington:<br>  thresholdMethod</code></td>
+<td align="right">delta</td>
+<td>
+<code>delta</code> (original, normal approximation) or
+<code>nbPlugin</code> (improved, negative binomial)</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">farrington:<br>  pThresholdTrend</code></td>
+<td align="right">0.05</td>
+<td>Significance a trend needs to be kept; 1 keeps it always, as the
+improved method does</td>
+</tr>
+<tr class="odd">
+<td><code style="white-space: nowrap;">farrington:<br>  require_cusum_levels</code></td>
+<td align="right"><code>[]</code></td>
+<td>Levels at which a Farrington alarm stands only where CUSUM alarms on
+the same stream over the same weeks; each must be a CUSUM level. Fewer
+false alarms at the price of the outbreaks only Farrington sees</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -848,6 +916,95 @@ year</td>
 <td>Statistic the typical past season is summarised by:
 <code>median</code>, <code>geometric_mean</code> or
 <code>arithmetic_mean</code>; see “Typical past season” below</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">mem:<br>  in_season_expectation</code></td>
+<td align="right"><code>none</code></td>
+<td>While a season is under way, Farrington and CUSUM do not alarm on a
+week below this intensity band of the stream’s past seasons:
+<code>medium</code>, <code>high</code>, <code>very_high</code>, or
+<code>none</code>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level3">
+<h3 id="cusum-detector">CUSUM detector<a class="anchor" aria-label="anchor" href="#cusum-detector"></a>
+</h3>
+<table class="table">
+<colgroup>
+<col width="26%">
+<col width="5%">
+<col width="67%">
+</colgroup>
+<thead><tr class="header">
+<th>Key</th>
+<th align="right">Default</th>
+<th>Effect</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code style="white-space: nowrap;">cusum:<br>  enabled</code></td>
+<td align="right"><code>TRUE</code></td>
+<td>Master switch</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">cusum:<br>  levels</code></td>
+<td align="right">[pathogen_institution, pathogen_province,
+pathogen_region]</td>
+<td>Lattice levels CUSUM runs at</td>
+</tr>
+<tr class="odd">
+<td><code style="white-space: nowrap;">cusum:<br>  shift</code></td>
+<td align="right">2</td>
+<td>The multiple of the expected count the statistic accumulates
+evidence for</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">cusum:<br>  threshold</code></td>
+<td align="right">4</td>
+<td>The statistic at which a week alarms; higher = fewer, later
+alarms</td>
+</tr>
+<tr class="odd">
+<td><code style="white-space: nowrap;">cusum:<br>  window_weeks</code></td>
+<td align="right">12</td>
+<td>Weeks summed; the baseline is fitted on the weeks before them</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">cusum:<br>  min_history_weeks</code></td>
+<td align="right">26</td>
+<td>Baseline weeks a stream needs before it is watched</td>
+</tr>
+<tr class="odd">
+<td><code style="white-space: nowrap;">cusum:<br>  min_model_cases</code></td>
+<td align="right">10</td>
+<td>Below this many baseline cases the expectation is the baseline mean,
+not a regression</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">cusum:<br>  reweight_threshold</code></td>
+<td align="right">2.58</td>
+<td>Anscombe residual above which a past week is down-weighted as an
+outbreak</td>
+</tr>
+<tr class="odd">
+<td><code style="white-space: nowrap;">cusum:<br>  harmonics</code></td>
+<td align="right">2</td>
+<td>Annual harmonics in the baseline once there are two years of it</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">cusum:<br>  space_adjust</code></td>
+<td align="right"><code>TRUE</code></td>
+<td>Below the region, expect at least the stream’s usual share of what
+the rest of the catchment holds that week</td>
+</tr>
+<tr class="odd">
+<td><code style="white-space: nowrap;">cusum:<br>  restart_after_alarm</code></td>
+<td align="right"><code>TRUE</code></td>
+<td>An alarm lasts while the weeks add to the evidence; at the first
+week that does not, the statistic restarts from zero</td>
 </tr>
 </tbody>
 </table>
@@ -1345,8 +1502,8 @@ an epidemic already open keeps the curve it opened with.</p>
 <tbody>
 <tr class="odd">
 <td><code style="white-space: nowrap;">suppression:<br>  child_dominance_threshold</code></td>
-<td align="right">0.70</td>
-<td>Case-overlap share for a child to suppress its parent</td>
+<td align="right">0.40</td>
+<td>Share of the parent’s rise a child must hold to suppress it</td>
 </tr>
 <tr class="even">
 <td><code style="white-space: nowrap;">suppression:<br>  parent_diffuse_threshold</code></td>
@@ -1357,6 +1514,56 @@ an epidemic already open keeps the curve it opened with.</p>
 <td><code style="white-space: nowrap;">suppression:<br>  parent_min_flagged_children</code></td>
 <td align="right">1</td>
 <td>Minimum overlapping children before the diffuse rule fires</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">suppression:<br>  children_min_coverage</code></td>
+<td align="right">0.50</td>
+<td>Share of a parent’s cases two or more children of its scale must
+hold for it to take them all</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level3">
+<h3 id="localised-dossiers">Localised dossiers<a class="anchor" aria-label="anchor" href="#localised-dossiers"></a>
+</h3>
+<table class="table">
+<colgroup>
+<col width="38%">
+<col width="6%">
+<col width="54%">
+</colgroup>
+<thead><tr class="header">
+<th>Key</th>
+<th align="right">Default</th>
+<th>Effect</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code style="white-space: nowrap;">localise:<br>  enabled</code></td>
+<td align="right"><code>TRUE</code></td>
+<td>At the listed levels, a cluster holds only the cases at institutions
+carrying its excess</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">localise:<br>  levels</code></td>
+<td align="right">area, province, region</td>
+<td>Levels at which clusters are localised</td>
+</tr>
+<tr class="odd">
+<td><code style="white-space: nowrap;">localise:<br>  alpha</code></td>
+<td align="right">0.01</td>
+<td>Poisson probability below which a place’s count is excess</td>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">localise:<br>  min_place_cases</code></td>
+<td align="right">2</td>
+<td>Fewest cases in the window for a place to carry excess</td>
+</tr>
+<tr class="odd">
+<td><code style="white-space: nowrap;">localise:<br>  history_weeks</code></td>
+<td align="right">52</td>
+<td>Weeks before the window that set each place’s usual share</td>
 </tr>
 </tbody>
 </table>

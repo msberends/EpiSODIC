@@ -11,7 +11,7 @@ reports to the house style, or check what colour a given status uses."><meta pro
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.26.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.27.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -264,25 +264,26 @@ run, since they have no bearing on reproducibility.</p>
 <span id="cb1-140"><a href="#cb1-140" tabindex="-1"></a><span class="at">    </span><span class="fu">season</span><span class="kw">:</span><span class="at"> secondary</span><span class="co">                 # the season an epidemic belongs to</span></span>
 <span id="cb1-141"><a href="#cb1-141" tabindex="-1"></a><span class="at">    </span><span class="fu">during_epidemic</span><span class="kw">:</span><span class="at"> secondary</span><span class="co">        # an epidemic an outbreak ran during</span></span>
 <span id="cb1-142"><a href="#cb1-142" tabindex="-1"></a><span class="at">    </span><span class="fu">linked_cluster</span><span class="kw">:</span><span class="at"> danger</span><span class="co">            # another outbreak or epidemic sharing these cases</span></span>
-<span id="cb1-143"><a href="#cb1-143" tabindex="-1"></a><span class="at">    </span><span class="fu">flag</span><span class="kw">:</span><span class="at"> tertiary</span><span class="co">                    # added by hand, or changed since assessed</span></span>
-<span id="cb1-144"><a href="#cb1-144" tabindex="-1"></a><span class="at">    </span><span class="fu">mute_reason</span><span class="kw">:</span><span class="at"> secondary</span><span class="co">            # the reasons for muting a stream</span></span>
-<span id="cb1-145"><a href="#cb1-145" tabindex="-1"></a><span class="co">  # The direction of a count compared with the period before.</span></span>
-<span id="cb1-146"><a href="#cb1-146" tabindex="-1"></a><span class="at">  </span><span class="fu">trend</span><span class="kw">:</span></span>
-<span id="cb1-147"><a href="#cb1-147" tabindex="-1"></a><span class="at">    </span><span class="fu">rising</span><span class="kw">:</span><span class="at"> danger</span></span>
-<span id="cb1-148"><a href="#cb1-148" tabindex="-1"></a><span class="at">    </span><span class="fu">falling</span><span class="kw">:</span><span class="at"> success</span></span>
-<span id="cb1-149"><a href="#cb1-149" tabindex="-1"></a><span class="at">    </span><span class="fu">steady</span><span class="kw">:</span><span class="at"> muted</span></span>
-<span id="cb1-150"><a href="#cb1-150" tabindex="-1"></a><span class="at">  </span><span class="fu">chart</span><span class="kw">:</span></span>
-<span id="cb1-151"><a href="#cb1-151" tabindex="-1"></a><span class="at">    </span><span class="fu">bars</span><span class="kw">:</span><span class="at"> primary</span><span class="co">                     # case counts</span></span>
-<span id="cb1-152"><a href="#cb1-152" tabindex="-1"></a><span class="at">    </span><span class="fu">observed</span><span class="kw">:</span><span class="at"> ink</span><span class="co">                     # an observed line against an expected one</span></span>
-<span id="cb1-153"><a href="#cb1-153" tabindex="-1"></a><span class="at">    </span><span class="fu">nowcast</span><span class="kw">:</span><span class="at"> primary_strong</span><span class="co">           # the expected final count of weeks still being reported</span></span>
-<span id="cb1-154"><a href="#cb1-154" tabindex="-1"></a><span class="at">    </span><span class="fu">outlook</span><span class="kw">:</span><span class="at"> secondary</span><span class="co">                # the forecast weeks ahead</span></span>
-<span id="cb1-155"><a href="#cb1-155" tabindex="-1"></a><span class="at">    </span><span class="fu">mem_start</span><span class="kw">:</span><span class="at"> secondary</span><span class="co">              # MEM's epidemic start threshold</span></span>
-<span id="cb1-156"><a href="#cb1-156" tabindex="-1"></a><span class="at">    </span><span class="fu">mem_end</span><span class="kw">:</span><span class="at"> tertiary</span><span class="co">                 # MEM's epidemic end threshold</span></span>
-<span id="cb1-157"><a href="#cb1-157" tabindex="-1"></a><span class="at">    </span><span class="fu">positivity</span><span class="kw">:</span><span class="at"> danger</span><span class="co">                # test positivity</span></span>
-<span id="cb1-158"><a href="#cb1-158" tabindex="-1"></a><span class="at">    </span><span class="fu">current_period</span><span class="kw">:</span><span class="at"> primary</span><span class="co">           # the period being read, among earlier ones</span></span>
-<span id="cb1-159"><a href="#cb1-159" tabindex="-1"></a><span class="at">    </span><span class="fu">earlier_periods</span><span class="kw">:</span><span class="at"> muted</span><span class="co">            # earlier periods, fading with age</span></span>
-<span id="cb1-160"><a href="#cb1-160" tabindex="-1"></a><span class="at">    </span><span class="fu">male</span><span class="kw">:</span><span class="at"> primary</span><span class="co">                     # the age pyramid</span></span>
-<span id="cb1-161"><a href="#cb1-161" tabindex="-1"></a><span class="at">    </span><span class="fu">female</span><span class="kw">:</span><span class="at"> secondary</span></span></code></pre><p></p></div>
+<span id="cb1-143"><a href="#cb1-143" tabindex="-1"></a><span class="at">    </span><span class="fu">concurrent_cluster</span><span class="kw">:</span><span class="at"> warning</span><span class="co">       # another outbreak of the same pathogen elsewhere in the same weeks</span></span>
+<span id="cb1-144"><a href="#cb1-144" tabindex="-1"></a><span class="at">    </span><span class="fu">flag</span><span class="kw">:</span><span class="at"> tertiary</span><span class="co">                    # added by hand, or changed since assessed</span></span>
+<span id="cb1-145"><a href="#cb1-145" tabindex="-1"></a><span class="at">    </span><span class="fu">mute_reason</span><span class="kw">:</span><span class="at"> secondary</span><span class="co">            # the reasons for muting a stream</span></span>
+<span id="cb1-146"><a href="#cb1-146" tabindex="-1"></a><span class="co">  # The direction of a count compared with the period before.</span></span>
+<span id="cb1-147"><a href="#cb1-147" tabindex="-1"></a><span class="at">  </span><span class="fu">trend</span><span class="kw">:</span></span>
+<span id="cb1-148"><a href="#cb1-148" tabindex="-1"></a><span class="at">    </span><span class="fu">rising</span><span class="kw">:</span><span class="at"> danger</span></span>
+<span id="cb1-149"><a href="#cb1-149" tabindex="-1"></a><span class="at">    </span><span class="fu">falling</span><span class="kw">:</span><span class="at"> success</span></span>
+<span id="cb1-150"><a href="#cb1-150" tabindex="-1"></a><span class="at">    </span><span class="fu">steady</span><span class="kw">:</span><span class="at"> muted</span></span>
+<span id="cb1-151"><a href="#cb1-151" tabindex="-1"></a><span class="at">  </span><span class="fu">chart</span><span class="kw">:</span></span>
+<span id="cb1-152"><a href="#cb1-152" tabindex="-1"></a><span class="at">    </span><span class="fu">bars</span><span class="kw">:</span><span class="at"> primary</span><span class="co">                     # case counts</span></span>
+<span id="cb1-153"><a href="#cb1-153" tabindex="-1"></a><span class="at">    </span><span class="fu">observed</span><span class="kw">:</span><span class="at"> ink</span><span class="co">                     # an observed line against an expected one</span></span>
+<span id="cb1-154"><a href="#cb1-154" tabindex="-1"></a><span class="at">    </span><span class="fu">nowcast</span><span class="kw">:</span><span class="at"> primary_strong</span><span class="co">           # the expected final count of weeks still being reported</span></span>
+<span id="cb1-155"><a href="#cb1-155" tabindex="-1"></a><span class="at">    </span><span class="fu">outlook</span><span class="kw">:</span><span class="at"> secondary</span><span class="co">                # the forecast weeks ahead</span></span>
+<span id="cb1-156"><a href="#cb1-156" tabindex="-1"></a><span class="at">    </span><span class="fu">mem_start</span><span class="kw">:</span><span class="at"> secondary</span><span class="co">              # MEM's epidemic start threshold</span></span>
+<span id="cb1-157"><a href="#cb1-157" tabindex="-1"></a><span class="at">    </span><span class="fu">mem_end</span><span class="kw">:</span><span class="at"> tertiary</span><span class="co">                 # MEM's epidemic end threshold</span></span>
+<span id="cb1-158"><a href="#cb1-158" tabindex="-1"></a><span class="at">    </span><span class="fu">positivity</span><span class="kw">:</span><span class="at"> danger</span><span class="co">                # test positivity</span></span>
+<span id="cb1-159"><a href="#cb1-159" tabindex="-1"></a><span class="at">    </span><span class="fu">current_period</span><span class="kw">:</span><span class="at"> primary</span><span class="co">           # the period being read, among earlier ones</span></span>
+<span id="cb1-160"><a href="#cb1-160" tabindex="-1"></a><span class="at">    </span><span class="fu">earlier_periods</span><span class="kw">:</span><span class="at"> muted</span><span class="co">            # earlier periods, fading with age</span></span>
+<span id="cb1-161"><a href="#cb1-161" tabindex="-1"></a><span class="at">    </span><span class="fu">male</span><span class="kw">:</span><span class="at"> primary</span><span class="co">                     # the age pyramid</span></span>
+<span id="cb1-162"><a href="#cb1-162" tabindex="-1"></a><span class="at">    </span><span class="fu">female</span><span class="kw">:</span><span class="at"> secondary</span></span></code></pre><p></p></div>
     </div>
 
     <div class="section level2">

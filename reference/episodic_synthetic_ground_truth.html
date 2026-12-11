@@ -17,7 +17,7 @@ epidemiologist's verdict on it - see episodic_validate_detection()."><meta prope
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.26.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.27.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,8 +71,17 @@ epidemiologist's verdict on it - see <code><a href="episodic_validate_detection.
 <dd><p>One row per injected outbreak: <code>outbreak_id</code>,
 <code>label</code>, <code>pathogen</code>, <code>institution_key</code> and <code>ward</code> (both <code>NA</code>
 where the outbreak was not confined to one), <code>first_day</code>,
-<code>peak_day</code>, <code>last_day</code>, <code>n_cases</code>, and the <code>expected_channel</code>
-and <code>expected_level</code> the shape was designed to exercise.</p></dd>
+<code>peak_day</code>, <code>last_day</code>, <code>n_cases</code>, the <code>expected_channel</code> and
+<code>expected_level</code> a reference shape was designed to exercise (<code>NA</code>
+for a generated outbreak, which was designed for none), <code>design</code>
+(<code>"reference"</code> or <code>"generated"</code>), <code>functional_check</code> (<code>TRUE</code> for
+an outbreak a rule finds by definition, such as one case of an
+organism alarmed on at one case), <code>setting</code> (<code>"hospital"</code>,
+<code>"ltc"</code>, <code>"community"</code> or <code>"mixed"</code>), <code>n_places</code>,
+<code>n_institutions</code>, <code>duration_days</code>, and <code>excess_catchment</code> and
+<code>excess_local</code>: its cases over the endemic cases expected over the
+same days across the catchment and at its own places, <code>NA</code> for a
+pathogen with no endemic baseline.</p></dd>
 
 <dt><code>cases</code></dt>
 <dd><p>One row per injected case: <code>outbreak_id</code> and the

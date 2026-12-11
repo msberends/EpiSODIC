@@ -211,7 +211,7 @@ settings.
   the full `EPISODIC_*` reference table.
 - [**Detection and
   reconciliation**](https://msberends.github.io/EpiSODIC/articles/detection-reconciliation.html) -
-  how a laboratory result becomes a dossier: the four detectors,
+  how a laboratory result becomes a dossier: the five detectors,
   reconciliation, and suppression.
 - [**Frequently asked
   questions**](https://msberends.github.io/EpiSODIC/articles/faq.html) -

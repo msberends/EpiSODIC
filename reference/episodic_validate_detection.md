@@ -15,6 +15,7 @@ episodic_validate_detection(
   end_date = Sys.Date(),
   history_years = 1,
   evaluation_weeks = 4,
+  warmup_weeks = 13,
   min_recall = 0.5,
   min_precision = 0.5,
   outbreaks = TRUE,
@@ -25,6 +26,9 @@ episodic_validate_detection(
   pathogen_copies = 1L,
   run_interval_days = 7L,
   reporting_delay_days = 0,
+  generated_outbreaks = 0L,
+  baseline = list(),
+  geography = "northern",
   quiet = TRUE
 )
 
@@ -54,6 +58,20 @@ print(x, ...)
 - evaluation_weeks:
 
   Weekly runs to replay.
+
+- warmup_weeks:
+
+  Weekly runs made before the evaluation window and not scored.
+  Surveillance runs continuously, and a replay that starts cold
+  evaluates every detector's whole lookback in its first run, raising at
+  once what would have been raised, and dealt with, over the weeks
+  before. The default, 13 weeks, covers the longest lookback the shipped
+  configuration uses (90 days). A cluster opened during the warm-up is
+  not counted as an alarm (`episodic_validation_cluster_rows()`); no
+  seeded or generated outbreak begins in it. Weekly whatever
+  `run_interval_days` is: the warm-up exists to bring the state up to
+  date, not to be measured. The generated history is the same whatever
+  the warm-up.
 
 - min_recall, min_precision:
 
@@ -114,6 +132,16 @@ print(x, ...)
   a delay and a nightly `run_interval_days`, a week is retested as its
   late results arrive, which is what this measures.
 
+- generated_outbreaks, baseline, geography:
+
+  Passed to
+  [`episodic_synthetic_cases()`](https://msberends.github.io/EpiSODIC/reference/episodic_synthetic_cases.md):
+  how many outbreaks to draw from the generative model that encodes no
+  detector's trigger condition, the baseline's departures from a
+  seasonal Poisson process, and the synthetic region. Generated
+  outbreaks begin inside the evaluation window and at least four weeks
+  before its last run.
+
 - quiet:
 
   If `TRUE` (the default), the per-run progress
@@ -152,6 +180,21 @@ An `episodic_validation` object: a list of
   for, the hypotheses Farrington tested and the false alarms that
   implied, clusters raised, and how many of those survived lattice
   suppression.
+
+- `detections`:
+
+  One row per (seed, run, raw detection): every detection every run
+  reported, counted as an alarm of its own as it would be without
+  reconciliation, lattice suppression or persistence across runs, with
+  the seeded outbreak it is attributed to and whether it is a true alarm
+  (at least `min_precision` of its cases from that outbreak). Detections
+  do not depend on cluster state, so this unreconciled view comes from
+  the same replay as the reconciled one.
+
+- `stream_levels`:
+
+  Streams watched per (seed, run, lattice level), the denominator for
+  rates per level.
 
 - `overlap`:
 
@@ -277,38 +320,77 @@ for the detection run this replays.
 # \donttest{
 result <- episodic_validate_detection()
 result$summary[result$summary$metric == "sensitivity", ]
-#>         metric     group_type         group n_seeds    median       q25
-#> 1  sensitivity        overall all outbreaks       1 0.8333333 0.8333333
-#> 2  sensitivity outbreak_shape           LTC       1        NA        NA
-#> 3  sensitivity outbreak_shape          PROP       1        NA        NA
-#> 4  sensitivity outbreak_shape            PS       1        NA        NA
-#> 5  sensitivity outbreak_shape          RARE       1        NA        NA
-#> 6  sensitivity outbreak_shape          WARD       1        NA        NA
-#> 7  sensitivity outbreak_shape          WAVE       1        NA        NA
-#> 8  sensitivity design_channel    farrington       1        NA        NA
-#> 9  sensitivity design_channel  rare_trigger       1        NA        NA
-#> 10 sensitivity design_channel    same_place       1 1.0000000 1.0000000
-#>          q75 numerator denominator  estimate    ci_low   ci_high interval
-#> 1  0.8333333         5           6 0.8333333 0.4364972 0.9699466   wilson
-#> 2         NA         1           1 1.0000000 0.2065493 1.0000000   wilson
-#> 3         NA         1           1 1.0000000 0.2065493 1.0000000   wilson
-#> 4         NA         1           1 1.0000000 0.2065493 1.0000000   wilson
-#> 5         NA         1           1 1.0000000 0.2065493 1.0000000   wilson
-#> 6         NA         1           1 1.0000000 0.2065493 1.0000000   wilson
-#> 7         NA         0           1 0.0000000 0.0000000 0.7934507   wilson
-#> 8         NA         0           1 0.0000000 0.0000000 0.7934507   wilson
-#> 9         NA         1           1 1.0000000 0.2065493 1.0000000   wilson
-#> 10 1.0000000         4           4 1.0000000 0.5101092 1.0000000   wilson
-#>          unit
-#> 1  proportion
-#> 2  proportion
-#> 3  proportion
-#> 4  proportion
-#> 5  proportion
-#> 6  proportion
-#> 7  proportion
-#> 8  proportion
-#> 9  proportion
-#> 10 proportion
+#>         metric                  group_type
+#> 1  sensitivity                     overall
+#> 2  sensitivity                     overall
+#> 3  sensitivity                     overall
+#> 4  sensitivity              outbreak_shape
+#> 5  sensitivity              outbreak_shape
+#> 6  sensitivity              outbreak_shape
+#> 7  sensitivity              outbreak_shape
+#> 8  sensitivity              outbreak_shape
+#> 9  sensitivity              outbreak_shape
+#> 10 sensitivity              design_channel
+#> 11 sensitivity              design_channel
+#> 12 sensitivity              design_channel
+#> 63 sensitivity              reconciliation
+#> 64 sensitivity detector_level_unreconciled
+#> 66 sensitivity detector_level_unreconciled
+#> 68 sensitivity detector_level_unreconciled
+#> 70 sensitivity detector_level_unreconciled
+#>                                                  group n_seeds    median
+#> 1                                        all outbreaks       1 1.0000000
+#> 2                           all outbreaks, recall only       1 1.0000000
+#> 3               all outbreaks except functional checks       1 1.0000000
+#> 4                                                  LTC       1        NA
+#> 5                                                 PROP       1        NA
+#> 6                                                   PS       1        NA
+#> 7                                                 RARE       1        NA
+#> 8                                                 WARD       1        NA
+#> 9                                                 WAVE       1        NA
+#> 10                                          farrington       1        NA
+#> 11                                        rare_trigger       1        NA
+#> 12                                          same_place       1 1.0000000
+#> 63 without reconciliation: at least one true raw alarm       1 1.0000000
+#> 64                              cusum: pathogen_region       1 0.1666667
+#> 66                  rare_trigger: pathogen_institution       1 0.1666667
+#> 68                    same_place: pathogen_institution       1 0.3333333
+#> 70                           same_place: pathogen_ward       1 0.3333333
+#>          q25       q75 numerator denominator  estimate      ci_low   ci_high
+#> 1  1.0000000 1.0000000         6           6 1.0000000 0.540741874 1.0000000
+#> 2  1.0000000 1.0000000         6           6 1.0000000 0.540741874 1.0000000
+#> 3  1.0000000 1.0000000         5           5 1.0000000 0.478176250 1.0000000
+#> 4         NA        NA         1           1 1.0000000 0.025000000 1.0000000
+#> 5         NA        NA         1           1 1.0000000 0.025000000 1.0000000
+#> 6         NA        NA         1           1 1.0000000 0.025000000 1.0000000
+#> 7         NA        NA         1           1 1.0000000 0.025000000 1.0000000
+#> 8         NA        NA         1           1 1.0000000 0.025000000 1.0000000
+#> 9         NA        NA         1           1 1.0000000 0.025000000 1.0000000
+#> 10        NA        NA         1           1 1.0000000 0.025000000 1.0000000
+#> 11        NA        NA         1           1 1.0000000 0.025000000 1.0000000
+#> 12 1.0000000 1.0000000         4           4 1.0000000 0.397635364 1.0000000
+#> 63 1.0000000 1.0000000         6           6 1.0000000 0.540741874 1.0000000
+#> 64 0.1666667 0.1666667         1           6 0.1666667 0.004210745 0.6412346
+#> 66 0.1666667 0.1666667         1           6 0.1666667 0.004210745 0.6412346
+#> 68 0.3333333 0.3333333         2           6 0.3333333 0.043271868 0.7772219
+#> 70 0.3333333 0.3333333         2           6 0.3333333 0.043271868 0.7772219
+#>           interval       unit
+#> 1  clopper-pearson proportion
+#> 2  clopper-pearson proportion
+#> 3  clopper-pearson proportion
+#> 4  clopper-pearson proportion
+#> 5  clopper-pearson proportion
+#> 6  clopper-pearson proportion
+#> 7  clopper-pearson proportion
+#> 8  clopper-pearson proportion
+#> 9  clopper-pearson proportion
+#> 10 clopper-pearson proportion
+#> 11 clopper-pearson proportion
+#> 12 clopper-pearson proportion
+#> 63 clopper-pearson proportion
+#> 64 clopper-pearson proportion
+#> 66 clopper-pearson proportion
+#> 68 clopper-pearson proportion
+#> 70 clopper-pearson proportion
 # }
 ```

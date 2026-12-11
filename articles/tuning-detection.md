@@ -113,23 +113,39 @@ same_place:
 Lowering `default_k_days` requires cases to be more tightly clustered in
 time, which reduces noise from background endemic rates.
 
+For a place whose size alone makes the fixed count ordinary (a large
+hospital without ward data, a general practice serving a city),
+`same_place.expected.method: catchment_share` requires a window to
+exceed what the place itself would expect, from its share of the
+pathogen’s cases elsewhere, so the rule scales with the place rather
+than with a per-pathogen count. It ships on; `none` turns it off.
+
 ### Suppression lets redundant signals through
 
 If the same real outbreak appears as separate clusters at multiple
 lattice levels (a ward cluster and its parent institution cluster),
 suppression is not aggressive enough.
 
-`suppression.child_dominance_threshold` (default: 0.70) is the share of
-a parent’s cases that a single child must account for to suppress the
-parent. Lowering it makes it easier for a child to absorb its parent.
-`suppression.parent_diffuse_threshold` (default: 0.50) and
+`suppression.child_dominance_threshold` (default: 0.40) is the share of
+a parent’s rise that a single child must account for to suppress the
+parent; the rise is the parent’s excess over its expectation in its
+latest detection’s window, or its cases where that detection has no
+expectation. Lowering it makes it easier for a child to absorb its
+parent. `suppression.parent_diffuse_threshold` (default: 0.50) and
 `suppression.parent_min_flagged_children` (default: 1) control the
 reverse: a parent absorbs its children when each holds less than that
-share of its cases and at least that many children overlap it. The
+share of its rise and at least that many children lie inside it. The
 default of 1 lets a region absorb a single flagged province whose rise
 is mostly outside it; raise it to require the rise to be seen in several
-children first. A cluster someone has already assessed is never
-suppressed, regardless of these thresholds.
+children first. Before either rule, a parent takes two or more children
+of its own scale that lie mostly inside it when they hold at least
+`suppression.children_min_coverage` (default: 0.50) of its cases between
+them: two wards inside their hospital’s cluster are then one outbreak
+dossier rather than one per ward. Across the scale boundary this rule
+does not apply: two care homes inside a regional cluster stay two
+outbreaks, each with its own dossier, linked to the one epidemic. A
+cluster someone has already assessed is never suppressed, regardless of
+these thresholds.
 
 ``` yaml
 suppression:
@@ -158,7 +174,7 @@ accrues: 5 is the conventional choice for a mature instance.
 The three eligibility gates (`eligibility.min_baseline_weeks`,
 `eligibility.min_median_weekly_count`,
 `eligibility.min_nonzero_week_share`) determine whether a stream reaches
-the statistical detectors at all. Streams that fail still run through
+Farrington at all. Streams that fail still run through `cusum`,
 `same_place` and `rare_trigger`. Loosening these lets the model fit on
 sparser streams, where it may not be meaningful.
 
@@ -478,6 +494,10 @@ per-pathogen CSV, with its default and one-line effect.
 
 [TABLE]
 
+### CUSUM detector
+
+[TABLE]
+
 ### rare_trigger detector
 
 [TABLE]
@@ -649,6 +669,10 @@ it opened with.
 [TABLE]
 
 ### Suppression
+
+[TABLE]
+
+### Localised dossiers
 
 [TABLE]
 

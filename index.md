@@ -121,10 +121,12 @@ populated database path back, e.g. for scripting.
 ## What has and has not been measured
 
 - **Detection performance** has been measured on synthetic data with
-  known, injected outbreaks: sensitivity, timeliness and false alarms
-  per stream-week, with a negative control and naive comparators
-  ([Measuring detection against known
-  truth](https://msberends.github.io/EpiSODIC/articles/detection-validation.html)).
+  known, generated outbreaks: outbreaks found, precision, timeliness and
+  false alarms, with a negative control and established comparators
+  including the Improved Farrington method and the space-time scan
+  statistic. The latest study’s numbers, and the rules behind them, are
+  in [Measuring detection against known
+  truth](https://msberends.github.io/EpiSODIC/articles/detection-validation.html).
   It has not yet been evaluated retrospectively against documented
   outbreaks in real laboratory data.
 - **Testing intensity** is not corrected for. Farrington takes a
@@ -157,7 +159,7 @@ page:
 | [Getting your data in](https://msberends.github.io/EpiSODIC/articles/data-format.html) | The case data requirements - every column, what’s optional, [`episodic_check_cases()`](https://msberends.github.io/EpiSODIC/reference/episodic_check_cases.md)/[`episodic_check_denominators()`](https://msberends.github.io/EpiSODIC/reference/episodic_check_denominators.md)/[`episodic_check_institution_activity()`](https://msberends.github.io/EpiSODIC/reference/episodic_check_institution_activity.md) to check your extract before anything runs, and [`episodic_add_manual_cluster()`](https://msberends.github.io/EpiSODIC/reference/episodic_add_manual_cluster.md) for clusters detected by another system entirely. |
 | [Deployment](https://msberends.github.io/EpiSODIC/articles/deployment.html) | Standing up a real instance: scheduling, accounts, the database backend, custom report templates. |
 | [Environment variables](https://msberends.github.io/EpiSODIC/articles/environment-variables.html) | The full `EPISODIC_*` reference table. |
-| [Detection and reconciliation](https://msberends.github.io/EpiSODIC/articles/detection-reconciliation.html) | How a laboratory result becomes a dossier: the four detectors, denominators, reconciliation, and suppression. |
+| [Detection and reconciliation](https://msberends.github.io/EpiSODIC/articles/detection-reconciliation.html) | How a laboratory result becomes a dossier: the five detectors, denominators, reconciliation, and suppression. |
 | [Measuring detection against known truth](https://msberends.github.io/EpiSODIC/articles/detection-validation.html) | How detection is validated against synthetic outbreaks, and what that does not measure. |
 | [FAQ](https://msberends.github.io/EpiSODIC/articles/faq.html) | Answers to the questions that come up most often when getting started. |
 

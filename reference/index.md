@@ -54,7 +54,7 @@ your board’s own verdicts.
   [`print(`*`<episodic_validation>`*`)`](https://msberends.github.io/EpiSODIC/reference/episodic_validate_detection.md)
   : Measure Detection Against Known Truth
 - [`episodic_validate_comparator()`](https://msberends.github.io/EpiSODIC/reference/episodic_validate_comparator.md)
-  : Measure a Trivial Rule Against the Same Known Truth
+  : Measure Other Detection Methods Against the Same Known Truth
 - [`episodic_validate_rethreshold()`](https://msberends.github.io/EpiSODIC/reference/episodic_validate_rethreshold.md)
   : Re-Match a Validation Result at Different Thresholds
 - [`episodic_validate_combine()`](https://msberends.github.io/EpiSODIC/reference/episodic_validate_combine.md)

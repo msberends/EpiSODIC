@@ -13,7 +13,7 @@ arithmetic rather than another few hours of detection."><meta property="og:image
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.26.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.27.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -93,39 +93,78 @@ those are measurements, and no threshold changes them.</p>
 <span class="r-in"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="episodic_validate_detection.html">episodic_validate_detection</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">strict</span> <span class="op">&lt;-</span> <span class="fu">episodic_validate_rethreshold</span><span class="op">(</span><span class="va">result</span>, min_recall <span class="op">=</span> <span class="fl">0.8</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">strict</span><span class="op">$</span><span class="va">summary</span><span class="op">[</span><span class="va">strict</span><span class="op">$</span><span class="va">summary</span><span class="op">$</span><span class="va">metric</span> <span class="op">==</span> <span class="st">"sensitivity"</span>, <span class="op">]</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         metric     group_type         group n_seeds    median       q25</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  sensitivity        overall all outbreaks       1 0.8333333 0.8333333</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  sensitivity outbreak_shape           LTC       1        NA        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3  sensitivity outbreak_shape          PROP       1        NA        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4  sensitivity outbreak_shape            PS       1        NA        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5  sensitivity outbreak_shape          RARE       1        NA        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6  sensitivity outbreak_shape          WARD       1        NA        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7  sensitivity outbreak_shape          WAVE       1        NA        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8  sensitivity design_channel    farrington       1        NA        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9  sensitivity design_channel  rare_trigger       1        NA        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10 sensitivity design_channel    same_place       1 1.0000000 1.0000000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>          q75 numerator denominator  estimate    ci_low   ci_high interval</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  0.8333333         5           6 0.8333333 0.4364972 0.9699466   wilson</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2         NA         1           1 1.0000000 0.2065493 1.0000000   wilson</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3         NA         1           1 1.0000000 0.2065493 1.0000000   wilson</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4         NA         1           1 1.0000000 0.2065493 1.0000000   wilson</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5         NA         1           1 1.0000000 0.2065493 1.0000000   wilson</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6         NA         1           1 1.0000000 0.2065493 1.0000000   wilson</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7         NA         0           1 0.0000000 0.0000000 0.7934507   wilson</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8         NA         0           1 0.0000000 0.0000000 0.7934507   wilson</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9         NA         1           1 1.0000000 0.2065493 1.0000000   wilson</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10 1.0000000         4           4 1.0000000 0.5101092 1.0000000   wilson</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>          unit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3  proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4  proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5  proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6  proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7  proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8  proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9  proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10 proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         metric                  group_type</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  sensitivity                     overall</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  sensitivity                     overall</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  sensitivity                     overall</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4  sensitivity              outbreak_shape</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  sensitivity              outbreak_shape</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6  sensitivity              outbreak_shape</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7  sensitivity              outbreak_shape</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8  sensitivity              outbreak_shape</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9  sensitivity              outbreak_shape</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10 sensitivity              design_channel</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11 sensitivity              design_channel</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12 sensitivity              design_channel</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 63 sensitivity              reconciliation</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 64 sensitivity detector_level_unreconciled</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 66 sensitivity detector_level_unreconciled</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 68 sensitivity detector_level_unreconciled</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 70 sensitivity detector_level_unreconciled</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                                                  group n_seeds    median</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1                                        all outbreaks       1 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2                           all outbreaks, recall only       1 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3               all outbreaks except functional checks       1 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4                                                  LTC       1        NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5                                                 PROP       1        NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6                                                   PS       1        NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7                                                 RARE       1        NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8                                                 WARD       1        NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9                                                 WAVE       1        NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10                                          farrington       1        NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11                                        rare_trigger       1        NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12                                          same_place       1 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 63 without reconciliation: at least one true raw alarm       1 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 64                              cusum: pathogen_region       1 0.1666667</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 66                  rare_trigger: pathogen_institution       1 0.1666667</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 68                    same_place: pathogen_institution       1 0.3333333</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 70                           same_place: pathogen_ward       1 0.3333333</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>          q25       q75 numerator denominator  estimate      ci_low   ci_high</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  1.0000000 1.0000000         6           6 1.0000000 0.540741874 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  1.0000000 1.0000000         6           6 1.0000000 0.540741874 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  1.0000000 1.0000000         5           5 1.0000000 0.478176250 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4         NA        NA         1           1 1.0000000 0.025000000 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5         NA        NA         1           1 1.0000000 0.025000000 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6         NA        NA         1           1 1.0000000 0.025000000 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7         NA        NA         1           1 1.0000000 0.025000000 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8         NA        NA         1           1 1.0000000 0.025000000 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9         NA        NA         1           1 1.0000000 0.025000000 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10        NA        NA         1           1 1.0000000 0.025000000 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11        NA        NA         1           1 1.0000000 0.025000000 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12 1.0000000 1.0000000         4           4 1.0000000 0.397635364 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 63 1.0000000 1.0000000         6           6 1.0000000 0.540741874 1.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 64 0.1666667 0.1666667         1           6 0.1666667 0.004210745 0.6412346</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 66 0.1666667 0.1666667         1           6 0.1666667 0.004210745 0.6412346</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 68 0.3333333 0.3333333         2           6 0.3333333 0.043271868 0.7772219</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 70 0.3333333 0.3333333         2           6 0.3333333 0.043271868 0.7772219</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           interval       unit</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4  clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6  clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7  clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8  clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9  clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10 clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11 clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12 clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 63 clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 64 clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 66 clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 68 clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 70 clopper-pearson proportion</span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

@@ -241,6 +241,7 @@ The shipped file, in full:
         season: secondary                 # the season an epidemic belongs to
         during_epidemic: secondary        # an epidemic an outbreak ran during
         linked_cluster: danger            # another outbreak or epidemic sharing these cases
+        concurrent_cluster: warning       # another outbreak of the same pathogen elsewhere in the same weeks
         flag: tertiary                    # added by hand, or changed since assessed
         mute_reason: secondary            # the reasons for muting a stream
       # The direction of a count compared with the period before.

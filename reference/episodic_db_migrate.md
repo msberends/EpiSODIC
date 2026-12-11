@@ -77,7 +77,7 @@ DBI::dbDisconnect(con)
 
 # already current: reports so and changes nothing
 episodic_db_migrate(db_path)
-#> Database is at schema version 17.
+#> Database is at schema version 18.
 
 file.remove(db_path)
 #> [1] TRUE

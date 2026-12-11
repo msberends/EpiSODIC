@@ -192,88 +192,88 @@ cases <- episodic_synthetic_cases(
 db_path <- episodic_demo(launch = FALSE, cases = cases, denominators = NULL)
 #> Running detection as of 2025-03-31, the last day your case data covers.
 #> Running detection...
-#> 2026-11-30 23:13:09.875 | episodic_run_cron() starting (host=runnervm3lb7s, account=runner)
-#> 2026-11-30 23:13:09.876 | Resolving configuration
-#> 2026-11-30 23:13:09.883 | Configuration resolved (hash f374468968d9)
-#> 2026-11-30 23:13:09.883 | Connecting to database
-#> 2026-11-30 23:13:09.884 | No existing database found - creating one
-#> 2026-11-30 23:13:09.925 | Database connected (SQLite 3.54.1)
-#> 2026-11-30 23:13:09.926 | Run 1 started
-#> 2026-11-30 23:13:09.926 | Resolving and checking case data
-#> 2026-11-30 23:13:10.085 | Case data checked: 421 rows, 0 problems, 1 advisory finding(s)
+#> 2026-12-11 23:50:33.978 | episodic_run_cron() starting (host=runnervm5g69j, account=runner)
+#> 2026-12-11 23:50:33.978 | Resolving configuration
+#> 2026-12-11 23:50:33.984 | Configuration resolved (hash 6672ff53f621)
+#> 2026-12-11 23:50:33.985 | Connecting to database
+#> 2026-12-11 23:50:33.985 | No existing database found - creating one
+#> 2026-12-11 23:50:34.007 | Database connected (SQLite 3.54.1)
+#> 2026-12-11 23:50:34.008 | Run 1 started
+#> 2026-12-11 23:50:34.009 | Resolving and checking case data
+#> 2026-12-11 23:50:34.153 | Case data checked: 421 rows, 0 problems, 1 advisory finding(s)
 #> episodic_check_cases() has 1 advisory finding about this case data, starting with: `pc` has no area in EPISODIC_GEO_DATA in 165 of 421 rows. Run episodic_check_cases() on it to see them all.
-#> 2026-11-30 23:13:10.087 | Beginning transaction
-#> 2026-11-30 23:13:10.088 | Loading pathogen configuration
-#> 2026-11-30 23:13:10.090 | Pathogen configuration overlaid from /tmp/RtmpzRuNRO/file1eaa24e77eef-pathogens.csv
-#> 2026-11-30 23:13:10.093 | Pathogen configuration loaded (39 pathogen(s))
-#> 2026-11-30 23:13:10.093 | Loading case data into the database
-#> 2026-11-30 23:13:10.364 | Case data loaded: supplied=421, deduplicated=403, inserted=403
-#> 2026-11-30 23:13:10.365 | Stale-data check: new cases last arrived in the run of 2025-03-31 (0 day(s) ago, 2 allowed)
-#> 2026-11-30 23:13:10.366 | Fetching all known cases and institutions
-#> 2026-11-30 23:13:10.369 | First run on this database: reporting the whole case history rather than only what falls inside the detectors' lookback windows. Clusters whose last case is more than 60 day(s) before this run's date close in this same run and go straight to the Archive; the rest open for assessment. Every run after this one is bounded again, so nothing here is reported twice.
-#> 2026-11-30 23:13:10.372 | Case history on file spans 2025-01-01 to 2025-03-31, ending 0 day(s) before this run's date (2025-03-31)
-#> 2026-11-30 23:13:10.372 | Enumerating lattice streams
-#> 2026-11-30 23:13:10.414 | Running same-place detector
-#> 2026-11-30 23:13:10.494 | Same-place detector found 5 detection(s)
-#> 2026-11-30 23:13:10.494 | Running rare-trigger detector
-#> 2026-11-30 23:13:10.500 | Rare-trigger detector found 1 detection(s)
-#> 2026-11-30 23:13:10.501 | Farrington tests every week its streams can carry this run, rather than the 8-week catch-up cap: there is no earlier run to catch up to
-#> 2026-11-30 23:13:10.503 | Reconciling 342 stream(s) (Farrington/MEM detection, triangle update, cluster reconciliation)
-#> ! 2026-11-30 23:13:10.832 | MEM: declined stream Bordetella pertussis/pathogen_province/PROV_FRYSLAN, disabled by mem_mode
-#> ! 2026-11-30 23:13:10.841 | MEM: declined stream Campylobacter/pathogen_province/PROV_DRENTHE, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.846 | MEM: declined stream Campylobacter/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.852 | MEM: declined stream Campylobacter/pathogen_province/PROV_GRONINGEN, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.861 | MEM: declined stream Clostridioides difficile/pathogen_province/PROV_DRENTHE, disabled by mem_mode
-#> ! 2026-11-30 23:13:10.866 | MEM: declined stream Clostridioides difficile/pathogen_province/PROV_FRYSLAN, disabled by mem_mode
-#> ! 2026-11-30 23:13:10.870 | MEM: declined stream Clostridioides difficile/pathogen_province/PROV_GRONINGEN, disabled by mem_mode
-#> ! 2026-11-30 23:13:10.879 | MEM: declined stream Giardia lamblia/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.885 | MEM: declined stream Giardia lamblia/pathogen_province/PROV_GRONINGEN, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.895 | MEM: declined stream Influenza A/pathogen_province/PROV_DRENTHE, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.901 | MEM: declined stream Influenza A/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.907 | MEM: declined stream Influenza A/pathogen_province/PROV_GRONINGEN, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.916 | MEM: declined stream MRSA/pathogen_province/PROV_DRENTHE, disabled by mem_mode
-#> ! 2026-11-30 23:13:10.921 | MEM: declined stream MRSA/pathogen_province/PROV_GRONINGEN, disabled by mem_mode
-#> ! 2026-11-30 23:13:10.930 | MEM: declined stream Neisseria meningitidis/pathogen_province/PROV_FRYSLAN, disabled by mem_mode
-#> ! 2026-11-30 23:13:10.938 | MEM: declined stream Norovirus/pathogen_province/PROV_DRENTHE, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.944 | MEM: declined stream Norovirus/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.950 | MEM: declined stream Norovirus/pathogen_province/PROV_GRONINGEN, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.959 | MEM: declined stream RSV/pathogen_province/PROV_DRENTHE, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.964 | MEM: declined stream RSV/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.969 | MEM: declined stream RSV/pathogen_province/PROV_GRONINGEN, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.979 | MEM: declined stream Salmonella/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.984 | MEM: declined stream Bordetella pertussis/pathogen_region/NORTHERN_NETHERLANDS, disabled by mem_mode
-#> ! 2026-11-30 23:13:10.989 | MEM: declined stream Campylobacter/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
-#> ! 2026-11-30 23:13:10.994 | MEM: declined stream Clostridioides difficile/pathogen_region/NORTHERN_NETHERLANDS, disabled by mem_mode
-#> ! 2026-11-30 23:13:10.999 | MEM: declined stream Giardia lamblia/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
-#> ! 2026-11-30 23:13:11.005 | MEM: declined stream Influenza A/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
-#> ! 2026-11-30 23:13:11.011 | MEM: declined stream MRSA/pathogen_region/NORTHERN_NETHERLANDS, disabled by mem_mode
-#> ! 2026-11-30 23:13:11.016 | MEM: declined stream Neisseria meningitidis/pathogen_region/NORTHERN_NETHERLANDS, disabled by mem_mode
-#> ! 2026-11-30 23:13:11.022 | MEM: declined stream Norovirus/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
-#> ! 2026-11-30 23:13:11.028 | MEM: declined stream RSV/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
-#> ! 2026-11-30 23:13:11.033 | MEM: declined stream Salmonella/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
-#> 2026-11-30 23:13:11.066 | Stream loop time by stage: cases 0.1s, mem 0.1s, eligibility 0.0s, farrington 0.0s, trend 0.0s, detections 0.0s, reconciliation 0.0s, total 0.3s (342 stream(s))
-#> 2026-11-30 23:13:11.068 | Stream reconciliation done: 6 detection(s), 6 new signal(s), 0 updated signal(s)
-#> 2026-11-30 23:13:11.069 | Backfill: 6 cluster(s) opened from the case history, 1 of them already closed by the system and in the Archive, 5 left open for assessment
-#> 2026-11-30 23:13:11.071 | Suppressing lattice: weighing 6 cluster(s) across 5 pathogen(s)
-#> 2026-11-30 23:13:11.073 | Suppressing lattice: 42 case link(s) read for 6 cluster(s), 0 assessed cluster(s) exempt
-#> 2026-11-30 23:13:11.080 | Suppressing lattice done: 0 cluster(s) suppressed (0 parent(s) behind a dominant child, 0 child(ren) behind a diffuse parent)
-#> 2026-11-30 23:13:11.097 | Nowcast: 0 of 5 stream(s) with an open cluster nowcast, 5 without enough reported yet to nowcast from, 0 failed
-#> 2026-11-30 23:13:11.099 | Epidemic direction: no open epidemic
-#> 2026-11-30 23:13:11.100 | Epidemic outlook: no open epidemic
-#> 2026-11-30 23:13:11.119 | Outbreak-end forecast: 0 of 4 open outbreak(s) of a transmissible pathogen computed, 1 point source, 3 without the parameters or reporting history, 0 failed
-#> 2026-11-30 23:13:11.120 | Committing transaction
-#> 2026-11-30 23:13:11.122 | Finishing run 1 (status: success)
-#> 2026-11-30 23:13:11.125 | episodic_run_cron() finished in 1.2s (status: success)
+#> 2026-12-11 23:50:34.155 | Beginning transaction
+#> 2026-12-11 23:50:34.155 | Loading pathogen configuration
+#> 2026-12-11 23:50:34.157 | Pathogen configuration overlaid from /tmp/Rtmpa5OQiK/file225c10d31f3e-pathogens.csv
+#> 2026-12-11 23:50:34.159 | Pathogen configuration loaded (39 pathogen(s))
+#> 2026-12-11 23:50:34.159 | Loading case data into the database
+#> 2026-12-11 23:50:34.375 | Case data loaded: supplied=421, deduplicated=403, inserted=403
+#> 2026-12-11 23:50:34.375 | Stale-data check: new cases last arrived in the run of 2025-03-31 (0 day(s) ago, 2 allowed)
+#> 2026-12-11 23:50:34.376 | Fetching all known cases and institutions
+#> 2026-12-11 23:50:34.378 | First run on this database: reporting the whole case history rather than only what falls inside the detectors' lookback windows. Clusters whose last case is more than 60 day(s) before this run's date close in this same run and go straight to the Archive; the rest open for assessment. Every run after this one is bounded again, so nothing here is reported twice.
+#> 2026-12-11 23:50:34.380 | Case history on file spans 2025-01-01 to 2025-03-31, ending 0 day(s) before this run's date (2025-03-31)
+#> 2026-12-11 23:50:34.380 | Enumerating lattice streams
+#> 2026-12-11 23:50:34.408 | Running same-place detector
+#> 2026-12-11 23:50:34.473 | Same-place detector found 5 detection(s)
+#> 2026-12-11 23:50:34.473 | Running rare-trigger detector
+#> 2026-12-11 23:50:34.478 | Rare-trigger detector found 1 detection(s)
+#> 2026-12-11 23:50:34.478 | Farrington tests every week its streams can carry this run, rather than the 8-week catch-up cap: there is no earlier run to catch up to
+#> 2026-12-11 23:50:34.479 | Reconciling 342 stream(s) (Farrington/MEM detection, triangle update, cluster reconciliation)
+#> ! 2026-12-11 23:50:34.738 | MEM: declined stream Bordetella pertussis/pathogen_province/PROV_FRYSLAN, disabled by mem_mode
+#> ! 2026-12-11 23:50:34.746 | MEM: declined stream Campylobacter/pathogen_province/PROV_DRENTHE, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.750 | MEM: declined stream Campylobacter/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.755 | MEM: declined stream Campylobacter/pathogen_province/PROV_GRONINGEN, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.810 | MEM: declined stream Clostridioides difficile/pathogen_province/PROV_DRENTHE, disabled by mem_mode
+#> ! 2026-12-11 23:50:34.815 | MEM: declined stream Clostridioides difficile/pathogen_province/PROV_FRYSLAN, disabled by mem_mode
+#> ! 2026-12-11 23:50:34.819 | MEM: declined stream Clostridioides difficile/pathogen_province/PROV_GRONINGEN, disabled by mem_mode
+#> ! 2026-12-11 23:50:34.826 | MEM: declined stream Giardia lamblia/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.830 | MEM: declined stream Giardia lamblia/pathogen_province/PROV_GRONINGEN, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.838 | MEM: declined stream Influenza A/pathogen_province/PROV_DRENTHE, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.843 | MEM: declined stream Influenza A/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.849 | MEM: declined stream Influenza A/pathogen_province/PROV_GRONINGEN, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.857 | MEM: declined stream MRSA/pathogen_province/PROV_DRENTHE, disabled by mem_mode
+#> ! 2026-12-11 23:50:34.861 | MEM: declined stream MRSA/pathogen_province/PROV_GRONINGEN, disabled by mem_mode
+#> ! 2026-12-11 23:50:34.868 | MEM: declined stream Neisseria meningitidis/pathogen_province/PROV_FRYSLAN, disabled by mem_mode
+#> ! 2026-12-11 23:50:34.875 | MEM: declined stream Norovirus/pathogen_province/PROV_DRENTHE, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.881 | MEM: declined stream Norovirus/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.886 | MEM: declined stream Norovirus/pathogen_province/PROV_GRONINGEN, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.893 | MEM: declined stream RSV/pathogen_province/PROV_DRENTHE, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.898 | MEM: declined stream RSV/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.902 | MEM: declined stream RSV/pathogen_province/PROV_GRONINGEN, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.909 | MEM: declined stream Salmonella/pathogen_province/PROV_FRYSLAN, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.914 | MEM: declined stream Bordetella pertussis/pathogen_region/NORTHERN_NETHERLANDS, disabled by mem_mode
+#> ! 2026-12-11 23:50:34.918 | MEM: declined stream Campylobacter/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.923 | MEM: declined stream Clostridioides difficile/pathogen_region/NORTHERN_NETHERLANDS, disabled by mem_mode
+#> ! 2026-12-11 23:50:34.927 | MEM: declined stream Giardia lamblia/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.933 | MEM: declined stream Influenza A/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.939 | MEM: declined stream MRSA/pathogen_region/NORTHERN_NETHERLANDS, disabled by mem_mode
+#> ! 2026-12-11 23:50:34.943 | MEM: declined stream Neisseria meningitidis/pathogen_region/NORTHERN_NETHERLANDS, disabled by mem_mode
+#> ! 2026-12-11 23:50:34.948 | MEM: declined stream Norovirus/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.953 | MEM: declined stream RSV/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
+#> ! 2026-12-11 23:50:34.958 | MEM: declined stream Salmonella/pathogen_region/NORTHERN_NETHERLANDS, insufficient history for climatology
+#> 2026-12-11 23:50:34.990 | Stream loop time by stage: cases 0.1s, mem 0.1s, eligibility 0.0s, farrington 0.0s, trend 0.0s, cusum 0.1s, detections 0.0s, reconciliation 0.0s, total 0.4s (342 stream(s))
+#> 2026-12-11 23:50:34.991 | Stream reconciliation done: 6 detection(s), 6 new signal(s), 0 updated signal(s)
+#> 2026-12-11 23:50:34.992 | Backfill: 6 cluster(s) opened from the case history, 1 of them already closed by the system and in the Archive, 5 left open for assessment
+#> 2026-12-11 23:50:34.993 | Suppressing lattice: weighing 6 cluster(s) across 5 pathogen(s)
+#> 2026-12-11 23:50:34.996 | Suppressing lattice: 42 case link(s) read for 6 cluster(s), 0 assessed cluster(s) exempt
+#> 2026-12-11 23:50:35.008 | Suppressing lattice done: 0 cluster(s) suppressed (0 parent(s) behind a dominant child, 0 child(ren) behind a diffuse parent, 0 child(ren) behind a parent they make up together)
+#> 2026-12-11 23:50:35.021 | Nowcast: 0 of 5 stream(s) with an open cluster nowcast, 5 without enough reported yet to nowcast from, 0 failed
+#> 2026-12-11 23:50:35.022 | Epidemic direction: no open epidemic
+#> 2026-12-11 23:50:35.023 | Epidemic outlook: no open epidemic
+#> 2026-12-11 23:50:35.038 | Outbreak-end forecast: 0 of 4 open outbreak(s) of a transmissible pathogen computed, 1 point source, 3 without the parameters or reporting history, 0 failed
+#> 2026-12-11 23:50:35.039 | Committing transaction
+#> 2026-12-11 23:50:35.040 | Finishing run 1 (status: success)
+#> 2026-12-11 23:50:35.042 | episodic_run_cron() finished in 1.1s (status: success)
 #> OK
 #> ===========================================================================
 #> 
 #>   EpiSODIC demo account (admin) - username: demo, password: demo
 #> 
 #>   To re-open this demo later, with its geography:
-#>     Sys.setenv(EPISODIC_DB = "/tmp/RtmpzRuNRO/file1eaa24e77eef.sqlite",
-#>                EPISODIC_CONFIG = "/tmp/RtmpzRuNRO/file1eaa24e77eef-config.yaml",
-#>                EPISODIC_PC_PROVINCE_MAP = "/tmp/RtmpzRuNRO/file1eaa24e77eef-pc-province.csv",
-#>                EPISODIC_PATHOGEN_CONFIG = "/tmp/RtmpzRuNRO/file1eaa24e77eef-pathogens.csv")
+#>     Sys.setenv(EPISODIC_DB = "/tmp/Rtmpa5OQiK/file225c10d31f3e.sqlite",
+#>                EPISODIC_CONFIG = "/tmp/Rtmpa5OQiK/file225c10d31f3e-config.yaml",
+#>                EPISODIC_PC_PROVINCE_MAP = "/tmp/Rtmpa5OQiK/file225c10d31f3e-pc-province.csv",
+#>                EPISODIC_PATHOGEN_CONFIG = "/tmp/Rtmpa5OQiK/file225c10d31f3e-pathogens.csv")
 #>     episodic_run_app()
 #> 
 #> ===========================================================================

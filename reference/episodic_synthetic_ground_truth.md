@@ -29,9 +29,17 @@ A list of two data frames:
 
   One row per injected outbreak: `outbreak_id`, `label`, `pathogen`,
   `institution_key` and `ward` (both `NA` where the outbreak was not
-  confined to one), `first_day`, `peak_day`, `last_day`, `n_cases`, and
-  the `expected_channel` and `expected_level` the shape was designed to
-  exercise.
+  confined to one), `first_day`, `peak_day`, `last_day`, `n_cases`, the
+  `expected_channel` and `expected_level` a reference shape was designed
+  to exercise (`NA` for a generated outbreak, which was designed for
+  none), `design` (`"reference"` or `"generated"`), `functional_check`
+  (`TRUE` for an outbreak a rule finds by definition, such as one case
+  of an organism alarmed on at one case), `setting` (`"hospital"`,
+  `"ltc"`, `"community"` or `"mixed"`), `n_places`, `n_institutions`,
+  `duration_days`, and `excess_catchment` and `excess_local`: its cases
+  over the endemic cases expected over the same days across the
+  catchment and at its own places, `NA` for a pathogen with no endemic
+  baseline.
 
 - `cases`:
 
