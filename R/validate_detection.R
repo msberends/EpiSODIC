@@ -591,7 +591,10 @@ episodic_validation_replicate <- function(seed,
   scored <- function(x) x[as.Date(x$run_date) %in% run_dates, , drop = FALSE]
   runs <- scored(runs)
   membership <- scored(membership)
-  overlap <- episodic_validation_overlap(membership, truth_cases)
+  overlap <- episodic_validation_mark_visible(
+    episodic_validation_overlap(membership, truth_cases),
+    snapshots
+  )
   detections <- scored(episodic_validation_rbind(
     raw,
     names(episodic_validation_detections_empty())[1:6]

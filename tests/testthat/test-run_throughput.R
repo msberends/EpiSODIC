@@ -177,6 +177,15 @@ throughput_seasonal_cases <- function(seed, years = 5, peak = 40) {
 
 # -- same_place ----------------------------------------------------------
 
+# The windows themselves, without what the scan records of the count it
+# required, which the pairwise definition does not have.
+throughput_scan_windows <- function(dates, n, k_days) {
+  lapply(
+    episodic_same_place_hit_windows(dates, n, k_days),
+    function(w) w[c("first_day", "last_day", "n_cases")]
+  )
+}
+
 test_that("the same_place scan finds exactly the windows of the pairwise definition", {
   set.seed(20260926)
   for (r in seq_len(1500)) {
@@ -185,7 +194,7 @@ test_that("the same_place scan finds exactly the windows of the pairwise definit
     n <- sample(1:6, 1)
     k_days <- sample(0:30, 1)
     expect_identical(
-      episodic_same_place_hit_windows(dates, n, k_days),
+      throughput_scan_windows(dates, n, k_days),
       throughput_ref_hit_windows(dates, n, k_days),
       info = paste("draw", r)
     )
@@ -195,16 +204,16 @@ test_that("the same_place scan finds exactly the windows of the pairwise definit
 test_that("the same_place scan handles one date, all-equal dates and wide gaps", {
   one <- as.Date("2025-03-01")
   expect_identical(
-    episodic_same_place_hit_windows(one, 1, 0),
+    throughput_scan_windows(one, 1, 0),
     throughput_ref_hit_windows(one, 1, 0)
   )
   same <- rep(as.Date("2025-03-01"), 5)
   expect_identical(
-    episodic_same_place_hit_windows(same, 5, 0),
+    throughput_scan_windows(same, 5, 0),
     throughput_ref_hit_windows(same, 5, 0)
   )
   apart <- as.Date(c("2021-01-01", "2021-01-02", "2021-01-03", "2025-06-01", "2025-06-02", "2025-06-04"))
-  windows <- episodic_same_place_hit_windows(apart, 3, 7)
+  windows <- throughput_scan_windows(apart, 3, 7)
   expect_identical(windows, throughput_ref_hit_windows(apart, 3, 7))
   expect_length(windows, 2)
 })

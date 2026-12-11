@@ -102,6 +102,29 @@ variants <- list(
   # two harmonics, and suppression's dominance threshold at 0.5.
   harmonics_1 = list(config = list(cusum = list(harmonics = 1))),
   no_localise = list(config = list(localise = list(enabled = FALSE))),
+  farrington_improved = list(config = list(farrington = list(
+    noPeriods = 10, thresholdMethod = "nbPlugin", pThresholdTrend = 1
+  ))),
+  season_medium = list(config = list(mem = list(in_season_expectation = "medium"))),
+  season_high = list(config = list(mem = list(in_season_expectation = "high"))),
+  season_very_high = list(config = list(mem = list(in_season_expectation = "very_high"))),
+  sp_share = list(config = list(same_place = list(expected = list(method = "catchment_share")))),
+  sp_share_001 = list(config = list(same_place = list(expected = list(method = "catchment_share", alpha = 0.001)))),
+  farr_needs_cusum = list(config = list(farrington = list(require_cusum_levels = list("pathogen_region")))),
+  farrington_improved_season_high = list(config = list(
+    farrington = list(noPeriods = 10, thresholdMethod = "nbPlugin", pThresholdTrend = 1),
+    mem = list(in_season_expectation = "high")
+  )),
+  cusum_restart = list(config = list(cusum = list(restart_after_alarm = TRUE))),
+  floor_1 = list(config = list(effect_size_floor = list(min_excess_over_upperbound = 1))),
+  cusum_restart_floor_1 = list(config = list(
+    cusum = list(restart_after_alarm = TRUE),
+    effect_size_floor = list(min_excess_over_upperbound = 1)
+  )),
+  cusum_restart_no_floor = list(config = list(
+    cusum = list(restart_after_alarm = TRUE),
+    effect_size_floor = list(min_excess_over_upperbound = 0, min_ratio_observed_expected = 0)
+  )),
   no_space_adjust = list(config = list(cusum = list(space_adjust = FALSE))),
   dominance_040 = list(config = list(suppression = list(child_dominance_threshold = 0.40))),
   dominance_045 = list(config = list(suppression = list(child_dominance_threshold = 0.45))),
@@ -118,6 +141,22 @@ variants <- list(
   ref_farrington_region = list(comparator = TRUE, method = "farrington", level = "region"),
   ref_farrington_institution = list(comparator = TRUE, method = "farrington", level = "institution")
 )
+
+# Robustness: the shipped configuration and the main comparators under
+# each departure from the plain seasonal Poisson baseline, and in the
+# second synthetic region. Named `<variant>__<stress>`.
+stresses <- list(
+  overdispersed = list(baseline = list(overdispersion = 2)),
+  trend = list(baseline = list(trend = 0.1)),
+  holidays = list(baseline = list(holidays = TRUE)),
+  double_season = list(baseline = list(season = "double")),
+  metropolitan = list(geography = "metropolitan")
+)
+for (base in c("shipped", "sp_share", "sp_share_001", "farr_needs_cusum", "ref_farrington_region", "ref_shewhart_region", "ref_scan", "ref_same_place_7")) {
+  for (stress in names(stresses)) {
+    variants[[paste0(base, "__", stress)]] <- c(variants[[base]], stresses[[stress]])
+  }
+}
 
 chosen <- strsplit(Sys.getenv("EPISODIC_DEVELOP_VARIANTS", unset = "shipped"), ",")[[1]]
 chosen <- trimws(chosen)

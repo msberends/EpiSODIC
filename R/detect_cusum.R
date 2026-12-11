@@ -38,6 +38,21 @@
 #' starting from zero at the first week of the window, and a week alarms
 #' when \eqn{S_t \ge} `threshold`.
 #'
+#' With `cusum.restart_after_alarm`, an alarm lasts while the weeks add
+#' to the evidence (\eqn{\mathrm{LLR}_t > 0}, a count above
+#' \eqn{(\kappa - 1) \mu_t / \log \kappa}), and at the first week
+#' after an alarm that does not, the statistic restarts from zero. After
+#' an outbreak the statistic falls back slowly, by about \eqn{0.3 \mu_t}
+#' a week at \eqn{\kappa = 2} when the count is what was expected, so
+#' without a restart it stays above `threshold` for weeks that hold no
+#' excess, and a later rise inherits the old one's start: its window
+#' reaches back over the quiet weeks to the first outbreak, and
+#' reconciliation files it in that outbreak's dossier. At region level,
+#' where a week holds many background cases, either turns a dossier that
+#' was the outbreak into one that is mostly not. Page's scheme signals a
+#' change of level; the weeks it takes to return are not a second one,
+#' and a rise after them is judged on its own.
+#'
 #' An alarm covers the weeks since the statistic last stood at zero:
 #' that is where the evidence it holds began to accumulate, and the
 #' cases of those weeks are the cases it is about. Reaching back further
@@ -187,22 +202,28 @@ episodic_cusum_fit <- function(counts, cc, floor = NULL) {
 
   statistic <- numeric(window)
   start <- integer(window)
+  alarm <- logical(window)
+  restart <- isTRUE(cc$restart_after_alarm)
   s <- 0
   from <- index[1]
   for (k in seq_len(window)) {
+    if (restart && k > 1 && alarm[k - 1] && llr[k] <= 0) {
+      s <- 0
+    }
     if (s <= 0) {
       from <- index[k]
     }
     s <- max(0, s + llr[k])
     statistic[k] <- s
     start[k] <- from
+    alarm[k] <- s >= cc$threshold && observed[k] > 0 && (!restart || llr[k] > 0)
   }
   list(
     index = index,
     observed = observed,
     expected = expected,
     statistic = statistic,
-    alarm = statistic >= cc$threshold & observed > 0,
+    alarm = alarm,
     start = start,
     dispersion = baseline$dispersion,
     baseline = baseline$model,

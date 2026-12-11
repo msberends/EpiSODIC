@@ -359,6 +359,17 @@ episodic_validation_summarise <- function(outbreaks,
     timeliness$delay_from_first,
     unit = "days"
   ))
+  # The same delay asked of the matched cluster alone, beside it: what
+  # timing by the first dossier on the board rather than the last one
+  # standing changes is then read, not assumed.
+  add(episodic_validation_value_row(
+    "delay_from_first_case_matched_cluster",
+    "overall",
+    "detected outbreaks that began inside the window",
+    timeliness$seed,
+    timeliness$delay_from_first_matched,
+    unit = "days"
+  ))
   add(episodic_validation_value_row(
     "delay_from_third_case",
     "overall",

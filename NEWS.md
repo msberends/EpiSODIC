@@ -35,7 +35,18 @@
 - Generated outbreaks of one pathogen may overlap in time, as real ones do, instead of being kept 28 days apart
 - Validation counts a cluster as real when most of its cases are excess from any seeded outbreaks, so an area or region made of concurrent outbreaks is a correct signal; finding an outbreak still takes a cluster that is mostly that one
 - A dossier whose cases come from several institutions breaks them down by institution
+- CUSUM restarts after an alarm at the first week that adds no evidence (`cusum.restart_after_alarm`), so a later rise is not filed in an earlier outbreak's dossier
+- Farrington's seasonal periods, threshold method and trend threshold are configurable (`farrington.noPeriods`, `farrington.thresholdMethod`, `farrington.pThresholdTrend`), so the improved Farrington method can be run
+- `mem.in_season_expectation` holds back Farrington and CUSUM alarms on weeks within a season's expected intensity
+- `farrington.require_cusum_levels` holds back Farrington alarms CUSUM does not share at the levels it names
+- A same-place hit must also exceed what the place itself would expect from its share of the cases elsewhere (`same_place.expected`), so three cases at a large hospital or a city's general practice no longer fire on the ordinary background
+- Validation times an outbreak by the first visible dossier that was mostly it, with the matched cluster's timing reported beside it
 - A dossier names the other outbreaks of the same pathogen elsewhere in the same weeks (widened by the incubation period), in its header and its related panel, so whether they are related is asked rather than missed
+
+## Fixed
+
+- MEM judges the same week as the other detectors on a Sunday run, rather than the week before, so a season's start reaches the board a week earlier
+- A configuration setting whose default is an empty list accepts a list of names, rather than refusing every value but the empty one
 
 # EpiSODIC 0.26.0
 

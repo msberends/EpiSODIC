@@ -1636,6 +1636,29 @@ episodic_run_cron_body <- function(con,
       })
     }
 
+    # Within a season under way, a week inside what the stream's own past
+    # seasons reached is no excess (`episodic_mem_season_gate()`).
+    gated <- episodic_mem_season_gate(stream_detections, config)
+    if (gated$n_held > 0) {
+      episodic_trace(
+        "MEM: stream ", episodic_stream_label(stream), ", ", gated$n_held,
+        " outbreak detector alarm(s) within the season's expected intensity"
+      )
+    }
+    stream_detections <- gated$detections
+
+    # At the configured levels, a Farrington alarm CUSUM does not share
+    # is a single week's excess that does not persist
+    # (`episodic_farrington_cusum_gate()`).
+    gated <- episodic_farrington_cusum_gate(stream_detections, stream$level, config)
+    if (gated$n_held > 0) {
+      episodic_trace(
+        "Farrington: stream ", episodic_stream_label(stream), ", ", gated$n_held,
+        " alarm(s) without CUSUM over the same weeks"
+      )
+    }
+    stream_detections <- gated$detections
+
     # A stream with nothing detected this run still has to go through
     # episodic_reconcile_stream(): that is where a stream's open clusters
     # age (runs_since_detected) and where an unassessed cluster gone stale

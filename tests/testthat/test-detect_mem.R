@@ -249,6 +249,16 @@ test_that("episodic_mem_evaluation_week() is the last fully-elapsed week, never 
     episodic_mem_evaluation_week(as.Date("2024-01-15"), aw)$week_start,
     as.Date("2024-01-08")
   )
+  # On a Sunday the week ending that day is complete, as it is for every
+  # other detector.
+  expect_equal(
+    episodic_mem_evaluation_week(as.Date("2024-01-21"), aw)$week_start,
+    as.Date("2024-01-15")
+  )
+  expect_equal(
+    episodic_mem_evaluation_week(as.Date("2024-01-21"), aw)$week_start,
+    episodic_last_complete_week_start(as.Date("2024-01-21"))
+  )
 })
 
 # -- ISO week start -----------------------------------------------------
@@ -626,4 +636,60 @@ test_that("schema v6 migration adds mem_mode column", {
   if (nrow(pc) > 0) {
     expect_true(pc$mem_mode[1] %in% c("auto", "yes", "no"))
   }
+})
+
+# ---------------------------------------------------------------------
+# The season as the expectation
+# ---------------------------------------------------------------------
+
+season_gate_detections <- function(mem_count, high = 30, mem_week = "2026-01-12") {
+  mem <- episodic_detection_record(
+    stream_id = 1L,
+    detector = "mem",
+    first_day = mem_week,
+    last_day = as.character(as.Date(mem_week) + 6),
+    n_cases = mem_count,
+    params = list(intensity_medium = 20, intensity_high = high, intensity_very_high = 40)
+  )
+  rbind(
+    mem,
+    episodic_detection_record(1L, "cusum", "2025-12-22", as.character(as.Date(mem_week) + 6), 60),
+    episodic_detection_record(1L, "farrington", mem_week, as.character(as.Date(mem_week) + 6), 25),
+    # A week MEM did not judge, and a detector the gate does not read.
+    episodic_detection_record(1L, "cusum", "2025-12-22", "2026-01-04", 40),
+    episodic_detection_record(1L, "same_place", mem_week, as.character(as.Date(mem_week) + 6), 3)
+  )
+}
+
+gate_config <- function(band) {
+  config <- episodic_config_resolve()
+  config$mem$in_season_expectation <- band
+  config
+}
+
+test_that("within a season under way, alarms below the intensity band are held back", {
+  gated <- episodic_mem_season_gate(season_gate_detections(mem_count = 25), gate_config("high"))
+  expect_equal(gated$n_held, 2L)
+  expect_setequal(gated$detections$detector, c("mem", "cusum", "same_place"))
+  # The CUSUM alarm that is kept is the one ending in another week.
+  expect_equal(gated$detections$last_day[gated$detections$detector == "cusum"], "2026-01-04")
+})
+
+test_that("a season above the band is more than expected, and its alarms stand", {
+  gated <- episodic_mem_season_gate(season_gate_detections(mem_count = 35), gate_config("high"))
+  expect_equal(gated$n_held, 0L)
+  expect_equal(nrow(gated$detections), 5)
+  # The same week under a lower band is above it too.
+  expect_equal(episodic_mem_season_gate(season_gate_detections(mem_count = 25), gate_config("medium"))$n_held, 0L)
+})
+
+test_that("nothing is held back without a season, without bands, or with the gate off", {
+  detections <- season_gate_detections(mem_count = 25)
+  expect_equal(episodic_mem_season_gate(detections, gate_config("none"))$n_held, 0L)
+  expect_equal(episodic_mem_season_gate(detections[detections$detector != "mem", ], gate_config("high"))$n_held, 0L)
+  # Bands that could not be computed are no measurement of a week within
+  # the season.
+  no_bands <- season_gate_detections(mem_count = 25, high = NA)
+  expect_equal(episodic_mem_season_gate(no_bands, gate_config("high"))$n_held, 0L)
+  expect_error(episodic_mem_season_gate(detections, gate_config("loud")), "in_season_expectation")
 })

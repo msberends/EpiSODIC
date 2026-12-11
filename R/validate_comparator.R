@@ -570,7 +570,9 @@ episodic_validation_comparator_replicate <- function(method,
   membership <- scored(membership)
   runs <- scored(do.call(rbind, run_rows))
   stream_levels <- scored(do.call(rbind, levels))
-  overlap <- episodic_validation_overlap(membership, truth_cases)
+  overlap <- episodic_validation_mark_visible(
+    episodic_validation_overlap(membership, truth_cases)
+  )
 
   detections <- scored(episodic_validation_rbind(
     raw,

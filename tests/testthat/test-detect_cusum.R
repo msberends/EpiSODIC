@@ -187,3 +187,38 @@ test_that("a stream's expectation from the rest is its usual share of the rest's
     "does not cover"
   )
 })
+
+test_that("with restart_after_alarm, the weeks after an outbreak do not alarm, and a later rise starts afresh", {
+  history <- rep(c(4, 5, 4, 3, 5), length.out = 140)
+  # Three weeks of outbreak, five at the usual level, then a second rise.
+  counts <- c(history, 20, 20, 20, rep(4, 5), 20, 20, 4, 4)
+  plain <- episodic_cusum_fit(counts, cusum_config()$cusum)
+  restart <- episodic_cusum_fit(counts, cusum_config(restart_after_alarm = TRUE)$cusum)
+  first <- 1:3
+  quiet <- 4:8
+  second <- 9:10
+  expect_true(all(plain$alarm[first]))
+  expect_true(all(restart$alarm[first]))
+  # Without a restart the statistic is still above the threshold in the
+  # quiet weeks, and they alarm; the second rise's window reaches back to
+  # the first outbreak.
+  expect_true(any(plain$alarm[quiet]))
+  expect_equal(plain$start[second], rep(plain$index[1], 2))
+  # With it, the quiet weeks do not alarm, and the second rise is
+  # its own, starting where it starts.
+  expect_false(any(restart$alarm[quiet]))
+  expect_equal(restart$statistic[4], 0)
+  expect_true(all(restart$alarm[second]))
+  expect_true(all(restart$start[second] > restart$index[8]))
+
+  # The weeks after the second rise reach back over it only without the
+  # option.
+  run_date <- as.Date("2026-06-29")
+  with_plain <- episodic_detect_cusum(cusum_cases(counts, run_date), 1L, cusum_config(), run_date, n_weeks = 2L)
+  with_restart <- episodic_detect_cusum(
+    cusum_cases(counts, run_date), 1L, cusum_config(restart_after_alarm = TRUE), run_date,
+    n_weeks = 2L
+  )
+  expect_gt(nrow(with_plain), 0)
+  expect_equal(nrow(with_restart), 0)
+})

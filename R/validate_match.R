@@ -186,10 +186,19 @@ episodic_validation_overlap <- function(cluster_cases, truth_cases) {
 #'   whatever it held then. This is the earliest date anything appeared
 #'   on the board that turned out to be this outbreak, and it is the most
 #'   generous of the three.
-#' - `detected_run` is the first run at which the matched cluster held
-#'   `min_recall` of the outbreak *as it stood that day*. This is the
-#'   operational answer: the day a dossier existed that was mostly this
-#'   outbreak.
+#' - `detected_run` is the first run at which a dossier on the board was
+#'   mostly this outbreak and held `min_recall` of it *as it stood that
+#'   day*: any cluster visible that day (neither suppressed nor merged
+#'   into another), with the same two thresholds. This is the operational
+#'   answer: the day an epidemiologist had this outbreak in front of
+#'   them. It need not be the cluster matched at the end: an outbreak
+#'   seen first on a ward and later at its hospital was seen on the day
+#'   of the ward's dossier, and timing it by the hospital's would measure
+#'   how reconciliation rearranged the board afterwards. Asked only of an
+#'   outbreak that is detected; `first_dossier_id` names that cluster.
+#' - `detected_run_matched` is the same question asked of the matched
+#'   cluster alone, reported beside it (`delay_from_first_matched`) so
+#'   that what the choice of rule changes can be read.
 #' - `captured_run` is the first run at which it held `min_recall` of the
 #'   whole outbreak, cases still to come included. Necessarily on or
 #'   after `detected_run`, and for a slowly accruing outbreak it can be
@@ -206,7 +215,8 @@ episodic_validation_overlap <- function(cluster_cases, truth_cases) {
 #' detection can be estimated with the misses in it as censored
 #' observations rather than quietly left out of the median.
 #'
-#' @param overlap From `episodic_validation_overlap()`.
+#' @param overlap From `episodic_validation_overlap()`, with `visible`
+#'   from `episodic_validation_mark_visible()`.
 #' @param truth The `outbreaks` table from
 #'   `episodic_synthetic_ground_truth()`.
 #' @param truth_cases One row per injected case: `outbreak_id`,
@@ -233,6 +243,13 @@ episodic_validation_outbreak_rows <- function(overlap,
     stop(
       "A validation replay with no run dates cannot say anything about ",
       "detection. Widen the evaluation window.",
+      call. = FALSE
+    )
+  }
+  if (!"visible" %in% names(overlap)) {
+    stop(
+      "The overlap carries no `visible` column, so when a dossier was on ",
+      "the board cannot be told; re-run the replay.",
       call. = FALSE
     )
   }
@@ -276,13 +293,20 @@ episodic_validation_outbreak_rows <- function(overlap,
     cluster_id <- if (detected) best$cluster_id else NA_integer_
 
     mine_all <- overlap[overlap$outbreak_id == id, , drop = FALSE]
-    detected_run <- episodic_validation_first_run(
+    detected_run_matched <- episodic_validation_first_run(
       mine_all,
       cluster_id,
       "recall_asof",
       min_recall,
       min_precision = min_precision
     )
+    first_dossier <- if (detected) {
+      episodic_validation_first_dossier(mine_all, min_recall, min_precision)
+    } else {
+      NULL
+    }
+    detected_run <- if (is.null(first_dossier)) as.Date(NA) else first_dossier$run_date
+    first_dossier_id <- if (is.null(first_dossier)) NA_integer_ else first_dossier$cluster_id
     captured_run <- episodic_validation_first_run(
       mine_all,
       cluster_id,
@@ -347,9 +371,12 @@ episodic_validation_outbreak_rows <- function(overlap,
       opened_run = opened_run,
       first_detector = first_detector,
       detected_run = detected_run,
+      first_dossier_id = first_dossier_id,
+      detected_run_matched = detected_run_matched,
       captured_run = captured_run,
       delay_from_open = as.numeric(opened_run - ob$first_day),
       delay_from_first = as.numeric(detected_run - ob$first_day),
+      delay_from_first_matched = as.numeric(detected_run_matched - ob$first_day),
       delay_from_third = if (length(own_dates) >= 3) {
         as.numeric(detected_run - own_dates[3])
       } else {
@@ -443,9 +470,12 @@ episodic_validation_outbreak_rows_empty <- function() {
     opened_run = as.Date(character(0)),
     first_detector = character(0),
     detected_run = as.Date(character(0)),
+    first_dossier_id = integer(0),
+    detected_run_matched = as.Date(character(0)),
     captured_run = as.Date(character(0)),
     delay_from_open = numeric(0),
     delay_from_first = numeric(0),
+    delay_from_first_matched = numeric(0),
     delay_from_third = numeric(0),
     censor_days = numeric(0),
     detected_before_peak = logical(0),
@@ -754,4 +784,69 @@ episodic_validation_detections_empty <- function() {
     true_positive = logical(0),
     stringsAsFactors = FALSE
   )
+}
+
+#' The first dossier on the board that was mostly one outbreak
+#'
+#' @param overlap_for_outbreak One outbreak's rows of the overlap, every
+#'   run, with `visible`.
+#' @param min_recall,min_precision The matching thresholds, asked of the
+#'   outbreak as it stood that day.
+#' @return `NULL` when no visible cluster ever met both, otherwise one row:
+#'   `run_date` and `cluster_id`, the lowest cluster id on the earliest
+#'   such run.
+#' @keywords internal
+#' @noRd
+episodic_validation_first_dossier <- function(overlap_for_outbreak,
+                                              min_recall,
+                                              min_precision) {
+  ok <- overlap_for_outbreak[
+    overlap_for_outbreak$visible &
+      !is.na(overlap_for_outbreak$recall_asof) &
+      overlap_for_outbreak$recall_asof >= min_recall &
+      !is.na(overlap_for_outbreak$precision) &
+      overlap_for_outbreak$precision >= min_precision, ,
+    drop = FALSE
+  ]
+  if (nrow(ok) == 0) {
+    return(NULL)
+  }
+  ok <- ok[order(ok$run_date, ok$cluster_id), , drop = FALSE]
+  data.frame(run_date = as.Date(ok$run_date[1]), cluster_id = as.integer(ok$cluster_id[1]))
+}
+
+#' Mark each row of the overlap with whether its cluster was on the board
+#'
+#' A cluster suppressed behind another, or merged into another, on a run
+#' was not a dossier anyone saw that day, whatever it held. Read from the
+#' per-run cluster snapshots; a method that neither suppresses nor merges
+#' passes `NULL`, and every one of its alarms was on the board.
+#'
+#' @param overlap From `episodic_validation_overlap()`.
+#' @param snapshots `NULL`, or one row per run and cluster: `run_date`,
+#'   `cluster_id`, `suppressed`, `merged`.
+#' @return `overlap` with a logical `visible`.
+#' @keywords internal
+#' @noRd
+episodic_validation_mark_visible <- function(overlap, snapshots = NULL) {
+  if (is.null(snapshots)) {
+    overlap$visible <- rep(TRUE, nrow(overlap))
+    return(overlap)
+  }
+  episodic_validation_require_columns(
+    snapshots,
+    c("run_date", "cluster_id", "suppressed", "merged"),
+    "snapshots"
+  )
+  key <- function(d) paste(as.Date(d$run_date), d$cluster_id, sep = "\r")
+  at <- match(key(overlap), key(snapshots))
+  if (anyNA(at)) {
+    stop(
+      "A cluster in the overlap has no snapshot on that run, so whether ",
+      "it was on the board cannot be told.",
+      call. = FALSE
+    )
+  }
+  overlap$visible <- !snapshots$suppressed[at] & !snapshots$merged[at]
+  overlap
 }

@@ -85,6 +85,8 @@ same_place:
 
 Lowering `default_k_days` requires cases to be more tightly clustered in time, which reduces noise from background endemic rates.
 
+For a place whose size alone makes the fixed count ordinary (a large hospital without ward data, a general practice serving a city), `same_place.expected.method: catchment_share` requires a window to exceed what the place itself would expect, from its share of the pathogen's cases elsewhere, so the rule scales with the place rather than with a per-pathogen count. It ships on; `none` turns it off.
+
 ### Suppression lets redundant signals through
 
 If the same real outbreak appears as separate clusters at multiple lattice levels (a ward cluster and its parent institution cluster), suppression is not aggressive enough.
@@ -364,6 +366,10 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;default_n_cases</code>      | 3              | Cases at one institution within K days to fire                  |
 | <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;default_k_days</code>       | 14             | Time window in days                                             |
 | <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;lookback_days</code>        | 90             | How far back a run reports hits; `~` unbounds (not recommended) |
+| <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;expected:<br>&nbsp;&nbsp;&nbsp;&nbsp;method</code> | `catchment_share` | `catchment_share` also requires more cases than the place would expect from its share of the cases elsewhere; `none` applies the fixed rule alone |
+| <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;expected:<br>&nbsp;&nbsp;&nbsp;&nbsp;baseline_days</code> | 365 | Period over which the place's share is measured |
+| <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;expected:<br>&nbsp;&nbsp;&nbsp;&nbsp;guard_days</code> | 28 | Days between the end of that period and the window, so a rising outbreak does not raise its own expectation |
+| <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;expected:<br>&nbsp;&nbsp;&nbsp;&nbsp;alpha</code> | 0.001 | A window needs more cases than the upper `1 - alpha` Poisson quantile of the expectation |
 | <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;overrides:<br>&nbsp;&nbsp;&nbsp;&nbsp;&lt;pathogen&gt;</code> | (per pathogen) | `{n_cases, k_days}` per raw pathogen string                     |
 
 ### Farrington detector
@@ -381,6 +387,10 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;limit54</code>              | [5, 4]  | Low-count safeguard                                                                 |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;alpha</code>                | 0.05    | Significance level; lower = wider bound = fewer alarms                              |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;max_weeks_tested</code>     | 8       | Cap on trailing weeks tested per run                                                |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;noPeriods</code>            | 1       | Seasonal periods per year; 1 is the original method, 10 the improved one (Noufaily and colleagues, 2013) |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;thresholdMethod</code>      | delta   | `delta` (original, normal approximation) or `nbPlugin` (improved, negative binomial) |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;pThresholdTrend</code>      | 0.05    | Significance a trend needs to be kept; 1 keeps it always, as the improved method does |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;require_cusum_levels</code> | `[]` | Levels at which a Farrington alarm stands only where CUSUM alarms on the same stream over the same weeks; each must be a CUSUM level. Fewer false alarms at the price of the outbreaks only Farrington sees |
 
 ### MEM detector
 
@@ -395,6 +405,7 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">mem:<br>&nbsp;&nbsp;seasonality_peak_weeks</code>     | 8                                    | Peak-concentration window width for the seasonality test                    |
 | <code style="white-space: nowrap;">mem:<br>&nbsp;&nbsp;seasonality_min_peak_share</code> | 0.40                                 | Minimum share of detrended cases in the peak window for `mem_mode = 'auto'` |
 | <code style="white-space: nowrap;">mem:<br>&nbsp;&nbsp;typical_curve</code>              | `median`                             | Statistic the typical past season is summarised by: `median`, `geometric_mean` or `arithmetic_mean`; see "Typical past season" below |
+| <code style="white-space: nowrap;">mem:<br>&nbsp;&nbsp;in_season_expectation</code>      | `none`                               | While a season is under way, Farrington and CUSUM do not alarm on a week below this intensity band of the stream's past seasons: `medium`, `high`, `very_high`, or `none` |
 
 ### CUSUM detector
 
@@ -410,6 +421,7 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;reweight_threshold</code> | 2.58    | Anscombe residual above which a past week is down-weighted as an outbreak            |
 | <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;harmonics</code>          | 2       | Annual harmonics in the baseline once there are two years of it                      |
 | <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;space_adjust</code>       | `TRUE`  | Below the region, expect at least the stream's usual share of what the rest of the catchment holds that week |
+| <code style="white-space: nowrap;">cusum:<br>&nbsp;&nbsp;restart_after_alarm</code> | `TRUE` | An alarm lasts while the weeks add to the evidence; at the first week that does not, the statistic restarts from zero |
 
 ### rare_trigger detector
 

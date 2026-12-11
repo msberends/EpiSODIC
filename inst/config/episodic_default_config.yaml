@@ -46,6 +46,19 @@ same_place:
   default_n_cases: 3
   default_k_days: 14
   lookback_days: 90
+  # Whether a hit must also exceed what the place itself would expect.
+  # `none` applies the fixed rule alone. `catchment_share` takes the
+  # place's share of the pathogen's cases elsewhere over `baseline_days`
+  # ending `guard_days` before the window, applies it to the cases
+  # elsewhere in the window, and requires more cases than the upper
+  # (1 - alpha) Poisson quantile of that expectation. Where the share
+  # cannot be measured (too little history, nothing elsewhere), the fixed
+  # rule applies alone.
+  expected:
+    method: catchment_share
+    baseline_days: 365
+    guard_days: 28
+    alpha: 0.001
   overrides:
     Clostridioides difficile: {n_cases: 3, k_days: 14}
     MRSA: {n_cases: 3, k_days: 14}
@@ -67,6 +80,16 @@ farrington:
   limit54: [5, 4]
   alpha: 0.05
   max_weeks_tested: 8
+  # 1 and "delta" are the original method (Farrington and colleagues,
+  # 1996); 10 and "nbPlugin", with pThresholdTrend 1, the improved one
+  # (Noufaily and colleagues, 2013).
+  noPeriods: 1
+  thresholdMethod: delta
+  pThresholdTrend: 0.05
+  # At these levels a Farrington alarm stands only where CUSUM alarms on
+  # the same stream over the same weeks in the same run. Each level must
+  # be one CUSUM runs at. Empty: every Farrington alarm stands.
+  require_cusum_levels: []
 
 # Localised dossiers. At these levels a cluster holds only the cases at
 # the places (institutions) carrying its excess: a place whose count in
@@ -102,6 +125,10 @@ cusum:
   reweight_threshold: 2.58
   harmonics: 2
   space_adjust: true
+  # An alarm lasts while the weeks add to the evidence; at the first week
+  # that does not, the statistic restarts from zero, so a later rise is
+  # judged on its own rather than reaching back to an earlier outbreak.
+  restart_after_alarm: true
 
 # MEM detector.
 mem:
@@ -119,6 +146,11 @@ mem:
   # geometric_mean or arithmetic_mean. Only the typical curve changes;
   # the thresholds do not.
   typical_curve: median
+  # While MEM says a stream's season is under way, a week whose count is
+  # below this intensity band of the stream's own past seasons is what a
+  # season is expected to bring, and Farrington and CUSUM do not alarm on
+  # it: medium, high or very_high, or none to leave them alarming.
+  in_season_expectation: none
 
 # rare_trigger detector.
 rare_trigger:

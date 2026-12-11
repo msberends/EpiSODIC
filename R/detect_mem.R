@@ -1065,15 +1065,20 @@ episodic_mem_intensity_level <- function(count, pre_threshold, intensity) {
 
 #' The last fully-elapsed epidemiological week before the run date
 #'
+#' The same week every other detector judges
+#' (`episodic_last_complete_week_start()`): on a Sunday the week ending
+#' that day is complete. Judged a week earlier than the others, MEM's
+#' season would start a week late on a Sunday run, and its view of the
+#' season would describe another week than the outbreak detectors' alarms
+#' it is read beside (`episodic_mem_season_gate()`).
+#'
 #' @param run_date The date to treat as "today".
 #' @param anchor_week Integer 1-52, the ISO week the season starts at.
 #' @return `episodic_mem_season_week()`'s output for that week.
 #' @keywords internal
 #' @noRd
 episodic_mem_evaluation_week <- function(run_date, anchor_week) {
-  today <- as.Date(run_date)
-  this_monday <- today - (as.integer(format(today, "%u")) - 1L)
-  episodic_mem_season_week(this_monday - 7, anchor_week)
+  episodic_mem_season_week(episodic_last_complete_week_start(run_date), anchor_week)
 }
 
 #' Keep only the seasons the case data spans end to end
@@ -1651,4 +1656,70 @@ episodic_epidemic_closure <- function(cases_for_stream,
   }
 
   NULL
+}
+
+#' Hold back the outbreak detectors' alarms that are within the season
+#'
+#' An outbreak is more than expected for its time and place, and once a
+#' season is under way, what is expected at a stream that has seasons is
+#' a season. The outbreak detectors' expectation is the stream's history,
+#' which averages seasons that peak in different weeks at different
+#' heights into a lower, wider curve, so an ordinary season looks like an
+#' excess at its peak. MEM's intensity bands describe the season instead:
+#' the levels the stream's own past seasons reached. A week whose count is
+#' below the band `mem.in_season_expectation` names is within what a
+#' season brings, and Farrington's and CUSUM's alarms ending in that week
+#' are held back. Above it, the season is more than expected, and they
+#' stand.
+#'
+#' Nothing is held back when MEM did not find the season under way this
+#' run, when its bands could not be computed (no measurement is not a
+#' week within the season), or for an alarm ending in another week than
+#' the one MEM judged. Local excess is not affected: this runs only where
+#' MEM runs (`mem.levels`), and an outbreak at one place is detected at
+#' that place's own levels.
+#'
+#' @param detections One stream's detection records for this run,
+#'   MEM's among them.
+#' @param config The resolved configuration.
+#' @return A list: `detections`, without the alarms held back, and
+#'   `n_held`, how many were.
+#' @keywords internal
+#' @noRd
+episodic_mem_season_gate <- function(detections, config) {
+  band <- config$mem$in_season_expectation %||% "none"
+  bands <- c("medium", "high", "very_high")
+  if (!is.character(band) || length(band) != 1 || !band %in% c("none", bands)) {
+    stop(
+      "mem.in_season_expectation must be one of none, ",
+      paste(bands, collapse = ", "), ", not ",
+      paste(format(band), collapse = ", "),
+      call. = FALSE
+    )
+  }
+  unchanged <- list(detections = detections, n_held = 0L)
+  if (identical(band, "none") || nrow(detections) == 0) {
+    return(unchanged)
+  }
+  mem <- detections[detections$detector %in% episodic_season_detectors, , drop = FALSE]
+  if (nrow(mem) != 1) {
+    return(unchanged)
+  }
+  params <- jsonlite::fromJSON(mem$params[1])
+  threshold <- suppressWarnings(as.numeric(params[[paste0("intensity_", band)]]))
+  if (length(threshold) != 1 || is.na(threshold)) {
+    return(unchanged)
+  }
+  if (!(mem$n_cases[1] < threshold)) {
+    return(unchanged)
+  }
+  week_first <- as.Date(mem$first_day[1])
+  week_last <- as.Date(mem$last_day[1])
+  ends <- as.Date(detections$last_day)
+  held <- detections$detector %in% c("farrington", "cusum") &
+    ends >= week_first & ends <= week_last
+  list(
+    detections = detections[!held, , drop = FALSE],
+    n_held = sum(held)
+  )
 }

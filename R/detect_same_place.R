@@ -46,6 +46,28 @@
 #' `farrington.max_weeks_tested` places on the statistical detector, for
 #' the same reason.
 #'
+#' # What the place itself would expect
+#'
+#' A fixed count means something different at a ten-bed ward and at a
+#' general practice serving half a city: at the second, three cases of
+#' RSV in two weeks are the ordinary winter. With
+#' `config$same_place$expected$method` set to `catchment_share`, a
+#' window must also hold more cases than the place would expect from its
+#' own history, so the rule scales with the size of the place. The
+#' expectation is the place's share of the pathogen's cases elsewhere
+#' (every other place in the data) over `baseline_days` ending
+#' `guard_days` before the window opens, applied to the cases elsewhere
+#' in the window itself. Taking it from the cases elsewhere in the same
+#' window carries the season into the expectation without a seasonal
+#' model, and keeps an outbreak at the place out of its own expectation.
+#' The window needs more cases than the upper `1 - alpha` Poisson
+#' quantile of that expectation, and never fewer than the fixed *n*.
+#' Where the share cannot be measured (the baseline period reaches back
+#' before the first case in the data, or holds no case elsewhere), the
+#' fixed rule applies alone and the detection's `expected` is `NA`: an
+#' unmeasured expectation is not an expectation of zero. `none`, the
+#' alternative, applies the fixed rule everywhere.
+#'
 #' The scan itself still runs over the full history up to `run_date`, so
 #' a window is always assembled from every case that belongs to it; only
 #' which windows are *reported* is bounded. Cases sampled after
@@ -97,6 +119,7 @@ episodic_detect_same_place <- function(con,
       config = config,
       stream_level = "pathogen_ward",
       con = con,
+      catchment = cases,
       run_date = run_date,
       backfill = backfill
     )
@@ -110,6 +133,7 @@ episodic_detect_same_place <- function(con,
       config = config,
       stream_level = "pathogen_institution",
       con = con,
+      catchment = cases,
       run_date = run_date,
       backfill = backfill
     )
@@ -148,6 +172,7 @@ episodic_same_place_scan <- function(cases,
                                      config,
                                      stream_level,
                                      con,
+                                     catchment = cases,
                                      run_date = Sys.Date(),
                                      backfill = FALSE) {
   cutoff <- episodic_detector_lookback_cutoff(
@@ -158,6 +183,16 @@ episodic_same_place_scan <- function(cases,
   key_df <- cases[, group_cols, drop = FALSE]
   key_str <- do.call(paste, c(key_df, sep = "\r"))
   groups <- split(seq_len(nrow(cases)), key_str)
+  expectation <- episodic_same_place_expectation_settings(config)
+  if (!is.null(expectation)) {
+    # Every case of the run, at any place, for the cases elsewhere.
+    all_days <- as.numeric(as.Date(catchment$sample_date))
+    expectation$data_start <- min(all_days)
+    expectation$pathogen_days <- lapply(
+      split(all_days, catchment$pathogen),
+      sort
+    )
+  }
 
   records <- list()
   n_dropped <- 0L
@@ -167,9 +202,22 @@ episodic_same_place_scan <- function(cases,
     rule <- episodic_same_place_rule(config, pathogen)
     dates <- sort(as.Date(grp$sample_date))
 
+    expected <- NULL
+    required <- rule$n
+    if (!is.null(expectation)) {
+      expected <- episodic_same_place_expected(
+        as.numeric(dates),
+        expectation$pathogen_days[[pathogen]],
+        k_days = rule$k_days,
+        baseline_days = expectation$baseline_days,
+        guard_days = expectation$guard_days,
+        data_start = expectation$data_start
+      )
+      required <- episodic_same_place_required(expected, rule$n, expectation$alpha)
+    }
     windows <- episodic_same_place_hit_windows(
       dates,
-      n = rule$n,
+      n = required,
       k_days = rule$k_days
     )
     current <- episodic_detector_windows_within(windows, cutoff)
@@ -211,15 +259,22 @@ episodic_same_place_scan <- function(cases,
     )
 
     for (w in windows) {
-      records[[length(records) + 1]] <- cbind(
-        episodic_detection_record(
-          stream_id = stream_id,
-          detector = "same_place",
-          first_day = w$first_day,
-          last_day = w$last_day,
-          n_cases = w$n_cases,
-          params = list(rule_n = rule$n, rule_k_days = rule$k_days, ward = ward)
-        )
+      params <- list(rule_n = rule$n, rule_k_days = rule$k_days, ward = ward)
+      window_expected <- NA_real_
+      if (!is.null(expectation)) {
+        window_expected <- expected[w$opening]
+        params$expected_method <- "catchment_share"
+        params$n_required <- w$n_required
+      }
+      records[[length(records) + 1]] <- episodic_detection_record(
+        stream_id = stream_id,
+        detector = "same_place",
+        first_day = w$first_day,
+        last_day = w$last_day,
+        n_cases = w$n_cases,
+        expected = window_expected,
+        alpha = if (is.null(expectation)) NA_real_ else expectation$alpha,
+        params = params
       )
     }
   }
@@ -241,6 +296,106 @@ episodic_same_place_rule <- function(config, pathogen) {
   }
 }
 
+#' Read `same_place.expected`, or `NULL` for the fixed rule alone
+#'
+#' @param config The resolved configuration.
+#' @return `NULL` when the method is `none`; otherwise a list of
+#'   `baseline_days`, `guard_days` and `alpha`. Throws on an unknown
+#'   method or an invalid value.
+#' @keywords internal
+#' @noRd
+episodic_same_place_expectation_settings <- function(config) {
+  ex <- config$same_place$expected
+  method <- ex$method
+  if (!is.character(method) || length(method) != 1 ||
+    !method %in% c("none", "catchment_share")) {
+    stop(
+      "same_place.expected.method must be \"none\" or \"catchment_share\", not ",
+      deparse(method),
+      call. = FALSE
+    )
+  }
+  if (method == "none") {
+    return(NULL)
+  }
+  positive <- function(x) is.numeric(x) && length(x) == 1 && !is.na(x) && x > 0
+  if (!positive(ex$baseline_days) || !is.numeric(ex$guard_days) ||
+    length(ex$guard_days) != 1 || is.na(ex$guard_days) || ex$guard_days < 0 ||
+    !positive(ex$alpha) || ex$alpha >= 1) {
+    stop(
+      "same_place.expected needs a positive baseline_days, a guard_days of ",
+      "at least 0 and an alpha between 0 and 1",
+      call. = FALSE
+    )
+  }
+  list(
+    baseline_days = ex$baseline_days,
+    guard_days = ex$guard_days,
+    alpha = ex$alpha
+  )
+}
+
+#' The cases a place would expect in the window opening at each of its cases
+#'
+#' The place's share of the cases elsewhere over the baseline period,
+#' times the cases elsewhere in the window. See
+#' `episodic_detect_same_place()`.
+#'
+#' @param place_days Sorted day numbers of the place's cases.
+#' @param pathogen_days Sorted day numbers of every case of the pathogen,
+#'   the place's own included.
+#' @param k_days The window length of the rule.
+#' @param baseline_days,guard_days The baseline period.
+#' @param data_start The day number of the first case in the data, of any
+#'   pathogen: a baseline reaching before it is not measured.
+#' @return One expectation per case in `place_days`, for the window
+#'   opening on that case's day; `NA` where the share cannot be measured.
+#' @keywords internal
+#' @noRd
+episodic_same_place_expected <- function(place_days,
+                                         pathogen_days,
+                                         k_days,
+                                         baseline_days,
+                                         guard_days,
+                                         data_start) {
+  # The number of days in `x` within [from, to], for sorted `x`.
+  count_in <- function(x, from, to) {
+    findInterval(to, x) - findInterval(from, x, left.open = TRUE)
+  }
+  window_end <- place_days + k_days
+  base_to <- place_days - guard_days - 1
+  base_from <- base_to - baseline_days + 1
+  place_window <- count_in(place_days, place_days, window_end)
+  rest_window <- count_in(pathogen_days, place_days, window_end) - place_window
+  place_base <- count_in(place_days, base_from, base_to)
+  rest_base <- count_in(pathogen_days, base_from, base_to) - place_base
+  expected <- place_base / rest_base * rest_window
+  expected[base_from < data_start | rest_base == 0] <- NA_real_
+  expected
+}
+
+#' The count a window must reach, given the place's expectation
+#'
+#' More than the upper `1 - alpha` Poisson quantile of the expectation,
+#' and never fewer than the fixed rule's `n`; the fixed `n` alone where
+#' the expectation is `NA`.
+#'
+#' @param expected From `episodic_same_place_expected()`.
+#' @param n The fixed rule's count.
+#' @param alpha The tail probability.
+#' @return An integer vector the length of `expected`.
+#' @keywords internal
+#' @noRd
+episodic_same_place_required <- function(expected, n, alpha) {
+  required <- rep(as.integer(n), length(expected))
+  measured <- !is.na(expected)
+  required[measured] <- pmax(
+    required[measured],
+    as.integer(stats::qpois(1 - alpha, expected[measured]) + 1)
+  )
+  required
+}
+
 #' Find maximal windows where >= n cases fall within k_days of each other
 #'
 #' Two passes: which cases are part of *any* qualifying k-day window, and
@@ -258,15 +413,24 @@ episodic_same_place_rule <- function(config, pathogen) {
 #' rather than its square.
 #'
 #' @param dates_sorted A sorted `Date` vector (may contain duplicates).
-#' @param n,k_days The rule threshold.
-#' @return A list of `list(first_day, last_day, n_cases)`, one per merged
-#'   hit window, in date order.
+#' @param n The count a window must reach: one number, or one per case,
+#'   for the window opening on that case's day.
+#' @param k_days The window length.
+#' @return A list of `list(first_day, last_day, n_cases, n_required,
+#'   opening)`, one per merged hit window, in date order: `n_required` is
+#'   the lowest count required of the qualifying windows inside it, and
+#'   `opening` the index into `dates_sorted` of the case that window opens
+#'   on.
 #' @keywords internal
 #' @noRd
 episodic_same_place_hit_windows <- function(dates_sorted, n, k_days) {
-  if (length(dates_sorted) < n) {
+  if (length(n) != 1 && length(n) != length(dates_sorted)) {
+    stop("n must be one count or one per date", call. = FALSE)
+  }
+  if (length(dates_sorted) < min(n)) {
     return(list())
   }
+  n <- rep_len(n, length(dates_sorted))
 
   day <- as.numeric(dates_sorted)
   n_dates <- length(day)
@@ -306,11 +470,21 @@ episodic_same_place_hit_windows <- function(dates_sorted, n, k_days) {
   first_day <- as.character(dates_sorted[starts])
   last_day <- as.character(dates_sorted[ends])
   n_cases <- tabulate(episode)
+  # Each qualifying window lies inside one episode, the one its opening
+  # case belongs to.
+  episode_of <- integer(n_dates)
+  episode_of[hit_idx] <- episode
+  open_idx <- which(qualifying)
+  open_episode <- episode_of[opens[open_idx]]
   lapply(seq_along(starts), function(e) {
+    mine <- open_idx[open_episode == e]
+    lowest <- mine[which.min(n[mine])]
     list(
       first_day = first_day[e],
       last_day = last_day[e],
-      n_cases = n_cases[e]
+      n_cases = n_cases[e],
+      n_required = n[lowest],
+      opening = lowest
     )
   })
 }
