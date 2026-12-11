@@ -218,7 +218,7 @@ shown <- rbind(shown, data.frame(
 n <- rows$outbreaks[1]
 table <- gt::gt(shown) |>
   gt::tab_header(
-    title = sprintf("Table 1. Detection of %d generated outbreaks by EpiSODIC and seven comparators", n),
+    title = sprintf("Detection of %d generated outbreaks by EpiSODIC and seven comparators", n),
     subtitle = sprintf(
       "%d simulated regions, %d weekly runs each (%s runs in all); ordered by F2",
       rows$n_seeds[1], rows$runs[1] / rows$n_seeds[1], num(rows$runs[1])
@@ -227,26 +227,26 @@ table <- gt::gt(shown) |>
   gt::cols_label(
     strategy = "Method",
     watches = "Watches",
-    found = gt::html("n (%)"),
+    found = "n (%)",
     found_ci = "95% CI",
-    recall_only = gt::html("Recall only<sup>b</sup>"),
+    recall_only = "Recall only\u1d47",
     small = sprintf("2%s%d cases", dash, small_below - 1),
     large = sprintf("%d+ cases", small_below),
-    within = gt::html(sprintf("Within %d days<sup>c</sup>", horizon_days)),
-    median = gt::html("Median, days<sup>d</sup>"),
-    precision = gt::html("%<sup>e</sup>"),
+    within = sprintf("Within %d days\u1d9c", horizon_days),
+    median = "Median, days\u1d48",
+    precision = "%\u1d49",
     precision_ci = "95% CI",
-    false_alarms = gt::html("Per 100 runs<sup>f</sup>"),
+    false_alarms = "Per 100 runs\u1da0",
     false_alarms_ci = "95% CI",
     f2 = "F2",
     f1 = "F1",
     f05 = "F0.5"
   ) |>
-  gt::tab_spanner(label = gt::html("Outbreaks found<sup>a</sup>"), columns = c(found, found_ci, recall_only, small, large)) |>
+  gt::tab_spanner(label = "Outbreaks found\u1d43", columns = c(found, found_ci, recall_only, small, large)) |>
   gt::tab_spanner(label = "Timeliness", columns = c(within, median)) |>
   gt::tab_spanner(label = "Precision", columns = c(precision, precision_ci)) |>
   gt::tab_spanner(label = "False alarms", columns = c(false_alarms, false_alarms_ci)) |>
-  gt::tab_spanner(label = gt::html("Overall<sup>g</sup>"), columns = c(f2, f1, f05)) |>
+  gt::tab_spanner(label = "Overall\u1d4d", columns = c(f2, f1, f05)) |>
   gt::cols_align(align = "left", columns = c(strategy, watches)) |>
   gt::cols_align(align = "right", columns = -c(strategy, watches)) |>
   gt::tab_style(
@@ -257,25 +257,40 @@ table <- gt::gt(shown) |>
     style = gt::cell_text(style = "italic"),
     locations = gt::cells_body(rows = shown$strategy == "Chance reference")
   ) |>
-  gt::tab_source_note(gt::html(paste0(
-    "<sup>a</sup> Strict: one cluster holds at least half of the outbreak's cases and is itself at least half that outbreak. ",
+  # One source note per footnote, in plain text with Unicode superscript
+  # marks, so the Word version carries them as the HTML one does.
+  gt::tab_source_note(paste0(
+    "\u1d43 Strict: one cluster holds at least half of the outbreak's cases and is itself at least half that outbreak. ",
     "Matched on case sets, never on overlapping dates; 95% CI exact (Clopper-Pearson). ",
-    sprintf("Outbreaks of 2%s%d and %d+ cases: found over present.<br>", dash, small_below - 1, small_below),
-    "<sup>b</sup> One cluster holds at least half of the outbreak, whatever else it holds.<br>",
-    sprintf("<sup>c</sup> Share of outbreaks detected within %d days of their first case, Kaplan-Meier, outbreaks never detected censored. ", horizon_days),
+    sprintf("Outbreaks of 2%s%d and %d+ cases: found over present.", dash, small_below - 1, small_below)
+  )) |>
+  gt::tab_source_note("\u1d47 One cluster holds at least half of the outbreak, whatever else it holds.") |>
+  gt::tab_source_note(paste0(
+    sprintf("\u1d9c Share of outbreaks detected within %d days of their first case, Kaplan-Meier, outbreaks never detected censored. ", horizon_days),
     "Detection is the first weekly run at which any cluster on the board, as it stood that day, met the strict rule. ",
-    "It can exceed the share found, because an outbreak that began late in the window is censored rather than counted as missed.<br>",
-    "<sup>d</sup> Kaplan-Meier median from the first case; not reached when fewer than half the outbreaks were ever detected. ",
-    sprintf("† Rests on fewer than %d outbreaks still at risk.<br>", min_at_risk),
-    "<sup>e</sup> Each outbreak counted once: outbreaks reached over outbreaks reached plus false alarms. ",
+    "It can exceed the share found, because an outbreak that began late in the window is censored rather than counted as missed."
+  )) |>
+  gt::tab_source_note(paste0(
+    "\u1d48 Kaplan-Meier median from the first case; not reached when fewer than half the outbreaks were ever detected. ",
+    sprintf("\u2020 Rests on fewer than %d outbreaks still at risk.", min_at_risk)
+  )) |>
+  gt::tab_source_note(paste0(
+    "\u1d49 Each outbreak counted once: outbreaks reached over outbreaks reached plus false alarms. ",
     "A cluster is real when at least half its cases belong to seeded outbreaks. EpiSODIC as its board shows it, after lattice suppression; ",
-    "the comparators have no lattice to suppress. Clusters raised by the season detector (MEM) alone are season signals, counted as neither.<br>",
-    "<sup>f</sup> Clusters that were no outbreak, per 100 weekly runs; 95% CI exact Poisson.<br>",
-    "<sup>g</sup> F-beta of the share found and precision; F2 weighs finding an outbreak twice as heavily as precision, F0.5 precision twice as heavily as finding.<br>",
+    "the comparators have no lattice to suppress. Clusters raised by the season detector (MEM) alone are season signals, counted as neither."
+  )) |>
+  gt::tab_source_note("\u1da0 Clusters that were no outbreak, per 100 weekly runs; 95% CI exact Poisson.") |>
+  gt::tab_source_note(
+    "\u1d4d F-beta of the share found and precision; F2 weighs finding an outbreak twice as heavily as precision, F0.5 precision twice as heavily as finding."
+  ) |>
+  gt::tab_source_note(paste0(
     "Chance reference: as many alarms as EpiSODIC raised, at the same levels and pathogens, each at a random place and week; ",
-    sprintf("means and the middle 95%% of %d draws.<br>", chance$n_draws),
-    sprintf("EpiSODIC %s, configuration hash %s; synthetic data, %d outbreaks drawn from a model that encodes no detector's trigger.", version, substr(rows$config_hash[rows$scenario == "main"], 1, 10), n)
-  ))) |>
+    sprintf("means and the middle 95%% of %d draws.", chance$n_draws)
+  )) |>
+  gt::tab_source_note(sprintf(
+    "EpiSODIC %s, configuration hash %s; synthetic data, %d outbreaks drawn from a model that encodes no detector's trigger.",
+    version, substr(rows$config_hash[rows$scenario == "main"], 1, 10), n
+  )) |>
   gt::tab_options(
     table.font.size = gt::px(12),
     heading.title.font.size = gt::px(15),
