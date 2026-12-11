@@ -11,6 +11,7 @@ Rscript figure1_dossier.R
 Rscript figure2_detection_burden.R
 Rscript figure3_coverage.R
 Rscript figure_recall.R
+Rscript figure_overall.R
 ```
 
 `figure2_precision.R` needs `chance_reference.csv` beside the results;
@@ -32,6 +33,7 @@ optional arguments.
 | `figure2_precision_0.27.1.png` | `figure2_precision.R` | `data-raw/validation/results/` |
 | `figure3_coverage_0.27.1.png` | `figure3_coverage.R` | `data-raw/validation/results/` |
 | `figure_recall_0.27.1.png` | `figure_recall.R` | `data-raw/validation/results/` |
+| `figure_overall_0.27.1.png` | `figure_overall.R` | `data-raw/validation/results/` |
 
 The version in each file name is the package version of the validation
 study that produced the numbers, read from `results/study_meta.csv`, not
@@ -59,10 +61,14 @@ over those plus false alarms), for every method and for the chance
 reference, which now judges an alarm real on its excess from any seeded
 outbreak, as the study does. Improved Farrington at region is among the
 named strategies: it was named the comparator to beat before the study
-ran (section 0.3). Figure 3, panel B shows false alarms per weekly run
-beside outbreaks found, not cluster counts, which rewarded raising one
-outbreak as several dossiers. The recall figure is new: strict, with
-recall only beside it.
+ran (section 0.3). Figure 3 boxes the best cell of each column in panel A,
+and panel B shows false alarms per weekly run, sorted on precision and
+drawn alike for every strategy, beside precision and the share found,
+not cluster counts, which rewarded raising one outbreak as several
+dossiers. Two figures are new: the recall figure (the share found,
+strict; the share on recall only is quoted in the text) and the overall
+figure (outbreaks found against precision, every strategy, with F1
+contours and false alarms per run as colour).
 
 ## Colours
 

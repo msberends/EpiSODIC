@@ -214,7 +214,7 @@ incubation period), in its header and its related panel.
 | 2 | Done: three weaknesses found (see below) |
 | 3 | Done: 3a shipped (size-aware same-place rule), 3b rejected; trend and dispersed outbreaks recorded as known limitations |
 | 4 | Done: study run on 0.27.1, 11 December 2026 (see below) |
-| 5 | In progress: figures 2 and 3 redrawn and the recall figure drawn for 0.27.1 |
+| 5 | In progress: figures 2 and 3 redrawn, recall and overall figures drawn, vignette quotes the study (`headline.R`); methods paragraph in the vignette |
 | 6 | Not started |
 
 **Step 1, first run (code digest `4ba81453ec`): void for the gate.** Both

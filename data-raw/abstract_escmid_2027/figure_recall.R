@@ -20,10 +20,11 @@
 # ===================================================================== #
 
 # The recall figure for the ESCMID Global 2027 abstract: the share of
-# generated outbreaks each strategy finds. Strict, the study's headline
-# rule (a cluster holding at least half of the outbreak and being at
-# least half outbreak), with recall only beside it (at least half of the
-# outbreak, whatever else the cluster holds), never instead of it.
+# generated outbreaks each strategy finds, by the study's headline rule
+# (a cluster holding at least half of the outbreak and being at least
+# half outbreak). The share on recall only is in summary.csv
+# ("all outbreaks, recall only") and is quoted beside this one in the
+# text, not drawn.
 # Strategies are those fixed in strategies.R before the results were
 # read; every method at every lattice level is in comparators.csv.
 #
@@ -58,12 +59,8 @@ out_png <- if (length(args) >= 2) {
 source(file.path(script_dir, "strategies.R"))
 summary_df <- read_required("summary.csv")
 
-rules <- c(
-  "all outbreaks" = "Strict: recall and precision each at least 0.5",
-  "all outbreaks, recall only" = "Recall only: at least half of the outbreak"
-)
 recall <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
-  do.call(rbind, lapply(names(rules), function(group) {
+  do.call(rbind, lapply("all outbreaks", function(group) {
     row <- summary_df[
       summary_df$scenario == strategies$scenario[[i]] & summary_df$group_type == "overall" &
         summary_df$metric == "sensitivity" & summary_df$group == group, ,
@@ -74,7 +71,6 @@ recall <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
     }
     data.frame(
       strategy = strategies$label[[i]],
-      rule = rules[[group]],
       found = row$numerator,
       outbreaks = row$denominator,
       estimate = row$estimate,
@@ -87,32 +83,27 @@ recall <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
 if (length(unique(recall$outbreaks)) != 1) stop("strategies were not measured on the same outbreaks", call. = FALSE)
 seeds_total <- unique(summary_df$n_seeds_total[summary_df$scenario == "main"])
 
-# Ordered by the strict share found, so the reader sees the ranking the
-# headline rule gives; recall only is drawn beside it on the same row.
-strict <- recall[recall$rule == rules[[1]], ]
-recall$strategy <- factor(recall$strategy, levels = strict$strategy[order(strict$estimate)])
-recall$rule <- factor(recall$rule, levels = rules)
+# Ordered by the share found, best at the top.
+recall$strategy <- factor(recall$strategy, levels = recall$strategy[order(recall$estimate)])
 recall$colour <- ifelse(recall$strategy == "EpiSODIC", style$primary, style$ink)
-dodge <- position_dodge(width = 0.55)
 pct <- function(x) paste0(round(x * 100), "%")
 
-figure <- ggplot(recall, aes(x = estimate, y = strategy, group = rule)) +
+figure <- ggplot(recall, aes(x = estimate, y = strategy)) +
   geom_errorbar(
     aes(xmin = ci_low, xmax = ci_high, colour = colour),
-    width = 0, linewidth = 0.5, orientation = "y", position = dodge
+    width = 0, linewidth = 0.5, orientation = "y"
   ) +
-  geom_point(aes(colour = colour, shape = rule), fill = style$surface, size = 2.8, stroke = 1, position = dodge) +
+  geom_point(aes(colour = colour), size = 2.8) +
   geom_text(
     aes(x = ci_high, label = sprintf("%d/%d", found, outbreaks)),
-    hjust = -0.2, size = 2.9, colour = style$muted, position = dodge
+    hjust = -0.2, size = 2.9, colour = style$muted
   ) +
   scale_colour_identity() +
-  scale_shape_manual(values = stats::setNames(c(16, 21), rules), name = NULL) +
   scale_x_continuous(labels = pct, limits = c(0, 1), expand = expansion(mult = c(0.01, 0.02))) +
   labs(
     title = "Share of generated outbreaks each strategy finds",
     subtitle = sprintf(
-      "%d outbreaks over %d seeds; 95%% exact intervals. Strict is the headline rule;\nrecall only is drawn beside it, never instead of it.",
+      "%d outbreaks over %d seeds; 95%% exact intervals. Found: a cluster holding at least\nhalf of the outbreak and being at least half outbreak.",
       recall$outbreaks[1], seeds_total
     ),
     x = "Outbreaks found", y = NULL
@@ -120,13 +111,10 @@ figure <- ggplot(recall, aes(x = estimate, y = strategy, group = rule)) +
   episodic_theme(style) +
   theme(
     plot.title.position = "plot",
-    legend.position = "top",
-    legend.justification = "left",
-    legend.text = element_text(size = 8.5),
     axis.text.y = element_text(colour = style$ink, size = 9.5),
     panel.grid.major.y = element_blank()
   )
 
-ggsave(out_png, figure, width = 7.5, height = 5, dpi = 300, bg = style$surface)
+ggsave(out_png, figure, width = 7.5, height = 4.2, dpi = 300, bg = style$surface)
 message("wrote ", out_png)
-print(recall[, c("strategy", "rule", "found", "outbreaks")], row.names = FALSE)
+print(recall[, c("strategy", "found", "outbreaks")], row.names = FALSE)

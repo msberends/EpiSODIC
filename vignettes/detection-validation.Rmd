@@ -149,6 +149,56 @@ result$summary[result$summary$group_type == "reconciliation", ]
 
 Without reconciliation, every raw detection of every run is an alarm: alarms per seeded outbreak and false alarms per run show what reconciliation, lattice suppression and persistence across runs take off the board. The same table, grouped by detector and lattice level (`"detector_level_unreconciled"`), is each detector alone, before the lattice and reconciliation have done anything with its output - Improved Farrington per level among them.
 
+## What the study found
+
+```{r headline, include = FALSE, eval = TRUE}
+headline <- utils::read.csv("validation_headline.csv", stringsAsFactors = FALSE)
+num <- function(x, digits = 0, fixed = TRUE) {
+  EpiSODIC:::episodic_format_number(x, digits = digits, fixed = fixed, lang = "en")
+}
+# Shares out of the 204 outbreaks carry one decimal; precision, whose
+# denominators are below 200, whole percentages.
+pct1 <- function(x) paste0(num(100 * x, 1), "%")
+pct0 <- function(x) paste0(num(100 * x), "%")
+row <- function(strategy) headline[headline$strategy == strategy, ]
+ep <- row("EpiSODIC")
+fa <- row("Improved Farrington")
+best_f1 <- headline[which.max(headline$f1), ]
+most_recall <- headline[which.max(headline$found_recall_only), ]
+most_precise <- headline[which.max(headline$precision), ]
+fastest <- headline[which.min(headline$km_median_delay_days), ]
+```
+
+The study of version `r ep$package_version` (`config_hash` `r substr(ep$config_hash, 1, 10)`) replays `r ep$n_seeds` generated histories, `r ep$outbreaks` outbreaks in all, over `r num(ep$runs)` weekly runs, for EpiSODIC and for every comparator alike. The strategies below were fixed before its results were read; every method at every lattice level is in the study's `comparators.csv`.
+
+EpiSODIC found `r ep$found` of the `r ep$outbreaks` outbreaks (`r pct1(ep$found_share)`, 95% CI `r pct1(ep$found_ci_low)` to `r pct1(ep$found_ci_high)`), at a precision of `r pct0(ep$precision)` (`r pct0(ep$precision_ci_low)` to `r pct0(ep$precision_ci_high)`) and `r num(ep$false_alarms_per_run, 2)` false alarms per weekly run. Improved Farrington at region, the comparator to beat, found `r fa$found` (`r pct1(fa$found_share)`), at a precision of `r pct0(fa$precision)` and `r num(fa$false_alarms_per_run, 2)` false alarms per run. The highest F1, the harmonic mean of the share found and precision, is `r best_f1$strategy`'s (`r num(best_f1$f1, 2)`).
+
+Where EpiSODIC does not lead, that is a result too. On recall alone, `r most_recall$strategy` reaches the most outbreaks (`r most_recall$found_recall_only`, against EpiSODIC's `r ep$found_recall_only`). `r most_precise$strategy` has the highest precision (`r pct0(most_precise$precision)`) and finds `r pct1(most_precise$found_share)` of the outbreaks. The shortest Kaplan-Meier median time to detection is `r fastest$strategy`'s, `r num(fastest$km_median_delay_days)` days, against EpiSODIC's `r num(ep$km_median_delay_days)`.
+
+```{r headline-table, echo = FALSE, eval = TRUE}
+shown <- data.frame(
+  Strategy = headline$strategy,
+  Found = sprintf("%s (%s)", headline$found, pct1(headline$found_share)),
+  `Recall only` = as.character(headline$found_recall_only),
+  Precision = pct0(headline$precision),
+  `False alarms per run` = num(headline$false_alarms_per_run, 2),
+  F1 = num(headline$f1, 2),
+  `Median days to detection` = ifelse(
+    is.na(headline$km_median_delay_days),
+    "not reached",
+    num(headline$km_median_delay_days)
+  ),
+  check.names = FALSE
+)
+knitr::kable(shown[order(-headline$f1), ], row.names = FALSE)
+```
+
+Three rules carry these numbers, and each has an alternative reported beside it rather than in its place.
+
+- **Matching.** An outbreak is found when one cluster holds at least half of it and is itself at least half that outbreak. On recall alone (at least half of the outbreak, whatever else the cluster holds) the count is higher for most strategies, and is the column beside it in the table.
+- **Timing.** An outbreak is detected at the first run at which any cluster on the board, as it stood that day, met the matching rule. From the first case, that took a median of `r num(ep$median_delay_first_dossier_days, 1, fixed = FALSE)` days for EpiSODIC's detected outbreaks; timed by the matched cluster's own opening instead, `r num(ep$median_delay_matched_cluster_days, 1, fixed = FALSE)` days. The Kaplan-Meier median in the table keeps the outbreaks never found in, as censored.
+- **Precision.** Each outbreak is counted once: the outbreaks reached over those plus the false alarms, so a strategy is not rewarded for raising one outbreak as several dossiers. Counted per cluster, EpiSODIC's precision is `r pct0(ep$precision_per_cluster)`. A cluster raised by MEM alone is a season signal, neither a detection nor a false alarm, and MEM's season does not hold back Farrington or CUSUM in the shipped configuration (`mem.in_season_expectation: none`).
+
 ## What this does not measure
 
 Everything above is measured on synthetic data. The generated outbreaks encode no detector's trigger, but the generator and the detectors were still developed side by side, and the default background is cleaner than any real laboratory feed: no changes in testing policy, no coding changes, and every result in the extract on the day it was sampled. The alternative baselines break one assumption at a time, never all of them together as a real feed does. Two synthetic regions are not every region: a result that holds in both says it does not depend on one region's structure, not that it holds in a real catchment. A good result here shows that the machinery works as intended; it does not show how EpiSODIC performs in a real catchment.
@@ -161,6 +211,6 @@ The board's own verdicts (the Performance screen) do not fill this gap. They mea
 
 The defaults above are deliberately small - one seed, a short window, a single year of history - so that this returns in seconds and can be run from an example. They are a demonstration of the machinery and not a study: at one year of history the statistical detectors have no baseline to fit against, and one seed is one realisation.
 
-The study itself is `data-raw/validation/run_study.R`: thirty-four seeds of six generated outbreaks by twenty-six weekly runs, four years of history, the reference shapes, a negative control, a drop-one analysis for each of the five detectors, the reconciliation ablation, every comparator at every lattice level, seeding density at half and double, the alternative baselines, the second region, and an operating-point sweep. It takes hours on one core and minutes over many (it runs every replicate in a pool of forked workers), it writes its results to `data-raw/validation/results/` as CSV with the package version and `config_hash` on every row, and it ships with nothing - `data-raw/` is in `.Rbuildignore`, so none of it is in the built package, none of it runs under `R CMD check`, and none of it is reachable from an installed EpiSODIC.
+The study itself is `data-raw/validation/run_study.R`: thirty-four seeds of six generated outbreaks by twenty-six weekly runs, four years of history, the reference shapes, a negative control, a drop-one analysis for each of the five detectors, the reconciliation ablation, every comparator at every lattice level, seeding density at half and double, the alternative baselines, the second region, and an operating-point sweep. It takes hours on one core and minutes over many (it runs every replicate in a pool of forked workers), it writes its results to `data-raw/validation/results/` as CSV with the package version and `config_hash` on every row, and it ships with nothing but the few numbers quoted above (`data-raw/validation/headline.R` writes them to `vignettes/validation_headline.csv`) - `data-raw/` is in `.Rbuildignore`, so none of it is in the built package, none of it runs under `R CMD check`, and none of it is reachable from an installed EpiSODIC.
 
 If a number it produces is unflattering, that is a finding. Tuning the shipped defaults until it looks better and then quoting it would be fitting the evaluation to the answer.

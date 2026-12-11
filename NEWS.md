@@ -21,6 +21,7 @@
 
 ## Changed
 
+- `vignette("detection-validation")` quotes the validation study's results, read from `vignettes/validation_headline.csv`, which `data-raw/validation/headline.R` writes from the study
 - Proportions in validation results carry an exact binomial (Clopper-Pearson) interval instead of a Wilson interval
 - False alarms in validation results are a rate per 1,000 stream-weeks, the stream-weeks still stated in `denominator`
 - The validation study's headline is measured on generated outbreaks; the six reference shapes are a scenario of their own and RARE is reported apart as a functional check

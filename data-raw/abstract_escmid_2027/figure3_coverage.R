@@ -129,9 +129,19 @@ workload <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
     stringsAsFactors = FALSE
   )
 }))
-workload$strategy <- factor(workload$strategy, levels = rev(strategies$label))
+# Ordered by precision, best first, so the panel states which strategy
+# puts the fewest false alarms beside each outbreak it reaches, whichever
+# that is.
+workload$strategy <- factor(workload$strategy, levels = workload$strategy[order(workload$precision)])
 
-blue <- style$primary
+# The deepest fill is softened until ink reads on it, so every count in
+# panel A is written in the same colour.
+blue <- episodic_colour_readable(style$primary, style$ink, min_ratio = 4.5)
+
+# The best cell of each column of panel A, ties included.
+best <- do.call(rbind, lapply(split(coverage, coverage$type, drop = TRUE), function(d) {
+  d[!is.na(d$share) & d$share == max(d$share, na.rm = TRUE), , drop = FALSE]
+}))
 
 base <- episodic_theme(style) +
   theme(axis.text.y = element_text(size = 9.5, lineheight = 0.95, hjust = 1, colour = style$muted))
@@ -142,18 +152,15 @@ emphasise <- function(levels) {
 
 panel_a <- ggplot(coverage, aes(x = type, y = strategy, fill = share)) +
   geom_tile(colour = style$surface, linewidth = 2) +
-  geom_text(
-    aes(label = shown, colour = share > 0.55),
-    size = 3.2, fontface = "bold", show.legend = FALSE
-  ) +
+  geom_tile(data = best, fill = NA, colour = style$ink, linewidth = 0.9, width = 0.94, height = 0.86) +
+  geom_text(aes(label = shown), colour = style$ink, size = 3.2, fontface = "bold") +
   scale_fill_gradient(low = style$primary_tint, high = blue, limits = c(0, 1), na.value = style$bg_subtle) +
-  scale_colour_manual(values = c(`TRUE` = style$surface, `FALSE` = style$muted)) +
   scale_x_discrete(position = "top", expand = c(0, 0), drop = FALSE) +
   scale_y_discrete(expand = c(0, 0)) +
   labs(
     title = "Which outbreaks each strategy finds, by size",
     subtitle = sprintf(
-      "Generated outbreaks detected, %d seeds.\nMatched on case sets, recall and precision each at least %s",
+      "Generated outbreaks detected, %d seeds; the best of each column boxed.\nMatched on case sets, recall and precision each at least %s",
       seeds_total, meta$value[meta$key == "min_recall"]
     ),
     x = NULL, y = NULL
@@ -167,17 +174,19 @@ panel_a <- ggplot(coverage, aes(x = type, y = strategy, fill = share)) +
   )
 
 panel_b <- ggplot(workload, aes(x = per_run, y = strategy)) +
-  geom_col(aes(fill = strategy == "EpiSODIC"), width = 0.62, show.legend = FALSE) +
+  geom_col(fill = style$muted, width = 0.62) +
   geom_text(
-    aes(label = sprintf("%.2f  (%d/%d found, %.0f%% precision)", per_run, found, outbreaks, 100 * precision)),
-    hjust = -0.06, size = 3.1, colour = style$muted
+    aes(label = sprintf(
+      "%.2f  (%.0f%% precision, %.0f%% of outbreaks found)",
+      per_run, 100 * precision, 100 * found / outbreaks
+    )),
+    hjust = -0.06, size = 3.1, colour = style$ink
   ) +
-  scale_fill_manual(values = c(`TRUE` = blue, `FALSE` = style$ink)) +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.9))) +
+  scale_x_continuous(expand = expansion(mult = c(0, 1.45))) +
   labs(
-    title = "False alarms per weekly run, against outbreaks found",
+    title = "False alarms per weekly run, by precision",
     subtitle = sprintf(
-      "False alarms on the board per run, across %d runs.\nPrecision counts each outbreak once",
+      "False alarms on the board per run, across %d runs; sorted on precision,\nwhich counts each outbreak once",
       runs
     ),
     x = "False alarms per weekly run", y = NULL
@@ -185,8 +194,7 @@ panel_b <- ggplot(workload, aes(x = per_run, y = strategy)) +
   base +
   theme(
     panel.grid.major.y = element_blank(),
-    panel.grid.major.x = element_line(colour = style$border, linewidth = 0.3),
-    axis.text.y = element_text(face = emphasise(levels(workload$strategy)))
+    panel.grid.major.x = element_line(colour = style$border, linewidth = 0.3)
   )
 
 figure <- (panel_a / panel_b) +
