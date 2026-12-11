@@ -32,12 +32,14 @@
 #
 #   Rscript data-raw/validation/table_results.R [min_cases]
 #
-# min_cases (default 2, every generated outbreak) restricts the outbreaks
-# counted as found and timed to those of at least that many cases, and
-# names the files table_results_<min_cases>plus_<version>. Precision and
-# false alarms stay over every alarm: an alarm on a smaller outbreak is
-# still a real alarm, and counting it as false would be wrong. The
-# chance reference must have been drawn at the same threshold
+# min_cases (default 2, every generated outbreak) restricts the
+# evaluation to outbreaks of at least that many cases, and names the
+# files table_results_<min_cases>plus_<version>. It applies to every
+# part of the F-scores: to what is found and timed, and to precision,
+# where a real cluster attributed to a smaller outbreak counts as
+# neither reached nor false (size_filter.R). False alarms are clusters
+# that were no outbreak at all, so they do not change. The chance
+# reference must have been drawn at the same threshold
 # (chance_reference.R's size_thresholds).
 
 suppressPackageStartupMessages(pkgload::load_all(quiet = TRUE))
@@ -54,6 +56,9 @@ outbreaks <- read_required("outbreaks.csv")
 km <- read_required("time_to_detection_km.csv")
 comparators <- read_required("comparators.csv")
 chance <- read_required("chance_reference.csv")
+clusters <- read_required("clusters.csv")
+source(file.path("data-raw", "validation", "size_filter.R"))
+sizes <- study_outbreak_sizes(results_dir)
 
 args <- commandArgs(trailingOnly = TRUE)
 min_cases <- if (length(args) >= 1) suppressWarnings(as.integer(args[[1]])) else 2L
@@ -78,6 +83,13 @@ overall <- function(scenario, metric, group) {
   row
 }
 
+false_alarms_count <- function(scenario, on_board) {
+  overall(
+    scenario, "false_alarms",
+    if (on_board) "clusters left after lattice suppression" else "all clusters raised"
+  )$numerator
+}
+
 f_beta <- function(found, precision, beta) {
   ifelse(
     found + precision > 0,
@@ -98,10 +110,18 @@ rows <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
   method <- comparators$method[comparators$scenario == scenario]
   if (length(method) != 1 || !method %in% names(watches)) stop("no method for ", scenario, call. = FALSE)
   found <- overall(scenario, "sensitivity", "all outbreaks")
-  precision <- overall(
+  precision_all <- overall(
     scenario, "ppv",
     if (on_board) "each outbreak counted once, after lattice suppression" else "each outbreak counted once"
   )
+  precision <- study_precision(clusters, sizes, scenario, on_board, min_cases)
+  check <- study_precision(clusters, sizes, scenario, on_board, 2L)
+  if (check$reached != precision_all$numerator || check$reached + check$false_alarms != precision_all$denominator) {
+    stop("size_filter.R does not reproduce the study's precision for ", scenario, call. = FALSE)
+  }
+  if (check$false_alarms != false_alarms_count(scenario, on_board)) {
+    stop("size_filter.R and summary.csv count different false alarms for ", scenario, call. = FALSE)
+  }
   false_alarms <- overall(
     scenario, "false_alarms",
     if (on_board) "clusters left after lattice suppression" else "all clusters raised"
@@ -219,6 +239,13 @@ chance_share <- function(k, part = "") {
   chance[[column]]
 }
 chance_found <- chance_share(min_cases)
+chance_precision <- function(part = "") {
+  column <- if (min_cases == 2) paste0("ppv_once", part) else sprintf("ppv_once_%dplus%s", min_cases, part)
+  if (!column %in% names(chance)) {
+    stop("chance_reference.csv carries no precision at ", min_cases, "+ cases; re-run chance_reference.R", call. = FALSE)
+  }
+  chance[[column]]
+}
 shown <- rbind(shown, data.frame(
   strategy = "Chance reference",
   watches = "As EpiSODIC, at random",
@@ -229,13 +256,13 @@ shown <- rbind(shown, data.frame(
   large = pct1(chance_share(small_below)),
   within = dash,
   median = dash,
-  precision = pct0(chance$ppv_once),
-  precision_ci = ci(chance$ppv_once_low, chance$ppv_once_high, pct0),
+  precision = pct0(chance_precision()),
+  precision_ci = ci(chance_precision("_low"), chance_precision("_high"), pct0),
   false_alarms = dash,
   false_alarms_ci = dash,
-  f2 = num(f_beta(chance_found, chance$ppv_once, 2), 2),
-  f1 = num(f_beta(chance_found, chance$ppv_once, 1), 2),
-  f05 = num(f_beta(chance_found, chance$ppv_once, 0.5), 2),
+  f2 = num(f_beta(chance_found, chance_precision(), 2), 2),
+  f1 = num(f_beta(chance_found, chance_precision(), 1), 2),
+  f05 = num(f_beta(chance_found, chance_precision(), 0.5), 2),
   stringsAsFactors = FALSE
 ))
 
@@ -293,7 +320,7 @@ table <- gt::gt(shown) |>
     sprintf("Outbreaks of %d%s%d and %d+ cases: found over present.", min_cases, dash, small_below - 1, small_below),
     if (min_cases > 2) {
       sprintf(
-        " Outbreaks of fewer than %d cases are left out of what is found and timed, not of precision or false alarms: an alarm on one is still a real alarm.",
+        " Outbreaks of fewer than %d cases are left out of the evaluation: of what is found and timed, and of precision, where a real cluster attributed to one counts as neither reached nor false. False alarms, clusters that were no outbreak, are unchanged.",
         min_cases
       )
     } else {

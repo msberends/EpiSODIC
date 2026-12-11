@@ -28,8 +28,9 @@
 # min_cases (default 5) is the smallest outbreak counted on the
 # sensitivity axis; the chance reference must have been drawn at it
 # (chance_reference.R's size_thresholds). A value other than 5 is named
-# in the file. Precision is over every alarm whatever min_cases is: an
-# alarm on a smaller outbreak is still a real alarm.
+# in the file. The threshold applies to both axes: on precision, a real
+# cluster attributed to a smaller outbreak counts as neither reached nor
+# false (data-raw/validation/size_filter.R).
 #
 # beta weighs sensitivity beta times as heavily as precision: 2 (the
 # default) favours finding outbreaks, which matters more to infection
@@ -76,12 +77,20 @@ comparators <- read_required("comparators.csv")
 summary_df <- read_required("summary.csv")
 outbreaks_df <- read_required("outbreaks.csv")
 chance <- read_required("chance_reference.csv")
-if (!all(c("ppv_once", "ppv_once_low", "ppv_once_high") %in% names(chance))) {
-  stop("chance_reference.csv carries no per-outbreak precision; re-run chance_reference.R", call. = FALSE)
+clusters_df <- read_required("clusters.csv")
+source(file.path(script_dir, "..", "validation", "size_filter.R"))
+sizes <- study_outbreak_sizes(results_dir)
+precision_columns <- if (cut_cases == 2) {
+  c("ppv_once", "ppv_once_low", "ppv_once_high")
+} else {
+  sprintf(c("ppv_once_%dplus", "ppv_once_%dplus_low", "ppv_once_%dplus_high"), cut_cases)
 }
-chance$ppv <- chance$ppv_once
-chance$ppv_low <- chance$ppv_once_low
-chance$ppv_high <- chance$ppv_once_high
+if (!all(precision_columns %in% names(chance))) {
+  stop("chance_reference.csv carries no precision at ", cut_cases, "+ cases; re-run chance_reference.R", call. = FALSE)
+}
+chance$ppv <- chance[[precision_columns[1]]]
+chance$ppv_low <- chance[[precision_columns[2]]]
+chance$ppv_high <- chance[[precision_columns[3]]]
 chance_columns <- sprintf(c("sensitivity_%dplus", "sensitivity_%dplus_low", "sensitivity_%dplus_high"), cut_cases)
 if (!all(chance_columns %in% names(chance))) {
   stop("chance_reference.csv carries no share found at ", cut_cases, "+ cases; add it to chance_reference.R's size_thresholds", call. = FALSE)
@@ -132,12 +141,20 @@ methods$name <- ifelse(
   )
 )
 main <- methods$scenario == "main"
-methods$ppv <- methods$ppv_once
-methods$ppv_ci_low <- methods$ppv_once_ci_low
-methods$ppv_ci_high <- methods$ppv_once_ci_high
-methods$ppv[main] <- visible_ppv$estimate
-methods$ppv_ci_low[main] <- visible_ppv$ci_low
-methods$ppv_ci_high[main] <- visible_ppv$ci_high
+# Precision at the same minimum size as the sensitivity axis. Without a
+# threshold it must reproduce the study's own figure for every method.
+for (i in seq_len(nrow(methods))) {
+  on_board <- methods$scenario[i] == "main"
+  every <- study_precision(clusters_df, sizes, methods$scenario[i], on_board, 2L)
+  study <- if (on_board) visible_ppv$estimate else methods$ppv_once[i]
+  if (!isTRUE(all.equal(every$estimate, study))) {
+    stop("size_filter.R does not reproduce the study's precision for ", methods$scenario[i], call. = FALSE)
+  }
+  at_cut <- study_precision(clusters_df, sizes, methods$scenario[i], on_board, cut_cases)
+  methods$ppv[i] <- at_cut$estimate
+  methods$ppv_ci_low[i] <- at_cut$ci_low
+  methods$ppv_ci_high[i] <- at_cut$ci_high
+}
 methods$false_alarms[main] <- visible_fa$numerator
 
 # Sensitivity on outbreaks of min_cases or more, with exact intervals.
@@ -222,9 +239,10 @@ panel_a <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
         "One point per method and lattice level; small points unlabelled. 95%% exact intervals.\n",
         "%d of %d seeded outbreaks over %s seeds have %d cases or more. Found: a cluster holding at least\n",
         "half of the outbreak and being at least half outbreak. Precision: outbreaks reached over outbreaks\n",
-        "reached plus false alarms, each outbreak counted once. EpiSODIC as its board shows it."
+        "reached plus false alarms, each outbreak counted once, over outbreaks of %d+ cases.\n",
+        "EpiSODIC as its board shows it."
       ),
-      n_large, ours$sensitivity_outbreaks, ours$n_seeds, cut_cases
+      n_large, ours$sensitivity_outbreaks, ours$n_seeds, cut_cases, cut_cases
     ),
     x = sprintf("Sensitivity (outbreaks of %d+ cases found)", cut_cases),
     y = "Precision (each outbreak counted once)",

@@ -148,6 +148,9 @@ one_seed <- function(seed) {
       at_least <- names(outbreak_size)[outbreak_size >= k]
       row[[sprintf("outbreaks_%dplus", k)]] <- length(at_least)
       row[[sprintf("found_%dplus", k)]] <- length(intersect(found, at_least))
+      # At a minimum size, a real alarm on a smaller outbreak is neither
+      # reached nor false, as size_filter.R counts the study's clusters.
+      row[[sprintf("reached_%dplus", k)]] <- length(intersect(reached, at_least))
     }
     row
   })
@@ -195,6 +198,11 @@ for (k in size_thresholds) {
   out[[sprintf("sensitivity_%dplus", k)]] <- mean(share)
   out[[sprintf("sensitivity_%dplus_low", k)]] <- stats::quantile(share, 0.025, names = FALSE)
   out[[sprintf("sensitivity_%dplus_high", k)]] <- stats::quantile(share, 0.975, names = FALSE)
+  reached_k <- pooled[[sprintf("reached_%dplus", k)]]
+  precision_k <- reached_k / (reached_k + pooled$alarms - pooled$true_alarms)
+  out[[sprintf("ppv_once_%dplus", k)]] <- mean(precision_k)
+  out[[sprintf("ppv_once_%dplus_low", k)]] <- stats::quantile(precision_k, 0.025, names = FALSE)
+  out[[sprintf("ppv_once_%dplus_high", k)]] <- stats::quantile(precision_k, 0.975, names = FALSE)
 }
 utils::write.csv(out, file.path(results_dir, "chance_reference.csv"), row.names = FALSE)
 print(out)
