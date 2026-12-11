@@ -1,0 +1,198 @@
+#!/usr/bin/env Rscript
+
+# ===================================================================== #
+#  This open-source project is publicly available at:                   #
+#  https://github.com/msberends/EpiSODIC                                #
+#                                                                       #
+#  Licensed as GPL-v2.0.                                                #
+#                                                                       #
+#  Developed at the University Medical Center Groningen, and non-profit #
+#  organisation Certe Medical Diagnostics & Advice, in the Netherlands. #
+#                                                                       #
+#  This R package is free software; you can freely use and distribute   #
+#  it for both personal and commercial purposes under the terms of the  #
+#  GNU General Public License version 2.0 (GNU GPL-2), as published by  #
+#  the Free Software Foundation.                                        #
+#                                                                       #
+#  We created this package for both routine data analysis and academic  #
+#  research and it was publicly released in the hope that it will be    #
+#  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
+# ===================================================================== #
+
+# The board figure: every event of the study, drawn as itself.
+#
+# Each strategy is one column of squares. Above the line, the 204
+# generated outbreaks: filled when the strategy found it, outlined when
+# it missed it. Below the line, one square for every false alarm it put
+# on the board over the same weekly runs. Nothing is a rate and nothing
+# is rounded: the reader counts what an epidemiologist would have seen.
+# EpiSODIC as its board shows it, after lattice suppression; the
+# comparators raise no lattice, so their board is every cluster.
+# Strategies are those fixed in strategies.R, ordered by F1 (the share
+# found and precision, each outbreak counted once, weighed equally).
+#
+# Usage:
+#   Rscript figure_board.R [results_dir] [output_png]
+
+suppressPackageStartupMessages({
+  library(ggplot2)
+})
+script_dir <- dirname(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[1]))
+source(file.path(script_dir, "episodic_palette.R"))
+style <- episodic_style(file.path(script_dir, "..", "..", "inst", "config", "episodic_default_style.yaml"))
+
+args <- commandArgs(trailingOnly = TRUE)
+results_dir <- if (length(args) >= 1) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
+
+read_required <- function(file) {
+  path <- file.path(results_dir, file)
+  if (!file.exists(path)) stop("missing results file: ", path, call. = FALSE)
+  utils::read.csv(path, stringsAsFactors = FALSE)
+}
+
+meta <- read_required("study_meta.csv")
+study_version <- meta$value[meta$key == "package_version"]
+out_png <- if (length(args) >= 2) {
+  path.expand(args[[2]])
+} else {
+  file.path(script_dir, sprintf("figure_board_%s.png", study_version))
+}
+source(file.path(script_dir, "strategies.R"))
+summary_df <- read_required("summary.csv")
+
+overall <- function(scenario, metric, group) {
+  row <- summary_df[
+    summary_df$scenario == scenario & summary_df$group_type == "overall" &
+      summary_df$metric == metric & summary_df$group == group, ,
+    drop = FALSE
+  ]
+  if (nrow(row) != 1) stop("summary.csv holds no single row for ", scenario, " / ", metric, " / ", group, call. = FALSE)
+  row
+}
+
+tally <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
+  scenario <- strategies$scenario[[i]]
+  on_board <- scenario == "main"
+  found <- overall(scenario, "sensitivity", "all outbreaks")
+  precision <- overall(
+    scenario, "ppv",
+    if (on_board) "each outbreak counted once, after lattice suppression" else "each outbreak counted once"
+  )
+  false_alarms <- overall(
+    scenario, "false_alarms",
+    if (on_board) "clusters left after lattice suppression" else "all clusters raised"
+  )
+  rows <- summary_df[summary_df$scenario == scenario, , drop = FALSE]
+  data.frame(
+    strategy = strategies$label[[i]],
+    outbreaks = found$denominator,
+    found = found$numerator,
+    false_alarms = false_alarms$numerator,
+    precision = precision$estimate,
+    f1 = 2 * found$estimate * precision$estimate / (found$estimate + precision$estimate),
+    runs = unique(rows$n_runs * rows$n_seeds_total),
+    stringsAsFactors = FALSE
+  )
+}))
+if (length(unique(tally$outbreaks)) != 1) stop("strategies were not measured on the same outbreaks", call. = FALSE)
+if (length(unique(tally$runs)) != 1) stop("strategies were not replayed over the same runs", call. = FALSE)
+if (anyNA(tally$f1)) stop("a strategy has no F1", call. = FALSE)
+tally <- tally[order(-tally$f1), ]
+
+# Each column is `width` squares wide; outbreaks fill upwards from the
+# line, false alarms downwards, row by row.
+width <- 12
+gap <- 5
+cells <- do.call(rbind, lapply(seq_len(nrow(tally)), function(i) {
+  t <- tally[i, ]
+  x0 <- (i - 1) * (width + gap)
+  k <- seq_len(t$outbreaks) - 1
+  up <- data.frame(
+    strategy = t$strategy,
+    x = x0 + k %% width,
+    y = 0.5 + k %/% width,
+    kind = ifelse(k < t$found, "Outbreak found", "Outbreak missed")
+  )
+  down <- if (t$false_alarms > 0) {
+    j <- seq_len(t$false_alarms) - 1
+    data.frame(strategy = t$strategy, x = x0 + j %% width, y = -1.5 - j %/% width, kind = "False alarm")
+  } else {
+    NULL
+  }
+  rbind(up, down)
+}))
+cells$kind <- factor(cells$kind, levels = c("Outbreak found", "Outbreak missed", "False alarm"))
+
+centres <- (seq_len(nrow(tally)) - 1) * (width + gap) + (width - 1) / 2
+top <- max(cells$y) + 1.6
+bottom <- min(cells$y) - 1.6
+heads <- data.frame(
+  x = centres,
+  y = top,
+  # Long names break after their comma, so neighbouring headings keep apart.
+  label = sprintf("%s\nF1 %.2f", sub(", ", ",\n", tally$strategy, fixed = TRUE), tally$f1),
+  face = ifelse(seq_len(nrow(tally)) == 1, "bold", "plain")
+)
+feet <- data.frame(
+  x = centres,
+  y = -1.5 - ceiling(tally$false_alarms / width) - 0.6,
+  label = sprintf("%d found\n%d missed\n%d false alarms\n%.0f%% precision", tally$found, tally$outbreaks - tally$found, tally$false_alarms, 100 * tally$precision)
+)
+
+seeds <- unique(summary_df$n_seeds_total[summary_df$scenario == "main"])
+if (length(seeds) != 1) stop("cannot resolve the number of seeds", call. = FALSE)
+found_fill <- style$primary
+alarm_fill <- style$danger
+figure <- ggplot(cells, aes(x = x, y = y)) +
+  annotate("segment",
+    x = -1.5, xend = max(cells$x) + 1.5, y = -0.5, yend = -0.5,
+    colour = style$ink, linewidth = 0.6
+  ) +
+  annotate("text",
+    x = -2, y = 0.5 + tally$outbreaks[1] / width / 2, label = sprintf("The %d outbreaks", tally$outbreaks[1]),
+    angle = 90, colour = style$muted, size = 3.4, vjust = 0
+  ) +
+  annotate("text",
+    x = -2, y = -1.5 - 6, label = "False alarms on the board",
+    angle = 90, colour = style$muted, size = 3.4, vjust = 0, hjust = 1
+  ) +
+  geom_tile(aes(fill = kind, colour = kind), width = 0.78, height = 0.78, linewidth = 0.35) +
+  geom_text(data = heads, aes(label = label, fontface = face), colour = style$ink, size = 3.1, vjust = 0, lineheight = 0.9) +
+  geom_text(data = feet, aes(label = label), colour = style$muted, size = 2.7, vjust = 1, lineheight = 0.95) +
+  scale_fill_manual(
+    values = c(`Outbreak found` = found_fill, `Outbreak missed` = style$surface, `False alarm` = alarm_fill),
+    name = NULL
+  ) +
+  scale_colour_manual(
+    values = c(`Outbreak found` = found_fill, `Outbreak missed` = style$faint, `False alarm` = alarm_fill),
+    name = NULL
+  ) +
+  coord_fixed(clip = "off") +
+  scale_y_continuous(expand = expansion(add = c(6, 4))) +
+  scale_x_continuous(expand = expansion(add = c(4, 1))) +
+  labs(
+    title = "Everything each strategy put in front of the epidemiologist",
+    subtitle = sprintf(
+      paste0(
+        "One square per event in the study: %d generated outbreaks over %d seeds and %d weekly runs.\n",
+        "Above the line, the outbreaks, filled when found (a cluster holding at least half of it and being at least half outbreak).\n",
+        "Below the line, every false alarm raised over the same runs. Ordered by F1; precision counts each outbreak once."
+      ),
+      tally$outbreaks[1], seeds, tally$runs[1]
+    )
+  ) +
+  theme_void(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", colour = style$ink, size = 14, margin = margin(b = 4)),
+    plot.subtitle = element_text(colour = style$muted, size = 9, lineheight = 1.05, margin = margin(b = 8)),
+    plot.title.position = "plot",
+    legend.position = "top",
+    legend.justification = "left",
+    legend.text = element_text(colour = style$ink, size = 9),
+    plot.background = element_rect(fill = style$surface, colour = NA),
+    plot.margin = margin(14, 14, 14, 14)
+  )
+
+ggsave(out_png, figure, width = 12, height = 6.6, dpi = 300, bg = style$surface)
+message("wrote ", out_png)
+print(tally, row.names = FALSE)

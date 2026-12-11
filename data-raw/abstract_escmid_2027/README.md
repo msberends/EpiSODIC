@@ -12,6 +12,7 @@ Rscript figure2_detection_burden.R
 Rscript figure3_coverage.R
 Rscript figure_recall.R
 Rscript figure_overall.R
+Rscript figure_board.R
 ```
 
 `figure2_precision.R` needs `chance_reference.csv` beside the results;
@@ -34,6 +35,7 @@ optional arguments.
 | `figure3_coverage_0.27.1.png` | `figure3_coverage.R` | `data-raw/validation/results/` |
 | `figure_recall_0.27.1.png` | `figure_recall.R` | `data-raw/validation/results/` |
 | `figure_overall_0.27.1.png` | `figure_overall.R` | `data-raw/validation/results/` |
+| `figure_board_0.27.1.png` | `figure_board.R` | `data-raw/validation/results/` |
 
 The version in each file name is the package version of the validation
 study that produced the numbers, read from `results/study_meta.csv`, not
@@ -68,7 +70,10 @@ not cluster counts, which rewarded raising one outbreak as several
 dossiers. Two figures are new: the recall figure (the share found,
 strict; the share on recall only is quoted in the text) and the overall
 figure (outbreaks found against precision, every strategy, with F1
-contours and false alarms per run as colour).
+contours and false alarms per run as colour). The board figure draws
+every event of the study as one square: the 204 outbreaks above a line,
+filled when found, and every false alarm below it, per strategy, ordered
+by F1.
 
 ## Colours
 
