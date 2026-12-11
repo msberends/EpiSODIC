@@ -215,7 +215,7 @@ incubation period), in its header and its related panel.
 | 3 | Done: 3a shipped (size-aware same-place rule), 3b rejected; trend and dispersed outbreaks recorded as known limitations |
 | 4 | Done: study run on 0.27.1, 11 December 2026 (see below) |
 | 5 | Done: figures redrawn and added (figure 2 faceted over all, 3+ and 5+ cases), F2 as the overall measure, results table with tests against EpiSODIC (`table_results.R`), vignette quotes the study (`headline.R`) with the methods paragraph |
-| 6 | Not started; left for the next round, after this branch is merged |
+| 6 | Not started; moved to the next pull request, for 0.28.0 |
 
 **Step 1, first run (code digest `4ba81453ec`): void for the gate.** Both
 gate variants came out identical to `shipped` to the last digit. An
