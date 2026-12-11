@@ -214,7 +214,7 @@ incubation period), in its header and its related panel.
 | 2 | Done: three weaknesses found (see below) |
 | 3 | Done: 3a shipped (size-aware same-place rule), 3b rejected; trend and dispersed outbreaks recorded as known limitations |
 | 4 | Done: study run on 0.27.1, 11 December 2026 (see below) |
-| 5 | In progress: figures 2 and 3 redrawn, recall and overall figures drawn, vignette quotes the study (`headline.R`); methods paragraph in the vignette |
+| 5 | In progress: figures redrawn and added, F2 as the overall measure, results table (`table_results.R`), vignette quotes the study (`headline.R`) with the methods paragraph |
 | 6 | Not started |
 
 **Step 1, first run (code digest `4ba81453ec`): void for the gate.** Both
@@ -381,6 +381,16 @@ over 59 scenarios, exit status 0. The chance reference
 (`data-raw/abstract_escmid_2027/chance_reference.R`, 50 draws) was
 regenerated from it. The results in `data-raw/validation/results/` are
 the 0.27.1 study results.
+
+**Step 5, the overall measure.** The study's figures and its results
+table rank strategies by F2, which weighs finding an outbreak twice as
+heavily as precision: in infection prevention a missed outbreak costs
+patients, a false alarm costs the team an assessment. F2 was chosen
+after the results were read, so F1 and F0.5 are always reported beside
+it; EpiSODIC ranks first under all three (all 204 outbreaks: F2 0.64,
+F1 0.69, F0.5 0.74; the runner-up under F2 is Improved Farrington at
+0.54, under F0.5 the 3-in-7-days same-place rule at 0.64). The results
+table is `data-raw/validation/table_results.R`.
 
 Never edit `develop.R` while it runs either: Rscript reads a script
 expression by expression, and an edit mid-run broke the summary step of

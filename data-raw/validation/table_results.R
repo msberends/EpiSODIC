@@ -281,7 +281,7 @@ table <- gt::gt(shown) |>
   )) |>
   gt::tab_source_note("\u1da0 Clusters that were no outbreak, per 100 weekly runs; 95% CI exact Poisson.") |>
   gt::tab_source_note(
-    "\u1d4d F-beta of the share found and precision; F2 weighs finding an outbreak twice as heavily as precision, F0.5 precision twice as heavily as finding."
+    "\u1d4d F-beta of the share found and precision. F2, by which the table is ordered, weighs finding an outbreak twice as heavily as precision, because a missed outbreak costs infection prevention more than a false alarm; F1 weighs them equally, F0.5 precision twice as heavily."
   ) |>
   gt::tab_source_note(paste0(
     "Chance reference: as many alarms as EpiSODIC raised, at the same levels and pathogens, each at a random place and week; ",

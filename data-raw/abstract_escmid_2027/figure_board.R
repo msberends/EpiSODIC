@@ -199,7 +199,7 @@ figure <- ggplot(cells, aes(x = x, y = y)) +
         "%d replicates of %d weekly runs. Found: one cluster holds at least half of the outbreak and is itself at least half outbreak. ",
         "Signals real: outbreaks reached over outbreaks reached plus false alarms,\n",
         "each outbreak counted once. EpiSODIC as its board shows it, after lattice suppression. ",
-        "Order: F2 of the share found and the share of signals real, finding weighed twice as heavily:\n%s."
+        "Order: F2 of the share found and the share of signals real, finding weighed twice as heavily, because a missed outbreak costs\ninfection prevention more than a false alarm: %s."
       ),
       seeds, weeks, paste(sprintf("%s %.2f", tally$strategy, tally$f2), collapse = "; ")
     )

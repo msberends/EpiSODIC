@@ -216,7 +216,12 @@ panel_a <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
     x = sprintf("Sensitivity (outbreaks of %d+ cases found)", cut_cases),
     y = "Precision (each outbreak counted once)",
     caption = sprintf(
-      "Chance: as many alarms as EpiSODIC at the same levels and pathogens, each at a random place and week (%d draws; 95%% of draws).",
+      paste0(
+        "Contours: F%s, which weighs sensitivity %s times as heavily as precision%s.\n",
+        "Chance: as many alarms as EpiSODIC at the same levels and pathogens, each at a random place and week (%d draws; 95%% of draws)."
+      ),
+      beta_name, beta_name,
+      if (f_beta > 1) "; a missed outbreak costs infection prevention more than a false alarm" else "",
       chance$n_draws
     )
   ) +

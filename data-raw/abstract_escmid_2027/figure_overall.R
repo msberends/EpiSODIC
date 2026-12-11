@@ -152,7 +152,8 @@ figure <- ggplot(mapping = aes(x = sensitivity, y = precision)) +
       paste0(
         "%d generated outbreaks, %d weekly runs; 95%% exact intervals. Found: a cluster holding at least half of the\n",
         "outbreak and being at least half outbreak. Precision counts each outbreak once. Contours: F2, finding\n",
-        "weighed twice as heavily as precision; highest F2 in bold. Small points: every other method and lattice level."
+        "weighed twice as heavily as precision, as a missed outbreak costs infection prevention more than a false\n",
+        "alarm; highest F2 in bold. Small points: every other method and lattice level."
       ),
       outbreaks, runs
     ),
