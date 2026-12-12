@@ -82,7 +82,7 @@ test_that("WAL mode and foreign keys are enabled on connect", {
   expect_equal(DBI::dbGetQuery(con, "PRAGMA foreign_keys")[[1]], 1L)
 })
 
-test_that("migrated SQLite accepts the three declaration verdicts", {
+test_that("a new SQLite database accepts the three declaration verdicts", {
   path <- episodic_test_db_path()
   on.exit(unlink(path))
 
@@ -131,4 +131,136 @@ test_that("migrated SQLite accepts the three declaration verdicts", {
       params = list(cluster_id, user_id, verdict)
     ))
   }
+})
+
+test_that("a new database has the forecast, typical-season and epidemic-week tables and their columns", {
+  con <- episodic_test_db()
+  on.exit(DBI::dbDisconnect(con))
+  for (table in c(
+    "episodic_epidemic_week",
+    "episodic_epidemic_typical_week",
+    "episodic_forecast",
+    "episodic_forecast_value",
+    "episodic_cluster_forecast",
+    "episodic_cluster_forecast_value",
+    "episodic_cluster_forecast_estimate",
+    "episodic_detection_run_detector",
+    "episodic_plugin_run_event"
+  )) {
+    expect_true(DBI::dbExistsTable(con, table), info = table)
+  }
+  expect_true("would_be_suppressed_by" %in% DBI::dbListFields(con, "episodic_cluster"))
+  expect_true(all(c("end_r", "end_k") %in% DBI::dbListFields(con, "episodic_pathogen_config")))
+  expect_true(all(c("p_value", "alpha") %in% DBI::dbListFields(con, "episodic_detection")))
+  expect_true("p_value" %in% DBI::dbListFields(con, "episodic_stream_trend"))
+  expect_true("origin_instance_id" %in% DBI::dbListFields(con, "episodic_case"))
+})
+
+test_that("a new database carries a valid instance identifier", {
+  con <- episodic_test_db()
+  on.exit(DBI::dbDisconnect(con))
+  expect_true(episodic_instance_id_valid(episodic_db_instance_id(con)))
+  expect_equal(
+    DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM episodic_instance")$n,
+    1L
+  )
+})
+
+test_that("an assessment is recorded on a new database", {
+  con <- episodic_test_db()
+  on.exit(DBI::dbDisconnect(con))
+  stream_id <- episodic_db_stream_upsert(
+    con,
+    stream_key = episodic_stream_key(
+      "pathogen_ward",
+      "Norovirus",
+      institution_id = "i1",
+      ward = "w1"
+    ),
+    level = "pathogen_ward",
+    pathogen = "Norovirus",
+    ward = "w1",
+    observed_date = "2025-01-01"
+  )
+  cluster_id <- episodic_db_cluster_insert(
+    con,
+    stream_id = stream_id,
+    first_day = "2025-01-01",
+    last_day = "2025-01-10",
+    n_cases = 3L,
+    priority_score = 0.5,
+    detector_agreement = 1L,
+    run_id = episodic_db_run_start(con, "host", "account")
+  )
+  user_id <- episodic_db_app_user_insert(
+    con, "jdoe", "Jane Doe", "j@x.nl", "not-a-real-hash"
+  )
+  event_id <- episodic_db_assessment_event_insert(
+    con,
+    cluster_id = cluster_id,
+    user_id = user_id,
+    verdict = "artefact",
+    rationale = "none"
+  )
+  expect_true(is.numeric(event_id) && event_id > 0)
+})
+
+test_that("a p-value outside [0, 1] is refused by the schema", {
+  con <- episodic_test_db()
+  on.exit(DBI::dbDisconnect(con))
+  stream_id <- episodic_db_stream_upsert(
+    con,
+    stream_key = episodic_stream_key("pathogen_region", "X", NA, "R1", NA, NA),
+    level = "pathogen_region",
+    pathogen = "X",
+    care_line = NA,
+    region_code = "R1",
+    institution_id = NA,
+    ward = NA,
+    observed_date = "2026-01-05"
+  )
+  expect_error(DBI::dbExecute(
+    con,
+    "INSERT INTO episodic_stream_trend (stream_id, week_start, n_cases, p_value)
+     VALUES (?, '2026-01-05', 4, 1.5)",
+    params = list(stream_id)
+  ))
+})
+
+test_that("the detector columns admit every detector and refuse an unknown one", {
+  con <- episodic_test_db()
+  on.exit(DBI::dbDisconnect(con))
+  run_id <- episodic_db_run_start(con, "host", "account")
+  stream_id <- episodic_db_stream_upsert(
+    con,
+    stream_key = episodic_stream_key("pathogen_region", "X", NA, "R1", NA, NA),
+    level = "pathogen_region",
+    pathogen = "X",
+    care_line = NA,
+    region_code = "R1",
+    institution_id = NA,
+    ward = NA,
+    observed_date = "2026-01-05"
+  )
+  for (detector in c("farrington", "same_place", "rare_trigger", "mem", "cusum")) {
+    expect_no_error(DBI::dbExecute(
+      con,
+      "INSERT INTO episodic_detection
+         (run_id, stream_id, detector, first_day, last_day, n_cases, params, created_at)
+       VALUES (?, ?, ?, '2026-01-12', '2026-01-18', 4, '{}', '2026-01-19 08:00:00')",
+      params = list(run_id, stream_id, detector)
+    ))
+    expect_no_error(DBI::dbExecute(
+      con,
+      "INSERT INTO episodic_detection_run_detector (run_id, detector, n_detections)
+       VALUES (?, ?, 1)",
+      params = list(run_id, detector)
+    ))
+  }
+  expect_error(DBI::dbExecute(
+    con,
+    "INSERT INTO episodic_detection_run_detector (run_id, detector, n_detections)
+     VALUES (?, 'unknown', 1)",
+    params = list(run_id)
+  ))
 })

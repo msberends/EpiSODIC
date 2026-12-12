@@ -305,9 +305,9 @@ test_that("a claim does not retry an error that is not a collision", {
 })
 
 test_that("episodic_report_latest_render() breaks a version tie on the later row", {
-  # Nothing can write a tie any more, but a database migrated from
-  # before the unique index may already hold one, and which of the two
-  # is "the previous report" must not depend on row order.
+  # The unique index keeps a tie out of the database; given one all the
+  # same, which of the two is "the previous report" must not depend on
+  # row order.
   existing <- data.frame(
     report_id = c(7L, 9L, 3L),
     version_no = c(4L, 4L, 2L),

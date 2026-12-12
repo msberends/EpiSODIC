@@ -20,26 +20,37 @@
 # A scheduled run brings a database one schema version behind the
 # installed package forward before it runs, and refuses - out loud, and
 # on a run row - a database it will not open.
+#
+# At the baseline no migration ships, so the machinery is exercised
+# against one this build does not have: the database is created at the
+# current version, and the package is then made to expect the next one,
+# reached by a step that adds a table.
 
-# A SQLite database at the schema version before the current one: the
-# three columns the current version drops put back, and its version row
-# removed.
+auto_migrate_from <- episodic_schema_version
+auto_migrate_to <- episodic_schema_version + 1L
+
+# A database at the current version, which is one behind once a test has
+# called auto_migrate_expect_next().
 auto_migrate_previous_version_db <- function() {
-  path <- episodic_test_db_path()
-  con <- episodic_db_connect(path)
-  schema_v8_assessment_columns(con)
-  DBI::dbExecute(
-    con,
-    "DELETE FROM episodic_schema_version WHERE version = ?",
-    params = list(episodic_schema_version)
+  episodic_test_db_path()
+}
+
+auto_migrate_step <- function(con, dialect) {
+  if (!DBI::dbExistsTable(con, "episodic_auto_migrate_probe")) {
+    episodic_db_execute(con, "CREATE TABLE episodic_auto_migrate_probe (x INTEGER)")
+  }
+  invisible(NULL)
+}
+
+# Make the package expect one schema version more than the database was
+# created at, for the rest of the calling test.
+auto_migrate_expect_next <- function(env = parent.frame()) {
+  steps <- stats::setNames(list(auto_migrate_step), as.character(auto_migrate_to))
+  local_mocked_bindings(
+    episodic_schema_version = auto_migrate_to,
+    episodic_db_migrations = function() steps,
+    .env = env
   )
-  DBI::dbExecute(
-    con,
-    "INSERT INTO episodic_schema_version (version, applied_at) VALUES (?, '2025-01-01T00:00:00Z')",
-    params = list(episodic_schema_version - 1L)
-  )
-  DBI::dbDisconnect(con)
-  path
 }
 
 auto_migrate_config <- function(auto_migrate) {
@@ -82,6 +93,7 @@ auto_migrate_runs <- function(path) {
 test_that("a run migrates a database one schema version behind, then runs", {
   path <- auto_migrate_previous_version_db()
   on.exit(unlink(c(path, Sys.glob(paste0(path, ".schema-*.bak")))))
+  auto_migrate_expect_next()
 
   log <- testthat::capture_messages(episodic_run_cron(
     cases = auto_migrate_cases(),
@@ -89,34 +101,27 @@ test_that("a run migrates a database one schema version behind, then runs", {
     run_date = as.Date("2024-08-31")
   ))
 
-  expect_identical(auto_migrate_version(path), episodic_schema_version)
+  expect_identical(auto_migrate_version(path), auto_migrate_to)
   expect_match(
     grep("Database migrated from", log, value = TRUE),
     paste0(
-      "schema version ", episodic_schema_version - 1L,
-      " to schema version ", episodic_schema_version
+      "schema version ", auto_migrate_from,
+      " to schema version ", auto_migrate_to
     )
   )
   runs <- auto_migrate_runs(path)
   expect_identical(runs$status, "success")
+  con <- episodic_db_connect(path, check_schema_version = FALSE)
+  expect_true(DBI::dbExistsTable(con, "episodic_auto_migrate_probe"))
+  DBI::dbDisconnect(con)
 
   # The copy taken before the first step is the database as it was.
-  backup <- sprintf(
-    "%s.schema-%d-to-%d.bak",
-    path,
-    episodic_schema_version - 1L,
-    episodic_schema_version
-  )
+  backup <- sprintf("%s.schema-%d-to-%d.bak", path, auto_migrate_from, auto_migrate_to)
   expect_true(file.exists(backup))
-  expect_identical(auto_migrate_version(backup), episodic_schema_version - 1L)
+  expect_identical(auto_migrate_version(backup), auto_migrate_from)
   con <- episodic_db_connect(backup, check_schema_version = FALSE)
   on.exit(DBI::dbDisconnect(con), add = TRUE)
-  expect_true(episodic_db_column_exists(
-    con,
-    "sqlite",
-    "episodic_assessment_event",
-    "wpg_notifiable"
-  ))
+  expect_false(DBI::dbExistsTable(con, "episodic_auto_migrate_probe"))
   expect_identical(
     DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM episodic_detection_run")$n,
     0L
@@ -127,6 +132,7 @@ test_that("with auto_migrate off, a run refuses a database behind it and records
   path <- auto_migrate_previous_version_db()
   config <- auto_migrate_config(FALSE)
   on.exit(unlink(c(path, config)))
+  auto_migrate_expect_next()
 
   expect_error(
     suppressMessages(episodic_run_cron(
@@ -138,7 +144,7 @@ test_that("with auto_migrate off, a run refuses a database behind it and records
     "episodic_db_migrate\\(\\)"
   )
 
-  expect_identical(auto_migrate_version(path), episodic_schema_version - 1L)
+  expect_identical(auto_migrate_version(path), auto_migrate_from)
   runs <- auto_migrate_runs(path)
   expect_identical(runs$status, "failed")
   expect_match(runs$error_text, "auto_migrate")
@@ -172,19 +178,24 @@ test_that("a run refuses a database newer than the installed package, and record
 test_that("a step another process already applied is skipped, not repeated", {
   path <- auto_migrate_previous_version_db()
   on.exit(unlink(c(path, Sys.glob(paste0(path, ".schema-*.bak")))))
+  auto_migrate_expect_next()
   suppressMessages(episodic_db_migrate(path))
 
   # The step as a process that read the old version before waiting would
   # run it: the version row is already there, so nothing is stamped twice.
   con <- episodic_db_connect(path)
   on.exit(DBI::dbDisconnect(con), add = TRUE)
-  step <- episodic_db_migrations()[[as.character(episodic_schema_version)]]
-  expect_false(episodic_db_migration_step(con, "sqlite", episodic_schema_version, step))
+  ran <- FALSE
+  step <- function(con, dialect) {
+    ran <<- TRUE
+  }
+  expect_false(episodic_db_migration_step(con, "sqlite", auto_migrate_to, step))
+  expect_false(ran)
   expect_identical(
     DBI::dbGetQuery(
       con,
       "SELECT COUNT(*) AS n FROM episodic_schema_version WHERE version = ?",
-      params = list(episodic_schema_version)
+      params = list(auto_migrate_to)
     )$n,
     1L
   )
@@ -193,6 +204,7 @@ test_that("a step another process already applied is skipped, not repeated", {
 test_that("a failed step is rolled back under SQLite and says what the database is at", {
   path <- auto_migrate_previous_version_db()
   on.exit(unlink(path))
+  auto_migrate_expect_next()
   con <- episodic_db_connect(path, check_schema_version = FALSE)
   on.exit(DBI::dbDisconnect(con), add = TRUE)
 
@@ -200,45 +212,42 @@ test_that("a failed step is rolled back under SQLite and says what the database 
     episodic_db_migration_step(
       con,
       "sqlite",
-      episodic_schema_version,
+      auto_migrate_to,
       function(con, dialect) {
         episodic_db_execute(con, "CREATE TABLE episodic_half_done (x INTEGER)")
         stop("disk on fire")
       }
     ),
-    paste0("unchanged at version ", episodic_schema_version - 1L, ". disk on fire")
+    paste0("unchanged at version ", auto_migrate_from, ". disk on fire")
   )
   expect_false(DBI::dbExistsTable(con, "episodic_half_done"))
-  expect_identical(episodic_db_schema_version(con), episodic_schema_version - 1L)
+  expect_identical(episodic_db_schema_version(con), auto_migrate_from)
 })
 
 test_that("a backup already taken before an earlier attempt is kept, not replaced", {
   path <- auto_migrate_previous_version_db()
-  backup <- sprintf(
-    "%s.schema-%d-to-%d.bak",
-    path,
-    episodic_schema_version - 1L,
-    episodic_schema_version
-  )
+  backup <- sprintf("%s.schema-%d-to-%d.bak", path, auto_migrate_from, auto_migrate_to)
   on.exit(unlink(c(path, backup)))
+  auto_migrate_expect_next()
   writeLines("the earlier copy", backup)
 
   expect_message(episodic_db_migrate(path), "Keeping the backup already at")
   expect_identical(readLines(backup), "the earlier copy")
-  expect_identical(auto_migrate_version(path), episodic_schema_version)
+  expect_identical(auto_migrate_version(path), auto_migrate_to)
 })
 
 test_that("a manual migration can be asked not to copy the database", {
   path <- auto_migrate_previous_version_db()
   on.exit(unlink(path))
+  auto_migrate_expect_next()
   suppressMessages(episodic_db_migrate(path, backup = FALSE))
   expect_length(Sys.glob(paste0(path, ".schema-*.bak")), 0L)
-  expect_identical(auto_migrate_version(path), episodic_schema_version)
+  expect_identical(auto_migrate_version(path), auto_migrate_to)
 })
 
 test_that("a missing privilege to change the schema is named, with what to do about it", {
   mariadb <- episodic_db_migration_failure_message(
-    8L,
+    20L,
     "CREATE command denied to user 'episodic'@'localhost' for table 'episodic_detector_cache'",
     "mariadb"
   )
@@ -248,14 +257,14 @@ test_that("a missing privilege to change the schema is named, with what to do ab
   expect_match(mariadb, "command denied", fixed = TRUE)
 
   sqlite <- episodic_db_migration_failure_message(
-    8L,
+    20L,
     "attempt to write a readonly database",
     "sqlite"
   )
   expect_match(sqlite, "cannot be written")
-  expect_match(sqlite, "unchanged at version 7")
+  expect_match(sqlite, "unchanged at version 19")
 
-  other <- episodic_db_migration_failure_message(8L, "syntax error", "mariadb")
+  other <- episodic_db_migration_failure_message(20L, "syntax error", "mariadb")
   expect_false(grepl("CREATE, ALTER", other))
 })
 
@@ -275,6 +284,7 @@ test_that("auto_migrate is validated, and stays out of the config hash", {
 test_that("the dashboard's refusal of a database behind it says the next run fixes it", {
   path <- auto_migrate_previous_version_db()
   on.exit(unlink(path))
+  auto_migrate_expect_next()
   expect_error(
     episodic_db_connect(path),
     "next episodic_run_cron\\(\\) brings it up to date"
@@ -305,6 +315,7 @@ test_that("a run refused by its database sends the run_failure notification", {
   path <- auto_migrate_previous_version_db()
   config <- auto_migrate_notifying_config(FALSE)
   on.exit(unlink(c(path, config)))
+  auto_migrate_expect_next()
   sent <- list()
   local_mocked_bindings(
     episodic_notify_dispatch = function(channels, message) {

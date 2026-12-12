@@ -723,9 +723,7 @@ episodic_performance_timeliness <- function(clusters, events, verdicts) {
   #
   # Carried as a column rather than as an index, because `merge()` below
   # reorders rows and a position taken before it would point at the wrong
-  # cluster after it. A database migrated from before the column existed
-  # reads `NA` here, which `%in%` treats as "not a backfill" - true of
-  # every cluster opened before any run could report an archive.
+  # cluster after it.
   t$opened_in_backfill <- clusters$opened_in_backfill[match(
     t$cluster_id,
     clusters$cluster_id

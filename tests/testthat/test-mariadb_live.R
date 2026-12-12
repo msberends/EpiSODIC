@@ -123,48 +123,36 @@ test_that("episodic_db_create() refuses a database that already has tables", {
   expect_error(episodic_db_create(dsn), "already contains")
 })
 
-test_that("a database with no version table is migrated without losing data", {
+test_that("a pre-release database is refused, not migrated, against MariaDB", {
   dsn <- mariadb_fresh()
   con <- episodic_db_connect(dsn)
+  DBI::dbExecute(con, "DELETE FROM episodic_schema_version")
   DBI::dbExecute(
     con,
-    "INSERT INTO episodic_institution
-       (institution_key, display_name, institution_type, care_line)
-     VALUES (?, 'Kept', 'hospital', 'second')",
-    params = list(strrep("a", 40))
-  )
-  # Version 1 is "created before the version table existed"; the
-  # login-failure table is what version 2 added, and the report version
-  # register plus its unique index what version 3 did.
-  DBI::dbExecute(con, "DROP TABLE episodic_schema_version")
-  DBI::dbExecute(con, "DROP TABLE episodic_app_login_failure")
-  DBI::dbExecute(con, "DROP TABLE episodic_report_version_claim")
-  DBI::dbExecute(
-    con,
-    "DROP INDEX idx_episodic_report_render_version ON episodic_report_render"
+    "INSERT INTO episodic_schema_version (version, applied_at) VALUES (?, '2025-01-01T00:00:00Z')",
+    params = list(episodic_schema_baseline - 1L)
   )
   DBI::dbDisconnect(con)
 
-  expect_message(
-    episodic_db_migrate(dsn),
-    paste("schema version", episodic_schema_version)
-  )
+  expect_error(episodic_db_connect(dsn), "pre-release EpiSODIC")
+  expect_error(episodic_db_migrate(dsn), "cannot be brought forward")
 
-  con <- episodic_db_connect(dsn)
+  con <- episodic_db_connect(dsn, check_schema_version = FALSE)
+  DBI::dbExecute(con, "DROP TABLE episodic_schema_version")
+  DBI::dbDisconnect(con)
+  expect_error(episodic_db_migrate(dsn), "carries no schema version")
+
+  con <- episodic_db_connect(dsn, check_schema_version = FALSE)
   on.exit(DBI::dbDisconnect(con))
-  expect_equal(episodic_db_schema_version(con), episodic_schema_version)
-  expect_true(DBI::dbExistsTable(con, "episodic_app_login_failure"))
-  expect_true(DBI::dbExistsTable(con, "episodic_report_version_claim"))
-  expect_true(episodic_db_index_exists(
-    con,
-    "mariadb",
-    "idx_episodic_report_render_version",
-    "episodic_report_render"
-  ))
-  # A migration never drops or rewrites data.
+  expect_false(DBI::dbExistsTable(con, "episodic_schema_version"))
+  # The refusal happens under the migration lock, and releases it.
   expect_equal(
-    DBI::dbGetQuery(con, "SELECT count(*) AS n FROM episodic_institution")$n,
-    1
+    as.integer(DBI::dbGetQuery(
+      con,
+      "SELECT IS_FREE_LOCK(?) AS free",
+      params = list(episodic_db_migration_lock_name)
+    )$free),
+    1L
   )
 })
 
@@ -185,9 +173,8 @@ test_that("a schema shared with another application is not mistaken for ours", {
 
   expect_false(episodic_db_exists(dsn))
 
-  # So a first run creates the schema rather than refusing for having no
-  # schema version and sending the operator to episodic_db_migrate(),
-  # which would stamp the schema as current with two tables in it.
+  # So a first run creates the schema rather than refusing it for having
+  # no schema version.
   end_date <- as.Date("2025-06-29")
   suppressMessages(episodic_run_cron(
     cases = mariadb_cases(end_date),
@@ -233,58 +220,25 @@ test_that("a full detection run completes against MariaDB", {
   expect_false(any(ids == 0))
 })
 
-# The foreign key MariaDB gave episodic_cluster.would_be_suppressed_by,
-# by its generated name; none when the column has no constraint.
-mariadb_would_be_fk <- function(con) {
-  DBI::dbGetQuery(
-    con,
-    "SELECT CONSTRAINT_NAME AS name
-       FROM information_schema.KEY_COLUMN_USAGE
-      WHERE TABLE_SCHEMA = DATABASE()
-        AND TABLE_NAME = 'episodic_cluster'
-        AND COLUMN_NAME = 'would_be_suppressed_by'
-        AND REFERENCED_TABLE_NAME = 'episodic_cluster'"
-  )$name
-}
-
-test_that("a run migrates a database from an earlier schema version, against MariaDB", {
-  # A version-8 database: the assessment columns version 9 drops, and
-  # none of the additions versions 10 to 14 make, so every migration
-  # does its real work against the server rather than finding it done.
+test_that("a run migrates a database one schema version behind, against MariaDB", {
+  # No migration ships at the baseline, so the package is made to expect
+  # the next version, reached by a step that adds a table.
   skip_on_cran()
   dsn <- mariadb_fresh()
-  con <- episodic_db_connect(dsn)
-  schema_v8_assessment_columns(con)
-  DBI::dbExecute(con, "DROP TABLE episodic_epidemic_week")
-  DBI::dbExecute(con, "DROP TABLE episodic_forecast_value")
-  DBI::dbExecute(con, "DROP TABLE episodic_forecast")
-  DBI::dbExecute(con, "DROP TABLE episodic_cluster_forecast_week")
-  DBI::dbExecute(con, "DROP TABLE episodic_cluster_forecast_estimate")
-  DBI::dbExecute(con, "DROP TABLE episodic_cluster_forecast_value")
-  DBI::dbExecute(con, "DROP TABLE episodic_cluster_forecast")
-  DBI::dbExecute(con, "DROP TABLE episodic_epidemic_typical_week")
-  # Empty on a fresh database, and dropped the way a migration would drop
-  # them, CHECK constraints included.
-  for (column in c("end_r", "end_k")) {
-    episodic_db_drop_empty_column(con, "mariadb", "episodic_pathogen_config", column)
-  }
-  for (column in v13_typical_columns) {
-    episodic_db_drop_empty_column(con, "mariadb", "episodic_epidemic_season", column)
-  }
-  for (fk in mariadb_would_be_fk(con)) {
-    DBI::dbExecute(con, paste0("ALTER TABLE episodic_cluster DROP FOREIGN KEY ", fk))
-  }
-  DBI::dbExecute(con, "ALTER TABLE episodic_cluster DROP COLUMN would_be_suppressed_by")
-  DBI::dbExecute(
-    con,
-    "DELETE FROM episodic_schema_version WHERE version = ?",
-    params = list(episodic_schema_version)
+  to <- episodic_schema_version + 1L
+  steps <- stats::setNames(
+    list(function(con, dialect) {
+      if (!DBI::dbExistsTable(con, "episodic_auto_migrate_probe")) {
+        episodic_db_execute(con, "CREATE TABLE episodic_auto_migrate_probe (x INTEGER)")
+      }
+      invisible(NULL)
+    }),
+    as.character(to)
   )
-  DBI::dbExecute(
-    con,
-    "INSERT INTO episodic_schema_version (version, applied_at) VALUES (8, '2025-01-01T00:00:00Z')"
+  local_mocked_bindings(
+    episodic_schema_version = to,
+    episodic_db_migrations = function() steps
   )
-  DBI::dbDisconnect(con)
 
   end_date <- as.Date("2025-06-29")
   log <- testthat::capture_messages(episodic_run_cron(
@@ -298,34 +252,8 @@ test_that("a run migrates a database from an earlier schema version, against Mar
 
   con <- episodic_db_connect(dsn)
   on.exit(DBI::dbDisconnect(con))
-  expect_equal(episodic_db_schema_version(con), episodic_schema_version)
-  expect_false(episodic_db_column_exists(
-    con,
-    "mariadb",
-    "episodic_assessment_event",
-    "wpg_notifiable"
-  ))
-  expect_true(DBI::dbExistsTable(con, "episodic_epidemic_week"))
-  expect_true(DBI::dbExistsTable(con, "episodic_forecast"))
-  expect_true(DBI::dbExistsTable(con, "episodic_forecast_value"))
-  expect_true(DBI::dbExistsTable(con, "episodic_cluster_forecast"))
-  expect_true(DBI::dbExistsTable(con, "episodic_cluster_forecast_value"))
-  expect_true(episodic_db_column_exists(con, "mariadb", "episodic_pathogen_config", "end_r"))
-  expect_true(episodic_db_column_exists(con, "mariadb", "episodic_pathogen_config", "end_k"))
-  expect_true(DBI::dbExistsTable(con, "episodic_cluster_forecast_estimate"))
-  expect_true(DBI::dbExistsTable(con, "episodic_cluster_forecast_week"))
-  expect_true(DBI::dbExistsTable(con, "episodic_epidemic_typical_week"))
-  for (column in v13_typical_columns) {
-    expect_true(episodic_db_column_exists(con, "mariadb", "episodic_epidemic_season", column))
-  }
-  expect_true(episodic_db_column_exists(
-    con,
-    "mariadb",
-    "episodic_cluster",
-    "would_be_suppressed_by"
-  ))
-  # Declared as a clause of its own, since MySQL discards an inline one.
-  expect_length(mariadb_would_be_fk(con), 1L)
+  expect_equal(episodic_db_schema_version(con), to)
+  expect_true(DBI::dbExistsTable(con, "episodic_auto_migrate_probe"))
   expect_equal(
     DBI::dbGetQuery(con, "SELECT status FROM episodic_detection_run")$status,
     "success"
@@ -340,6 +268,7 @@ test_that("a run migrates a database from an earlier schema version, against Mar
     )$free),
     1L
   )
+  DBI::dbExecute(con, "DROP TABLE episodic_auto_migrate_probe")
 })
 
 test_that("nowcasts and outbreak-end probabilities are written, read and scored against MariaDB", {
@@ -598,38 +527,4 @@ test_that("a lazily built epidemic object does not kill the session on MariaDB",
     as.integer(episodic_db_get_query(con, "SELECT 999 AS id")$id[1])
   )
   expect_equal(episodic_app_derive_state_for_cluster(con, lazy_id), "new")
-})
-
-test_that("migration 9 drops the three empty assessment columns, CHECK constraints included", {
-  dsn <- mariadb_fresh()
-  con <- episodic_db_connect(dsn)
-  # Declared the way schema version 8 declared them, so the server
-  # records the same CHECK constraints a version-8 database carries.
-  schema_v8_assessment_columns(con)
-  DBI::dbExecute(
-    con,
-    "UPDATE episodic_schema_version SET version = 8 WHERE version = ?",
-    params = list(episodic_schema_version)
-  )
-  DBI::dbDisconnect(con)
-
-  expect_message(
-    episodic_db_migrate(dsn),
-    "Dropped episodic_assessment_event.wpg_notifiable"
-  )
-
-  con <- episodic_db_connect(dsn)
-  on.exit(DBI::dbDisconnect(con))
-  for (column in c("wpg_notifiable", "ggd_informed", "ggd_note")) {
-    expect_false(
-      episodic_db_column_exists(
-        con,
-        "mariadb",
-        "episodic_assessment_event",
-        column
-      ),
-      info = column
-    )
-  }
-  expect_equal(episodic_db_schema_version(con), episodic_schema_version)
 })

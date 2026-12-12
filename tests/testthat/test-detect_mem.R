@@ -622,22 +622,6 @@ test_that("summer-peaking series produces a winter anchor and can fire in summer
   expect_false(is.null(status))
 })
 
-# -- Schema migration ---------------------------------------------------
-
-test_that("schema v6 migration adds mem_mode column", {
-  con <- episodic_test_db()
-  on.exit(DBI::dbDisconnect(con))
-
-  cols <- DBI::dbListFields(con, "episodic_pathogen_config")
-  expect_true("mem_mode" %in% cols)
-  expect_false("mem_applicable" %in% cols)
-
-  pc <- DBI::dbGetQuery(con, "SELECT mem_mode FROM episodic_pathogen_config LIMIT 1")
-  if (nrow(pc) > 0) {
-    expect_true(pc$mem_mode[1] %in% c("auto", "yes", "no"))
-  }
-})
-
 # ---------------------------------------------------------------------
 # The season as the expectation
 # ---------------------------------------------------------------------

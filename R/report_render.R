@@ -471,12 +471,12 @@ episodic_report_suppress_small_counts <- function(df, count_col, threshold) {
 #'
 #' `which.max()` on `version_no` alone returns the *first* row holding
 #' the highest value, which is only unambiguous while no two renders of
-#' one cluster share a version number. They cannot any more (see
-#' `episodic_db_report_version_claim()` and the unique index behind it),
-#' but a database migrated from before that carries whatever the old
-#' race left it, and "the previous report" deciding itself by row order
-#' is not something to leave in place: the later row - the higher
-#' `report_id` - is the one that was rendered last.
+#' one cluster share a version number. The schema keeps them from doing
+#' so (see `episodic_db_report_version_claim()` and the unique index
+#' behind it); should a table written by hand hold a tie all the same,
+#' "the previous report" is not left to decide itself by row order: the
+#' later row - the higher `report_id` - is the one that was rendered
+#' last.
 #'
 #' @param existing A cluster's `episodic_report_render` rows, as
 #'   returned by `episodic_db_reports_for_cluster()`.

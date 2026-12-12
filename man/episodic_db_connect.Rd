@@ -13,7 +13,9 @@ database.}
 
 \item{check_schema_version}{Whether to refuse a database whose schema
 version is not the one this build of EpiSODIC expects, with an
-error naming \code{\link[=episodic_db_migrate]{episodic_db_migrate()}} as the fix. \code{TRUE} (the
+error naming the fix: \code{\link[=episodic_db_migrate]{episodic_db_migrate()}} for a database behind
+it, \code{\link[=episodic_db_create]{episodic_db_create()}} for one from a pre-release schema (before
+schema version 19). \code{TRUE} (the
 default) everywhere except inside \code{episodic_db_migrate()} itself,
 which by definition has to open a database that is out of date.}
 }

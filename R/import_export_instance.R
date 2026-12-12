@@ -22,24 +22,6 @@
 # its sender by it, and an importing instance prefixes the sender's keys
 # with it (see R/import_export_import.R).
 
-#' The tables schema version 15 adds
-#'
-#' One list, read by the migration to version 15, so the tables a fresh
-#' database is created with and the tables a migrated one gains cannot
-#' drift apart.
-#' @return A character vector of table names, parents before children.
-#' @keywords internal
-#' @noRd
-episodic_db_import_export_tables <- function() {
-  c(
-    "episodic_instance",
-    "episodic_export_schedule_event",
-    "episodic_import_source_event",
-    "episodic_import_event",
-    "episodic_export_event"
-  )
-}
-
 #' A fresh instance identifier
 #'
 #' Five bytes from libsodium's cryptographic random source, written as
@@ -69,8 +51,8 @@ episodic_instance_id_valid <- function(x) {
 
 #' Give a database its instance identifier, unless it already has one
 #'
-#' Called by `episodic_db_create()` and by the migration to schema
-#' version 15, and by nothing else: the identifier is written once and
+#' Called by `episodic_db_create()` and by nothing else: the identifier
+#' is written once and
 #' never replaced, because partners hold files and prefixed keys that
 #' name it. A database that already carries a row keeps it; one that
 #' carries a malformed row, or more than one, is refused rather than
@@ -116,9 +98,10 @@ episodic_db_instance_id <- function(con) {
   )
   if (nrow(rows) == 0) {
     stop(
-      "This database carries no instance identifier. A database created ",
-      "or migrated by this version of EpiSODIC always has one; run ",
-      "episodic_db_migrate() to give it one.",
+      "This database carries no instance identifier, which every database ",
+      "episodic_db_create() builds has from the start, so the table ",
+      "episodic_instance has been emptied by hand. Restore the identifier ",
+      "your partners know.",
       call. = FALSE
     )
   }

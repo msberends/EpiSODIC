@@ -199,7 +199,10 @@ episodic_pkg_versions_extended <- function() {
 #' so upgrading an instance is upgrading the package. Set
 #' `database.auto_migrate` to `false` in your configuration where schema
 #' changes go through a DBA instead; the run then refuses such a database
-#' and records why. See `vignette("deployment")`, "Upgrading EpiSODIC".
+#' and records why. A database from before schema version 19 was written
+#' by a pre-release EpiSODIC and is refused either way: recreate it with
+#' [episodic_db_create()]. See `vignette("deployment")`, "Upgrading
+#' EpiSODIC".
 #'
 #' So is what each feed delivered. Before the run writes anything, your
 #' case data goes through [episodic_check_cases()]. Structural problems -
@@ -731,8 +734,10 @@ episodic_stage_timer <- function(stages) {
 #' would commit half a run; before the run row so the row is written in
 #' the schema this build knows.
 #'
-#' A database the run will not open - newer than this build, or behind it
-#' with `auto_migrate` off, or one whose migration failed - stops the run
+#' A database the run will not open - one from a pre-release schema
+#' (below `episodic_schema_baseline`, or carrying no version), one newer
+#' than this build, one behind it with `auto_migrate` off, or one whose
+#' migration failed - stops the run
 #' with the reason, logged, sent as a `run_failure` notification, and
 #' recorded on a failed run row where the database has a run table to
 #' hold one, so the Activity screen explains
@@ -757,9 +762,13 @@ episodic_run_cron_connect <- function(db_path,
   if (!is.na(version) && version == episodic_schema_version) {
     return(con)
   }
-  found <- if (is.na(version)) "no schema version" else paste("schema version", version)
+  found <- paste("schema version", version)
 
-  problem <- if (!is.na(version) && version > episodic_schema_version) {
+  problem <- if (is.na(version)) {
+    episodic_db_schema_unversioned_message(con)
+  } else if (version < episodic_schema_baseline) {
+    episodic_db_schema_prerelease_message(version)
+  } else if (version > episodic_schema_version) {
     episodic_db_schema_newer_message(version)
   } else if (!isTRUE(config$database$auto_migrate)) {
     paste0(

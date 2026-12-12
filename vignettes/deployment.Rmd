@@ -143,9 +143,7 @@ Both are tested because they are not the same server. MariaDB and MySQL disagree
 
 EpiSODIC does not need a database of its own. Its tables can sit in a schema alongside another application's, which is a common way to be given a database by an infrastructure team, and every operation that enumerates tables - creating the schema, `overwrite = TRUE`, and `episodic_db_truncate()` - is scoped to EpiSODIC's own tables and cannot touch a co-tenant's.
 
-### If you already have a MariaDB or MySQL database
-
-**One created by EpiSODIC 0.15.x or earlier has no foreign keys.** They were declared in the schema and the server discarded them without saying so, so such a database has been accepting rows that reference nothing. There is no migration that adds them, because a constraint cannot be added to a table that already violates it: recreate the database with `episodic_db_create(overwrite = TRUE)` and load your case data again. SQLite databases are unaffected and always had them.
+### Checking the foreign keys
 
 To check what your server actually created:
 
@@ -162,19 +160,31 @@ Anything other than `r EpiSODIC:::doc_foreign_key_count()` means the schema and 
 The database records which version of EpiSODIC's schema it was built with. When an upgraded package meets a database whose schema is behind it, the next `episodic_run_cron()` brings the database forward itself, before it does anything else, and says so in its log:
 
 ```
-Database migrated from schema version 8 to schema version 9
+Database migrated from schema version 19 to schema version 20
 ```
 
 So upgrading an instance is upgrading the package: `update.packages()`, a rebuilt container image, or a colleague's `install.packages()`, and the next scheduled run does the rest. Nothing has to be remembered on the day, which matters most for the instance nobody looks after closely.
 
+### Databases from before schema version 19
+
+Schema version 19 is where the migration path begins. A database from before it was written by a pre-release EpiSODIC, whether it carries an older schema version or none at all, and is not brought forward: connecting to it, `episodic_db_migrate()` and `episodic_run_cron()` all refuse it, say why, and change nothing. Recreate it, and let the first run rebuild the surveillance history:
+
+```r
+episodic_db_create(db_path, overwrite = TRUE)
+episodic_run_cron(cases = your_cases, db_path = db_path)
+```
+
+The first run against a new database backfills the whole case history it is given. Assessments, declarations and dashboard accounts held in the old database are not carried over.
+
 ### What a migration does, and does not do
 
-- **It never deletes data.** Migrations add tables, add columns and backfill values, and never rewrite anything. A column is dropped only when EpiSODIC no longer uses it and it holds no value on any row; a column holding data is kept, and the log says so. Your surveillance history, your assessments and your audit trail are carried forward untouched.
+From schema version 19 onwards, every change to the schema comes with a migration that brings an existing database to it.
+
+- **It never deletes data.** Migrations add tables, add columns and backfill values, and never rewrite anything. Your surveillance history, your assessments and your audit trail are carried forward untouched.
 - **It runs before the run.** Each step is a transaction of its own, applied before the run writes anything, never inside the detection run's own transaction.
 - **It copies a SQLite database first.** The file is copied beside itself as `<file>.schema-<from>-to-<to>.bak` before the first step, and the log names the copy. If a copy with that name already exists from an earlier attempt at the same upgrade, it is kept rather than replaced. A MariaDB or MySQL database is not copied, because a server's backups belong to whoever runs the server; the log says so.
 - **One process migrates at a time.** A scheduled run and a manual `episodic_db_migrate()`, or two servers sharing one MariaDB schema, can meet the same out-of-date database at once. One of them migrates, the other waits, finds the work done, and carries on.
-- **Old databases are adopted.** A database built by EpiSODIC 0.12.x or earlier carries no version at all, since the version table postdates it. It is adopted at version 1 and brought forward from there.
-- **Skipped versions are fine.** An instance that skips versions (0.19 straight to 0.25) is brought through every step in between, in order.
+- **Skipped versions are fine.** An instance that skips package versions is brought through every schema step in between, in order.
 
 ### When the schema is not the application's to change
 

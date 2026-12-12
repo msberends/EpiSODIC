@@ -1067,10 +1067,8 @@ episodic_db_run <- function(con, run_id) {
 
 #' How many clusters a run auto-closed
 #'
-#' `episodic_detection_run` has no `n_signals_closed` column of its own
-#' (adding one would need a schema migration this package does not have -
-#' `episodic_db_create()` only ever builds a fresh database), so this is
-#' answered by counting `episodic_cluster_state` rows a system trigger
+#' `episodic_detection_run` has no `n_signals_closed` column of its own,
+#' so this is answered by counting `episodic_cluster_state` rows a system trigger
 #' wrote during the run's own time window instead of a stored count.
 #' `entered_at` is `episodic_now()`, called strictly between the run's own
 #' `started_at` and `finished_at`, so the window is exact for any run that

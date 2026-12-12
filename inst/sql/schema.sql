@@ -939,8 +939,8 @@ CREATE TABLE episodic_app_login_failure (
 CREATE INDEX idx_episodic_app_login_failure_at ON episodic_app_login_failure(attempted_at);
 
 -- ---------------------------------------------------------------------
--- 5.11a Instance identity (created by episodic_db_create() and by the
--- migration to schema version 15, never written afterwards)
+-- 5.11a Instance identity (created by episodic_db_create(), never
+-- written afterwards)
 --
 -- The one identifier that tells this instance's data apart from another
 -- instance's: ten lowercase hexadecimal characters drawn from a
@@ -1140,7 +1140,9 @@ CREATE TABLE episodic_plugin_run_event (
 -- brought forward by episodic_db_migrate() gains a row per step.
 -- episodic_db_connect() compares the highest against what the installed
 -- package expects and refuses a mismatch by name rather than letting the
--- query layer discover it.
+-- query layer discover it. A database below episodic_schema_baseline, or
+-- one without this table, was written by a pre-release EpiSODIC and is
+-- refused rather than brought forward.
 -- ---------------------------------------------------------------------
 CREATE TABLE episodic_schema_version (
   version    INTEGER PRIMARY KEY,
