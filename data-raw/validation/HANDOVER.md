@@ -504,12 +504,49 @@ coherent area (Legionella: within 6 km, onsets within 2 to 10 days).
 
 | Step | Status |
 |---|---|
-| 1 | In progress: first sources extracted |
-| 2 | Not started |
-| 3 | Criterion decided (see above) |
-| 4 | Not started |
+| 1 | Done for this round (12 December 2026): sources in `outbreak_realism_literature.md`; wards and institutions per outbreak are not quantified by any source found, so those rates are modelling choices |
+| 2 | Done: commit `6f867cc`, version 0.28.0 (see below) |
+| 3 | Criterion decided; the label at the smallest unit holding each outbreak is not built yet |
+| 4 | Running (see below) |
 | 5 | Not started |
 | 6 | Not started |
+
+**Step 2, the generator as built** (`episodic_synthetic_generated_outbreaks()`,
+documented in full there). Unchanged: setting shares (hospital 40%,
+long-term care 30%, community 30%), size (2 to 60, log-uniform),
+duration (3 to 84 days, log-uniform), epidemic curve, onset. Changed:
+
+- Pathogen by setting (`episodic_synthetic_setting_pathogens()`):
+  MRSA, C. difficile, norovirus, influenza A and RSV in hospitals and
+  long-term care; Salmonella, Campylobacter, Giardia and norovirus in the
+  community; equally likely within a setting.
+- Hospital: one hospital by weight, starting on one ward and reaching
+  `1 + Poisson((cases - 1) / 8)` wards (at most 19).
+- Transfer: with probability `min(0.5, (cases - 1) / 50)` one other
+  institution (hospital or care home, equal chance) receives 10 to 35%
+  of the cases (at least one), on one ward.
+- Long-term care: one care home by weight; residents live at its
+  postcode.
+- Community: 80% local (home municipality by weight, `1 +
+  Poisson((cases - 1) / 6)` municipalities, at most 20, all in its
+  province, patients living in that province); 20% dispersed over the
+  region.
+
+The ward and transfer rates, the 80/20 split and the equal weights
+within a setting are modelling choices, stated as such for the
+appendix. A check of 200 outbreaks (seed 1): of outbreaks of 2 to 4
+cases, 45 of 53 at one institution; healthcare outbreaks at most two
+institutions. The baseline (endemic cases) is unchanged, including its
+random patient postcodes for care-home residents: a known inconsistency
+with the outbreak model, left because changing the baseline changes the
+noise every detector is measured against.
+
+**Step 4, the run.** `logs/run_0280.sh`, started detached 12 December
+2026 02:16 at commit `6f867cc`: the full test suite (15 cores), a quick
+smoke run of the study (`EPISODIC_VALIDATION_QUICK`), the full study
+(fresh, 15 workers), the chance reference (50 draws), then
+`headline.R`, `table_results.R` and every figure. Each step stops the
+chain on failure; statuses in `logs/run_0280.log`.
 
 ---
 

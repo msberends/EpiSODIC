@@ -296,6 +296,14 @@ endoscopes or procedures (ERCP, bronchoscopes, gastroscope) in 7
 clusters, which link patients across units by the device rather than by
 the ward; a unit (ICUs, floors) in 6.
 
+**Forde BM, et al. Clinical implementation of routine whole-genome
+sequencing for hospital infection control of multi-drug resistant
+pathogens. Clin Infect Dis 2023;76(3). doi:10.1093/cid/ciac726 (full
+author list and pages to verify).** Abstract only (full text refused):
+three tertiary hospitals in Brisbane, April 2017 to July 2021, 2,660
+isolates (CPE 293, ESBL 1,309, MRSA 620, VRE 433); 33% of isolates in 76
+clusters, of which 43 were contained to the three hospitals.
+
 **Wales, nosocomial COVID-19 outbreaks 2020-22 (J Hosp Infect 2023, a
 matched case-control study; full citation to verify).** Abstract only:
 wards with more inter-ward patient transfers in the preceding fortnight
