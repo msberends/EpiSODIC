@@ -144,24 +144,18 @@ test_that("episodic_db_schema_statements(\"sqlite\") is unaffected by the mariad
   expect_true(any(grepl("^PRAGMA", statements)))
 })
 
-test_that("episodic_db_schema_statements(\"mariadb\") bounds episodic_app_config_event's indexed TEXT columns", {
+test_that("episodic_db_schema_statements(\"mariadb\") moves an inline reference to a table-level foreign key", {
   statements <- episodic_db_schema_statements("mariadb")
   combined <- paste(statements, collapse = "\n")
-  expect_true(grepl(
-    "section     VARCHAR(20) NOT NULL CHECK (section IN ('notifications'))",
-    combined,
-    fixed = TRUE
-  ))
-  # The reference has moved off the column and to the end of the table:
   # MySQL discards an inline column-level REFERENCES, so relying on one
   # is relying on a constraint that is not there.
   expect_true(grepl(
-    "CREATE TABLE episodic_app_config_event (\n  event_id    INTEGER PRIMARY KEY AUTO_INCREMENT,\n  user_id     INTEGER NOT NULL,\n  created_at  VARCHAR(30) NOT NULL,",
+    "CREATE TABLE episodic_stream_mute (\n  mute_id     INTEGER PRIMARY KEY AUTO_INCREMENT,\n  stream_id   INTEGER NOT NULL,",
     combined,
     fixed = TRUE
   ))
   expect_true(grepl(
-    "  FOREIGN KEY (user_id) REFERENCES episodic_app_user(user_id)",
+    "  FOREIGN KEY (stream_id) REFERENCES episodic_stream(stream_id),\n  FOREIGN KEY (user_id) REFERENCES episodic_app_user(user_id)\n)",
     combined,
     fixed = TRUE
   ))

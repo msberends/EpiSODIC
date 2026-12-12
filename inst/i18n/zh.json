@@ -1024,7 +1024,6 @@
   "settings.notif.no_file": "未设置配置文件（EPISODIC_CONFIG），因此这些设置只能显示，无法保存。",
   "settings.notif.not_writable": "运行仪表板的账户无法写入配置文件 {path}，因此这些设置只能显示，无法保存。",
   "settings.notif.note": "保存时会将这些设置写入配置文件（EPISODIC_CONFIG），文件中的其他内容保持不变。设置在下一次检测运行时生效。",
-  "settings.notif.retired_overlay": "{date} 在此页面保存的通知设置存储在数据库中，而数据库已不再被读取，这些设置目前未生效。仪表板下次在有可写配置文件的情况下启动时，这些设置会自动移入配置文件。",
   "settings.notif.save": "保存通知设置",
   "settings.notif.save_failed": "通知设置未保存：{error}",
   "settings.notif.saved": "通知设置已保存。",

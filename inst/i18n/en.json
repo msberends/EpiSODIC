@@ -1024,7 +1024,6 @@
   "settings.notif.no_file": "No configuration file is set (EPISODIC_CONFIG), so these settings can be shown but not saved.",
   "settings.notif.not_writable": "The configuration file {path} is not writable by the account the dashboard runs as, so these settings can be shown but not saved.",
   "settings.notif.note": "Saving writes these settings to the configuration file (EPISODIC_CONFIG), leaving everything else in it as it is. They take effect on the next detection run.",
-  "settings.notif.retired_overlay": "Notification settings saved on this screen on {date} are stored in the database, which is no longer read, and are not in force. They move into the configuration file by themselves the next time the dashboard starts with a configuration file it can write.",
   "settings.notif.save": "Save notification settings",
   "settings.notif.save_failed": "The notification settings were not saved: {error}",
   "settings.notif.saved": "Notification settings saved.",

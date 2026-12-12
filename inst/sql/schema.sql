@@ -778,29 +778,6 @@ CREATE TABLE episodic_app_user_event (
 
 CREATE INDEX idx_episodic_app_user_event_user ON episodic_app_user_event(user_id);
 
--- ---------------------------------------------------------------------
--- 5.9 Notification settings once saved from the Settings screen (retired)
---
--- The Settings screen used to save notification settings here, as an
--- overlay on the configuration file. It now writes the configuration
--- file itself (episodic_config_set()), which is the only record of an
--- instance's settings, and this table is no longer written or applied.
--- It is kept because it holds data and a migration never deletes data;
--- the Settings screen reads its latest row only to say when settings
--- saved here would still change something. config_json may contain
--- secrets (SMTP passwords, webhook URLs).
--- ---------------------------------------------------------------------
-CREATE TABLE episodic_app_config_event (
-  event_id    INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id     INTEGER NOT NULL REFERENCES episodic_app_user(user_id),
-  created_at  TEXT NOT NULL,
-  section     TEXT NOT NULL CHECK (section IN ('notifications')),
-  config_json TEXT NOT NULL,
-  note        TEXT
-);
-
-CREATE INDEX idx_episodic_app_config_event_section ON episodic_app_config_event(section, created_at);
-
 -- app, and cron for pre-renders
 CREATE TABLE episodic_report_render (
   report_id   INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -861,8 +838,7 @@ CREATE TABLE episodic_report_version_claim (
 -- recipient list, for colleagues with no EpiSODIC account and no need
 -- for one - see episodic_scheduled_reports_dispatch()) or "cancels" one;
 -- the current schedule for a cluster is always the latest row for that
--- cluster_id, exactly like episodic_app_config_latest()'s pattern for
--- notifications. recipients/channel/interval_days are NULL on a
+-- cluster_id. recipients/channel/interval_days are NULL on a
 -- 'cancel' row - there is nothing left to schedule. channel names one
 -- already-configured, email-capable entry under
 -- notifications.channels (smtp, sendmail or microsoft365): scheduled

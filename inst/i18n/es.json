@@ -1024,7 +1024,6 @@
   "settings.notif.no_file": "No hay ningún archivo de configuración definido (EPISODIC_CONFIG), por lo que estos ajustes se pueden mostrar pero no guardar.",
   "settings.notif.not_writable": "El archivo de configuración {path} no tiene permiso de escritura para la cuenta con la que se ejecuta el panel, por lo que estos ajustes se pueden mostrar pero no guardar.",
   "settings.notif.note": "Al guardar, estos ajustes se escriben en el archivo de configuración (EPISODIC_CONFIG), sin modificar nada más en él. Surten efecto en la siguiente ejecución de detección.",
-  "settings.notif.retired_overlay": "Los ajustes de notificación guardados en esta pantalla el {date} están en la base de datos, que ya no se lee, y no están en vigor. Pasan por sí solos al archivo de configuración en cuanto el panel se inicie con un archivo de configuración que pueda escribir.",
   "settings.notif.save": "Guardar configuración de notificaciones",
   "settings.notif.save_failed": "No se guardaron los ajustes de notificación: {error}",
   "settings.notif.saved": "Configuración de notificaciones guardada.",

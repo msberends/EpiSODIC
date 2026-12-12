@@ -1024,7 +1024,6 @@
   "settings.notif.no_file": "Er is geen configuratiebestand ingesteld (EPISODIC_CONFIG), dus deze instellingen kunnen worden getoond maar niet opgeslagen.",
   "settings.notif.not_writable": "Het configuratiebestand {path} is niet schrijfbaar voor het account waaronder het dashboard draait, dus deze instellingen kunnen worden getoond maar niet opgeslagen.",
   "settings.notif.note": "Opslaan schrijft deze instellingen naar het configuratiebestand (EPISODIC_CONFIG) en laat al het andere daarin ongemoeid. Ze gelden vanaf de volgende detectierun.",
-  "settings.notif.retired_overlay": "Meldingsinstellingen die op {date} op dit scherm zijn opgeslagen, staan in de database, die niet meer wordt gelezen, en zijn niet van kracht. Ze gaan vanzelf naar het configuratiebestand zodra het dashboard start met een configuratiebestand dat het kan schrijven.",
   "settings.notif.save": "Meldingsinstellingen opslaan",
   "settings.notif.save_failed": "De meldingsinstellingen zijn niet opgeslagen: {error}",
   "settings.notif.saved": "Meldingsinstellingen opgeslagen.",

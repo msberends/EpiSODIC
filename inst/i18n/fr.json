@@ -1024,7 +1024,6 @@
   "settings.notif.no_file": "Aucun fichier de configuration n'est défini (EPISODIC_CONFIG) : ces paramètres peuvent être affichés, mais pas enregistrés.",
   "settings.notif.not_writable": "Le fichier de configuration {path} n'est pas accessible en écriture pour le compte sous lequel tourne le tableau de bord : ces paramètres peuvent être affichés, mais pas enregistrés.",
   "settings.notif.note": "L'enregistrement écrit ces paramètres dans le fichier de configuration (EPISODIC_CONFIG), sans modifier le reste du fichier. Ils prennent effet lors de la prochaine exécution de détection.",
-  "settings.notif.retired_overlay": "Les paramètres de notification enregistrés sur cet écran le {date} sont stockés dans la base de données, qui n'est plus lue, et ne sont pas en vigueur. Ils passent d'eux-mêmes dans le fichier de configuration dès que le tableau de bord démarre avec un fichier de configuration qu'il peut écrire.",
   "settings.notif.save": "Enregistrer les paramètres de notification",
   "settings.notif.save_failed": "Les paramètres de notification n'ont pas été enregistrés : {error}",
   "settings.notif.saved": "Paramètres de notification enregistrés.",

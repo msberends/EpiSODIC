@@ -1024,7 +1024,6 @@
   "settings.notif.no_file": "Es ist keine Konfigurationsdatei festgelegt (EPISODIC_CONFIG), daher können diese Einstellungen angezeigt, aber nicht gespeichert werden.",
   "settings.notif.not_writable": "Die Konfigurationsdatei {path} ist für das Konto, unter dem das Dashboard läuft, nicht beschreibbar, daher können diese Einstellungen angezeigt, aber nicht gespeichert werden.",
   "settings.notif.note": "Beim Speichern werden diese Einstellungen in die Konfigurationsdatei (EPISODIC_CONFIG) geschrieben; alles andere darin bleibt unverändert. Sie gelten ab dem nächsten Erkennungslauf.",
-  "settings.notif.retired_overlay": "Am {date} auf diesem Bildschirm gespeicherte Benachrichtigungseinstellungen liegen in der Datenbank, die nicht mehr gelesen wird, und sind nicht in Kraft. Sie wandern von selbst in die Konfigurationsdatei, sobald das Dashboard mit einer Konfigurationsdatei startet, die es schreiben kann.",
   "settings.notif.save": "Benachrichtigungseinstellungen speichern",
   "settings.notif.save_failed": "Die Benachrichtigungseinstellungen wurden nicht gespeichert: {error}",
   "settings.notif.saved": "Benachrichtigungseinstellungen gespeichert.",
