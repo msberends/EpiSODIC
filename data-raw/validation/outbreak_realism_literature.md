@@ -232,15 +232,85 @@ area, and have their geographic reach recorded as a property (local,
 regional, national). How reach is distributed by size is not in the
 abstracts; to extract.
 
-### Spread between institutions
+### Spread over wards and institutions
 
-No source found yet that reports how often outbreaks involve more than
-one institution, by size or pathogen. What exists is case reports (for
-example, a Dutch KPC-producing K. pneumoniae outbreak in 2013 spreading
-from a hospital to one nursing home through a patient transfer, with four
-further transmissions) and patient-transfer network models of MRSA,
-C. difficile and CPE (Sewell et al. 2019; Huang et al. 2010), which
-quantify contribution to prevalence rather than outbreak spread.
+**Engelen DLHH, Murk JL, Weterings VATC, Schmitt H, Diederen BMW, van
+Arkel ALE, Verweij JJ, van den Bijllaardt W, Tjhie JHT, Stohr JJJM.
+Regional VRE surveillance using routine centralised, multicentre whole
+genome sequencing. PLoS One 2026;21(6):e0334734.
+doi:10.1371/journal.pone.0334734.** Extracted (Methods, Results, Table 2,
+read verbatim; supplementary tables not read). Five hospitals in
+North-Brabant and Zeeland (1.7 million people), January 2022 to August
+2023: 57 patients with newly detected VREfm, 38 in three genomic
+clusters (20 or fewer allelic differences). Probable intrahospital
+transmission: same hospital and ward within one month; probable
+interhospital: clonal isolates in two hospitals with intrahospital
+transmission in both. Intrahospital transmission in 37 of 38 clustered
+cases, interhospital in 3 of 38. The clusters:
+
+| Cluster | Patients | Hospitals | Wards |
+|---|---|---|---|
+| C1 | 26 | 3 | six wards in hospital C (19 patients); neurology wards in hospitals A and B |
+| C2 | 6 | 1 | one (geriatrics) |
+| C3 | 6 | 1 | not reported |
+
+C1 ran from February to November 2022. The article's per-hospital counts
+for C1 do not add up to 26 (19 + 7 + 2), which it does not explain.
+
+**Huang SS, Yokoe DS, Stelling J, Placzek H, Kulldorff M, Kleinman K,
+O'Brien TF, Calderwood MS, Vostok J, Dunn J, Platt R. Automated detection
+of infectious disease outbreaks in hospitals: a retrospective cohort
+study. PLoS Med 2010;7(2):e1000238. doi:10.1371/journal.pmed.1000238.**
+Extracted (Abstract, Methods, Results, read verbatim; Tables 2-4 are
+images, not read). One 750-bed hospital, Boston, 2002-2006, a
+space-time permutation scan over all organisms: 59 clusters of 2 to 27
+patients (median 4, mean 6). Located by antimicrobial resistance profile
+41%, ward 29%, service 13%, hospital-wide 17%; "71% of clusters were
+identified by spatial characteristics other than traditional ward-based
+location, including groups of wards and services that shared patients".
+The number of wards per cluster is not reported. Infection control had
+identified 3 of the 59.
+
+**Sundermann AJ, Chen J, Kumar P, et al. Whole-genome sequencing
+surveillance and machine learning of the electronic health record for
+enhanced healthcare outbreak detection. Clin Infect Dis
+2022;75(3):476-82. doi:10.1093/cid/ciab946.** Extracted in part (Abstract,
+Table 2, read verbatim; the remainder not read). One hospital (UPMC
+Presbyterian), November 2016 to November 2018: 2,752 patient isolates,
+99 genomic clusters with 297 patients (mean 3.0, our arithmetic), range
+2 to 14. Units per cluster are not reported. Rows of Table 2 include
+clusters involving an embedded 32-bed chronic care facility with
+frequent transfers (11 clusters, 38 patients, 2 to 9 per cluster) and
+clusters on an ICU (12 clusters, 57 patients, 2 to 14). A follow-up
+preprint (medRxiv, doi:10.1101/2024.09.19.24313985; not read, access
+refused) reports 172 outbreaks with 476 patients (range 2-16) in
+2021-2023, per a search summary.
+
+**Sundermann AJ, Miller JK, Marsh JW, et al. Automated data mining of the
+electronic health record for investigation of healthcare-associated
+outbreaks. Infect Control Hosp Epidemiol 2019;40(3):314-9.
+doi:10.1017/ice.2018.343.** Extracted (Table 1). Nine investigated
+outbreaks at one hospital, 2011-2016, 13 genomic clusters of 2 to 28
+patients (sizes 2, 2, 2, 2, 2, 3, 3, 4, 5, 7, 8, 9, 28). Routes: shared
+endoscopes or procedures (ERCP, bronchoscopes, gastroscope) in 7
+clusters, which link patients across units by the device rather than by
+the ward; a unit (ICUs, floors) in 6.
+
+**Wales, nosocomial COVID-19 outbreaks 2020-22 (J Hosp Infect 2023, a
+matched case-control study; full citation to verify).** Abstract only:
+wards with more inter-ward patient transfers in the preceding fortnight
+were significantly more likely to have a large outbreak.
+
+**Patient-transfer networks between institutions.** Case reports and
+models: a Dutch KPC-producing K. pneumoniae outbreak in 2013 spreading
+from a hospital to one nursing home through a transfer, with four
+further transmissions (PMC6907261); transfer-network models of MRSA,
+C. difficile and CPE (Sewell et al. 2019; Huang et al. 2010) quantify
+contribution to prevalence rather than outbreak spread; a regional
+CR K. pneumoniae outbreak in which a small subset of transfers explained
+regional spread (Sci Transl Med; full citation to verify); 64
+independent inter-facility transmissions of NDM K. pneumoniae in
+Michigan (Nat Commun 2026; full citation to verify).
 
 ## Findings so far
 
@@ -269,13 +339,26 @@ quantify contribution to prevalence rather than outbreak spread.
 7. Registered food-related outbreaks in the Netherlands are mostly 2-4
    ill (83%), from one place of preparation, and rarely have an
    identified pathogen (3.5%).
+8. Genomic surveillance in single hospitals finds many small
+   transmission clusters (UPMC: 99 clusters, 2 to 14 patients, mean 3.0;
+   Boston: median 4). Clusters may link patients across wards through
+   shared patients or services (Boston: 71% not located by a single
+   ward) or through devices (UPMC: endoscopes in 7 of 13 investigated
+   clusters).
+9. In the one regional genomic study found (five Dutch hospitals, VRE),
+   the two clusters of 6 patients each stayed in one hospital (one on a
+   single ward, the other's ward not reported); the cluster of 26 spread
+   over six wards and three hospitals; interhospital transmission was
+   found in 3 of 38 clustered cases.
 
 ## Still to find
 
-- The number of wards per hospital outbreak (Gastmeier 2005 full text;
-  outbreak series reporting single-ward versus multi-ward).
-- How often hospital or long-term care outbreaks reach a second
-  institution, by pathogen.
+- A quantified distribution of wards per hospital outbreak by size: not
+  found in any source so far; the Boston and UPMC studies come closest
+  without reporting it. Candidates: the Engelen supplementary tables,
+  the Queensland statewide genomic programme, Gastmeier 2005 full text.
+- How often an outbreak reaches a second institution, by pathogen:
+  one regional genomic study (Engelen 2026) and case reports only.
 - Foodborne outbreaks in laboratory data: sizes and geographic spread of
   laboratory-confirmed Salmonella, Campylobacter and STEC clusters (e.g.
   WGS-defined clusters), where the ill live rather than where they ate.
