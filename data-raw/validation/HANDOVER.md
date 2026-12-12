@@ -507,7 +507,7 @@ coherent area (Legionella: within 6 km, onsets within 2 to 10 days).
 | 1 | Done for this round (12 December 2026): sources in `outbreak_realism_literature.md`; wards and institutions per outbreak are not quantified by any source found, so those rates are modelling choices |
 | 2 | Done: commit `6f867cc`, version 0.28.0 (see below) |
 | 3 | Criterion decided; the label at the smallest unit holding each outbreak is not built yet |
-| 4 | Running (see below) |
+| 4 | Done: study run 12 December 2026, results below |
 | 5 | Not started |
 | 6 | Not started |
 
@@ -1094,3 +1094,32 @@ fitting the evaluation to the answer.
 **No unflattering result was dropped.** The ones in §4 that reflect badly
 on the system are there because they are what came out.
 
+
+**Step 4, results (0.28.0, seeds 1 to 34, 204 outbreaks, 884 runs).**
+The chain finished 05:57; every step exited 0 (tests 26,159 passed, 0
+failed). Spread in the study's outbreaks: of 54 outbreaks under 5 cases,
+50 at one institution and 4 at two.
+
+| Strategy | Found | Precision | FA per 100 runs | F2 | F1 | F0.5 |
+|---|---|---|---|---|---|---|
+| EpiSODIC | 165 (80.9%) | 82.7% | 4.0 | 0.81 | 0.82 | 0.82 |
+| Space-time scan | 144 (70.6%) | 49.4% | 19.3 | 0.65 | 0.58 | 0.53 |
+| Same-place, 3 in 14 days | 109 (53.4%) | 90.3% | 2.0 | 0.58 | 0.67 | 0.79 |
+| Improved Farrington, region | 129 (63.2%) | 39.9% | 23.3 | 0.57 | 0.49 | 0.43 |
+| Same-place, 3 in 7 days | 101 (49.5%) | 96.9% | 0.6 | 0.55 | 0.66 | 0.81 |
+| Shewhart, region | 112 (54.9%) | 32.0% | 29.8 | 0.48 | 0.40 | 0.35 |
+| EARS C1, region | 82 (40.2%) | 38.2% | 20.1 | 0.40 | 0.39 | 0.39 |
+| CUSUM, region | 58 (28.4%) | 33.3% | 14.3 | 0.29 | 0.31 | 0.32 |
+
+By size, EpiSODIC found 1 of 19 outbreaks of 2 cases, 22 of 35 of 3 to
+4, and 142 of 150 of 5 or more; the scan found 7, 24 and 113. F2 per
+figure 2 facet, EpiSODIC: 0.81 (all 204), 0.87 (185 of 3+), 0.91 (150
+of 5+). EpiSODIC differs from every comparator in outbreaks found
+(Holm-adjusted McNemar p <= 0.002); in time to detection not from the
+scan (p 0.26), from all others p <= 0.035. Same-place rules have higher
+precision (p 0.038 and < 0.001) and fewer false alarms than EpiSODIC.
+
+Open from this: outbreaks of 2 cases (16 of 19 at one place) are found
+by EpiSODIC once; same-place needs 3 cases by definition. Whether a
+2-case outbreak is in excess at its own place, under the decided
+criterion, is not yet computed for this run (step 3).
