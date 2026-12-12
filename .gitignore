@@ -77,3 +77,6 @@ data/
 # Verification harness output (see data-raw/verification/README.md)
 data-raw/verification/output/
 data-raw/validation/develop/raw/
+
+# Copyrighted literature, kept locally only (public repository)
+data-raw/literature/*.pdf

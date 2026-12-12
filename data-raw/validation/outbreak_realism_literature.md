@@ -1,0 +1,192 @@
+# How real outbreaks are sized and spread: literature for the generator
+
+Working notes for the representativeness appendix of the validation
+study, and the evidence the generator's outbreak model is to be built
+on. Started 12 December 2026, for 0.28.0.
+
+## Why this exists
+
+The 0.27.1 study's generator (`episodic_synthetic_generated_outbreaks()`
+in `R/cases_synthetic.R`) draws an outbreak's number of places
+log-uniformly between 1 and 20, capped at its number of cases,
+independently of its size and its pathogen, and draws nursing-home and
+community places by weight from the whole region, without neighbourhood.
+As a result 40 of the 47 outbreaks under 5 cases, and 116 of all 204
+outbreaks, span more than one place or institution. In infection
+prevention practice small outbreaks scattered over several institutions
+are exceptional, and pathogen-dependent: five MRSA cases over two to four
+institutions do not call for action, three Legionella cases over three
+institutions do. The generator's spread is therefore to be rebuilt on
+published evidence, which this file collects.
+
+The same study showed that every generated outbreak is in excess of the
+true expected background at its own places (alpha 0.05, 0.01 and 0.001
+alike), so the labelling as such follows the WHO definition; the defect
+is the spread. Decided criterion for the rerun: an outbreak is in excess
+when background plus its cases exceeds the one-sided Poisson upper
+quantile of the true expected background over its own span, alpha 0.05
+primary, 0.01 and 0.001 as sensitivity analyses.
+
+## Sources and what they give
+
+Status per source: **extracted** (numbers taken from the full text or
+data), **abstract only**, or **to read**.
+
+### Hospital outbreaks: size and duration by pathogen
+
+**Hurford A, Lin AL, Wu J. Determinants of the final size and case rate
+of nosocomial outbreaks. PLOS ONE 2015;10(9):e0138216.
+doi:10.1371/journal.pone.0138216.** Extracted, from the article's own
+data (S1 Dataset, CC BY 4.0, in `data-raw/literature/hurford_2015/`;
+summary by `data-raw/literature/hurford_2015_summary.R`). 1,430 published
+hospital outbreaks from the Worldwide Database for Nosocomial Outbreaks,
+1956 to 2011, with a patient count.
+
+| Pathogen | Outbreaks | Patients, median [IQR] | Under 3 | Under 5 | Duration, days, median [IQR] |
+|---|---|---|---|---|---|
+| All | 1,430 | 15 [7-31] | 2% | 11% | 153 [61-365] |
+| Acinetobacter | 168 | 17 [9-38] | 1% | 4% | 186 [92-365] |
+| C. difficile | 50 | 37 [16-73] | 0% | 2% | 151 [92-289] |
+| E. coli | 38 | 16 [8-25] | 5% | 16% | 31 [31-152] |
+| Enterobacter | 62 | 13 [7-23] | 0% | 11% | 120 [61-244] |
+| Enterococci | 116 | 18 [10-34] | 1% | 7% | 153 [92-372] |
+| Hepatitis B | 85 | 9 [6-26] | 7% | 19% | 214 [92-396] |
+| Hepatitis C | 85 | 9 [4-19] | 7% | 26% | 242 [92-488] |
+| Klebsiella | 79 | 15 [8-36] | 0% | 4% | 181 [92-350] |
+| Legionella | 55 | 8 [4-16] | 7% | 33% | 120 [61-365] |
+| P. aeruginosa | 144 | 11 [6-26] | 3% | 12% | 151 [62-321] |
+| Salmonella | 77 | 25 [11-43] | 1% | 6% | 61 [31-212] |
+| Serratia | 116 | 17 [9-33] | 0% | 6% | 153 [90-304] |
+| S. aureus (incl. MRSA) | 268 | 15 [8-38] | 1% | 7% | 184 [90-396] |
+| Streptococcus | 87 | 9 [5-15] | 3% | 24% | 61 [31-152] |
+
+Limits: published outbreaks only, so small and short outbreaks are
+under-represented (the shares under 3 and 5 cases are floors, not
+estimates). Durations are recorded at month resolution. The number of
+wards or institutions per outbreak is not recorded; the paper states that
+the type of institution was not analysed.
+
+**Woudt SHS, Schoffelen AF, Frakking FNJ, et al. Description of a
+nationwide structure for monitoring nosocomial outbreaks of (highly
+resistant) microorganisms in the Netherlands: characteristics of
+outbreaks in 2012-2021. Antimicrob Resist Infect Control 2023;12:143.
+doi:10.1186/s13756-023-01350-9.** Extracted (Results and Tables 2-3, read
+verbatim; the remainder of the article not yet read). The Dutch SO-ZI/AMR
+registry: 463 outbreaks, 353 in 95 hospitals and 110 in 80 long-term
+care facilities. Notification on professional judgement when an outbreak
+threatens continuity of care or transmission continues despite control
+measures; no minimum number of patients; molecular confirmation not
+required. Patients per outbreak, median (range), Table 3, where reported
+(186 of 353 hospital outbreaks):
+
+| Microorganism | Hospital | n | Long-term care | n |
+|---|---|---|---|---|
+| S. aureus (MRSA not separated) | 3 (1-18) | 48 | 4 (1-42) | 35 |
+| E. faecium (VRE) | 9 (2-483) | 64 | - | 0 |
+| ESBL Enterobacterales | 14 (4-27) | 16 | 4 (4-4) | 1 |
+| CPE | 2 (2-6) | 3 | 4 (2-6) | 2 |
+| Other Enterobacterales | 6 (4-31) | 8 | 6 (4-8) | 2 |
+| Acinetobacter | 5 (0-12) | 4 | - | 0 |
+| P. aeruginosa | 5 (2-50) | 10 | - | 0 |
+| C. difficile | 8 (5-151) | 9 | - | 0 |
+| Norovirus | 9 (2-74) | 14 | - | 0 |
+| SARS-CoV-2 | 15 (0-34) | 10 | 16 (11-20) | 2 |
+
+Durations (Table 3) are months from notification to closure, medians
+1.0 to 2.5 months in hospitals; they measure the registry's handling, not
+the span of cases. The number of wards per outbreak, and outbreaks
+spanning or spreading to other institutions, are not reported; only ICU
+involvement is (for example P. aeruginosa 85%, E. faecium 38%, S. aureus
+19%, none for viral outbreaks).
+
+What it adds: in a registry without a publication filter, small
+outbreaks are common. Dutch S. aureus outbreaks have a median of 3
+patients in hospitals and 4 in long-term care, an order of magnitude
+below the published outbreaks in Hurford et al. Each notification is one
+institution's outbreak.
+
+**Hansen S, et al. (with Gastmeier P and Vonberg RP) on unit closure
+during nosocomial outbreaks, PMC7132518; full citation to verify.**
+Abstract only: 194 of 1,561 published outbreaks led to some unit
+closure, median 14 days.
+
+**How outbreaks can contribute to prevention of nosocomial infection:
+analysis of 1,022 outbreaks (Gastmeier P, Hansen S, et al.; author order
+to verify). Infect Control Hosp Epidemiol 2005;26(4):357-61.
+doi:10.1086/502552.** Abstract only: sources of outbreaks (patients 25.7%,
+equipment 11.9%, environment 11.6%, staff 10.9%, unclear 28.3%). Full
+text to read for ward information.
+
+### Long-term care: norovirus
+
+**Calderwood LE, Wikswo ME, Mattison CP, et al. Norovirus outbreaks in
+long-term care facilities in the United States, 2009-2018: a decade of
+surveillance. Clin Infect Dis 2022;74(1):113-9. doi:10.1093/cid/ciab808.**
+Extracted (Table 2). 13,092 outbreaks, 416,284 cases. Outbreak defined
+as 2 or more cases with a common exposure. Cases per outbreak median 25
+(IQR 13-41); duration first to last onset median 10 days (IQR 6-16);
+attack rate residents 29.0% (16.4-44.6), staff 10.9% (4.0-22.0); 90.4%
+person-to-person. Facilities are not identified, so spread between
+facilities is not reported; the unit of report is one facility.
+
+### Community: Legionella
+
+**UK Health Security Agency. Legionnaires' disease: case definitions.**
+A community cluster is two or more cases linked by a common setting, or
+living, working or visiting within 6 km of each other, with onsets in a
+2 to 10 day exposure window. Read from the guidance page. Supports
+point-source outbreaks that are scattered over places but coherent in
+space.
+
+**ECDC Legionnaires' disease outbreak investigation toolbox.** A cluster
+is cases possibly linked in space and time; the time window is set by the
+outbreak control team (days for a focused release, weeks to months for a
+broad community area). No fixed radius.
+
+### Foodborne outbreaks
+
+**EFSA and ECDC. The European Union One Health 2024 Zoonoses Report.
+EFSA J 2025. doi:10.2903/j.efsa.2025.9759.** Abstract only: 6,558
+foodborne outbreaks, 62,481 cases in 2024 (mean 9.5 per outbreak, our
+arithmetic); Salmonella, norovirus and Campylobacter most common. The
+household versus general outbreak split and sizes are in the full report,
+to read.
+
+### Spread between institutions
+
+No source found yet that reports how often outbreaks involve more than
+one institution, by size or pathogen. What exists is case reports (for
+example, a Dutch KPC-producing K. pneumoniae outbreak in 2013 spreading
+from a hospital to one nursing home through a patient transfer, with four
+further transmissions) and patient-transfer network models of MRSA,
+C. difficile and CPE (Sewell et al. 2019; Huang et al. 2010), which
+quantify contribution to prevalence rather than outbreak spread.
+
+## Findings so far
+
+1. Hospital and long-term care outbreaks are reported per institution.
+   No registry or review found reports multi-institution spread as an
+   outbreak characteristic; where it occurs it is through patient
+   transfer and is reported as individual events.
+2. Small outbreaks are common where there is no publication filter
+   (SO-ZI/AMR: S. aureus median 3 in hospitals) and rare where there is
+   (Hurford: 11% under 5 cases). The generator's size distribution should
+   follow registry data, not published outbreaks.
+3. Point-source community outbreaks (Legionella, foodborne) may involve
+   several places, but within a coherent area (Legionella: 6 km).
+4. Durations: norovirus in long-term care about 10 days (first to last
+   onset); healthcare-associated bacterial outbreaks months.
+
+## Still to find
+
+- The number of wards per hospital outbreak (Gastmeier 2005 full text;
+  outbreak series reporting single-ward versus multi-ward).
+- How often hospital or long-term care outbreaks reach a second
+  institution, by pathogen.
+- Foodborne outbreak sizes for household versus general outbreaks (EFSA
+  full report; national reports such as England and Wales).
+- Community respiratory clusters (RSV, influenza): whether a cluster of
+  this kind is an outbreak in this sense at all, or seasonal activity
+  that MEM handles.
+- Size distributions from a Dutch or European registry with per-outbreak
+  data, if any is public.
