@@ -11,7 +11,6 @@ Rscript figure1_dossier.R
 Rscript figure2_detection_burden.R
 Rscript figure3_coverage.R
 Rscript figure_recall.R
-Rscript figure_overall.R
 Rscript figure_board.R
 ```
 
@@ -36,7 +35,7 @@ optional arguments.
 | `figure2_precision_f0.5_0.27.1.png` | `figure2_precision.R "" "" 0.5` | `data-raw/validation/results/` |
 | `figure3_coverage_0.27.1.png` | `figure3_coverage.R` | `data-raw/validation/results/` |
 | `figure_recall_0.27.1.png` | `figure_recall.R` | `data-raw/validation/results/` |
-| `figure_overall_0.27.1.png` | `figure_overall.R` | `data-raw/validation/results/` |
+| `figure_overall_0.27.1.png` | `figure_overall.R` (before 0.28.0; retired, figure 2 takes its place) | the 0.27.1 study |
 | `figure_board_0.27.1.png` | `figure_board.R` | `data-raw/validation/results/` |
 
 The version in each file name is the package version of the validation
@@ -105,3 +104,15 @@ can, and whole percentages for predictive value.
 -burden operating point, and the study holds a six-point threshold sweep
 (`operating_points.csv`), a priority-score calibration curve and the
 drop-one detector ablation. None of it fitted in three figures.
+| `figure2_precision_0.28.0.png` (F2; facets 3+ and 5+ cases, the main analysis) | `figure2_precision.R` | `data-raw/validation/results/` |
+| `figure2_precision_f1_0.28.0.png`, `figure2_precision_f0.5_0.28.0.png` | `figure2_precision.R "" "" 1` and `"" "" 0.5` | `data-raw/validation/results/` |
+| `figure2_precision_2_3_5_0.28.0.png` (supplementary: every outbreak) | `figure2_precision.R "" "" "" 2,3,5` | `data-raw/validation/results/` |
+| `figure3_coverage_0.28.0.png` (outbreaks of 3+ cases) | `figure3_coverage.R` | `data-raw/validation/results/` |
+| `figure3_coverage_2plus_0.28.0.png` (supplementary) | `figure3_coverage.R "" "" 2` | `data-raw/validation/results/` |
+| `figure_recall_0.28.0.png` (3+ cases, found and recall only) | `figure_recall.R` | `data-raw/validation/results/` |
+| `figure_recall_strict_0.28.0.png` (3+ cases, found only) | `figure_recall.R "" "" "" false` | `data-raw/validation/results/` |
+| `figure_recall_2plus_0.28.0.png` (supplementary) | `figure_recall.R "" "" 2` | `data-raw/validation/results/` |
+| `figure_board_0.28.0.png` (every outbreak) | `figure_board.R` | `data-raw/validation/results/` |
+
+From 0.28.0 the main analysis is over outbreaks of 3 or more cases;
+outbreaks of 2 cases are in the supplementary versions.

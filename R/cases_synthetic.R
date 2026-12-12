@@ -1755,28 +1755,56 @@ episodic_synthetic_generated_window <- function(window, start_date, end_date) {
 #'
 #' The six reference shapes were each written for one detection channel,
 #' so a study that measures detection on them measures, in part, its own
-#' design. These are not. Every parameter of an outbreak is drawn from a
-#' distribution that encodes no detector's trigger condition, over ranges
-#' that run deliberately below and well past every rule's threshold:
+#' design. These are not. No parameter encodes a detector's trigger
+#' condition, and size and duration run deliberately below and well past
+#' every rule's threshold. Where an outbreak happens and how far it
+#' spreads follow how outbreaks are reported to spread, by transmission
+#' route and size; the evidence for each choice is collected in
+#' `data-raw/validation/outbreak_realism_literature.md`.
 #'
 #' \describe{
 #'   \item{Setting}{Hospital (40 per cent), long-term care (30) or
 #'     community (30).}
-#'   \item{Pathogen}{Any of the eight endemic pathogens, so every outbreak
-#'     stands on a baseline of its own pathogen, never one that alone
-#'     would be notable.}
+#'   \item{Pathogen}{One of the endemic pathogens that causes outbreaks
+#'     in that setting (`episodic_synthetic_setting_pathogens()`), each
+#'     equally likely: in hospitals and long-term care MRSA,
+#'     C. difficile, norovirus, influenza A and RSV; in the community
+#'     Salmonella, Campylobacter, Giardia and norovirus.}
 #'   \item{Size}{2 to 60 cases, log-uniform.}
 #'   \item{Duration}{The span the cases are drawn over: 3 to 84 days,
 #'     log-uniform.}
-#'   \item{Spread}{1 to 20 places, log-uniform, never more than the
-#'     cases: wards of one hospital (spilling into other hospitals' wards
-#'     when it has too few), long-term care institutions, or general
-#'     practices.}
+#'   \item{Spread in a hospital or long-term care}{One institution,
+#'     drawn by weight. In a hospital the outbreak begins on one ward
+#'     and reaches `1 + Poisson((cases - 1) / 8)` wards of that hospital
+#'     in all (at most 19), so a small outbreak stays on one ward and a large one
+#'     spans several. With probability `min(0.5, (cases - 1) / 50)` a
+#'     patient transfer carries it to one other institution, a hospital
+#'     or a care home with equal chance, which receives 10 to 35 per cent
+#'     of its cases (at least one) on one ward.}
+#'   \item{Spread in the community}{A point source. In 80 per cent of
+#'     outbreaks local: a home municipality drawn by weight, and
+#'     `1 + Poisson((cases - 1) / 6)` municipalities in all (at most 20)
+#'     from the same province, the patients living in that province. In 20 per cent
+#'     dispersed, as a contaminated product or a foodborne cluster found
+#'     by typing is: municipalities and patients from anywhere in the
+#'     region.}
+#'   \item{Patients' residence}{A care home's residents live at its own
+#'     postcode; hospital patients anywhere in the region, which is the
+#'     hospital's catchment.}
 #'   \item{Epidemic curve}{Case days drawn from a beta distribution over
 #'     the duration, both shape parameters uniform on 1 to 3, so a curve
 #'     may rise early, late, or be flat.}
 #'   \item{Onset}{Uniform over `window`.}
 #' }
+#'
+#' The ward and transfer rates, the share of dispersed community
+#' outbreaks and the weights within each setting are modelling choices:
+#' no source found quantifies them as distributions. They follow what the
+#' sources report qualitatively: healthcare-associated outbreaks are
+#' reported per institution, small clusters stay on one ward, spread over
+#' wards and institutions comes with larger outbreaks and goes by patient
+#' transfer, and the small outbreaks that are scattered are point-source
+#' ones.
 #'
 #' Outbreaks of one pathogen may overlap in time, with each other and
 #' with a reference outbreak, as two care homes have norovirus in the
@@ -1815,6 +1843,16 @@ episodic_synthetic_generated_outbreaks <- function(n,
   set.seed(seed + 7919L)
 
   places <- episodic_synthetic_places(institutions)
+  provinces <- episodic_synthetic_provinces(institutions, pc_pool)
+  by_setting <- episodic_synthetic_setting_pathogens()
+  unknown <- setdiff(unlist(by_setting), pathogens$pathogen)
+  if (length(unknown) > 0) {
+    stop(
+      "The setting pathogens name pathogens without an endemic profile: ",
+      paste(unknown, collapse = ", "),
+      call. = FALSE
+    )
+  }
   window_days <- as.numeric(window[2] - window[1])
   rows <- list()
   for (i in seq_len(n)) {
@@ -1824,16 +1862,9 @@ episodic_synthetic_generated_outbreaks <- function(n,
     n_cases <- round(exp(stats::runif(1, log(2), log(60))))
     duration <- round(exp(stats::runif(1, log(3), log(84))))
     onset <- window[1] + floor(stats::runif(1) * (window_days + 1))
-    pathogen <- pathogens$pathogen[sample.int(nrow(pathogens), 1)]
-    n_places <- min(n_cases, round(exp(stats::runif(1, 0, log(20)))))
-    where <- episodic_synthetic_generated_places(places, setting, n_places)
-    # Every place drawn holds at least one case; the rest are dealt at
-    # random, so spread is a property of the outbreak and not of a rule.
-    assigned <- c(
-      seq_len(nrow(where)),
-      sample.int(nrow(where), n_cases - nrow(where), replace = TRUE)
-    )
-    at <- where[assigned, , drop = FALSE]
+    candidates <- by_setting[[setting]]
+    pathogen <- candidates[sample.int(length(candidates), 1)]
+    at <- episodic_synthetic_generated_spread(places, provinces, pc_pool, setting, n_cases)
     shape <- stats::runif(2, 1, 3)
     days <- onset + floor(duration * stats::rbeta(n_cases, shape[1], shape[2]))
     age_mean <- switch(setting,
@@ -1852,7 +1883,7 @@ episodic_synthetic_generated_outbreaks <- function(n,
       pathogen = pathogen,
       institution = at,
       ward = at$ward,
-      pc = sample(pc_pool, n_cases, replace = TRUE),
+      pc = at$pc,
       sex = sample(c("M", "F"), n_cases, replace = TRUE),
       age = pmin(pmax(round(stats::rnorm(n_cases, age_mean, age_sd)), 0), 101)
     )
@@ -1868,33 +1899,135 @@ episodic_synthetic_generated_outbreaks <- function(n,
   if (nrow(out) == 0) NULL else out
 }
 
-#' The places one generated outbreak spreads over
+#' The pathogens that cause outbreaks in each setting
 #'
-#' @param places `episodic_synthetic_places()`.
-#' @param setting `"hospital"`, `"ltc"` or `"community"`.
-#' @param n_places How many.
-#' @return `n_places` rows of `places`, or as many as the setting has.
+#' Hospitals and long-term care: the healthcare-associated organisms and
+#' the viruses reported in national outbreak registries (SO-ZI/AMR,
+#' HNORS, US norovirus surveillance in long-term care). The community:
+#' foodborne and waterborne point sources (food-related outbreak
+#' registration) and norovirus. Pathogens absent from the endemic
+#' profiles (Legionella, for one) are not drawn, as no baseline exists
+#' for them to stand on.
+#' @return A named list of pathogen vectors: `hospital`, `ltc`,
+#'   `community`.
 #' @keywords internal
 #' @noRd
-episodic_synthetic_generated_places <- function(places, setting, n_places) {
-  if (identical(setting, "hospital")) {
-    hospitals <- unique(places[places$institution_type == "hospital", c("institution_key", "weight")])
-    home <- hospitals$institution_key[
-      sample.int(nrow(hospitals), 1, prob = hospitals$weight)
-    ]
-    own <- which(places$institution_key == home)
-    others <- which(places$institution_type == "hospital" & places$institution_key != home)
-    candidates <- c(
-      own[sample.int(length(own))],
-      others[sample.int(length(others))]
+episodic_synthetic_setting_pathogens <- function() {
+  healthcare <- c("MRSA", "Clostridioides difficile", "Norovirus", "Influenza A", "RSV")
+  list(
+    hospital = healthcare,
+    ltc = healthcare,
+    community = c("Salmonella", "Campylobacter", "Giardia lamblia", "Norovirus")
+  )
+}
+
+#' The provinces of a synthetic region: which municipalities, which
+#' postcodes
+#'
+#' The northern region's municipalities are listed by province
+#' (Groningen, Fryslan, Drenthe) and its postcodes start with 9, 8 and 7
+#' in the same order. Any other region is one province holding every
+#' municipality and postcode.
+#' @param institutions,pc_pool The region.
+#' @return A list of provinces, each a list of `municipalities`
+#'   (institution keys of general practices) and `pc` (postcodes).
+#' @keywords internal
+#' @noRd
+episodic_synthetic_provinces <- function(institutions, pc_pool) {
+  gp <- institutions[institutions$institution_type == "gp_municipality", , drop = FALSE]
+  northern <- episodic_synthetic_municipalities()
+  if (nrow(gp) == length(northern) && identical(gp$municipality, northern)) {
+    groups <- list(
+      list(index = 1:10, first = "9"),
+      list(index = 11:24, first = "8"),
+      list(index = 25:36, first = "7")
     )
-    return(places[candidates[seq_len(min(n_places, length(candidates)))], , drop = FALSE])
+    provinces <- lapply(groups, function(g) {
+      list(
+        municipalities = gp$institution_key[g$index],
+        pc = pc_pool[substr(pc_pool, 1, 1) == g$first]
+      )
+    })
+  } else {
+    provinces <- list(list(municipalities = gp$institution_key, pc = pc_pool))
   }
-  type <- if (identical(setting, "ltc")) "ltc_institution" else "gp_municipality"
-  pool <- which(places$institution_type == type)
-  take <- min(n_places, length(pool))
-  chosen <- pool[sample.int(length(pool), take, prob = places$weight[pool])]
-  places[chosen, , drop = FALSE]
+  if (any(vapply(provinces, function(p) length(p$municipalities) == 0 || length(p$pc) == 0, logical(1)))) {
+    stop("A province of the synthetic region has no municipality or no postcode.", call. = FALSE)
+  }
+  provinces
+}
+
+#' Where each case of one generated outbreak happens
+#'
+#' @param places `episodic_synthetic_places()`.
+#' @param provinces `episodic_synthetic_provinces()`.
+#' @param pc_pool The region's postcodes.
+#' @param setting `"hospital"`, `"ltc"` or `"community"`.
+#' @param n_cases The outbreak's size.
+#' @return `n_cases` rows of `places`, each with the case's `pc`.
+#' @keywords internal
+#' @noRd
+episodic_synthetic_generated_spread <- function(places, provinces, pc_pool, setting, n_cases) {
+  draw_one <- function(pool) pool[sample.int(length(pool), 1)]
+  draw_weighted <- function(rows) rows[sample.int(length(rows), 1, prob = places$weight[rows])]
+  institution_rows <- function(type) which(places$institution_type == type & !duplicated(places$institution_key))
+  # A care home's residents live at its postcode: one per care home,
+  # fixed by its position in the region, not drawn.
+  ltc_keys <- unique(places$institution_key[places$institution_type == "ltc_institution"])
+  home_pc <- function(key) pc_pool[(match(key, ltc_keys) - 1L) %% length(pc_pool) + 1L]
+  wards_of <- function(key) which(places$institution_key == key)
+
+  if (identical(setting, "community")) {
+    gp_rows <- institution_rows("gp_municipality")
+    dispersed <- stats::runif(1) < 0.2
+    n_places <- min(n_cases, 20L, 1L + stats::rpois(1, (n_cases - 1) / 6))
+    if (dispersed) {
+      pool <- gp_rows
+      pc <- pc_pool
+    } else {
+      home <- draw_weighted(gp_rows)
+      province <- provinces[[which(vapply(
+        provinces, function(p) places$institution_key[home] %in% p$municipalities, logical(1)
+      ))]]
+      pool <- gp_rows[places$institution_key[gp_rows] %in% province$municipalities]
+      pc <- province$pc
+    }
+    take <- min(n_places, length(pool))
+    chosen <- pool[sample.int(length(pool), take, prob = places$weight[pool])]
+    assigned <- c(seq_len(take), sample.int(take, n_cases - take, replace = TRUE))
+    at <- places[chosen[assigned], , drop = FALSE]
+    at$pc <- pc[sample.int(length(pc), n_cases, replace = TRUE)]
+    return(at)
+  }
+
+  type <- if (identical(setting, "hospital")) "hospital" else "ltc_institution"
+  home_row <- draw_weighted(institution_rows(type))
+  home <- places$institution_key[home_row]
+  spill <- stats::runif(1) < min(0.5, (n_cases - 1) / 50)
+  n_spill <- if (spill) max(1L, round(n_cases * stats::runif(1, 0.10, 0.35))) else 0L
+  n_home <- n_cases - n_spill
+  if (identical(type, "hospital")) {
+    own <- wards_of(home)
+    n_wards <- min(n_home, length(own), 19L, 1L + stats::rpois(1, (n_home - 1) / 8))
+    used <- own[sample.int(length(own), n_wards)]
+    assigned <- c(seq_len(n_wards), sample.int(n_wards, n_home - n_wards, replace = TRUE))
+    at <- places[used[assigned], , drop = FALSE]
+  } else {
+    at <- places[rep(home_row, n_home), , drop = FALSE]
+  }
+  if (n_spill > 0) {
+    target_type <- if (stats::runif(1) < 0.5) "hospital" else "ltc_institution"
+    targets <- institution_rows(target_type)
+    targets <- targets[places$institution_key[targets] != home]
+    target <- places$institution_key[draw_weighted(targets)]
+    ward <- wards_of(target)
+    ward <- ward[sample.int(length(ward), 1)]
+    at <- rbind(at, places[rep(ward, n_spill), , drop = FALSE])
+  }
+  is_ltc <- at$institution_type == "ltc_institution"
+  at$pc <- pc_pool[sample.int(length(pc_pool), n_cases, replace = TRUE)]
+  at$pc[is_ltc] <- home_pc(at$institution_key[is_ltc])
+  at
 }
 
 #' Generate Synthetic Data at Tunable Cluster Volume

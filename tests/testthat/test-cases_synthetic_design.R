@@ -72,6 +72,60 @@ test_that("generated outbreaks span the ranges the model documents", {
   expect_true(all(ob$excess_local > ob$excess_catchment))
 })
 
+test_that("generated outbreaks draw only the pathogens of their setting", {
+  cases <- generate(seed = 6, outbreaks = FALSE, generated_outbreaks = 60)
+  truth <- episodic_synthetic_ground_truth(cases)
+  ob <- truth$outbreaks
+  by_setting <- episodic_synthetic_setting_pathogens()
+  community <- ob$setting == "community"
+  healthcare <- ob$setting %in% c("hospital", "ltc", "mixed")
+  expect_true(all(ob$pathogen[community] %in% by_setting$community))
+  expect_true(all(ob$pathogen[healthcare] %in% by_setting$hospital))
+})
+
+test_that("a healthcare outbreak stays in one institution unless a transfer carries it to one more", {
+  cases <- generate(seed = 7, outbreaks = FALSE, generated_outbreaks = 80)
+  truth <- episodic_synthetic_ground_truth(cases)
+  ob <- truth$outbreaks
+  rows <- cases[match(truth$cases$source_key, cases$source_key), ]
+  rows$outbreak_id <- truth$cases$outbreak_id
+  healthcare <- ob$outbreak_id[ob$setting != "community"]
+  for (id in healthcare) {
+    mine <- rows[rows$outbreak_id == id, ]
+    expect_lte(length(unique(mine$institution_key)), 2)
+    expect_false(any(mine$institution_type == "gp_municipality"))
+    # A care home's residents live at its own postcode.
+    ltc <- mine[mine$institution_type == "ltc_institution", ]
+    for (key in unique(ltc$institution_key)) {
+      expect_length(unique(ltc$pc[ltc$institution_key == key]), 1)
+    }
+  }
+  # Spread over wards and institutions comes with size: outbreaks of 2 to
+  # 4 cases mostly sit on one ward or in one care home.
+  small <- ob[ob$setting != "community" & ob$n_cases <= 4, ]
+  expect_gt(mean(small$n_places == 1), 0.6)
+})
+
+test_that("a local community outbreak keeps to one province, a dispersed one may not", {
+  cases <- generate(seed = 8, outbreaks = FALSE, generated_outbreaks = 120)
+  truth <- episodic_synthetic_ground_truth(cases)
+  rows <- cases[match(truth$cases$source_key, cases$source_key), ]
+  rows$outbreak_id <- truth$cases$outbreak_id
+  community <- truth$outbreaks$outbreak_id[truth$outbreaks$setting == "community"]
+  provinces <- vapply(community, function(id) {
+    length(unique(substr(rows$pc[rows$outbreak_id == id], 1, 1)))
+  }, integer(1))
+  # Most are local (one province); about one in five is dispersed.
+  expect_gt(mean(provinces == 1), 0.6)
+  expect_true(any(provinces > 1))
+})
+
+test_that("the metropolitan region, with one province, generates outbreaks too", {
+  cases <- generate(seed = 2, outbreaks = FALSE, generated_outbreaks = 20, geography = "metropolitan")
+  ob <- episodic_synthetic_ground_truth(cases)$outbreaks
+  expect_equal(nrow(ob), 20)
+})
+
 test_that("a denser history adds outbreaks to the sparser one rather than redrawing it", {
   six <- generated_cases(generate(seed = 2, outbreaks = FALSE, generated_outbreaks = 6))
   twelve <- generated_cases(generate(seed = 2, outbreaks = FALSE, generated_outbreaks = 12))

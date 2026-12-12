@@ -396,6 +396,158 @@ Never edit `develop.R` while it runs either: Rscript reads a script
 expression by expression, and an edit mid-run broke the summary step of
 the first run (the replicates were intact and were summarised again).
 
+### 0.7 The 0.28.0 round: small outbreaks, and a generator that spread them wrongly (from 12 December 2026)
+
+Branch `v0.28.0-small-clusters`. This round started as an attempt to
+close EpiSODIC's one weak result in the 0.27.1 study and found a defect
+in the validation itself.
+
+**The weak result.** Outbreaks under 5 cases: EpiSODIC found 4 of 47
+(0 of 13 with 2 cases, 4 of 34 with 3-4), against 15 of 47 for the
+space-time scan and 12 for Improved Farrington. Every other measure
+leads or ties the best comparator.
+
+**First idea, rejected as it stood: the comparator scan for small
+clusters at L1 to L3.** An estimate from the study files (EpiSODIC's
+visible board plus the scan's clusters of fewer than 5 cases below L4;
+final cluster sizes, no reconciliation) gives 136 found (66.7%) but
+precision 0.41 and F2 0.59, against 0.64: 181 of the scan's 183 false
+alarms are clusters of fewer than 5 cases, so the scan's small-outbreak
+gain comes with almost all its noise.
+
+**Design principle agreed for any detector limited to small or local
+clusters:** it goes silent on a cluster once another detector has taken
+that cluster over, never merely when the cluster reaches a size or a
+level; otherwise a growing cluster that no other detector has confirmed
+yet drifts towards closure at the worst moment. The cluster keeps its
+identity (stream, `O-` number) whichever detector carries it.
+
+**Candidate detector, on hold:** a cross-over of Farrington and the
+space-time scan, an expectation-based scan (Neill, Moore, Sabhnani and
+Daniel, KDD 2005, doi:10.1145/1081870.1081897; local copy
+`data-raw/literature/neill_2005_kdd.pdf`, not in git, unread): zones of
+neighbouring places tested against each place's own expected count, for
+which `same_place.expected` (`catchment_share`) is already the baseline.
+Improved Farrington itself does not work at L1 to L3: those streams are
+almost all zero weeks. Whether this detector is needed at all is decided
+only after the rerun below.
+
+**Ground truth must follow the outbreak definition** (more than
+expected, adjusted for time and space; the WHO definition). Decided
+criterion: an outbreak is *in excess* when background plus its cases
+exceeds the one-sided Poisson upper quantile of the true expected
+background (known to the generator, unknown to every detector, so not a
+copy of any detector's rule) over the outbreak's own span; alpha 0.05
+primary, 0.01 and 0.001 as sensitivity analyses; results reported over
+all outbreaks and over those in excess, for every method alike. Checked
+on 0.27.1 with the generator's `excess_local` and `excess_catchment`:
+at the outbreak's own places all 204 are in excess at every alpha; at
+the whole region 201, 178 and 148. The right bound (the smallest ward,
+institution or area holding the outbreak) needs area membership the
+study files do not hold. So the labelling was not the problem.
+
+**The defect: the generator's spread.** `episodic_synthetic_generated_outbreaks()`
+draws an outbreak's number of places log-uniformly between 1 and 20,
+capped at its cases, independently of size and pathogen, and draws
+nursing-home and community places by weight from the whole region with
+no neighbourhood (hospital outbreaks start in one hospital, then spill
+to others). Result: 40 of the 47 outbreaks under 5 cases and 116 of all
+204 span more than one place or institution, including 8 scattered MRSA
+and 6 scattered C. difficile clusters under 5 cases. In practice small
+scattered outbreaks are exceptional and pathogen-dependent (five MRSA
+cases over two to four institutions call for no action, three
+Legionella cases over three institutions do). EpiSODIC found 0 of the 40
+scattered small outbreaks and 4 of the 7 at one place; 8 of the scan's
+15 small hits were scattered ones. The small-outbreak gap of 0.27.1 is
+therefore largely a technical error of the validation, found by the
+maintainer while working on the detector.
+
+**The generator is rebuilt on published evidence,** collected in
+`data-raw/validation/outbreak_realism_literature.md`, which is also the
+basis of the study's representativeness appendix (how seeds are set,
+how cases and outbreaks are generated, every parameter with its source).
+Findings so far: outbreaks are reported per institution in every
+registry and review found (Dutch SO-ZI/AMR, 463 outbreaks; Worldwide
+Database for Nosocomial Outbreaks, 1,430; US nursing-home norovirus,
+13,092), with spread to another institution reported only as individual
+transfer events; outbreak sizes differ by microorganism and between
+sources (SO-ZI/AMR: S. aureus median 3 patients in hospitals, 4 in
+long-term care; published series: median 15, 11% under 5 cases), for
+reasons these data do not show and that are not assumed;
+point-source community outbreaks may span several places within a
+coherent area (Legionella: within 6 km, onsets within 2 to 10 days).
+
+**Plan for this round:**
+
+1. Finish the literature (wards per hospital outbreak; how often an
+   outbreak reaches a second institution, by pathogen; household versus
+   general foodborne outbreak sizes; whether community RSV and
+   influenza clusters are outbreaks or seasonal activity for MEM; any
+   public registry with per-outbreak data).
+2. Rebuild the generator's outbreak model from it, fixed before any
+   detection is run on it: spread by transmission route (healthcare-
+   associated pathogens within one institution, ward first, a linked
+   institution only through transfer and rarely; point-source pathogens
+   possibly scattered within a coherent area), spread growing with size,
+   scattered small outbreaks as a class of their own for the pathogens
+   where they matter, and sizes per pathogen from a stated source,
+   the choice justified in the appendix.
+3. Build the excess label into the generator's ground truth, at the
+   smallest ward, institution or area holding each outbreak.
+4. Rerun the full study (seeds 1 to 34, fresh), every method on the new
+   ground truth, all outbreaks and outbreaks in excess side by side.
+5. Only then decide whether a small-cluster detector is needed, judged on
+   fresh development seeds by rules fixed beforehand, with a one-seed
+   smoke test of every variant first.
+6. Carried over from the 0.27.1 round: the review of the dossier, the
+   audit trail and the reports from an epidemiologist's daily work.
+
+| Step | Status |
+|---|---|
+| 1 | Done for this round (12 December 2026): sources in `outbreak_realism_literature.md`; wards and institutions per outbreak are not quantified by any source found, so those rates are modelling choices |
+| 2 | Done: commit `6f867cc`, version 0.28.0 (see below) |
+| 3 | Criterion decided; the label at the smallest unit holding each outbreak is not built yet |
+| 4 | Done: study run 12 December 2026, results below |
+| 5 | Not started |
+| 6 | Not started |
+
+**Step 2, the generator as built** (`episodic_synthetic_generated_outbreaks()`,
+documented in full there). Unchanged: setting shares (hospital 40%,
+long-term care 30%, community 30%), size (2 to 60, log-uniform),
+duration (3 to 84 days, log-uniform), epidemic curve, onset. Changed:
+
+- Pathogen by setting (`episodic_synthetic_setting_pathogens()`):
+  MRSA, C. difficile, norovirus, influenza A and RSV in hospitals and
+  long-term care; Salmonella, Campylobacter, Giardia and norovirus in the
+  community; equally likely within a setting.
+- Hospital: one hospital by weight, starting on one ward and reaching
+  `1 + Poisson((cases - 1) / 8)` wards (at most 19).
+- Transfer: with probability `min(0.5, (cases - 1) / 50)` one other
+  institution (hospital or care home, equal chance) receives 10 to 35%
+  of the cases (at least one), on one ward.
+- Long-term care: one care home by weight; residents live at its
+  postcode.
+- Community: 80% local (home municipality by weight, `1 +
+  Poisson((cases - 1) / 6)` municipalities, at most 20, all in its
+  province, patients living in that province); 20% dispersed over the
+  region.
+
+The ward and transfer rates, the 80/20 split and the equal weights
+within a setting are modelling choices, stated as such for the
+appendix. A check of 200 outbreaks (seed 1): of outbreaks of 2 to 4
+cases, 45 of 53 at one institution; healthcare outbreaks at most two
+institutions. The baseline (endemic cases) is unchanged, including its
+random patient postcodes for care-home residents: a known inconsistency
+with the outbreak model, left because changing the baseline changes the
+noise every detector is measured against.
+
+**Step 4, the run.** `logs/run_0280.sh`, started detached 12 December
+2026 02:16 at commit `6f867cc`: the full test suite (15 cores), a quick
+smoke run of the study (`EPISODIC_VALIDATION_QUICK`), the full study
+(fresh, 15 workers), the chance reference (50 draws), then
+`headline.R`, `table_results.R` and every figure. Each step stops the
+chain on failure; statuses in `logs/run_0280.log`.
+
 ---
 
 ## 1. The question, and why the obvious answer is circular
@@ -942,3 +1094,45 @@ fitting the evaluation to the answer.
 **No unflattering result was dropped.** The ones in §4 that reflect badly
 on the system are there because they are what came out.
 
+
+**Step 4, results (0.28.0, seeds 1 to 34, 204 outbreaks, 884 runs).**
+The chain finished 05:57; every step exited 0 (tests 26,159 passed, 0
+failed). Spread in the study's outbreaks: of 54 outbreaks under 5 cases,
+50 at one institution and 4 at two.
+
+| Strategy | Found | Precision | FA per 100 runs | F2 | F1 | F0.5 |
+|---|---|---|---|---|---|---|
+| EpiSODIC | 165 (80.9%) | 82.7% | 4.0 | 0.81 | 0.82 | 0.82 |
+| Space-time scan | 144 (70.6%) | 49.4% | 19.3 | 0.65 | 0.58 | 0.53 |
+| Same-place, 3 in 14 days | 109 (53.4%) | 90.3% | 2.0 | 0.58 | 0.67 | 0.79 |
+| Improved Farrington, region | 129 (63.2%) | 39.9% | 23.3 | 0.57 | 0.49 | 0.43 |
+| Same-place, 3 in 7 days | 101 (49.5%) | 96.9% | 0.6 | 0.55 | 0.66 | 0.81 |
+| Shewhart, region | 112 (54.9%) | 32.0% | 29.8 | 0.48 | 0.40 | 0.35 |
+| EARS C1, region | 82 (40.2%) | 38.2% | 20.1 | 0.40 | 0.39 | 0.39 |
+| CUSUM, region | 58 (28.4%) | 33.3% | 14.3 | 0.29 | 0.31 | 0.32 |
+
+By size, EpiSODIC found 1 of 19 outbreaks of 2 cases, 22 of 35 of 3 to
+4, and 142 of 150 of 5 or more; the scan found 7, 24 and 113. F2 per
+figure 2 facet, EpiSODIC: 0.81 (all 204), 0.87 (185 of 3+), 0.91 (150
+of 5+). EpiSODIC differs from every comparator in outbreaks found
+(Holm-adjusted McNemar p <= 0.002); in time to detection not from the
+scan (p 0.26), from all others p <= 0.035. Same-place rules have higher
+precision (p 0.038 and < 0.001) and fewer false alarms than EpiSODIC.
+
+Open from this: outbreaks of 2 cases (16 of 19 at one place) are found
+by EpiSODIC once; same-place needs 3 cases by definition. Whether a
+2-case outbreak is in excess at its own place, under the decided
+criterion, is not yet computed for this run (step 3).
+
+**Decided 12 December 2026: the main analysis is over outbreaks of 3 or
+more cases (185 of 204); outbreaks of 2 cases go to the supplementary
+material.** Two cases are where an investigation starts, not a confirmed
+outbreak. `table_results.R` and `figure2_precision.R` default to this;
+`table_results.R 2` and `figure2_precision.R "" "" "" 2,3,5` give the
+supplementary versions. Two-case outbreaks are 19 of 204 (9.3%) in the
+study, against 23 of 1,430 (1.6%) in the Hurford outbreak database.
+
+**Reproducibility.** `index.md` (the website's home page) shows how to
+regenerate any history of the study with `episodic_synthetic_cases()`;
+checked: the generated outbreaks of all 34 seeds are identical to those
+in `results/raw/main.rds`.

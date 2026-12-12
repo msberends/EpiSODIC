@@ -28,14 +28,18 @@
 #   table_results_<version>.csv   the numbers, unformatted
 #   table_results_<version>.html  the formatted table
 #   table_results_<version>.docx  the same, for the manuscript
+#   table_results_<version>.png   the same, as an image (needs webshot2
+#                                 and a Chrome or Chromium)
 #
 # Run it from the package root after every study:
 #
 #   Rscript data-raw/validation/table_results.R [min_cases]
 #
-# min_cases (default 2, every generated outbreak) restricts the
-# evaluation to outbreaks of at least that many cases, and names the
-# files table_results_<min_cases>plus_<version>. It applies to every
+# min_cases (default 3) restricts the evaluation to outbreaks of at
+# least that many cases. The main analysis is over outbreaks of 3 or
+# more cases; outbreaks of 2 cases are reported in the supplementary
+# material, from min_cases 2 (every generated outbreak). Any value other
+# than 3 names the files table_results_<min_cases>plus_<version>. It applies to every
 # part of the F-scores: to what is found and timed, and to precision,
 # where a real cluster attributed to a smaller outbreak counts as
 # neither reached nor false (size_filter.R). False alarms are clusters
@@ -59,9 +63,9 @@ clusters <- read_required("clusters.csv")
 sizes <- study_outbreak_sizes(results_dir)
 
 args <- commandArgs(trailingOnly = TRUE)
-min_cases <- if (length(args) >= 1) suppressWarnings(as.integer(args[[1]])) else 2L
+min_cases <- if (length(args) >= 1) suppressWarnings(as.integer(args[[1]])) else 3L
 if (length(min_cases) != 1 || is.na(min_cases) || min_cases < 2) stop("min_cases must be a whole number of at least 2", call. = FALSE)
-tag <- if (min_cases > 2) sprintf("_%dplus", min_cases) else ""
+tag <- if (min_cases != 3) sprintf("_%dplus", min_cases) else ""
 
 # Fixed before the table was drawn: outbreaks are broken down at the
 # study's size-curve boundaries (2, 3 to 4, 5 or more cases), timeliness
@@ -447,4 +451,27 @@ table <- table |>
 
 gt::gtsave(table, normalizePath(file.path(results_dir, sprintf("table_results%s_%s.html", tag, version)), mustWork = FALSE))
 gt::gtsave(table, normalizePath(file.path(results_dir, sprintf("table_results%s_%s.docx", tag, version)), mustWork = FALSE))
-message("wrote table_results", tag, "_", version, ".csv, .html and .docx to ", results_dir)
+if (!requireNamespace("webshot2", quietly = TRUE)) {
+  stop("the PNG of the table needs the webshot2 package", call. = FALSE)
+}
+# Shot from the HTML just written beside it, not from a copy in the
+# session's temporary folder, which a confined browser (Ubuntu's snap
+# Chromium) cannot read and then renders as an empty page. The shot is
+# checked, since webshot2 reports a failed shot only as a warning.
+html_path <- normalizePath(file.path(results_dir, sprintf("table_results%s_%s.html", tag, version)))
+png_path <- normalizePath(file.path(results_dir, sprintf("table_results%s_%s.png", tag, version)), mustWork = FALSE)
+if (file.exists(png_path)) file.remove(png_path)
+suppressMessages(webshot2::webshot(
+  url = paste0("file://", html_path),
+  file = png_path,
+  selector = "table",
+  # Wide enough that the table is not cut at the right edge.
+  vwidth = 1600,
+  zoom = 2,
+  expand = 10,
+  quiet = TRUE
+))
+if (!file.exists(png_path) || file.size(png_path) == 0) {
+  stop("the PNG of the table was not written: ", png_path, call. = FALSE)
+}
+message("wrote table_results", tag, "_", version, ".csv, .html, .docx and .png to ", results_dir)

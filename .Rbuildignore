@@ -7,3 +7,4 @@
 ^pkgdown$
 ^CLAUDE\.md$
 ^\.claude$
+^index\.md$
