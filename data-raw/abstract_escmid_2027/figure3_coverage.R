@@ -9,7 +9,15 @@
 #          with each outbreak counted once.
 #
 # Usage:
-#   Rscript figure3_coverage.R [results_dir] [output_png]
+#   Rscript figure3_coverage.R [results_dir] [output_png] [min_cases]
+#
+# min_cases (default 3) counts only outbreaks of at least that many
+# cases, in both panels: the main analysis is over outbreaks of 3 or more
+# cases, and 2 (every generated outbreak) is the supplementary version,
+# named figure3_coverage_2plus_<version>.png. In panel B a real cluster
+# attributed to a smaller outbreak is then neither reached nor false
+# (data-raw/validation/size_filter.R); false alarms do not change. Pass ""
+# to keep a default.
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -20,7 +28,8 @@ source(file.path(script_dir, "episodic_palette.R"))
 style <- episodic_style(file.path(script_dir, "..", "..", "inst", "config", "episodic_default_style.yaml"))
 
 args <- commandArgs(trailingOnly = TRUE)
-results_dir <- if (length(args) >= 1) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
+results_dir <- if (length(args) >= 1 && nzchar(args[[1]])) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
+min_cases <- if (length(args) >= 3 && nzchar(args[[3]])) suppressWarnings(as.integer(args[[3]])) else 3L
 
 read_required <- function(file) {
   path <- file.path(results_dir, file)
@@ -32,12 +41,16 @@ read_required <- function(file) {
 # so a figure drawn from a later study never overwrites an earlier one.
 meta <- read_required("study_meta.csv")
 study_version <- meta$value[meta$key == "package_version"]
-out_png <- if (length(args) >= 2) {
+tag <- if (min_cases != 3) sprintf("_%dplus", min_cases) else ""
+out_png <- if (length(args) >= 2 && nzchar(args[[2]])) {
   path.expand(args[[2]])
 } else {
-  file.path(script_dir, sprintf("figure3_coverage_%s.png", study_version))
+  file.path(script_dir, sprintf("figure3_coverage%s_%s.png", tag, study_version))
 }
 source(file.path(script_dir, "strategies.R"))
+source(file.path(script_dir, "..", "validation", "size_filter.R"))
+clusters <- read_required("clusters.csv")
+sizes <- study_outbreak_sizes(results_dir)
 
 outbreaks <- read_required("outbreaks.csv")
 summary_df <- read_required("summary.csv")
@@ -51,16 +64,27 @@ if (length(missing)) stop("results hold no scenario called: ", paste(missing, co
 # generated design, but are excluded by name should one appear.
 size_breaks <- c(2, 3, 5, 10, 20, 61)
 size_labels <- c("2 cases", "3-4 cases", "5-9 cases", "10-19 cases", "20-60 cases")
+if (length(min_cases) != 1 || is.na(min_cases) || !min_cases %in% head(size_breaks, -1)) {
+  stop("min_cases must be one of the size boundaries: ", paste(head(size_breaks, -1), collapse = ", "), call. = FALSE)
+}
+kept_bins <- head(size_breaks, -1) >= min_cases
+size_labels <- size_labels[kept_bins]
+size_breaks <- size_breaks[c(kept_bins, TRUE)]
 
 d <- outbreaks[outbreaks$scenario %in% strategies$scenario, ]
 d <- d[!(as.logical(d$functional_check) %in% TRUE), ]
 d$detected <- as.logical(d$detected)
+d <- d[d$n_cases >= min_cases, ]
 d$size <- cut(d$n_cases, size_breaks, labels = size_labels, right = FALSE)
 if (anyNA(d$size)) stop("an outbreak size falls outside the bins", call. = FALSE)
 
 outbreaks_total <- sum(d$scenario == "main")
 seeds_total <- length(unique(d$seed[d$scenario == "main"]))
-total_label <- sprintf("All sizes\n%d outbreaks", outbreaks_total)
+total_label <- if (min_cases == 2) {
+  sprintf("All sizes\n%d outbreaks", outbreaks_total)
+} else {
+  sprintf("%d+ cases\n%d outbreaks", min_cases, outbreaks_total)
+}
 
 coverage <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
   rows_i <- d[d$scenario == strategies$scenario[[i]], ]
@@ -114,8 +138,14 @@ workload <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
     "each outbreak counted once"
   }
   false_alarms <- one_overall(scenario, "false_alarms", board)
-  precision <- one_overall(scenario, "ppv", precision_group)
-  found <- one_overall(scenario, "sensitivity", "all outbreaks")
+  # At the study's own threshold of 2, the precision helper must agree
+  # with the study; above it, it is what the figure draws.
+  precision <- study_precision(clusters, sizes, scenario, on_board = scenario == "main", min_cases = min_cases)
+  at_two <- study_precision(clusters, sizes, scenario, on_board = scenario == "main", min_cases = 2L)
+  if (!isTRUE(all.equal(at_two$estimate, one_overall(scenario, "ppv", precision_group)$estimate))) {
+    stop("precision for ", scenario, " does not reproduce the study's", call. = FALSE)
+  }
+  mine <- d[d$scenario == scenario, ]
   if (unique(summary_df$n_runs[summary_df$scenario == scenario]) *
     unique(summary_df$n_seeds_total[summary_df$scenario == scenario]) != runs) {
     stop(scenario, " was not replayed over the same runs as EpiSODIC", call. = FALSE)
@@ -123,8 +153,8 @@ workload <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
   data.frame(
     strategy = strategies$label[[i]],
     per_run = false_alarms$numerator / runs,
-    found = found$numerator,
-    outbreaks = found$denominator,
+    found = sum(mine$detected),
+    outbreaks = nrow(mine),
     precision = precision$estimate,
     stringsAsFactors = FALSE
   )
@@ -160,7 +190,8 @@ panel_a <- ggplot(coverage, aes(x = type, y = strategy, fill = share)) +
   labs(
     title = "Which outbreaks each strategy finds, by size",
     subtitle = sprintf(
-      "Generated outbreaks detected, %d seeds; the best of each column boxed.\nMatched on case sets, recall and precision each at least %s",
+      "Generated outbreaks%s detected, %d seeds; the best of each\ncolumn boxed. Matched on case sets, recall and precision each at least %s",
+      if (min_cases == 2) "" else sprintf(" of %d or more cases", min_cases),
       seeds_total, meta$value[meta$key == "min_recall"]
     ),
     x = NULL, y = NULL
