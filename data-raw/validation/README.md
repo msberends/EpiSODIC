@@ -90,9 +90,11 @@ instance, and it deliberately does not go through `episodic_demo()`.
 
 ## What it writes
 
-Into `results/`. The CSVs are committed; `results/raw/`, which holds the
-full result object of every scenario, is not, and the script regenerates
-it.
+Into `results/`. The CSVs are committed, and so is the full result
+object of every scenario in `results/raw/`, which the results table, the
+figures and the chance reference read. The per-replicate cache in
+`results/raw/units/` is not committed; the whole of `results/raw/`,
+cache included, is attached to the GitHub release of each study version.
 
 | File | One row per |
 |---|---|

@@ -95,7 +95,7 @@ Rscript data-raw/abstract_escmid_2027/figure3_coverage.R
 Rscript data-raw/abstract_escmid_2027/figure_recall.R
 ```
 
-`EPISODIC_VALIDATION_WORKERS` sets the number of parallel workers; the results do not depend on it. With 15 workers the study takes about three and a half hours. It writes the per-replicate results to `data-raw/validation/results/raw/`, which is not in the repository (18 MB); the table and figures read from it, so they are made after the study has run. The table's PNG needs the `webshot2` package and Chrome or Chromium. Version 0.28.0 was run on R 4.6.2.
+`EPISODIC_VALIDATION_WORKERS` sets the number of parallel workers; the results do not depend on it. With 15 workers the study takes about three and a half hours. It writes the full result of every scenario to `data-raw/validation/results/raw/`, which the table, the figures and the chance reference read. Those files are committed, so the table and figures can be made again without running the study; the whole folder, with each seed's result separately, is also attached to the [GitHub release](https://github.com/msberends/EpiSODIC/releases) of each study version. The table's PNG needs the `webshot2` package and Chrome or Chromium. Version 0.28.0 was run on R 4.6.2.
 
 ## Licence
 
