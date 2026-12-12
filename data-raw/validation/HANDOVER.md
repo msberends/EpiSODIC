@@ -470,9 +470,10 @@ Findings so far: outbreaks are reported per institution in every
 registry and review found (Dutch SO-ZI/AMR, 463 outbreaks; Worldwide
 Database for Nosocomial Outbreaks, 1,430; US nursing-home norovirus,
 13,092), with spread to another institution reported only as individual
-transfer events; small outbreaks are common where nothing filters them
-(SO-ZI/AMR: S. aureus median 3 patients in hospitals, 4 in long-term
-care) and rare in published series (median 15, 11% under 5 cases);
+transfer events; outbreak sizes differ by microorganism and between
+sources (SO-ZI/AMR: S. aureus median 3 patients in hospitals, 4 in
+long-term care; published series: median 15, 11% under 5 cases), for
+reasons these data do not show and that are not assumed;
 point-source community outbreaks may span several places within a
 coherent area (Legionella: within 6 km, onsets within 2 to 10 days).
 
@@ -489,8 +490,8 @@ coherent area (Legionella: within 6 km, onsets within 2 to 10 days).
    institution only through transfer and rarely; point-source pathogens
    possibly scattered within a coherent area), spread growing with size,
    scattered small outbreaks as a class of their own for the pathogens
-   where they matter, and sizes from registry rather than published
-   data.
+   where they matter, and sizes per pathogen from a stated source,
+   the choice justified in the appendix.
 3. Build the excess label into the generator's ground truth, at the
    smallest ward, institution or area holding each outbreak.
 4. Rerun the full study (seeds 1 to 34, fresh), every method on the new

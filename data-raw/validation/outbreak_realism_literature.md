@@ -60,9 +60,9 @@ hospital outbreaks from the Worldwide Database for Nosocomial Outbreaks,
 | S. aureus (incl. MRSA) | 268 | 15 [8-38] | 1% | 7% | 184 [90-396] |
 | Streptococcus | 87 | 9 [5-15] | 3% | 24% | 61 [31-152] |
 
-Limits: published outbreaks only, so small and short outbreaks are
-under-represented (the shares under 3 and 5 cases are floors, not
-estimates). Durations are recorded at month resolution. The number of
+Limits: these are published outbreaks. Whether publication selects on
+size is not known from these data and is not assumed here; the shares
+under 3 and 5 cases are reported as found. Durations are recorded at month resolution. The number of
 wards or institutions per outbreak is not recorded; the paper states that
 the type of institution was not analysed.
 
@@ -99,11 +99,14 @@ spanning or spreading to other institutions, are not reported; only ICU
 involvement is (for example P. aeruginosa 85%, E. faecium 38%, S. aureus
 19%, none for viral outbreaks).
 
-What it adds: in a registry without a publication filter, small
-outbreaks are common. Dutch S. aureus outbreaks have a median of 3
-patients in hospitals and 4 in long-term care, an order of magnitude
-below the published outbreaks in Hurford et al. Each notification is one
-institution's outbreak.
+What it adds: per-microorganism sizes from a national registry, which
+differ by microorganism (hospital medians from 2 for CPE and 3 for
+S. aureus to 9 for E. faecium and norovirus and 14 for ESBL). Its
+S. aureus median (3) is lower than in the published series of Hurford et
+al. (15); the reasons are not known from these data (period, setting,
+notification criteria, the 53% of hospital outbreaks with a reported
+size) and are not assumed. Each notification is one institution's
+outbreak.
 
 **Hansen S, et al. (with Gastmeier P and Vonberg RP) on unit closure
 during nosocomial outbreaks, PMC7132518; full citation to verify.**
@@ -168,10 +171,12 @@ quantify contribution to prevalence rather than outbreak spread.
    No registry or review found reports multi-institution spread as an
    outbreak characteristic; where it occurs it is through patient
    transfer and is reported as individual events.
-2. Small outbreaks are common where there is no publication filter
-   (SO-ZI/AMR: S. aureus median 3 in hospitals) and rare where there is
-   (Hurford: 11% under 5 cases). The generator's size distribution should
-   follow registry data, not published outbreaks.
+2. Outbreak sizes differ by microorganism and between sources
+   (SO-ZI/AMR S. aureus median 3 in hospitals; Hurford et al., published
+   outbreaks, median 15 overall and 11% under 5 cases). Why the sources
+   differ is not known and is not assumed. Which source the generator's
+   sizes follow, per pathogen, is a choice to be stated and justified in
+   the appendix, with the other reported beside it.
 3. Point-source community outbreaks (Legionella, foodborne) may involve
    several places, but within a coherent area (Legionella: 6 km).
 4. Durations: norovirus in long-term care about 10 days (first to last
