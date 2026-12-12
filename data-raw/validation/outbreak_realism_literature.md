@@ -181,7 +181,7 @@ broad community area). No fixed radius.
 ### Foodborne outbreaks
 
 **EFSA and ECDC. The European Union One Health 2024 Zoonoses Report.
-EFSA J 2025. doi:10.2903/j.efsa.2025.9759.** Abstract only: 6,558
+EFSA J 2025;23(12):e9759. doi:10.2903/j.efsa.2025.9759.** Abstract only: 6,558
 foodborne outbreaks, 62,481 cases in 2024 (mean 9.5 per outbreak, our
 arithmetic); Salmonella, norovirus and Campylobacter most common. The
 household versus general outbreak split and sizes are in the full report,
@@ -211,23 +211,24 @@ larger in this registration.
 
 ### Laboratory-confirmed community clusters (whole-genome sequencing)
 
-**Rounds JM, et al. Prospective Salmonella Enteritidis surveillance and
+**Rounds JM, Taylor AJ, Eikmeier D, et al. Prospective Salmonella Enteritidis surveillance and
 outbreak detection using whole genome sequencing, Minnesota 2015-2017.
 Epidemiol Infect 2020;148:e254. doi:10.1017/S0950268820001272.
 PMC7689598.** Abstract only: median cluster size 2 cases for
 WGS-defined clusters against 4 for PFGE-defined ones; WGS clusters
 lasted a median 27 days less.
 
-**Pijnacker R, et al. Comparing multiple locus variable-number tandem
+**Pijnacker R, van den Beld M, van der Zwaluw K, et al. Comparing multiple locus variable-number tandem
 repeat analyses with whole-genome sequencing as typing method for
 Salmonella Enteritidis surveillance in the Netherlands, January 2019 to
-March 2020. Microbiol Spectr 2022;10(5). PMC9603844.** Abstract only: WGS clusters
+March 2020. Microbiol Spectr 2022;10(5):e0137522.
+doi:10.1128/spectrum.01375-22. PMC9603844.** Abstract only: WGS clusters
 median 3 isolates (range 2-39).
 
-**Mook P, et al. Operational burden of implementing Salmonella
+**Mook P, Gardiner D, Verlander NQ, et al. Operational burden of implementing Salmonella
 Enteritidis and Typhimurium cluster detection using whole genome
 sequencing surveillance data in England: a retrospective assessment.
-Epidemiol Infect 2018. doi:10.1017/S0950268818001589.** Abstract only: clusters classed by geographic
+Epidemiol Infect 2018;146(11):1452-60. doi:10.1017/S0950268818001589.** Abstract only: clusters classed by geographic
 reach as local, regional (one PHE centre area, several health protection
 teams) or national (several centre areas).
 
@@ -303,8 +304,7 @@ the ward; a unit (ICUs, floors) in 6.
 
 **Forde BM, et al. Clinical implementation of routine whole-genome
 sequencing for hospital infection control of multi-drug resistant
-pathogens. Clin Infect Dis 2023;76(3). doi:10.1093/cid/ciac726 (pages
-not confirmed).** Abstract only (full text refused):
+pathogens. Clin Infect Dis 2023;76(3):e1277-84. doi:10.1093/cid/ciac726.** Abstract only (full text refused):
 three tertiary hospitals in Brisbane, April 2017 to July 2021, 2,660
 isolates (CPE 293, ESBL 1,309, MRSA 620, VRE 433); 33% of isolates in 76
 clusters, of which 43 were contained to the three hospitals.
@@ -312,9 +312,8 @@ clusters, of which 43 were contained to the three hospitals.
 **Merrick R, McKerr C, Song J, Donnelly K, Gerrard R, Morgan M,
 Williams C, Craine N. Transferring inpatients between wards drives large
 nosocomial COVID-19 outbreaks, Wales, 2020-22: a matched case-control
-study using routine and enhanced surveillance data. J Hosp Infect.
-PMID 38081454 (volume and year, 2023 online or 2024 in print, not
-confirmed).** Abstract only: three acute hospitals, 170 outbreaks
+study using routine and enhanced surveillance data. J Hosp Infect
+2024;145:1-10. doi:10.1016/j.jhin.2023.11.014. PMID 38081454.** Abstract only: three acute hospitals, 170 outbreaks
 (median 5 cases, IQR 2-9); wards with 35 or more inter-ward transfers in
 the preceding fortnight were more likely to have a large outbreak
 (adjusted OR 9.08, 95% CI 2.5-33).
@@ -323,14 +322,14 @@ the preceding fortnight were more likely to have a large outbreak
 models: a Dutch KPC-producing K. pneumoniae outbreak in 2013 spreading
 from a hospital to one nursing home through a transfer, with four
 further transmissions (Weterings V, Zhou K, Rossen JW, et al. Eur J Clin
-Microbiol Infect Dis 2015;34(8):1647. doi:10.1007/s10096-015-2401-2;
+Microbiol Infect Dis 2015;34(8):1647-55. doi:10.1007/s10096-015-2401-2;
 the earlier note gave PMC6907261, which is not confirmed to be this
 article); transfer-network models of MRSA,
 C. difficile and CPE (Sewell et al. 2019; Huang et al. 2010) quantify
 contribution to prevalence rather than outbreak spread; a regional
 CR K. pneumoniae outbreak (Chicago region, 2008) in which genomic and
 transfer data together traced inter-facility spread, with a nursing
-home as an early bridge (Snitkin ES, et al. Integrated genomic and
+home as an early bridge (Snitkin ES, Won S, Pirani A, et al. Integrated genomic and
 interfacility patient-transfer data reveal the transmission pathways of
 multidrug-resistant Klebsiella pneumoniae in a regional outbreak. Sci
 Transl Med 2017;9(417):eaan0093. doi:10.1126/scitranslmed.aan0093; the
@@ -338,7 +337,7 @@ Transl Med 2017;9(417):eaan0093. doi:10.1126/scitranslmed.aan0093; the
 this article); and NDM K. pneumoniae in Michigan, 72 patients exposed
 to 47 facilities, a source facility inferred for 66 of 70 non-index
 cases, 35 by intra-facility and 31 by inter-facility transmission per
-the preprint (Wan Y, McNamara S, Brennan B, Pirani A, et al. Genomic
+the preprint (Wan T, McNamara S, Brennan B, Pirani A, et al. Genomic
 inference of sites of transmission during regional spread of blaNDM
 Klebsiella pneumoniae in Michigan. Nat Commun 2026;17:4154.
 doi:10.1038/s41467-026-70839-9; the "64 independent transmissions"
