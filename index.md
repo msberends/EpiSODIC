@@ -182,9 +182,10 @@ References for the outbreak generator
     <doi:10.1093/cid/ciab808>
 3.  European Centre for Disease Prevention and Control. Legionnaires’
     disease outbreak investigation toolbox. ECDC.
+    <https://legionnaires.ecdc.europa.eu/>
 4.  European Food Safety Authority, European Centre for Disease
     Prevention and Control. The European Union One Health 2024 Zoonoses
-    Report. *EFSA J* 2025. <doi:10.2903/j.efsa.2025.9759>
+    Report. *EFSA J* 2025;23(12):e9759. <doi:10.2903/j.efsa.2025.9759>
 5.  Engelen DLHH, Murk JL, Weterings VATC, et al. Regional VRE
     surveillance using routine centralised, multicentre whole genome
     sequencing. *PLoS One* 2026;21(6):e0334734.
@@ -205,23 +206,27 @@ References for the outbreak generator
 10. Merrick R, McKerr C, Song J, et al. Transferring inpatients between
     wards drives large nosocomial COVID-19 outbreaks, Wales, 2020-22: a
     matched case-control study using routine and enhanced surveillance
-    data. *J Hosp Infect*. PMID 38081454
-11. Mook P, et al. Operational burden of implementing *Salmonella*
-    Enteritidis and Typhimurium cluster detection using whole genome
-    sequencing surveillance data in England: a retrospective assessment.
-    *Epidemiol Infect* 2018. <doi:10.1017/S0950268818001589>
-12. Pijnacker R, et al. Comparing multiple locus variable-number tandem
-    repeat analyses with whole-genome sequencing as typing method for
-    *Salmonella* Enteritidis surveillance in the Netherlands, January
-    2019 to March 2020. *Microbiol Spectr* 2022;10(5). PMC9603844
-13. Rounds JM, et al. Prospective *Salmonella* Enteritidis surveillance
-    and outbreak detection using whole genome sequencing, Minnesota
-    2015-2017. *Epidemiol Infect* 2020;148:e254.
+    data. *J Hosp Infect* 2024;145:1-10.
+    <doi:10.1016/j.jhin.2023.11.014>
+11. Mook P, Gardiner D, Verlander NQ, et al. Operational burden of
+    implementing *Salmonella* Enteritidis and Typhimurium cluster
+    detection using whole genome sequencing surveillance data in
+    England: a retrospective assessment. *Epidemiol Infect*
+    2018;146(11):1452-60. <doi:10.1017/S0950268818001589>
+12. Pijnacker R, van den Beld M, van der Zwaluw K, et al. Comparing
+    multiple locus variable-number tandem repeat analyses with
+    whole-genome sequencing as typing method for *Salmonella*
+    Enteritidis surveillance in the Netherlands, January 2019 to
+    March 2020. *Microbiol Spectr* 2022;10(5):e0137522.
+    <doi:10.1128/spectrum.01375-22>
+13. Rounds JM, Taylor AJ, Eikmeier D, et al. Prospective *Salmonella*
+    Enteritidis surveillance and outbreak detection using whole genome
+    sequencing, Minnesota 2015-2017. *Epidemiol Infect* 2020;148:e254.
     <doi:10.1017/S0950268820001272>
-14. Snitkin ES, et al. Integrated genomic and interfacility
-    patient-transfer data reveal the transmission pathways of
-    multidrug-resistant *Klebsiella pneumoniae* in a regional outbreak.
-    *Sci Transl Med* 2017;9(417):eaan0093.
+14. Snitkin ES, Won S, Pirani A, et al. Integrated genomic and
+    interfacility patient-transfer data reveal the transmission pathways
+    of multidrug-resistant *Klebsiella pneumoniae* in a regional
+    outbreak. *Sci Transl Med* 2017;9(417):eaan0093.
     <doi:10.1126/scitranslmed.aan0093>
 15. Sundermann AJ, Miller JK, Marsh JW, et al. Automated data mining of
     the electronic health record for investigation of
@@ -233,7 +238,8 @@ References for the outbreak generator
     2022;75(3):476-82. <doi:10.1093/cid/ciab946>
 17. UK Health Security Agency. Legionnaires’ disease: case definitions.
     UKHSA.
-18. Wan Y, McNamara S, Brennan B, Pirani A, et al. Genomic inference of
+    <https://www.gov.uk/government/publications/legionnaires-disease-clinical-case-definitions/legionnaires-disease-case-definitions>
+18. Wan T, McNamara S, Brennan B, Pirani A, et al. Genomic inference of
     sites of transmission during regional spread of blaNDM *Klebsiella
     pneumoniae* in Michigan. *Nat Commun* 2026;17:4154.
     <doi:10.1038/s41467-026-70839-9>
@@ -241,7 +247,7 @@ References for the outbreak generator
     colistin-resistant *Klebsiella pneumoniae* carbapenemase-producing
     *Klebsiella pneumoniae* in the Netherlands (July to December 2013),
     with inter-institutional spread. *Eur J Clin Microbiol Infect Dis*
-    2015;34(8):1647. <doi:10.1007/s10096-015-2401-2>
+    2015;34(8):1647-55. <doi:10.1007/s10096-015-2401-2>
 20. Woudt SHS, Schoffelen AF, Frakking FNJ, et al. Description of a
     nationwide structure for monitoring nosocomial outbreaks of (highly
     resistant) microorganisms in the Netherlands: characteristics of
