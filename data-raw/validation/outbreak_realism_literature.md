@@ -226,10 +226,11 @@ citation to verify).** Abstract only: clusters classed by geographic
 reach as local, regional (one PHE centre area, several health protection
 teams) or national (several centre areas).
 
-What these add: laboratory-confirmed foodborne clusters are mostly
-small and are, by how they are defined, spread over the places where the
-ill live; geographic reach is a reported property of such clusters, not
-an exception. To extract: their distributions of reach by size.
+What these add: laboratory-confirmed foodborne clusters defined by WGS
+are small (medians 2 and 3), are sought across the whole surveillance
+area, and have their geographic reach recorded as a property (local,
+regional, national). How reach is distributed by size is not in the
+abstracts; to extract.
 
 ### Spread between institutions
 
