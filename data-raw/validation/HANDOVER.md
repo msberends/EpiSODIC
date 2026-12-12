@@ -1123,3 +1123,16 @@ Open from this: outbreaks of 2 cases (16 of 19 at one place) are found
 by EpiSODIC once; same-place needs 3 cases by definition. Whether a
 2-case outbreak is in excess at its own place, under the decided
 criterion, is not yet computed for this run (step 3).
+
+**Decided 12 December 2026: the main analysis is over outbreaks of 3 or
+more cases (185 of 204); outbreaks of 2 cases go to the supplementary
+material.** Two cases are where an investigation starts, not a confirmed
+outbreak. `table_results.R` and `figure2_precision.R` default to this;
+`table_results.R 2` and `figure2_precision.R "" "" "" 2,3,5` give the
+supplementary versions. Two-case outbreaks are 19 of 204 (9.3%) in the
+study, against 23 of 1,430 (1.6%) in the Hurford outbreak database.
+
+**Reproducibility.** `index.md` (the website's home page) shows how to
+regenerate any history of the study with `episodic_synthetic_cases()`;
+checked: the generated outbreaks of all 34 seeds are identical to those
+in `results/raw/main.rds`.
