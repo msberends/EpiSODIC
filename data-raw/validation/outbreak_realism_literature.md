@@ -108,16 +108,18 @@ notification criteria, the 53% of hospital outbreaks with a reported
 size) and are not assumed. Each notification is one institution's
 outbreak.
 
-**Hansen S, et al. (with Gastmeier P and Vonberg RP) on unit closure
-during nosocomial outbreaks, PMC7132518; full citation to verify.**
-Abstract only: 194 of 1,561 published outbreaks led to some unit
+**Unit closure during nosocomial outbreaks, J Hosp Infect
+2007;65(4):348-53, PMC7132518 (authors not confirmed; listed here
+earlier as Hansen S, Gastmeier P, Vonberg RP et al.).** Abstract only: 194 of 1,561 published outbreaks led to some unit
 closure, median 14 days.
 
-**How outbreaks can contribute to prevention of nosocomial infection:
-analysis of 1,022 outbreaks (Gastmeier P, Hansen S, et al.; author order
-to verify). Infect Control Hosp Epidemiol 2005;26(4):357-61.
-doi:10.1086/502552.** Abstract only: sources of outbreaks (patients 25.7%,
-equipment 11.9%, environment 11.6%, staff 10.9%, unclear 28.3%). Full
+**Gastmeier P, Stamm-Balderjahn S, Hansen S, Nitzschke-Tiemann F,
+Zuschneid I, Groneberg K, Rüden H. How outbreaks can contribute to
+prevention of nosocomial infection: analysis of 1,022 outbreaks. Infect
+Control Hosp Epidemiol 2005;26(4):357-61. doi:10.1086/502552.** Abstract
+only: published outbreaks 1966 to 2002; sources of outbreaks (patients
+25.7%, equipment 11.9%, environment 11.6%, staff 10.9%, not identified
+37%); mode of transmission unclear in 28.3%. Full
 text to read for ward information.
 
 **Harris JP, Adams NL, Lopman BA, Allen DJ, Adak GK. The development of
@@ -209,20 +211,23 @@ larger in this registration.
 
 ### Laboratory-confirmed community clusters (whole-genome sequencing)
 
-**Prospective Salmonella Enteritidis surveillance and outbreak detection
-using whole genome sequencing, Minnesota 2015-2017 (PMC7689598; full
-citation to verify).** Abstract only: median cluster size 2 cases for
+**Rounds JM, et al. Prospective Salmonella Enteritidis surveillance and
+outbreak detection using whole genome sequencing, Minnesota 2015-2017.
+Epidemiol Infect 2020;148:e254. doi:10.1017/S0950268820001272.
+PMC7689598.** Abstract only: median cluster size 2 cases for
 WGS-defined clusters against 4 for PFGE-defined ones; WGS clusters
 lasted a median 27 days less.
 
-**Comparing MLVA with WGS as typing method for Salmonella Enteritidis
-surveillance in the Netherlands, January 2019 to March 2020
-(PMC9603844; full citation to verify).** Abstract only: WGS clusters
+**Pijnacker R, et al. Comparing multiple locus variable-number tandem
+repeat analyses with whole-genome sequencing as typing method for
+Salmonella Enteritidis surveillance in the Netherlands, January 2019 to
+March 2020. Microbiol Spectr 2022;10(5). PMC9603844.** Abstract only: WGS clusters
 median 3 isolates (range 2-39).
 
-**England, Public Health England (Epidemiol Infect 2018, operational
-burden of WGS cluster detection for S. Enteritidis and Typhimurium; full
-citation to verify).** Abstract only: clusters classed by geographic
+**Mook P, et al. Operational burden of implementing Salmonella
+Enteritidis and Typhimurium cluster detection using whole genome
+sequencing surveillance data in England: a retrospective assessment.
+Epidemiol Infect 2018. doi:10.1017/S0950268818001589.** Abstract only: clusters classed by geographic
 reach as local, regional (one PHE centre area, several health protection
 teams) or national (several centre areas).
 
@@ -298,27 +303,46 @@ the ward; a unit (ICUs, floors) in 6.
 
 **Forde BM, et al. Clinical implementation of routine whole-genome
 sequencing for hospital infection control of multi-drug resistant
-pathogens. Clin Infect Dis 2023;76(3). doi:10.1093/cid/ciac726 (full
-author list and pages to verify).** Abstract only (full text refused):
+pathogens. Clin Infect Dis 2023;76(3). doi:10.1093/cid/ciac726 (pages
+not confirmed).** Abstract only (full text refused):
 three tertiary hospitals in Brisbane, April 2017 to July 2021, 2,660
 isolates (CPE 293, ESBL 1,309, MRSA 620, VRE 433); 33% of isolates in 76
 clusters, of which 43 were contained to the three hospitals.
 
-**Wales, nosocomial COVID-19 outbreaks 2020-22 (J Hosp Infect 2023, a
-matched case-control study; full citation to verify).** Abstract only:
-wards with more inter-ward patient transfers in the preceding fortnight
-were significantly more likely to have a large outbreak.
+**Merrick R, McKerr C, Song J, Donnelly K, Gerrard R, Morgan M,
+Williams C, Craine N. Transferring inpatients between wards drives large
+nosocomial COVID-19 outbreaks, Wales, 2020-22: a matched case-control
+study using routine and enhanced surveillance data. J Hosp Infect.
+PMID 38081454 (volume and year, 2023 online or 2024 in print, not
+confirmed).** Abstract only: three acute hospitals, 170 outbreaks
+(median 5 cases, IQR 2-9); wards with 35 or more inter-ward transfers in
+the preceding fortnight were more likely to have a large outbreak
+(adjusted OR 9.08, 95% CI 2.5-33).
 
 **Patient-transfer networks between institutions.** Case reports and
 models: a Dutch KPC-producing K. pneumoniae outbreak in 2013 spreading
 from a hospital to one nursing home through a transfer, with four
-further transmissions (PMC6907261); transfer-network models of MRSA,
+further transmissions (Weterings V, Zhou K, Rossen JW, et al. Eur J Clin
+Microbiol Infect Dis 2015;34(8):1647. doi:10.1007/s10096-015-2401-2;
+the earlier note gave PMC6907261, which is not confirmed to be this
+article); transfer-network models of MRSA,
 C. difficile and CPE (Sewell et al. 2019; Huang et al. 2010) quantify
 contribution to prevalence rather than outbreak spread; a regional
-CR K. pneumoniae outbreak in which a small subset of transfers explained
-regional spread (Sci Transl Med; full citation to verify); 64
-independent inter-facility transmissions of NDM K. pneumoniae in
-Michigan (Nat Commun 2026; full citation to verify).
+CR K. pneumoniae outbreak (Chicago region, 2008) in which genomic and
+transfer data together traced inter-facility spread, with a nursing
+home as an early bridge (Snitkin ES, et al. Integrated genomic and
+interfacility patient-transfer data reveal the transmission pathways of
+multidrug-resistant Klebsiella pneumoniae in a regional outbreak. Sci
+Transl Med 2017;9(417):eaan0093. doi:10.1126/scitranslmed.aan0093; the
+"small subset of transfers" given here earlier is not confirmed for
+this article); and NDM K. pneumoniae in Michigan, 72 patients exposed
+to 47 facilities, a source facility inferred for 66 of 70 non-index
+cases, 35 by intra-facility and 31 by inter-facility transmission per
+the preprint (Wan Y, McNamara S, Brennan B, Pirani A, et al. Genomic
+inference of sites of transmission during regional spread of blaNDM
+Klebsiella pneumoniae in Michigan. Nat Commun 2026;17:4154.
+doi:10.1038/s41467-026-70839-9; the "64 independent transmissions"
+given here earlier is not confirmed).
 
 ## Findings so far
 

@@ -6,6 +6,7 @@
 - A generated healthcare outbreak stays in one institution, on one ward first and more wards as it grows, and reaches one other institution only by a transfer that grows likelier with size
 - A generated community outbreak is a point source within one province, or in one of five outbreaks dispersed over the region, and a care home's residents live at its postcode
 - The validation study's outbreak model is based on published evidence, collected in `data-raw/validation/outbreak_realism_literature.md`
+- `vignette("detection-validation")`, `?episodic_synthetic_cases`, the front page and the README set each element of the outbreak generator against its 20 published sources, with references
 - `vignette("detection-validation")` quotes the validation study's main analysis, over outbreaks of 3 or more cases, with its tests against each comparator
 - The package's front page shows the validation study's results against the seven comparators
 
