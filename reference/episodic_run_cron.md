@@ -228,55 +228,55 @@ cases <- episodic_synthetic_cases(
   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
 )
 run_id <- episodic_run_cron(db_path = db_path, cases = cases)
-#> 2026-12-12 10:17:01.838 | episodic_run_cron() starting (host=ip-10-0-142-131, account=runner)
-#> 2026-12-12 10:17:01.838 | Resolving configuration
-#> 2026-12-12 10:17:01.843 | Configuration resolved (hash e3457cedc547)
-#> 2026-12-12 10:17:01.844 | Connecting to database
-#> 2026-12-12 10:17:01.844 | No existing database found - creating one
-#> 2026-12-12 10:17:01.867 | Database connected (SQLite 3.54.1)
-#> 2026-12-12 10:17:01.868 | Run 1 started
-#> 2026-12-12 10:17:01.868 | Resolving and checking case data
-#> 2026-12-12 10:17:01.880 | Case data checked: 421 rows, 0 problems, 0 advisory finding(s)
-#> 2026-12-12 10:17:01.881 | Beginning transaction
-#> 2026-12-12 10:17:01.882 | Loading pathogen configuration
-#> 2026-12-12 10:17:01.884 | Pathogen configuration loaded (39 pathogen(s))
-#> 2026-12-12 10:17:01.885 | Loading case data into the database
-#> 2026-12-12 10:17:01.974 | Case data loaded: supplied=421, deduplicated=403, inserted=403
-#> 2026-12-12 10:17:01.975 | Stale-data check: new cases last arrived in the run of 2026-12-12 (0 day(s) ago, 2 allowed)
-#> 2026-12-12 10:17:01.975 | Fetching all known cases and institutions
-#> 2026-12-12 10:17:01.977 | First run on this database: reporting the whole case history rather than only what falls inside the detectors' lookback windows. Clusters whose last case is more than 60 day(s) before this run's date close in this same run and go straight to the Archive; the rest open for assessment. Every run after this one is bounded again, so nothing here is reported twice.
-#> 2026-12-12 10:17:01.979 | Case history on file spans 2025-01-01 to 2025-03-31, ending 621 day(s) before this run's date (2026-12-12)
-#> 2026-12-12 10:17:01.979 | Enumerating lattice streams
-#> ! 2026-12-12 10:17:01.998 | no province could be resolved for any of the 105 postcode values in this run - province-level (L4) detection has nothing to run on. EPISODIC_PC_PROVINCE_MAP is unset, and there is no built-in rule to fall back on - deriving a province from a postcode is country-specific. Point it at your own pc/province_code CSV, or leave it unset and the province level stays empty.
-#> 2026-12-12 10:17:02.004 | Running same-place detector
-#> 2026-12-12 10:17:02.065 | Same-place detector found 5 detection(s)
-#> 2026-12-12 10:17:02.066 | Running rare-trigger detector
-#> 2026-12-12 10:17:02.070 | Rare-trigger detector found 1 detection(s)
-#> 2026-12-12 10:17:02.071 | Farrington tests every week its streams can carry this run, rather than the 8-week catch-up cap: there is no earlier run to catch up to
-#> 2026-12-12 10:17:02.072 | Reconciling 320 stream(s) (Farrington/MEM detection, triangle update, cluster reconciliation)
-#> ! 2026-12-12 10:17:02.502 | MEM: declined stream Bordetella pertussis/pathogen_region/REGION, disabled by mem_mode
-#> ! 2026-12-12 10:17:02.511 | MEM: declined stream Campylobacter/pathogen_region/REGION, insufficient history for climatology
-#> ! 2026-12-12 10:17:02.519 | MEM: declined stream Clostridioides difficile/pathogen_region/REGION, disabled by mem_mode
-#> ! 2026-12-12 10:17:02.527 | MEM: declined stream Giardia lamblia/pathogen_region/REGION, insufficient history for climatology
-#> ! 2026-12-12 10:17:02.533 | MEM: declined stream Influenza A/pathogen_region/REGION, insufficient history for climatology
-#> ! 2026-12-12 10:17:02.542 | MEM: declined stream MRSA/pathogen_region/REGION, disabled by mem_mode
-#> ! 2026-12-12 10:17:02.546 | MEM: declined stream Neisseria meningitidis/pathogen_region/REGION, disabled by mem_mode
-#> ! 2026-12-12 10:17:02.552 | MEM: declined stream Norovirus/pathogen_region/REGION, insufficient history for climatology
-#> ! 2026-12-12 10:17:02.560 | MEM: declined stream RSV/pathogen_region/REGION, insufficient history for climatology
-#> ! 2026-12-12 10:17:02.567 | MEM: declined stream Salmonella/pathogen_region/REGION, insufficient history for climatology
-#> 2026-12-12 10:17:02.618 | Stream loop time by stage: cases 0.0s, mem 0.0s, eligibility 0.1s, farrington 0.0s, trend 0.0s, cusum 0.1s, detections 0.0s, reconciliation 0.1s, total 0.4s (320 stream(s))
-#> 2026-12-12 10:17:02.620 | Stream reconciliation done: 6 detection(s), 6 new signal(s), 0 updated signal(s)
-#> 2026-12-12 10:17:02.621 | Backfill: 6 cluster(s) opened from the case history, 6 of them already closed by the system and in the Archive, 0 left open for assessment
-#> 2026-12-12 10:17:02.622 | Suppressing lattice: weighing 6 cluster(s) across 5 pathogen(s)
-#> 2026-12-12 10:17:02.625 | Suppressing lattice: 42 case link(s) read for 6 cluster(s), 0 assessed cluster(s) exempt
-#> 2026-12-12 10:17:02.635 | Suppressing lattice done: 0 cluster(s) suppressed (0 parent(s) behind a dominant child, 0 child(ren) behind a diffuse parent, 0 child(ren) behind a parent they make up together)
-#> 2026-12-12 10:17:02.636 | Nowcast: no stream carries an open cluster
-#> 2026-12-12 10:17:02.637 | Epidemic direction: no open epidemic
-#> 2026-12-12 10:17:02.638 | Epidemic outlook: no open epidemic
-#> 2026-12-12 10:17:02.639 | Outbreak-end forecast: 0 of 0 open outbreak(s) of a transmissible pathogen computed, 0 point source, 0 without the parameters or reporting history, 0 failed
-#> 2026-12-12 10:17:02.639 | Committing transaction
-#> 2026-12-12 10:17:02.641 | Finishing run 1 (status: success)
-#> 2026-12-12 10:17:02.643 | episodic_run_cron() finished in 0.8s (status: success)
+#> 2026-12-12 15:26:42.041 | episodic_run_cron() starting (host=runnervm5g69j, account=runner)
+#> 2026-12-12 15:26:42.041 | Resolving configuration
+#> 2026-12-12 15:26:42.047 | Configuration resolved (hash e3457cedc547)
+#> 2026-12-12 15:26:42.048 | Connecting to database
+#> 2026-12-12 15:26:42.048 | No existing database found - creating one
+#> 2026-12-12 15:26:42.079 | Database connected (SQLite 3.54.1)
+#> 2026-12-12 15:26:42.080 | Run 1 started
+#> 2026-12-12 15:26:42.080 | Resolving and checking case data
+#> 2026-12-12 15:26:42.095 | Case data checked: 421 rows, 0 problems, 0 advisory finding(s)
+#> 2026-12-12 15:26:42.096 | Beginning transaction
+#> 2026-12-12 15:26:42.097 | Loading pathogen configuration
+#> 2026-12-12 15:26:42.100 | Pathogen configuration loaded (39 pathogen(s))
+#> 2026-12-12 15:26:42.100 | Loading case data into the database
+#> 2026-12-12 15:26:42.210 | Case data loaded: supplied=421, deduplicated=403, inserted=403
+#> 2026-12-12 15:26:42.211 | Stale-data check: new cases last arrived in the run of 2026-12-12 (0 day(s) ago, 2 allowed)
+#> 2026-12-12 15:26:42.211 | Fetching all known cases and institutions
+#> 2026-12-12 15:26:42.214 | First run on this database: reporting the whole case history rather than only what falls inside the detectors' lookback windows. Clusters whose last case is more than 60 day(s) before this run's date close in this same run and go straight to the Archive; the rest open for assessment. Every run after this one is bounded again, so nothing here is reported twice.
+#> 2026-12-12 15:26:42.216 | Case history on file spans 2025-01-01 to 2025-03-31, ending 621 day(s) before this run's date (2026-12-12)
+#> 2026-12-12 15:26:42.217 | Enumerating lattice streams
+#> ! 2026-12-12 15:26:42.241 | no province could be resolved for any of the 105 postcode values in this run - province-level (L4) detection has nothing to run on. EPISODIC_PC_PROVINCE_MAP is unset, and there is no built-in rule to fall back on - deriving a province from a postcode is country-specific. Point it at your own pc/province_code CSV, or leave it unset and the province level stays empty.
+#> 2026-12-12 15:26:42.248 | Running same-place detector
+#> 2026-12-12 15:26:42.331 | Same-place detector found 5 detection(s)
+#> 2026-12-12 15:26:42.331 | Running rare-trigger detector
+#> 2026-12-12 15:26:42.337 | Rare-trigger detector found 1 detection(s)
+#> 2026-12-12 15:26:42.337 | Farrington tests every week its streams can carry this run, rather than the 8-week catch-up cap: there is no earlier run to catch up to
+#> 2026-12-12 15:26:42.339 | Reconciling 320 stream(s) (Farrington/MEM detection, triangle update, cluster reconciliation)
+#> ! 2026-12-12 15:26:42.889 | MEM: declined stream Bordetella pertussis/pathogen_region/REGION, disabled by mem_mode
+#> ! 2026-12-12 15:26:42.904 | MEM: declined stream Campylobacter/pathogen_region/REGION, insufficient history for climatology
+#> ! 2026-12-12 15:26:42.914 | MEM: declined stream Clostridioides difficile/pathogen_region/REGION, disabled by mem_mode
+#> ! 2026-12-12 15:26:42.924 | MEM: declined stream Giardia lamblia/pathogen_region/REGION, insufficient history for climatology
+#> ! 2026-12-12 15:26:42.932 | MEM: declined stream Influenza A/pathogen_region/REGION, insufficient history for climatology
+#> ! 2026-12-12 15:26:42.944 | MEM: declined stream MRSA/pathogen_region/REGION, disabled by mem_mode
+#> ! 2026-12-12 15:26:42.950 | MEM: declined stream Neisseria meningitidis/pathogen_region/REGION, disabled by mem_mode
+#> ! 2026-12-12 15:26:42.957 | MEM: declined stream Norovirus/pathogen_region/REGION, insufficient history for climatology
+#> ! 2026-12-12 15:26:42.967 | MEM: declined stream RSV/pathogen_region/REGION, insufficient history for climatology
+#> ! 2026-12-12 15:26:42.977 | MEM: declined stream Salmonella/pathogen_region/REGION, insufficient history for climatology
+#> 2026-12-12 15:26:43.036 | Stream loop time by stage: cases 0.1s, mem 0.0s, eligibility 0.2s, farrington 0.0s, trend 0.0s, cusum 0.1s, detections 0.0s, reconciliation 0.1s, total 0.5s (320 stream(s))
+#> 2026-12-12 15:26:43.038 | Stream reconciliation done: 6 detection(s), 6 new signal(s), 0 updated signal(s)
+#> 2026-12-12 15:26:43.039 | Backfill: 6 cluster(s) opened from the case history, 6 of them already closed by the system and in the Archive, 0 left open for assessment
+#> 2026-12-12 15:26:43.040 | Suppressing lattice: weighing 6 cluster(s) across 5 pathogen(s)
+#> 2026-12-12 15:26:43.043 | Suppressing lattice: 42 case link(s) read for 6 cluster(s), 0 assessed cluster(s) exempt
+#> 2026-12-12 15:26:43.058 | Suppressing lattice done: 0 cluster(s) suppressed (0 parent(s) behind a dominant child, 0 child(ren) behind a diffuse parent, 0 child(ren) behind a parent they make up together)
+#> 2026-12-12 15:26:43.060 | Nowcast: no stream carries an open cluster
+#> 2026-12-12 15:26:43.061 | Epidemic direction: no open epidemic
+#> 2026-12-12 15:26:43.063 | Epidemic outlook: no open epidemic
+#> 2026-12-12 15:26:43.064 | Outbreak-end forecast: 0 of 0 open outbreak(s) of a transmissible pathogen computed, 0 point source, 0 without the parameters or reporting history, 0 failed
+#> 2026-12-12 15:26:43.064 | Committing transaction
+#> 2026-12-12 15:26:43.066 | Finishing run 1 (status: success)
+#> 2026-12-12 15:26:43.069 | episodic_run_cron() finished in 1s (status: success)
 file.remove(db_path)
 #> [1] TRUE
 # }

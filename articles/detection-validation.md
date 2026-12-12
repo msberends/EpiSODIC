@@ -75,13 +75,16 @@ Six shapes each built for one detector measure, in part, their own
 design: a rule that alarms on any single case of an organism will detect
 the single case of it it was handed. So the generator can also draw
 outbreaks whose every parameter comes from a distribution that knows
-nothing of any detector: 2 to 60 cases over 3 to 84 days, at 1 to 20
-places in hospital, long-term care or the community, of any endemic
-pathogen, with an epidemic curve of random shape. The ranges run
-deliberately below and well past every rule’s threshold, and the ground
-truth describes each outbreak along each of those axes, plus its excess
-over the endemic cases expected over the same days, so sensitivity can
-be read as a curve rather than a ceiling:
+nothing of any detector: 2 to 60 cases over 3 to 84 days, in a hospital,
+a long-term care facility or the community, of a pathogen that causes
+outbreaks in that setting, spread over wards, institutions and
+municipalities as published outbreaks spread (see
+[below](#what-the-generated-outbreaks-are-based-on)), with an epidemic
+curve of random shape. The ranges run deliberately below and well past
+every rule’s threshold, and the ground truth describes each outbreak
+along each of those axes, plus its excess over the endemic cases
+expected over the same days, so sensitivity can be read as a curve
+rather than a ceiling:
 
 ``` r
 
@@ -97,6 +100,134 @@ shape. The single meningococcal case is a functional check of
 `rare_trigger`, not a sensitivity estimate, and the summary gives every
 pooled sensitivity without it as well
 (`"all outbreaks except functional checks"`).
+
+## What the generated outbreaks are based on
+
+The generator is literature-informed: where a generated outbreak happens
+and how far it spreads follows published outbreak reports, collected for
+version 0.28.0 from 20 sources: national registries and surveillance
+systems of hospital, long-term care and food-related outbreaks, a
+database of 1,430 published hospital outbreaks, genomic surveillance
+within single hospitals and across regions, and case definitions for
+community clusters. The table gives each element of the model, what the
+sources report, and which part is a modelling choice. Every element can
+be traced to its evidence, and every assumption beyond it is stated, so
+the generator can serve other validation studies of outbreak detection
+as well as this one.
+
+| Element | Model | What the sources report | Sources |
+|----|----|----|----|
+| Healthcare outbreak at one institution | A hospital or care-home outbreak is drawn at one institution, by weight | Registries and surveillance systems report hospital and long-term care outbreaks per institution; spread to another institution is reported as individual transfer events, not as a characteristic of outbreaks | Woudt 2023; Harris 2014; Calderwood 2022; ARHAI Scotland 2025 |
+| Wards within a hospital | One ward first, `1 + Poisson((cases - 1) / 8)` wards in all | Genomic surveillance in single hospitals finds mostly small clusters; clusters that cross wards do so through shared patients, services and devices; norovirus is reported per ward; wards with more inter-ward transfers have larger outbreaks; in a regional study, two clusters of 6 patients stayed in one hospital and one of 26 spanned six wards in three hospitals | Huang 2010; Sundermann 2019; Sundermann 2022; Harris 2014; Merrick; Engelen 2026 |
+| A second institution | By patient transfer, with probability `min(0.5, (cases - 1) / 50)`, receiving 10 to 35% of the cases | Spread between hospitals and care homes goes by patient transfer; in the regional study it was found in 3 of 38 clustered cases | Engelen 2026; Weterings 2015; Snitkin 2017; Wan 2026 |
+| Community, local point source | 80%: a home municipality and `1 + Poisson((cases - 1) / 6)` municipalities in all, in one province | Community clusters are defined by a common setting or by proximity (Legionella: within 6 km, onsets 2 to 10 days apart); most registered food-related outbreaks come from one place of preparation | UKHSA; ECDC; Friesema 2024 |
+| Community, dispersed | 20%: municipalities and patients across the region | Laboratory-confirmed clusters found by typing are small, sought across the whole surveillance area, and classed by geographic reach (local, regional, national); outbreaks crossing health boards came from contaminated products | Rounds 2020; Pijnacker 2022; Mook 2018; ARHAI Scotland 2025 |
+| Pathogen by setting | Hospital and long-term care: MRSA, *C. difficile*, norovirus, influenza A, RSV. Community: *Salmonella*, *Campylobacter*, *Giardia*, norovirus. Equally likely within a setting | Hospital and long-term care outbreaks by microorganism; norovirus outbreaks in hospital wards and in long-term care; *Salmonella*, norovirus and *Campylobacter* as the most common agents of foodborne outbreaks | Hurford 2015; Woudt 2023; Harris 2014; Calderwood 2022; EFSA and ECDC 2025; Friesema 2024 |
+
+No source found gives the number of wards or institutions per outbreak,
+or the share of dispersed community outbreaks, as a distribution, so the
+rates in the second column are modelling choices that follow what the
+sources report qualitatively: small outbreaks stay on one ward, spread
+over wards and institutions comes with larger outbreaks and goes by
+transfer, and the small outbreaks that are scattered are point-source
+ones. The equal weights within a setting are a modelling choice too.
+Influenza A, RSV and *Giardia* are among the region’s endemic pathogens,
+but the sources collected do not report their outbreaks.
+
+Two elements are not taken from these sources. Size (2 to 60 cases) and
+duration (3 to 84 days) are drawn log-uniformly so that they run below
+and well past every detector’s threshold, not to match a reported
+distribution, and the sources show where they differ. Outbreaks of 2
+cases are 9.3% of the outbreaks in the 0.28.0 study, against 1.6% (23 of
+1,430) of published hospital outbreaks (Hurford 2015), which is why the
+study’s main analysis is over outbreaks of 3 or more cases; national
+registries report smaller outbreaks than published series do, for *S.
+aureus* a median of 3 patients in Dutch hospitals (Woudt 2023) against
+15 in published outbreaks. Published healthcare-associated bacterial
+outbreaks last months (median 153 days, recorded to the month; Hurford
+2015), longer than the generator draws, while norovirus outbreaks last a
+median 6 days on English hospital wards and 10 in US long-term care
+(Harris 2014; Calderwood 2022).
+
+What was extracted from each source, and what was not, is recorded
+source by source in
+[`data-raw/validation/outbreak_realism_literature.md`](https://github.com/msberends/EpiSODIC/blob/main/data-raw/validation/outbreak_realism_literature.md).
+
+### References
+
+1.  ARHAI Scotland. Annual Report 2024, chapter Incidents and outbreaks.
+    NHS National Services Scotland; 2025.
+2.  Calderwood LE, Wikswo ME, Mattison CP, et al. Norovirus outbreaks in
+    long-term care facilities in the United States, 2009-2018: a decade
+    of surveillance. *Clin Infect Dis* 2022;74(1):113-9.
+    <doi:10.1093/cid/ciab808>
+3.  European Centre for Disease Prevention and Control. Legionnaires’
+    disease outbreak investigation toolbox. ECDC.
+4.  European Food Safety Authority, European Centre for Disease
+    Prevention and Control. The European Union One Health 2024 Zoonoses
+    Report. *EFSA J* 2025. <doi:10.2903/j.efsa.2025.9759>
+5.  Engelen DLHH, Murk JL, Weterings VATC, et al. Regional VRE
+    surveillance using routine centralised, multicentre whole genome
+    sequencing. *PLoS One* 2026;21(6):e0334734.
+    <doi:10.1371/journal.pone.0334734>
+6.  Friesema IHM, et al. Registratie voedselgerelateerde uitbraken in
+    Nederland, 2023. RIVM-rapport 2024-0098. Bilthoven: RIVM; 2024.
+7.  Harris JP, Adams NL, Lopman BA, Allen DJ, Adak GK. The development
+    of web-based surveillance provides new insights into the burden of
+    norovirus outbreaks in hospitals in England. *Epidemiol Infect*
+    2014;142(8):1590-8. <doi:10.1017/S0950268813002896>
+8.  Huang SS, Yokoe DS, Stelling J, et al. Automated detection of
+    infectious disease outbreaks in hospitals: a retrospective cohort
+    study. *PLoS Med* 2010;7(2):e1000238.
+    <doi:10.1371/journal.pmed.1000238>
+9.  Hurford A, Lin AL, Wu J. Determinants of the final size and case
+    rate of nosocomial outbreaks. *PLoS One* 2015;10(9):e0138216.
+    <doi:10.1371/journal.pone.0138216>
+10. Merrick R, McKerr C, Song J, et al. Transferring inpatients between
+    wards drives large nosocomial COVID-19 outbreaks, Wales, 2020-22: a
+    matched case-control study using routine and enhanced surveillance
+    data. *J Hosp Infect*. PMID 38081454
+11. Mook P, et al. Operational burden of implementing *Salmonella*
+    Enteritidis and Typhimurium cluster detection using whole genome
+    sequencing surveillance data in England: a retrospective assessment.
+    *Epidemiol Infect* 2018. <doi:10.1017/S0950268818001589>
+12. Pijnacker R, et al. Comparing multiple locus variable-number tandem
+    repeat analyses with whole-genome sequencing as typing method for
+    *Salmonella* Enteritidis surveillance in the Netherlands, January
+    2019 to March 2020. *Microbiol Spectr* 2022;10(5). PMC9603844
+13. Rounds JM, et al. Prospective *Salmonella* Enteritidis surveillance
+    and outbreak detection using whole genome sequencing, Minnesota
+    2015-2017. *Epidemiol Infect* 2020;148:e254.
+    <doi:10.1017/S0950268820001272>
+14. Snitkin ES, et al. Integrated genomic and interfacility
+    patient-transfer data reveal the transmission pathways of
+    multidrug-resistant *Klebsiella pneumoniae* in a regional outbreak.
+    *Sci Transl Med* 2017;9(417):eaan0093.
+    <doi:10.1126/scitranslmed.aan0093>
+15. Sundermann AJ, Miller JK, Marsh JW, et al. Automated data mining of
+    the electronic health record for investigation of
+    healthcare-associated outbreaks. *Infect Control Hosp Epidemiol*
+    2019;40(3):314-9. <doi:10.1017/ice.2018.343>
+16. Sundermann AJ, Chen J, Kumar P, et al. Whole-genome sequencing
+    surveillance and machine learning of the electronic health record
+    for enhanced healthcare outbreak detection. *Clin Infect Dis*
+    2022;75(3):476-82. <doi:10.1093/cid/ciab946>
+17. UK Health Security Agency. Legionnaires’ disease: case definitions.
+    UKHSA.
+18. Wan Y, McNamara S, Brennan B, Pirani A, et al. Genomic inference of
+    sites of transmission during regional spread of blaNDM *Klebsiella
+    pneumoniae* in Michigan. *Nat Commun* 2026;17:4154.
+    <doi:10.1038/s41467-026-70839-9>
+19. Weterings V, Zhou K, Rossen JW, et al. An outbreak of
+    colistin-resistant *Klebsiella pneumoniae* carbapenemase-producing
+    *Klebsiella pneumoniae* in the Netherlands (July to December 2013),
+    with inter-institutional spread. *Eur J Clin Microbiol Infect Dis*
+    2015;34(8):1647. <doi:10.1007/s10096-015-2401-2>
+20. Woudt SHS, Schoffelen AF, Frakking FNJ, et al. Description of a
+    nationwide structure for monitoring nosocomial outbreaks of (highly
+    resistant) microorganisms in the Netherlands: characteristics of
+    outbreaks in 2012-2021. *Antimicrob Resist Infect Control*
+    2023;12:143. <doi:10.1186/s13756-023-01350-9>
 
 ## What the synthetic data shares with the detectors
 

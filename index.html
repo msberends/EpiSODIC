@@ -198,12 +198,54 @@ they also render on the CRAN page), regenerated against episodic_demo().
 <strong>Synthetic data.</strong> Every outbreak in the study is generated and therefore known, which is the only setting in which the outbreaks a method misses can be counted at all. A retrospective evaluation against documented outbreaks in real laboratory data has not yet been done.</li>
 </ul>
 <p>The study design, every rule behind these numbers, and what they do not measure, are in <a href="https://msberends.github.io/EpiSODIC/articles/detection-validation.html">Measuring detection against known truth</a>.</p>
-<p align="center">
+<div class="section level3">
+<h3 id="the-outbreaks-it-was-measured-on">The outbreaks it was measured on<a class="anchor" aria-label="anchor" href="#the-outbreaks-it-was-measured-on"></a>
+</h3>
+<p>The study’s outbreaks come from a literature-informed generator: it encodes no detector’s trigger condition, and it places and spreads each outbreak as published outbreaks spread, drawn from 20 sources: national registries of hospital, long-term care and food-related outbreaks in the Netherlands, England, Scotland and the United States, a database of 1,430 published hospital outbreaks, genomic surveillance within hospitals and across regions, and case definitions for community clusters. A hospital or care-home outbreak stays at one institution, begins on one ward and spans more as it grows, and reaches another institution only by patient transfer; a community outbreak is a point source in one area, or dispersed over the region as clusters found by typing are. No source gives the rates of that spread as a distribution, so they are modelling choices; size and duration are drawn to run past every method’s threshold rather than from a reported distribution. Each element of the generator against its sources, and where the two differ, is in <a href="https://msberends.github.io/EpiSODIC/articles/detection-validation.html#what-the-generated-outbreaks-are-based-on">What the generated outbreaks are based on</a>.</p>
+<details><summary>
+References for the outbreak generator
+</summary><ol style="list-style-type: decimal">
+<li>ARHAI Scotland. Annual Report 2024, chapter Incidents and outbreaks. NHS National Services Scotland; 2025.</li>
+<li>Calderwood LE, Wikswo ME, Mattison CP, et al. Norovirus outbreaks in long-term care facilities in the United States, 2009-2018: a decade of surveillance. <em>Clin Infect Dis</em> 2022;74(1):113-9. <a href="doi:10.1093/cid/ciab808" class="uri">doi:10.1093/cid/ciab808</a>
+</li>
+<li>European Centre for Disease Prevention and Control. Legionnaires’ disease outbreak investigation toolbox. ECDC.</li>
+<li>European Food Safety Authority, European Centre for Disease Prevention and Control. The European Union One Health 2024 Zoonoses Report. <em>EFSA J</em> 2025. <a href="doi:10.2903/j.efsa.2025.9759" class="uri">doi:10.2903/j.efsa.2025.9759</a>
+</li>
+<li>Engelen DLHH, Murk JL, Weterings VATC, et al. Regional VRE surveillance using routine centralised, multicentre whole genome sequencing. <em>PLoS One</em> 2026;21(6):e0334734. <a href="doi:10.1371/journal.pone.0334734" class="uri">doi:10.1371/journal.pone.0334734</a>
+</li>
+<li>Friesema IHM, et al. Registratie voedselgerelateerde uitbraken in Nederland, 2023. RIVM-rapport 2024-0098. Bilthoven: RIVM; 2024.</li>
+<li>Harris JP, Adams NL, Lopman BA, Allen DJ, Adak GK. The development of web-based surveillance provides new insights into the burden of norovirus outbreaks in hospitals in England. <em>Epidemiol Infect</em> 2014;142(8):1590-8. <a href="doi:10.1017/S0950268813002896" class="uri">doi:10.1017/S0950268813002896</a>
+</li>
+<li>Huang SS, Yokoe DS, Stelling J, et al. Automated detection of infectious disease outbreaks in hospitals: a retrospective cohort study. <em>PLoS Med</em> 2010;7(2):e1000238. <a href="doi:10.1371/journal.pmed.1000238" class="uri">doi:10.1371/journal.pmed.1000238</a>
+</li>
+<li>Hurford A, Lin AL, Wu J. Determinants of the final size and case rate of nosocomial outbreaks. <em>PLoS One</em> 2015;10(9):e0138216. <a href="doi:10.1371/journal.pone.0138216" class="uri">doi:10.1371/journal.pone.0138216</a>
+</li>
+<li>Merrick R, McKerr C, Song J, et al. Transferring inpatients between wards drives large nosocomial COVID-19 outbreaks, Wales, 2020-22: a matched case-control study using routine and enhanced surveillance data. <em>J Hosp Infect</em>. PMID 38081454</li>
+<li>Mook P, et al. Operational burden of implementing <em>Salmonella</em> Enteritidis and Typhimurium cluster detection using whole genome sequencing surveillance data in England: a retrospective assessment. <em>Epidemiol Infect</em> 2018. <a href="doi:10.1017/S0950268818001589" class="uri">doi:10.1017/S0950268818001589</a>
+</li>
+<li>Pijnacker R, et al. Comparing multiple locus variable-number tandem repeat analyses with whole-genome sequencing as typing method for <em>Salmonella</em> Enteritidis surveillance in the Netherlands, January 2019 to March 2020. <em>Microbiol Spectr</em> 2022;10(5). PMC9603844</li>
+<li>Rounds JM, et al. Prospective <em>Salmonella</em> Enteritidis surveillance and outbreak detection using whole genome sequencing, Minnesota 2015-2017. <em>Epidemiol Infect</em> 2020;148:e254. <a href="doi:10.1017/S0950268820001272" class="uri">doi:10.1017/S0950268820001272</a>
+</li>
+<li>Snitkin ES, et al. Integrated genomic and interfacility patient-transfer data reveal the transmission pathways of multidrug-resistant <em>Klebsiella pneumoniae</em> in a regional outbreak. <em>Sci Transl Med</em> 2017;9(417):eaan0093. <a href="doi:10.1126/scitranslmed.aan0093" class="uri">doi:10.1126/scitranslmed.aan0093</a>
+</li>
+<li>Sundermann AJ, Miller JK, Marsh JW, et al. Automated data mining of the electronic health record for investigation of healthcare-associated outbreaks. <em>Infect Control Hosp Epidemiol</em> 2019;40(3):314-9. <a href="doi:10.1017/ice.2018.343" class="uri">doi:10.1017/ice.2018.343</a>
+</li>
+<li>Sundermann AJ, Chen J, Kumar P, et al. Whole-genome sequencing surveillance and machine learning of the electronic health record for enhanced healthcare outbreak detection. <em>Clin Infect Dis</em> 2022;75(3):476-82. <a href="doi:10.1093/cid/ciab946" class="uri">doi:10.1093/cid/ciab946</a>
+</li>
+<li>UK Health Security Agency. Legionnaires’ disease: case definitions. UKHSA.</li>
+<li>Wan Y, McNamara S, Brennan B, Pirani A, et al. Genomic inference of sites of transmission during regional spread of blaNDM <em>Klebsiella pneumoniae</em> in Michigan. <em>Nat Commun</em> 2026;17:4154. <a href="doi:10.1038/s41467-026-70839-9" class="uri">doi:10.1038/s41467-026-70839-9</a>
+</li>
+<li>Weterings V, Zhou K, Rossen JW, et al. An outbreak of colistin-resistant <em>Klebsiella pneumoniae</em> carbapenemase-producing <em>Klebsiella pneumoniae</em> in the Netherlands (July to December 2013), with inter-institutional spread. <em>Eur J Clin Microbiol Infect Dis</em> 2015;34(8):1647. <a href="doi:10.1007/s10096-015-2401-2" class="uri">doi:10.1007/s10096-015-2401-2</a>
+</li>
+<li>Woudt SHS, Schoffelen AF, Frakking FNJ, et al. Description of a nationwide structure for monitoring nosocomial outbreaks of (highly resistant) microorganisms in the Netherlands: characteristics of outbreaks in 2012-2021. <em>Antimicrob Resist Infect Control</em> 2023;12:143. <a href="doi:10.1186/s13756-023-01350-9" class="uri">doi:10.1186/s13756-023-01350-9</a>
+</li>
+</ol></details><p align="center">
 <img src="reference/figures/pathogen_screen.png" alt="The Pathogen screen: weekly numbers of cases, reproduction number, with geographic and demographic distribution" width="800"><br><em>The Pathogen screen - weekly numbers of cases, reproduction number, with geographic and demographic distribution.</em>
 </p>
 <p align="center">
 <img src="reference/figures/archive_screen.png" alt="The Archive screen: previously detected clusters" width="800"><br><em>The Archive screen - previously detected clusters.</em>
 </p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
