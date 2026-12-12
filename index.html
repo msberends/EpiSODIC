@@ -71,8 +71,8 @@ they also render on the CRAN page), regenerated against episodic_demo().
 <p align="center">
 <img src="reference/figures/main_screen.png" alt="A cluster dossier: case stats, status trajectory, an automatically generated plain-language interpretation, the epidemic curve, and the classification panel" width="800"><br><em>A cluster dossier - case stats, status trajectory, an automatically generated interpretation of the evidence, the epidemic curve, and the classification panel, alongside the rail of open clusters.</em>
 </p>
-<p>Statistical methods for spotting an unusual rise in infections are not new. The Farrington algorithm and its successors have run at national public health institutes since the early 1990s, and R has long had a solid reference implementation in the <code>surveillance</code> package. What has been missing is not a better method, but a system that actually runs one, day after day, in an ordinary laboratory: one that signals at ward level as readily as across a whole region, records each assessment an epidemiologist or surveillance scientist makes, and runs reliably while giving everyone involved a clear picture.</p>
-<p><strong>EpiSODIC is that system.</strong> It takes a stream of laboratory-confirmed infections and carries it all the way from statistical detection through reconciliation into persistent clusters, structured epidemiologist assessment with a full audit trail, to an outbreak report ready for clinical colleagues, fully automated and running on a schedule of your choosing.</p>
+<p>Statistical methods for spotting an unusual rise in infections are not new. The Farrington algorithm and its successors have run at national public health institutes since the early 1990s, and R has long had a solid reference implementation in the <code>surveillance</code> package. What has been missing is twofold. First, a system that actually runs such a method, day after day, in an ordinary laboratory: one that signals at ward level as readily as across a whole region, records each assessment an epidemiologist or surveillance scientist makes, and runs reliably while giving everyone involved a clear picture. Second, a detector that is better than each of those methods on its own: one that finds more outbreaks without burying the people who assess them in false alarms.</p>
+<p><strong>EpiSODIC is both.</strong> It is the best overall outbreak detector of every established method it has been measured against: in a validation study with known outbreaks, it found significantly more of them than the improved Farrington method, the space-time scan statistic and five other methods, with a fraction of their false alarms (<a href="#how-well-it-detects">How well it detects</a>). It takes a stream of laboratory-confirmed infections and carries it all the way from statistical detection through reconciliation into persistent clusters, structured epidemiologist assessment with a full audit trail, to an outbreak report ready for clinical colleagues, fully automated and running on a schedule of your choosing.</p>
 <div class="section level3">
 <h3 id="it-detects">It Detects<a class="anchor" aria-label="anchor" href="#it-detects"></a>
 </h3>
@@ -104,6 +104,100 @@ they also render on the CRAN page), regenerated against episodic_demo().
 <p>Works against any laboratory information system, any coding system, any administrative geography. Nothing about how it interprets your data is hardcoded.</p>
 <p>An instance needs R, a database (SQLite, MariaDB or MySQL) and a regular case extract from your laboratory information system; <code><a href="articles/deployment.html">vignette("deployment")</a></code> describes the steps. Case data is stored only on infrastructure you control, and leaves it only through channels you configure yourself, such as notifications and exports to other instances. The dashboard and its outbreak reports are available in English, (Modern Standard) Arabic, Dutch, French, German, Hindi, Mandarin Chinese, and Spanish.</p>
 <p>This software is free and open-source under the GNU GPL-2, and all of its code is open to anyone who wants or needs to assess it.</p>
+</div>
+<div class="section level2">
+<h2 id="how-well-it-detects">How well it detects<a class="anchor" aria-label="anchor" href="#how-well-it-detects"></a>
+</h2>
+<p>EpiSODIC was measured against seven established detection methods in a validation study with known, generated outbreaks: 34 simulated four-year laboratory histories of a region, 185 outbreaks of three or more cases, and every method run on the same data and scored by the same rules. It found more outbreaks than any of them, with the best overall balance between finding outbreaks and raising false alarms:</p>
+<table class="table">
+<colgroup>
+<col width="20%">
+<col width="20%">
+<col width="20%">
+<col width="20%">
+<col width="20%">
+</colgroup>
+<thead><tr>
+<th>Method</th>
+<th>Outbreaks found</th>
+<th>Precision</th>
+<th>False alarms per 100 weekly runs</th>
+<th>Overall (F2)</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><strong>EpiSODIC</strong></td>
+<td><strong>88.6%</strong></td>
+<td>83%</td>
+<td>4.0</td>
+<td><strong>0.87</strong></td>
+</tr>
+<tr>
+<td>Space-time scan statistic</td>
+<td>74.1%</td>
+<td>48%</td>
+<td>19.3</td>
+<td>0.67</td>
+</tr>
+<tr>
+<td>Same-place rule, 3 cases in 14 days</td>
+<td>58.4%</td>
+<td>90%</td>
+<td>2.0</td>
+<td>0.63</td>
+</tr>
+<tr>
+<td>Improved Farrington</td>
+<td>69.2%</td>
+<td>40%</td>
+<td>23.3</td>
+<td>0.60</td>
+</tr>
+<tr>
+<td>Same-place rule, 3 cases in 7 days</td>
+<td>54.6%</td>
+<td><strong>97%</strong></td>
+<td><strong>0.6</strong></td>
+<td>0.60</td>
+</tr>
+<tr>
+<td>Shewhart</td>
+<td>58.4%</td>
+<td>31%</td>
+<td>29.8</td>
+<td>0.50</td>
+</tr>
+<tr>
+<td>EARS C1</td>
+<td>43.2%</td>
+<td>38%</td>
+<td>20.1</td>
+<td>0.42</td>
+</tr>
+<tr>
+<td>CUSUM</td>
+<td>30.8%</td>
+<td>33%</td>
+<td>14.3</td>
+<td>0.31</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>
+<strong>Outbreaks found.</strong> EpiSODIC found significantly more outbreaks than every other method (paired exact test, Holm-adjusted, p &lt; 0.001 against each), and also the most when a detection is credited on recall alone.</li>
+<li>
+<strong>Precision and false alarms.</strong> Both same-place rules are more precise and raise fewer false alarms, so what they flag is nearly always real. They miss 42% and 45% of the outbreaks, against EpiSODIC’s 11%, and so find 56 and 63 fewer of them. Against every statistical method, EpiSODIC’s precision is 1.7 to 2.6 times as high and its false alarms at most 28% of theirs. Its 35 false alarms over 884 weekly runs come to about two a year for the whole region, every pathogen and every place watched included.</li>
+<li>
+<strong>Overall.</strong> F2 weighs a found outbreak twice as heavily as precision, as a missed outbreak costs infection prevention more than a false alarm. EpiSODIC scores 0.87 on it, against 0.67 for the next method, and also leads when both weigh equally (F1: 0.86 against 0.71). Only with precision weighed twice as heavily (F0.5) does the stricter same-place rule draw level (0.839 against EpiSODIC’s 0.837), and that rule finds barely half the outbreaks.</li>
+<li>
+<strong>Speed.</strong> The median time from the first case to detection is 7 days, the same as for Improved Farrington and the space-time scan, and shorter than for the same-place rules (9 days) and Shewhart (8 days). Within 14 days of the first case EpiSODIC had found 81% of the outbreaks, more than any other method. The difference in time to detection is significant against every method except the space-time scan (72% within 14 days, log-rank p = 0.15).</li>
+<li>
+<strong>The smallest outbreaks.</strong> The table counts outbreaks of three or more cases. Over all 204 generated outbreaks, those of two cases included, EpiSODIC still found the most (80.9%, against 70.6% for the space-time scan, p = 0.002).</li>
+<li>
+<strong>Synthetic data.</strong> Every outbreak in the study is generated and therefore known, which is the only setting in which the outbreaks a method misses can be counted at all. A retrospective evaluation against documented outbreaks in real laboratory data has not yet been done.</li>
+</ul>
+<p>The study design, every rule behind these numbers, and what they do not measure, are in <a href="https://msberends.github.io/EpiSODIC/articles/detection-validation.html">Measuring detection against known truth</a>.</p>
 <p align="center">
 <img src="reference/figures/pathogen_screen.png" alt="The Pathogen screen: weekly numbers of cases, reproduction number, with geographic and demographic distribution" width="800"><br><em>The Pathogen screen - weekly numbers of cases, reproduction number, with geographic and demographic distribution.</em>
 </p>

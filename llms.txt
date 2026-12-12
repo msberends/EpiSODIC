@@ -22,18 +22,25 @@ Statistical methods for spotting an unusual rise in infections are not
 new. The Farrington algorithm and its successors have run at national
 public health institutes since the early 1990s, and R has long had a
 solid reference implementation in the `surveillance` package. What has
-been missing is not a better method, but a system that actually runs
-one, day after day, in an ordinary laboratory: one that signals at ward
-level as readily as across a whole region, records each assessment an
-epidemiologist or surveillance scientist makes, and runs reliably while
-giving everyone involved a clear picture.
+been missing is twofold. First, a system that actually runs such a
+method, day after day, in an ordinary laboratory: one that signals at
+ward level as readily as across a whole region, records each assessment
+an epidemiologist or surveillance scientist makes, and runs reliably
+while giving everyone involved a clear picture. Second, a detector that
+is better than each of those methods on its own: one that finds more
+outbreaks without burying the people who assess them in false alarms.
 
-**EpiSODIC is that system.** It takes a stream of laboratory-confirmed
-infections and carries it all the way from statistical detection through
-reconciliation into persistent clusters, structured epidemiologist
-assessment with a full audit trail, to an outbreak report ready for
-clinical colleagues, fully automated and running on a schedule of your
-choosing.
+**EpiSODIC is both.** It is the best overall outbreak detector of every
+established method it has been measured against: in a validation study
+with known outbreaks, it found significantly more of them than the
+improved Farrington method, the space-time scan statistic and five other
+methods, with a fraction of their false alarms ([How well it
+detects](#how-well-it-detects)). It takes a stream of
+laboratory-confirmed infections and carries it all the way from
+statistical detection through reconciliation into persistent clusters,
+structured epidemiologist assessment with a full audit trail, to an
+outbreak report ready for clinical colleagues, fully automated and
+running on a schedule of your choosing.
 
 ### It Detects
 
@@ -84,6 +91,66 @@ Dutch, French, German, Hindi, Mandarin Chinese, and Spanish.
 
 This software is free and open-source under the GNU GPL-2, and all of
 its code is open to anyone who wants or needs to assess it.
+
+## How well it detects
+
+EpiSODIC was measured against seven established detection methods in a
+validation study with known, generated outbreaks: 34 simulated four-year
+laboratory histories of a region, 185 outbreaks of three or more cases,
+and every method run on the same data and scored by the same rules. It
+found more outbreaks than any of them, with the best overall balance
+between finding outbreaks and raising false alarms:
+
+| Method | Outbreaks found | Precision | False alarms per 100 weekly runs | Overall (F2) |
+|----|----|----|----|----|
+| **EpiSODIC** | **88.6%** | 83% | 4.0 | **0.87** |
+| Space-time scan statistic | 74.1% | 48% | 19.3 | 0.67 |
+| Same-place rule, 3 cases in 14 days | 58.4% | 90% | 2.0 | 0.63 |
+| Improved Farrington | 69.2% | 40% | 23.3 | 0.60 |
+| Same-place rule, 3 cases in 7 days | 54.6% | **97%** | **0.6** | 0.60 |
+| Shewhart | 58.4% | 31% | 29.8 | 0.50 |
+| EARS C1 | 43.2% | 38% | 20.1 | 0.42 |
+| CUSUM | 30.8% | 33% | 14.3 | 0.31 |
+
+- **Outbreaks found.** EpiSODIC found significantly more outbreaks than
+  every other method (paired exact test, Holm-adjusted, p \< 0.001
+  against each), and also the most when a detection is credited on
+  recall alone.
+- **Precision and false alarms.** Both same-place rules are more precise
+  and raise fewer false alarms, so what they flag is nearly always real.
+  They miss 42% and 45% of the outbreaks, against EpiSODIC’s 11%, and so
+  find 56 and 63 fewer of them. Against every statistical method,
+  EpiSODIC’s precision is 1.7 to 2.6 times as high and its false alarms
+  at most 28% of theirs. Its 35 false alarms over 884 weekly runs come
+  to about two a year for the whole region, every pathogen and every
+  place watched included.
+- **Overall.** F2 weighs a found outbreak twice as heavily as precision,
+  as a missed outbreak costs infection prevention more than a false
+  alarm. EpiSODIC scores 0.87 on it, against 0.67 for the next method,
+  and also leads when both weigh equally (F1: 0.86 against 0.71). Only
+  with precision weighed twice as heavily (F0.5) does the stricter
+  same-place rule draw level (0.839 against EpiSODIC’s 0.837), and that
+  rule finds barely half the outbreaks.
+- **Speed.** The median time from the first case to detection is 7 days,
+  the same as for Improved Farrington and the space-time scan, and
+  shorter than for the same-place rules (9 days) and Shewhart (8 days).
+  Within 14 days of the first case EpiSODIC had found 81% of the
+  outbreaks, more than any other method. The difference in time to
+  detection is significant against every method except the space-time
+  scan (72% within 14 days, log-rank p = 0.15).
+- **The smallest outbreaks.** The table counts outbreaks of three or
+  more cases. Over all 204 generated outbreaks, those of two cases
+  included, EpiSODIC still found the most (80.9%, against 70.6% for the
+  space-time scan, p = 0.002).
+- **Synthetic data.** Every outbreak in the study is generated and
+  therefore known, which is the only setting in which the outbreaks a
+  method misses can be counted at all. A retrospective evaluation
+  against documented outbreaks in real laboratory data has not yet been
+  done.
+
+The study design, every rule behind these numbers, and what they do not
+measure, are in [Measuring detection against known
+truth](https://msberends.github.io/EpiSODIC/articles/detection-validation.html).
 
 ![The Pathogen screen: weekly numbers of cases, reproduction number,
 with geographic and demographic

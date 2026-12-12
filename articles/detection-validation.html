@@ -330,42 +330,64 @@ before the lattice and reconciliation have done anything with its output
 <h2 id="what-the-study-found">What the study found<a class="anchor" aria-label="anchor" href="#what-the-study-found"></a>
 </h2>
 <p>The study of version 0.28.0 (<code>config_hash</code> 0e7407be44)
-replays 34 generated histories, 204 outbreaks in all, over 884 weekly
-runs, for EpiSODIC and for every comparator alike. The strategies below
-were fixed before its results were read; every method at every lattice
-level is in the study’s <code>comparators.csv</code>.</p>
-<p>EpiSODIC found 165 of the 204 outbreaks (80.9%, 95% CI 74.8% to
-86.0%), at a precision of 83% (77% to 88%) and 0.04 false alarms per
-weekly run. Improved Farrington at region, the comparator to beat, found
-129 (63.2%), at a precision of 40% and 0.23 false alarms per run. The
-highest F2, which weighs finding an outbreak twice as heavily as
-precision because a missed outbreak costs infection prevention more than
-a false alarm, is EpiSODIC’s (0.81). Weighed equally (F1) the highest is
-EpiSODIC’s (0.82), and with precision weighed twice as heavily (F0.5),
-EpiSODIC’s (0.82).</p>
-<p>Where EpiSODIC does not lead, that is a result too. On recall alone,
-CUSUM reaches the most outbreaks (174, against EpiSODIC’s 170).
-Same-place, 3 in 7 days has the highest precision (97%) and finds 49.5%
-of the outbreaks. The shortest Kaplan-Meier median time to detection is
-EpiSODIC’s, 7 days, against EpiSODIC’s 7.</p>
-<table style="width:100%;" class="table">
+replays 34 generated histories over 884 weekly runs, for EpiSODIC and
+for every comparator alike. Its main analysis is over the 185 outbreaks
+of 3 or more cases; the outbreaks of 2 cases are reported in the study’s
+supplementary table (<code>table_results_2plus_&lt;version&gt;</code>).
+The strategies below were fixed before its results were read; every
+method at every lattice level is in the study’s
+<code>comparators.csv</code>.</p>
+<p>EpiSODIC found 164 of the 185 outbreaks (88.6%, 95% CI 83.2% to
+92.8%), more than each of the seven comparators (paired exact test on
+the same outbreaks, Holm-adjusted, p &lt; 0.001 against the closest),
+and the most on recall alone as well (167). It did so at a precision of
+83% (77% to 88%) and 4.0 false alarms per 100 weekly runs: 35 over 884
+runs, about 2 a year for the whole region, every pathogen and every
+place watched included. Improved Farrington at region, the comparator to
+beat, found 128 (69.2%), at a precision of 40% and 23.3 false alarms per
+100 runs.</p>
+<p>Overall, the highest F2, which weighs finding an outbreak twice as
+heavily as precision because a missed outbreak costs infection
+prevention more than a false alarm, is EpiSODIC’s (0.87, against 0.67
+for the next). Weighed equally (F1) the highest is EpiSODIC’s (0.86),
+and with precision weighed twice as heavily (F0.5), that of Same-place,
+3 in 7 days (0.839, against EpiSODIC’s 0.837).</p>
+<p>Where a comparator leads on a single measure, that lead has its price
+in outbreaks found. Same-place, 3 in 7 days has the highest precision
+(97%, against EpiSODIC’s 83%, p &lt; 0.001) and the fewest false alarms
+(0.6 per 100 runs, against EpiSODIC’s 4.0), so what it raises is nearly
+always real; but Same-place, 3 in 7 days misses 45% of the outbreaks,
+against EpiSODIC’s 11%, and finds 63 fewer of them. Against every
+statistical method, EpiSODIC’s precision is at least 1.7 times as high
+and its false alarms at most 28% of theirs.</p>
+<p>On time, the Kaplan-Meier median from the first case to detection is
+7 days for EpiSODIC, the same as for Improved Farrington and Space-time
+scan, and shorter than for Shewhart, Same-place, 3 in 14 days and
+Same-place, 3 in 7 days. Within 14 days of the first case EpiSODIC had
+found 81% of the outbreaks, more than any comparator; the difference in
+time to detection is significant against every comparator (log-rank,
+Holm-adjusted) except Space-time scan (p = 0.148), whose 72% within 14
+days is the closest.</p>
+<table class="table">
 <colgroup>
-<col width="20%">
-<col width="10%">
-<col width="10%">
-<col width="8%">
+<col width="16%">
 <col width="17%">
-<col width="4%">
-<col width="4%">
-<col width="4%">
-<col width="20%">
+<col width="7%">
+<col width="7%">
+<col width="6%">
+<col width="17%">
+<col width="3%">
+<col width="3%">
+<col width="3%">
+<col width="16%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Strategy</th>
+<th align="left">Watches</th>
 <th align="left">Found</th>
 <th align="left">Recall only</th>
 <th align="left">Precision</th>
-<th align="left">False alarms per run</th>
+<th align="left">False alarms per 100 runs</th>
 <th align="left">F2</th>
 <th align="left">F1</th>
 <th align="left">F0.5</th>
@@ -374,90 +396,98 @@ EpiSODIC’s, 7 days, against EpiSODIC’s 7.</p>
 <tbody>
 <tr class="odd">
 <td align="left">EpiSODIC</td>
-<td align="left">165 (80.9%)</td>
-<td align="left">170</td>
+<td align="left">All levels, ward to region</td>
+<td align="left">164 (88.6%)</td>
+<td align="left">167</td>
 <td align="left">83%</td>
-<td align="left">0.04</td>
-<td align="left">0.81</td>
-<td align="left">0.82</td>
-<td align="left">0.82</td>
+<td align="left">4.0</td>
+<td align="left">0.87</td>
+<td align="left">0.86</td>
+<td align="left">0.84</td>
 <td align="left">7</td>
 </tr>
 <tr class="even">
 <td align="left">Space-time scan</td>
-<td align="left">144 (70.6%)</td>
-<td align="left">146</td>
-<td align="left">49%</td>
-<td align="left">0.19</td>
-<td align="left">0.65</td>
+<td align="left">Places and their wards</td>
+<td align="left">137 (74.1%)</td>
+<td align="left">138</td>
+<td align="left">48%</td>
+<td align="left">19.3</td>
+<td align="left">0.67</td>
 <td align="left">0.58</td>
-<td align="left">0.53</td>
+<td align="left">0.52</td>
 <td align="left">7</td>
 </tr>
 <tr class="odd">
 <td align="left">Same-place, 3 in 14 days</td>
-<td align="left">109 (53.4%)</td>
-<td align="left">109</td>
+<td align="left">Each place</td>
+<td align="left">108 (58.4%)</td>
+<td align="left">108</td>
 <td align="left">90%</td>
-<td align="left">0.02</td>
-<td align="left">0.58</td>
-<td align="left">0.67</td>
-<td align="left">0.79</td>
-<td align="left">10</td>
+<td align="left">2.0</td>
+<td align="left">0.63</td>
+<td align="left">0.71</td>
+<td align="left">0.81</td>
+<td align="left">9</td>
 </tr>
 <tr class="even">
 <td align="left">Improved Farrington</td>
-<td align="left">129 (63.2%)</td>
-<td align="left">152</td>
+<td align="left">Region</td>
+<td align="left">128 (69.2%)</td>
+<td align="left">146</td>
 <td align="left">40%</td>
-<td align="left">0.23</td>
-<td align="left">0.57</td>
-<td align="left">0.49</td>
+<td align="left">23.3</td>
+<td align="left">0.60</td>
+<td align="left">0.51</td>
 <td align="left">0.43</td>
 <td align="left">7</td>
 </tr>
 <tr class="odd">
 <td align="left">Same-place, 3 in 7 days</td>
-<td align="left">101 (49.5%)</td>
+<td align="left">Each place</td>
+<td align="left">101 (54.6%)</td>
 <td align="left">101</td>
 <td align="left">97%</td>
-<td align="left">0.01</td>
-<td align="left">0.55</td>
-<td align="left">0.66</td>
-<td align="left">0.81</td>
-<td align="left">10</td>
+<td align="left">0.6</td>
+<td align="left">0.60</td>
+<td align="left">0.70</td>
+<td align="left">0.84</td>
+<td align="left">9</td>
 </tr>
 <tr class="even">
 <td align="left">Shewhart</td>
-<td align="left">112 (54.9%)</td>
-<td align="left">129</td>
-<td align="left">32%</td>
-<td align="left">0.30</td>
-<td align="left">0.48</td>
-<td align="left">0.40</td>
+<td align="left">Region</td>
+<td align="left">108 (58.4%)</td>
+<td align="left">123</td>
+<td align="left">31%</td>
+<td align="left">29.8</td>
+<td align="left">0.50</td>
+<td align="left">0.41</td>
 <td align="left">0.35</td>
 <td align="left">8</td>
 </tr>
 <tr class="odd">
 <td align="left">EARS C1</td>
-<td align="left">82 (40.2%)</td>
-<td align="left">88</td>
+<td align="left">Region</td>
+<td align="left">80 (43.2%)</td>
+<td align="left">85</td>
 <td align="left">38%</td>
-<td align="left">0.20</td>
+<td align="left">20.1</td>
+<td align="left">0.42</td>
 <td align="left">0.40</td>
-<td align="left">0.39</td>
 <td align="left">0.39</td>
 <td align="left">not reached</td>
 </tr>
 <tr class="even">
 <td align="left">CUSUM</td>
-<td align="left">58 (28.4%)</td>
-<td align="left">174</td>
+<td align="left">Region</td>
+<td align="left">57 (30.8%)</td>
+<td align="left">161</td>
 <td align="left">33%</td>
-<td align="left">0.14</td>
-<td align="left">0.29</td>
+<td align="left">14.3</td>
 <td align="left">0.31</td>
 <td align="left">0.32</td>
+<td align="left">0.33</td>
 <td align="left">not reached</td>
 </tr>
 </tbody>

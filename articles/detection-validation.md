@@ -296,37 +296,57 @@ Farrington per level among them.
 ## What the study found
 
 The study of version 0.28.0 (`config_hash` 0e7407be44) replays 34
-generated histories, 204 outbreaks in all, over 884 weekly runs, for
-EpiSODIC and for every comparator alike. The strategies below were fixed
-before its results were read; every method at every lattice level is in
-the study’s `comparators.csv`.
+generated histories over 884 weekly runs, for EpiSODIC and for every
+comparator alike. Its main analysis is over the 185 outbreaks of 3 or
+more cases; the outbreaks of 2 cases are reported in the study’s
+supplementary table (`table_results_2plus_<version>`). The strategies
+below were fixed before its results were read; every method at every
+lattice level is in the study’s `comparators.csv`.
 
-EpiSODIC found 165 of the 204 outbreaks (80.9%, 95% CI 74.8% to 86.0%),
-at a precision of 83% (77% to 88%) and 0.04 false alarms per weekly run.
-Improved Farrington at region, the comparator to beat, found 129
-(63.2%), at a precision of 40% and 0.23 false alarms per run. The
-highest F2, which weighs finding an outbreak twice as heavily as
-precision because a missed outbreak costs infection prevention more than
-a false alarm, is EpiSODIC’s (0.81). Weighed equally (F1) the highest is
-EpiSODIC’s (0.82), and with precision weighed twice as heavily (F0.5),
-EpiSODIC’s (0.82).
+EpiSODIC found 164 of the 185 outbreaks (88.6%, 95% CI 83.2% to 92.8%),
+more than each of the seven comparators (paired exact test on the same
+outbreaks, Holm-adjusted, p \< 0.001 against the closest), and the most
+on recall alone as well (167). It did so at a precision of 83% (77% to
+88%) and 4.0 false alarms per 100 weekly runs: 35 over 884 runs, about 2
+a year for the whole region, every pathogen and every place watched
+included. Improved Farrington at region, the comparator to beat, found
+128 (69.2%), at a precision of 40% and 23.3 false alarms per 100 runs.
 
-Where EpiSODIC does not lead, that is a result too. On recall alone,
-CUSUM reaches the most outbreaks (174, against EpiSODIC’s 170).
-Same-place, 3 in 7 days has the highest precision (97%) and finds 49.5%
-of the outbreaks. The shortest Kaplan-Meier median time to detection is
-EpiSODIC’s, 7 days, against EpiSODIC’s 7.
+Overall, the highest F2, which weighs finding an outbreak twice as
+heavily as precision because a missed outbreak costs infection
+prevention more than a false alarm, is EpiSODIC’s (0.87, against 0.67
+for the next). Weighed equally (F1) the highest is EpiSODIC’s (0.86),
+and with precision weighed twice as heavily (F0.5), that of Same-place,
+3 in 7 days (0.839, against EpiSODIC’s 0.837).
 
-| Strategy | Found | Recall only | Precision | False alarms per run | F2 | F1 | F0.5 | Median days to detection |
-|:---|:---|:---|:---|:---|:---|:---|:---|:---|
-| EpiSODIC | 165 (80.9%) | 170 | 83% | 0.04 | 0.81 | 0.82 | 0.82 | 7 |
-| Space-time scan | 144 (70.6%) | 146 | 49% | 0.19 | 0.65 | 0.58 | 0.53 | 7 |
-| Same-place, 3 in 14 days | 109 (53.4%) | 109 | 90% | 0.02 | 0.58 | 0.67 | 0.79 | 10 |
-| Improved Farrington | 129 (63.2%) | 152 | 40% | 0.23 | 0.57 | 0.49 | 0.43 | 7 |
-| Same-place, 3 in 7 days | 101 (49.5%) | 101 | 97% | 0.01 | 0.55 | 0.66 | 0.81 | 10 |
-| Shewhart | 112 (54.9%) | 129 | 32% | 0.30 | 0.48 | 0.40 | 0.35 | 8 |
-| EARS C1 | 82 (40.2%) | 88 | 38% | 0.20 | 0.40 | 0.39 | 0.39 | not reached |
-| CUSUM | 58 (28.4%) | 174 | 33% | 0.14 | 0.29 | 0.31 | 0.32 | not reached |
+Where a comparator leads on a single measure, that lead has its price in
+outbreaks found. Same-place, 3 in 7 days has the highest precision (97%,
+against EpiSODIC’s 83%, p \< 0.001) and the fewest false alarms (0.6 per
+100 runs, against EpiSODIC’s 4.0), so what it raises is nearly always
+real; but Same-place, 3 in 7 days misses 45% of the outbreaks, against
+EpiSODIC’s 11%, and finds 63 fewer of them. Against every statistical
+method, EpiSODIC’s precision is at least 1.7 times as high and its false
+alarms at most 28% of theirs.
+
+On time, the Kaplan-Meier median from the first case to detection is 7
+days for EpiSODIC, the same as for Improved Farrington and Space-time
+scan, and shorter than for Shewhart, Same-place, 3 in 14 days and
+Same-place, 3 in 7 days. Within 14 days of the first case EpiSODIC had
+found 81% of the outbreaks, more than any comparator; the difference in
+time to detection is significant against every comparator (log-rank,
+Holm-adjusted) except Space-time scan (p = 0.148), whose 72% within 14
+days is the closest.
+
+| Strategy | Watches | Found | Recall only | Precision | False alarms per 100 runs | F2 | F1 | F0.5 | Median days to detection |
+|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|
+| EpiSODIC | All levels, ward to region | 164 (88.6%) | 167 | 83% | 4.0 | 0.87 | 0.86 | 0.84 | 7 |
+| Space-time scan | Places and their wards | 137 (74.1%) | 138 | 48% | 19.3 | 0.67 | 0.58 | 0.52 | 7 |
+| Same-place, 3 in 14 days | Each place | 108 (58.4%) | 108 | 90% | 2.0 | 0.63 | 0.71 | 0.81 | 9 |
+| Improved Farrington | Region | 128 (69.2%) | 146 | 40% | 23.3 | 0.60 | 0.51 | 0.43 | 7 |
+| Same-place, 3 in 7 days | Each place | 101 (54.6%) | 101 | 97% | 0.6 | 0.60 | 0.70 | 0.84 | 9 |
+| Shewhart | Region | 108 (58.4%) | 123 | 31% | 29.8 | 0.50 | 0.41 | 0.35 | 8 |
+| EARS C1 | Region | 80 (43.2%) | 85 | 38% | 20.1 | 0.42 | 0.40 | 0.39 | not reached |
+| CUSUM | Region | 57 (30.8%) | 161 | 33% | 14.3 | 0.31 | 0.32 | 0.33 | not reached |
 
 Three rules carry these numbers, and each has an alternative reported
 beside it rather than in its place.

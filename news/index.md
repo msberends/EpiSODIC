@@ -16,6 +16,11 @@
   home’s residents live at its postcode
 - The validation study’s outbreak model is based on published evidence,
   collected in `data-raw/validation/outbreak_realism_literature.md`
+- [`vignette("detection-validation")`](https://msberends.github.io/EpiSODIC/articles/detection-validation.md)
+  quotes the validation study’s main analysis, over outbreaks of 3 or
+  more cases, with its tests against each comparator
+- The package’s front page shows the validation study’s results against
+  the seven comparators
 
 ## EpiSODIC 0.27.1
 
