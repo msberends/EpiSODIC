@@ -207,6 +207,30 @@ pathogen was identified, so they would not appear in laboratory data at
 all. Those that do (Salmonella, Campylobacter, STEC) are fewer and
 larger in this registration.
 
+### Laboratory-confirmed community clusters (whole-genome sequencing)
+
+**Prospective Salmonella Enteritidis surveillance and outbreak detection
+using whole genome sequencing, Minnesota 2015-2017 (PMC7689598; full
+citation to verify).** Abstract only: median cluster size 2 cases for
+WGS-defined clusters against 4 for PFGE-defined ones; WGS clusters
+lasted a median 27 days less.
+
+**Comparing MLVA with WGS as typing method for Salmonella Enteritidis
+surveillance in the Netherlands, January 2019 to March 2020
+(PMC9603844; full citation to verify).** Abstract only: WGS clusters
+median 3 isolates (range 2-39).
+
+**England, Public Health England (Epidemiol Infect 2018, operational
+burden of WGS cluster detection for S. Enteritidis and Typhimurium; full
+citation to verify).** Abstract only: clusters classed by geographic
+reach as local, regional (one PHE centre area, several health protection
+teams) or national (several centre areas).
+
+What these add: laboratory-confirmed foodborne clusters are mostly
+small and are, by how they are defined, spread over the places where the
+ill live; geographic reach is a reported property of such clusters, not
+an exception. To extract: their distributions of reach by size.
+
 ### Spread between institutions
 
 No source found yet that reports how often outbreaks involve more than
