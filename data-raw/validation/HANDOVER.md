@@ -396,6 +396,120 @@ Never edit `develop.R` while it runs either: Rscript reads a script
 expression by expression, and an edit mid-run broke the summary step of
 the first run (the replicates were intact and were summarised again).
 
+### 0.7 The 0.28.0 round: small outbreaks, and a generator that spread them wrongly (from 12 December 2026)
+
+Branch `v0.28.0-small-clusters`. This round started as an attempt to
+close EpiSODIC's one weak result in the 0.27.1 study and found a defect
+in the validation itself.
+
+**The weak result.** Outbreaks under 5 cases: EpiSODIC found 4 of 47
+(0 of 13 with 2 cases, 4 of 34 with 3-4), against 15 of 47 for the
+space-time scan and 12 for Improved Farrington. Every other measure
+leads or ties the best comparator.
+
+**First idea, rejected as it stood: the comparator scan for small
+clusters at L1 to L3.** An estimate from the study files (EpiSODIC's
+visible board plus the scan's clusters of fewer than 5 cases below L4;
+final cluster sizes, no reconciliation) gives 136 found (66.7%) but
+precision 0.41 and F2 0.59, against 0.64: 181 of the scan's 183 false
+alarms are clusters of fewer than 5 cases, so the scan's small-outbreak
+gain comes with almost all its noise.
+
+**Design principle agreed for any detector limited to small or local
+clusters:** it goes silent on a cluster once another detector has taken
+that cluster over, never merely when the cluster reaches a size or a
+level; otherwise a growing cluster that no other detector has confirmed
+yet drifts towards closure at the worst moment. The cluster keeps its
+identity (stream, `O-` number) whichever detector carries it.
+
+**Candidate detector, on hold:** a cross-over of Farrington and the
+space-time scan, an expectation-based scan (Neill, Moore, Sabhnani and
+Daniel, KDD 2005, doi:10.1145/1081870.1081897; local copy
+`data-raw/literature/neill_2005_kdd.pdf`, not in git, unread): zones of
+neighbouring places tested against each place's own expected count, for
+which `same_place.expected` (`catchment_share`) is already the baseline.
+Improved Farrington itself does not work at L1 to L3: those streams are
+almost all zero weeks. Whether this detector is needed at all is decided
+only after the rerun below.
+
+**Ground truth must follow the outbreak definition** (more than
+expected, adjusted for time and space; the WHO definition). Decided
+criterion: an outbreak is *in excess* when background plus its cases
+exceeds the one-sided Poisson upper quantile of the true expected
+background (known to the generator, unknown to every detector, so not a
+copy of any detector's rule) over the outbreak's own span; alpha 0.05
+primary, 0.01 and 0.001 as sensitivity analyses; results reported over
+all outbreaks and over those in excess, for every method alike. Checked
+on 0.27.1 with the generator's `excess_local` and `excess_catchment`:
+at the outbreak's own places all 204 are in excess at every alpha; at
+the whole region 201, 178 and 148. The right bound (the smallest ward,
+institution or area holding the outbreak) needs area membership the
+study files do not hold. So the labelling was not the problem.
+
+**The defect: the generator's spread.** `episodic_synthetic_generated_outbreaks()`
+draws an outbreak's number of places log-uniformly between 1 and 20,
+capped at its cases, independently of size and pathogen, and draws
+nursing-home and community places by weight from the whole region with
+no neighbourhood (hospital outbreaks start in one hospital, then spill
+to others). Result: 40 of the 47 outbreaks under 5 cases and 116 of all
+204 span more than one place or institution, including 8 scattered MRSA
+and 6 scattered C. difficile clusters under 5 cases. In practice small
+scattered outbreaks are exceptional and pathogen-dependent (five MRSA
+cases over two to four institutions call for no action, three
+Legionella cases over three institutions do). EpiSODIC found 0 of the 40
+scattered small outbreaks and 4 of the 7 at one place; 8 of the scan's
+15 small hits were scattered ones. The small-outbreak gap of 0.27.1 is
+therefore largely a technical error of the validation, found by the
+maintainer while working on the detector.
+
+**The generator is rebuilt on published evidence,** collected in
+`data-raw/validation/outbreak_realism_literature.md`, which is also the
+basis of the study's representativeness appendix (how seeds are set,
+how cases and outbreaks are generated, every parameter with its source).
+Findings so far: outbreaks are reported per institution in every
+registry and review found (Dutch SO-ZI/AMR, 463 outbreaks; Worldwide
+Database for Nosocomial Outbreaks, 1,430; US nursing-home norovirus,
+13,092), with spread to another institution reported only as individual
+transfer events; small outbreaks are common where nothing filters them
+(SO-ZI/AMR: S. aureus median 3 patients in hospitals, 4 in long-term
+care) and rare in published series (median 15, 11% under 5 cases);
+point-source community outbreaks may span several places within a
+coherent area (Legionella: within 6 km, onsets within 2 to 10 days).
+
+**Plan for this round:**
+
+1. Finish the literature (wards per hospital outbreak; how often an
+   outbreak reaches a second institution, by pathogen; household versus
+   general foodborne outbreak sizes; whether community RSV and
+   influenza clusters are outbreaks or seasonal activity for MEM; any
+   public registry with per-outbreak data).
+2. Rebuild the generator's outbreak model from it, fixed before any
+   detection is run on it: spread by transmission route (healthcare-
+   associated pathogens within one institution, ward first, a linked
+   institution only through transfer and rarely; point-source pathogens
+   possibly scattered within a coherent area), spread growing with size,
+   scattered small outbreaks as a class of their own for the pathogens
+   where they matter, and sizes from registry rather than published
+   data.
+3. Build the excess label into the generator's ground truth, at the
+   smallest ward, institution or area holding each outbreak.
+4. Rerun the full study (seeds 1 to 34, fresh), every method on the new
+   ground truth, all outbreaks and outbreaks in excess side by side.
+5. Only then decide whether a small-cluster detector is needed, judged on
+   fresh development seeds by rules fixed beforehand, with a one-seed
+   smoke test of every variant first.
+6. Carried over from the 0.27.1 round: the review of the dossier, the
+   audit trail and the reports from an epidemiologist's daily work.
+
+| Step | Status |
+|---|---|
+| 1 | In progress: first sources extracted |
+| 2 | Not started |
+| 3 | Criterion decided (see above) |
+| 4 | Not started |
+| 5 | Not started |
+| 6 | Not started |
+
 ---
 
 ## 1. The question, and why the obvious answer is circular
