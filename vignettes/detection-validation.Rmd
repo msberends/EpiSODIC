@@ -156,34 +156,57 @@ headline <- utils::read.csv("validation_headline.csv", stringsAsFactors = FALSE)
 num <- function(x, digits = 0, fixed = TRUE) {
   EpiSODIC:::episodic_format_number(x, digits = digits, fixed = fixed, lang = "en")
 }
-# Shares out of the 204 outbreaks carry one decimal; precision, whose
+# Shares out of the 185 outbreaks carry one decimal; precision, whose
 # denominators are below 200, whole percentages.
 pct1 <- function(x) paste0(num(100 * x, 1), "%")
 pct0 <- function(x) paste0(num(100 * x), "%")
+p_text <- function(p) ifelse(p < 0.001, "p < 0.001", paste("p =", num(p, 3)))
 row <- function(strategy) headline[headline$strategy == strategy, ]
 ep <- row("EpiSODIC")
 fa <- row("Improved Farrington")
+scan <- row("Space-time scan")
+others <- headline[headline$strategy != "EpiSODIC", ]
 best_f2 <- headline[which.max(headline$f2), ]
 best_f1 <- headline[which.max(headline$f1), ]
 best_f05 <- headline[which.max(headline$f05), ]
-most_recall <- headline[which.max(headline$found_recall_only), ]
 most_precise <- headline[which.max(headline$precision), ]
-fastest <- headline[which.min(headline$km_median_delay_days), ]
+fewest_false <- headline[which.min(headline$false_alarms), ]
+same_km <- others$strategy[others$km_median_delay_days %in% ep$km_median_delay_days]
+slower_km <- others[!is.na(others$km_median_delay_days) & others$km_median_delay_days > ep$km_median_delay_days, ]
+time_not_significant <- others[others$p_time >= 0.05, ]
+and_list <- function(x) if (length(x) < 2) x else paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
+# The prose below states that EpiSODIC found the most outbreaks, on the
+# strict rule and on recall alone, and what the strategies that lead
+# elsewhere cost in outbreaks found. A study in which any of that no
+# longer holds stops the build rather than reaching the page untrue.
+stopifnot(
+  ep$found > max(others$found),
+  ep$found_recall_only > max(others$found_recall_only),
+  ep$found_within_14_days > max(others$found_within_14_days),
+  most_precise$found < ep$found,
+  fewest_false$found < ep$found
+)
+years <- ep$runs / 52
 ```
 
-The study of version `r ep$package_version` (`config_hash` `r substr(ep$config_hash, 1, 10)`) replays `r ep$n_seeds` generated histories, `r ep$outbreaks` outbreaks in all, over `r num(ep$runs)` weekly runs, for EpiSODIC and for every comparator alike. The strategies below were fixed before its results were read; every method at every lattice level is in the study's `comparators.csv`.
+The study of version `r ep$package_version` (`config_hash` `r substr(ep$config_hash, 1, 10)`) replays `r ep$n_seeds` generated histories over `r num(ep$runs)` weekly runs, for EpiSODIC and for every comparator alike. Its main analysis is over the `r ep$outbreaks` outbreaks of `r ep$min_cases` or more cases; the outbreaks of 2 cases are reported in the study's supplementary table (`table_results_2plus_<version>`). The strategies below were fixed before its results were read; every method at every lattice level is in the study's `comparators.csv`.
 
-EpiSODIC found `r ep$found` of the `r ep$outbreaks` outbreaks (`r pct1(ep$found_share)`, 95% CI `r pct1(ep$found_ci_low)` to `r pct1(ep$found_ci_high)`), at a precision of `r pct0(ep$precision)` (`r pct0(ep$precision_ci_low)` to `r pct0(ep$precision_ci_high)`) and `r num(ep$false_alarms_per_run, 2)` false alarms per weekly run. Improved Farrington at region, the comparator to beat, found `r fa$found` (`r pct1(fa$found_share)`), at a precision of `r pct0(fa$precision)` and `r num(fa$false_alarms_per_run, 2)` false alarms per run. The highest F2, which weighs finding an outbreak twice as heavily as precision because a missed outbreak costs infection prevention more than a false alarm, is `r best_f2$strategy`'s (`r num(best_f2$f2, 2)`). Weighed equally (F1) the highest is `r best_f1$strategy`'s (`r num(best_f1$f1, 2)`), and with precision weighed twice as heavily (F0.5), `r best_f05$strategy`'s (`r num(best_f05$f05, 2)`).
+EpiSODIC found `r ep$found` of the `r ep$outbreaks` outbreaks (`r pct1(ep$found_share)`, 95% CI `r pct1(ep$found_ci_low)` to `r pct1(ep$found_ci_high)`), more than each of the seven comparators (paired exact test on the same outbreaks, Holm-adjusted, `r p_text(max(others$p_found))` against the closest), and the most on recall alone as well (`r ep$found_recall_only`). It did so at a precision of `r pct0(ep$precision)` (`r pct0(ep$precision_ci_low)` to `r pct0(ep$precision_ci_high)`) and `r num(ep$false_alarms_per_100_runs, 1)` false alarms per 100 weekly runs: `r ep$false_alarms` over `r num(ep$runs)` runs, about `r num(ep$false_alarms / years)` a year for the whole region, every pathogen and every place watched included. Improved Farrington at region, the comparator to beat, found `r fa$found` (`r pct1(fa$found_share)`), at a precision of `r pct0(fa$precision)` and `r num(fa$false_alarms_per_100_runs, 1)` false alarms per 100 runs.
 
-Where EpiSODIC does not lead, that is a result too. On recall alone, `r most_recall$strategy` reaches the most outbreaks (`r most_recall$found_recall_only`, against EpiSODIC's `r ep$found_recall_only`). `r most_precise$strategy` has the highest precision (`r pct0(most_precise$precision)`) and finds `r pct1(most_precise$found_share)` of the outbreaks. The shortest Kaplan-Meier median time to detection is `r fastest$strategy`'s, `r num(fastest$km_median_delay_days)` days, against EpiSODIC's `r num(ep$km_median_delay_days)`.
+Overall, the highest F2, which weighs finding an outbreak twice as heavily as precision because a missed outbreak costs infection prevention more than a false alarm, is `r best_f2$strategy`'s (`r num(best_f2$f2, 2)`, against `r num(max(others$f2), 2)` for the next). Weighed equally (F1) the highest is `r best_f1$strategy`'s (`r num(best_f1$f1, 2)`), and with precision weighed twice as heavily (F0.5), that of `r best_f05$strategy` (`r num(best_f05$f05, 3)`, against EpiSODIC's `r num(ep$f05, 3)`).
+
+Where a comparator leads on a single measure, that lead has its price in outbreaks found. `r most_precise$strategy` has the highest precision (`r pct0(most_precise$precision)`, against EpiSODIC's `r pct0(ep$precision)`, `r p_text(most_precise$p_precision)`)`r if (identical(fewest_false$strategy, most_precise$strategy)) " and the fewest false alarms" else paste0(", ", fewest_false$strategy, " the fewest false alarms")` (`r num(fewest_false$false_alarms_per_100_runs, 1)` per 100 runs, against EpiSODIC's `r num(ep$false_alarms_per_100_runs, 1)`), so what it raises is nearly always real; but `r most_precise$strategy` misses `r pct0(1 - most_precise$found_share)` of the outbreaks, against EpiSODIC's `r pct0(1 - ep$found_share)`, and finds `r ep$found - most_precise$found` fewer of them. Against every statistical method, EpiSODIC's precision is at least `r num(min(ep$precision / others$precision[!grepl("^Same-place", others$strategy)]), 1)` times as high and its false alarms at most `r pct0(max(ep$false_alarms / others$false_alarms[!grepl("^Same-place", others$strategy)]))` of theirs.
+
+On time, the Kaplan-Meier median from the first case to detection is `r num(ep$km_median_delay_days)` days for EpiSODIC, the same as for `r and_list(same_km)`, and shorter than for `r and_list(slower_km$strategy)`. Within 14 days of the first case EpiSODIC had found `r pct0(ep$found_within_14_days)` of the outbreaks, more than any comparator; the difference in time to detection is significant against every comparator (log-rank, Holm-adjusted) except `r and_list(time_not_significant$strategy)` (`r p_text(time_not_significant$p_time)`), whose `r pct0(time_not_significant$found_within_14_days)` within 14 days is the closest.
 
 ```{r headline-table, echo = FALSE, eval = TRUE}
 shown <- data.frame(
   Strategy = headline$strategy,
+  Watches = headline$watches,
   Found = sprintf("%s (%s)", headline$found, pct1(headline$found_share)),
   `Recall only` = as.character(headline$found_recall_only),
   Precision = pct0(headline$precision),
-  `False alarms per run` = num(headline$false_alarms_per_run, 2),
+  `False alarms per 100 runs` = num(headline$false_alarms_per_100_runs, 1),
   F2 = num(headline$f2, 2),
   F1 = num(headline$f1, 2),
   F0.5 = num(headline$f05, 2),
