@@ -1,4 +1,5 @@
-# The full result object of every scenario, saved so a summary can be
-# recomputed without re-running the study. Large, and regenerable by
-# run_study.R, so it stays out of git; the CSVs beside it are committed.
-results/raw/
+# Each replicate's result, cached so an interrupted study resumes where
+# it stopped. The combined result of every scenario beside it, in
+# results/raw/, is committed; the whole folder, cache included, is
+# attached to the GitHub release of each study version.
+results/raw/units/
