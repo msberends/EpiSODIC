@@ -120,6 +120,36 @@ doi:10.1086/502552.** Abstract only: sources of outbreaks (patients 25.7%,
 equipment 11.9%, environment 11.6%, staff 10.9%, unclear 28.3%). Full
 text to read for ward information.
 
+**Harris JP, Adams NL, Lopman BA, Allen DJ, Adak GK. The development of
+web-based surveillance provides new insights into the burden of
+norovirus outbreaks in hospitals in England. Epidemiol Infect
+2014;142(8):1590-8. doi:10.1017/S0950268813002896.** Extracted (Methods,
+Results, Tables 1-2, read verbatim). The Hospital Norovirus Outbreak
+Reporting System (HNORS), England, January 2009 to December 2011: 3,980
+outbreaks (69% laboratory-confirmed). Outbreak: two or more cases in a
+ward or bay; over when no new case for more than 7 days. Patients per
+outbreak median 9 (IQR 6-14, range 0-110); staff median 2 (IQR 0-4);
+duration median 6 days (IQR 4-10, range 1-59); ward or bay closure
+median 8 days. The unit of report is the ward: an outbreak affecting
+several units was reported as one report per unit, so the number of
+wards per outbreak is not reported, and outbreaks across hospitals are
+not reported. For comparison, the preceding national surveillance
+(GSURV, 1992-2008, 1,817 outbreaks): median 15 people (IQR 9-24, range
+2-719), duration median 8 days (IQR 5-13).
+
+**ARHAI Scotland. 2024 Annual Report (NHS National Services Scotland,
+published 14 October 2025), chapter Incidents and outbreaks, pp. 43-45.**
+Extracted (text of the full report). 173 healthcare infection incidents
+and outbreaks reported in 2024, excluding those where COVID-19,
+influenza, RSV or norovirus was the sole pathogen; 149 with one or more
+confirmed patient cases, of which 52 involved a single patient (reported
+as incidents); 24 with no patient case. Sizes per outbreak and wards per
+outbreak are not reported in the text (organism shares are given in a
+figure not extracted). Two incidents spanned several boards, both linked
+to contaminated products and led by UKHSA: Ralstonia pickettii in saline
+(one Scottish case) and Burkholderia cenocepacia in carbomer eye
+products (12 cases from 6 health boards).
+
 ### Long-term care: norovirus
 
 **Calderwood LE, Wikswo ME, Mattison CP, et al. Norovirus outbreaks in
@@ -155,6 +185,28 @@ arithmetic); Salmonella, norovirus and Campylobacter most common. The
 household versus general outbreak split and sizes are in the full report,
 to read.
 
+**Friesema IHM, et al. Registratie voedselgerelateerde uitbraken in
+Nederland, 2023. RIVM-rapport 2024-0098.** Extracted (Tables 3.1, 3.2,
+3.4, 3.5, B.2). A food-related outbreak is two or more people ill after
+the same food. 911 outbreaks with 3,500 ill in 2023, mean 3.8 per
+outbreak (2018-2023: 3.4 to 4.2; NVWA registrations 2003-2023: 3.4 to
+10.0). Size (Table 3.2): 2-4 ill 757 (83.1%), 5-9 111 (12.2%), 10-14 23
+(2.5%), 15-19 8 (0.9%), 20-24 3 (0.3%), 25-34 5 (0.5%), 35 or more 4
+(0.4%); the share with 2-4 ill was 86% in 2021 and 83% in 2022. A
+pathogen was identified in 32 of 911 outbreaks (3.5%; Table 3.4):
+Salmonella 14 outbreaks with 235 ill, norovirus 7 with 178, Campylobacter
+7 with 34, STEC 1 with 15, rotavirus 1 with 7, two pathogens 2 with 34.
+Place of preparation (Table 3.5): restaurant 70.8%, cafeteria or
+take-away 12.2%, home 7.1%, shop or factory 5.2%, catering 1.1%
+(four of the 20 outbreaks with 15 or more ill). Geographic spread of the
+ill is not reported.
+
+What it adds for a laboratory-based system: most registered food-related
+outbreaks are small and from one point of preparation, and in 96.5% no
+pathogen was identified, so they would not appear in laboratory data at
+all. Those that do (Salmonella, Campylobacter, STEC) are fewer and
+larger in this registration.
+
 ### Spread between institutions
 
 No source found yet that reports how often outbreaks involve more than
@@ -180,7 +232,18 @@ quantify contribution to prevalence rather than outbreak spread.
 3. Point-source community outbreaks (Legionella, foodborne) may involve
    several places, but within a coherent area (Legionella: 6 km).
 4. Durations: norovirus in long-term care about 10 days (first to last
-   onset); healthcare-associated bacterial outbreaks months.
+   onset), in English hospital wards 6 days; healthcare-associated
+   bacterial outbreaks months.
+5. Norovirus in hospitals is recorded per ward (HNORS): median 9
+   patients. Spread over several wards is not measured there, because
+   each affected unit is reported separately.
+6. Outbreaks crossing health boards in Scotland in 2024 were the two
+   linked to contaminated products: a source of small outbreaks that
+   are scattered by nature, alongside Legionella and foodborne point
+   sources.
+7. Registered food-related outbreaks in the Netherlands are mostly 2-4
+   ill (83%), from one place of preparation, and rarely have an
+   identified pathogen (3.5%).
 
 ## Still to find
 
@@ -188,8 +251,12 @@ quantify contribution to prevalence rather than outbreak spread.
   outbreak series reporting single-ward versus multi-ward).
 - How often hospital or long-term care outbreaks reach a second
   institution, by pathogen.
-- Foodborne outbreak sizes for household versus general outbreaks (EFSA
-  full report; national reports such as England and Wales).
+- Foodborne outbreaks in laboratory data: sizes and geographic spread of
+  laboratory-confirmed Salmonella, Campylobacter and STEC clusters (e.g.
+  WGS-defined clusters), where the ill live rather than where they ate.
+- The ARHAI Scotland organism figure (p. 44) and earlier ARHAI reports
+  for sizes; German state reports (e.g. NRW, nosocomial outbreaks under
+  section 6(3) IfSG) for size per pathogen.
 - Community respiratory clusters (RSV, influenza): whether a cluster of
   this kind is an outbreak in this sense at all, or seasonal activity
   that MEM handles.
