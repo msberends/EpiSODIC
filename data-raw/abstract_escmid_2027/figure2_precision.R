@@ -193,6 +193,9 @@ chance$facet <- factor(chance$facet, levels = facet_levels)
 others <- methods[methods$role == "other", ]
 named <- methods[methods$role == "named", ]
 ours <- methods[methods$role == "EpiSODIC", ]
+# Its label goes to the left of the point when the point is near the
+# right edge, where a label to its right would run out of the panel.
+ours$label_hjust <- ifelse(ours$sensitivity > 0.9, 1.15, -0.15)
 
 blue <- style$primary
 mark <- function(colour) episodic_colour_readable(colour, style$surface, min_ratio = 3)
@@ -234,7 +237,7 @@ figure <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
   geom_errorbar(data = ours, aes(ymin = ppv_ci_low, ymax = ppv_ci_high), colour = blue, width = 0, linewidth = 0.7) +
   geom_errorbar(data = ours, aes(xmin = sensitivity_ci_low, xmax = sensitivity_ci_high), colour = blue, width = 0, linewidth = 0.7, orientation = "y") +
   geom_point(data = ours, colour = blue, size = 3.4) +
-  geom_text(data = ours, aes(label = label), colour = style$ink, fontface = "bold", size = 3.1, hjust = -0.15, vjust = -0.3, lineheight = 0.9) +
+  geom_text(data = ours, aes(label = label, hjust = label_hjust), colour = style$ink, fontface = "bold", size = 3.1, vjust = -0.3, lineheight = 0.9) +
   facet_wrap(~facet, nrow = 1) +
   scale_x_continuous(labels = pct, limits = c(0, 1), expand = expansion(mult = c(0.01, 0.03))) +
   scale_y_continuous(labels = pct, limits = c(0, 1), expand = expansion(mult = c(0.01, 0.02))) +
