@@ -33,8 +33,10 @@
 # default) favours finding outbreaks, which matters more to infection
 # prevention than a false alarm; 1 weighs them equally, 0.5 favours
 # precision; a beta other than 2 is named in the file. min_cases is a
-# comma-separated list of facet thresholds, default 2,3,5; another list
-# is named in the file. Pass "" for any argument to keep its default.
+# comma-separated list of facet thresholds, default 3,5: the main
+# analysis is over outbreaks of 3 or more cases, and 2,3,5 adds every
+# generated outbreak for the supplementary material. Another list is
+# named in the file. Pass "" for any argument to keep its default.
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -61,14 +63,14 @@ beta_name <- format(f_beta, drop0trailing = TRUE)
 thresholds <- if (length(args) >= 4 && nzchar(args[[4]])) {
   suppressWarnings(as.integer(strsplit(args[[4]], ",", fixed = TRUE)[[1]]))
 } else {
-  c(2L, 3L, 5L)
+  c(3L, 5L)
 }
 if (length(thresholds) == 0 || anyNA(thresholds) || any(thresholds < 2) || anyDuplicated(thresholds)) {
   stop("min_cases must be distinct whole numbers of at least 2, separated by commas", call. = FALSE)
 }
 suffix <- paste0(
   if (f_beta != 2) sprintf("_f%s", beta_name) else "",
-  if (!identical(thresholds, c(2L, 3L, 5L))) sprintf("_%s", paste(thresholds, collapse = "_")) else ""
+  if (!identical(thresholds, c(3L, 5L))) sprintf("_%s", paste(thresholds, collapse = "_")) else ""
 )
 out_png <- if (length(args) >= 2 && nzchar(args[[2]])) {
   path.expand(args[[2]])
