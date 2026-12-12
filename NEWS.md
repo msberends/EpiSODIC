@@ -1,3 +1,12 @@
+# EpiSODIC 0.29.0
+
+## Changed
+
+- The database schema starts again at version 19, the baseline from which every later schema change is migrated
+- A database from before schema version 19, or with no schema version, is refused as pre-release by `episodic_db_connect()`, `episodic_db_migrate()` and `episodic_run_cron()`, and must be recreated with `episodic_db_create()`
+- Schema migrations 2 to 18 are removed, with the adoption of databases that carry no schema version
+- The retired table of notification settings once saved from the Settings screen, `episodic_app_config_event`, is removed, with the dashboard's move of its last row into the configuration file
+
 # EpiSODIC 0.28.0
 
 ## Changed
