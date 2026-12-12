@@ -1132,7 +1132,9 @@ outbreak. `table_results.R` and `figure2_precision.R` default to this;
 supplementary versions. Two-case outbreaks are 19 of 204 (9.3%) in the
 study, against 23 of 1,430 (1.6%) in the Hurford outbreak database.
 
-**Reproducibility.** `index.md` (the website's home page) shows how to
-regenerate any history of the study with `episodic_synthetic_cases()`;
+**Reproducibility.** `README.md`, the GitHub front page, is for
+reviewers: where everything is and how to regenerate any history of the
+study with `episodic_synthetic_cases()`, or the whole study, from tag
+`v0.28.0`. `index.md` is the website's home page, for users;
 checked: the generated outbreaks of all 34 seeds are identical to those
 in `results/raw/main.rds`.
