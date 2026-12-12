@@ -19,7 +19,7 @@ failed run is always safe to simply retry."><meta property="og:image" content="h
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.27.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.28.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -259,55 +259,55 @@ the requirements it checks against.</p></div>
 <span class="r-in"><span>  start_date <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2025-01-01"</span><span class="op">)</span>, end_date <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2025-03-31"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">run_id</span> <span class="op">&lt;-</span> <span class="fu">episodic_run_cron</span><span class="op">(</span>db_path <span class="op">=</span> <span class="va">db_path</span>, cases <span class="op">=</span> <span class="va">cases</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.276 | episodic_run_cron() starting (host=runnervm5g69j, account=runner)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.276 | Resolving configuration</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.281 | Configuration resolved (hash e3457cedc547)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.281 | Connecting to database</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.282 | No existing database found - creating one</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.305 | Database connected (SQLite 3.54.1)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.306 | Run 1 started</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.306 | Resolving and checking case data</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.319 | Case data checked: 421 rows, 0 problems, 0 advisory finding(s)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.320 | Beginning transaction</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.320 | Loading pathogen configuration</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.323 | Pathogen configuration loaded (39 pathogen(s))</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.323 | Loading case data into the database</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.402 | Case data loaded: supplied=421, deduplicated=403, inserted=403</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.403 | Stale-data check: new cases last arrived in the run of 2026-12-11 (0 day(s) ago, 2 allowed)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.403 | Fetching all known cases and institutions</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.405 | First run on this database: reporting the whole case history rather than only what falls inside the detectors' lookback windows. Clusters whose last case is more than 60 day(s) before this run's date close in this same run and go straight to the Archive; the rest open for assessment. Every run after this one is bounded again, so nothing here is reported twice.</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.407 | Case history on file spans 2025-01-01 to 2025-03-31, ending 620 day(s) before this run's date (2026-12-11)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.408 | Enumerating lattice streams</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-11 23:50:37.427 | no province could be resolved for any of the 105 postcode values in this run - province-level (L4) detection has nothing to run on. EPISODIC_PC_PROVINCE_MAP is unset, and there is no built-in rule to fall back on - deriving a province from a postcode is country-specific. Point it at your own pc/province_code CSV, or leave it unset and the province level stays empty.</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.433 | Running same-place detector</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.502 | Same-place detector found 5 detection(s)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.503 | Running rare-trigger detector</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.507 | Rare-trigger detector found 1 detection(s)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.508 | Farrington tests every week its streams can carry this run, rather than the 8-week catch-up cap: there is no earlier run to catch up to</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:37.509 | Reconciling 320 stream(s) (Farrington/MEM detection, triangle update, cluster reconciliation)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-11 23:50:37.965 | MEM: declined stream Bordetella pertussis/pathogen_region/REGION, disabled by mem_mode</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-11 23:50:37.973 | MEM: declined stream Campylobacter/pathogen_region/REGION, insufficient history for climatology</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-11 23:50:37.980 | MEM: declined stream Clostridioides difficile/pathogen_region/REGION, disabled by mem_mode</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-11 23:50:37.995 | MEM: declined stream Giardia lamblia/pathogen_region/REGION, insufficient history for climatology</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-11 23:50:38.001 | MEM: declined stream Influenza A/pathogen_region/REGION, insufficient history for climatology</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-11 23:50:38.010 | MEM: declined stream MRSA/pathogen_region/REGION, disabled by mem_mode</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-11 23:50:38.014 | MEM: declined stream Neisseria meningitidis/pathogen_region/REGION, disabled by mem_mode</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-11 23:50:38.020 | MEM: declined stream Norovirus/pathogen_region/REGION, insufficient history for climatology</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-11 23:50:38.028 | MEM: declined stream RSV/pathogen_region/REGION, insufficient history for climatology</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-11 23:50:38.035 | MEM: declined stream Salmonella/pathogen_region/REGION, insufficient history for climatology</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.075 | Stream loop time by stage: cases 0.0s, mem 0.0s, eligibility 0.2s, farrington 0.0s, trend 0.0s, cusum 0.1s, detections 0.0s, reconciliation 0.0s, total 0.4s (320 stream(s))</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.077 | Stream reconciliation done: 6 detection(s), 6 new signal(s), 0 updated signal(s)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.078 | Backfill: 6 cluster(s) opened from the case history, 6 of them already closed by the system and in the Archive, 0 left open for assessment</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.079 | Suppressing lattice: weighing 6 cluster(s) across 5 pathogen(s)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.082 | Suppressing lattice: 42 case link(s) read for 6 cluster(s), 0 assessed cluster(s) exempt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.094 | Suppressing lattice done: 0 cluster(s) suppressed (0 parent(s) behind a dominant child, 0 child(ren) behind a diffuse parent, 0 child(ren) behind a parent they make up together)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.095 | Nowcast: no stream carries an open cluster</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.096 | Epidemic direction: no open epidemic</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.097 | Epidemic outlook: no open epidemic</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.098 | Outbreak-end forecast: 0 of 0 open outbreak(s) of a transmissible pathogen computed, 0 point source, 0 without the parameters or reporting history, 0 failed</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.099 | Committing transaction</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.100 | Finishing run 1 (status: success)</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-11 23:50:38.103 | episodic_run_cron() finished in 0.8s (status: success)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.561 | episodic_run_cron() starting (host=runnervm5g69j, account=runner)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.562 | Resolving configuration</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.569 | Configuration resolved (hash e3457cedc547)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.569 | Connecting to database</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.570 | No existing database found - creating one</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.605 | Database connected (SQLite 3.54.1)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.607 | Run 1 started</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.607 | Resolving and checking case data</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.621 | Case data checked: 421 rows, 0 problems, 0 advisory finding(s)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.623 | Beginning transaction</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.623 | Loading pathogen configuration</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.626 | Pathogen configuration loaded (39 pathogen(s))</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.627 | Loading case data into the database</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.739 | Case data loaded: supplied=421, deduplicated=403, inserted=403</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.740 | Stale-data check: new cases last arrived in the run of 2026-12-12 (0 day(s) ago, 2 allowed)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.741 | Fetching all known cases and institutions</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.744 | First run on this database: reporting the whole case history rather than only what falls inside the detectors' lookback windows. Clusters whose last case is more than 60 day(s) before this run's date close in this same run and go straight to the Archive; the rest open for assessment. Every run after this one is bounded again, so nothing here is reported twice.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.746 | Case history on file spans 2025-01-01 to 2025-03-31, ending 621 day(s) before this run's date (2026-12-12)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.746 | Enumerating lattice streams</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-12 08:56:01.772 | no province could be resolved for any of the 105 postcode values in this run - province-level (L4) detection has nothing to run on. EPISODIC_PC_PROVINCE_MAP is unset, and there is no built-in rule to fall back on - deriving a province from a postcode is country-specific. Point it at your own pc/province_code CSV, or leave it unset and the province level stays empty.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:01.779 | Running same-place detector</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.194 | Same-place detector found 5 detection(s)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.195 | Running rare-trigger detector</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.200 | Rare-trigger detector found 1 detection(s)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.201 | Farrington tests every week its streams can carry this run, rather than the 8-week catch-up cap: there is no earlier run to catch up to</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.203 | Reconciling 320 stream(s) (Farrington/MEM detection, triangle update, cluster reconciliation)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-12 08:56:02.783 | MEM: declined stream Bordetella pertussis/pathogen_region/REGION, disabled by mem_mode</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-12 08:56:02.794 | MEM: declined stream Campylobacter/pathogen_region/REGION, insufficient history for climatology</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-12 08:56:02.803 | MEM: declined stream Clostridioides difficile/pathogen_region/REGION, disabled by mem_mode</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-12 08:56:02.813 | MEM: declined stream Giardia lamblia/pathogen_region/REGION, insufficient history for climatology</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-12 08:56:02.821 | MEM: declined stream Influenza A/pathogen_region/REGION, insufficient history for climatology</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-12 08:56:02.832 | MEM: declined stream MRSA/pathogen_region/REGION, disabled by mem_mode</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-12 08:56:02.839 | MEM: declined stream Neisseria meningitidis/pathogen_region/REGION, disabled by mem_mode</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-12 08:56:02.846 | MEM: declined stream Norovirus/pathogen_region/REGION, insufficient history for climatology</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-12 08:56:02.857 | MEM: declined stream RSV/pathogen_region/REGION, insufficient history for climatology</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2026-12-12 08:56:02.869 | MEM: declined stream Salmonella/pathogen_region/REGION, insufficient history for climatology</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.930 | Stream loop time by stage: cases 0.1s, mem 0.0s, eligibility 0.2s, farrington 0.0s, trend 0.0s, cusum 0.1s, detections 0.0s, reconciliation 0.1s, total 0.5s (320 stream(s))</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.932 | Stream reconciliation done: 6 detection(s), 6 new signal(s), 0 updated signal(s)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.933 | Backfill: 6 cluster(s) opened from the case history, 6 of them already closed by the system and in the Archive, 0 left open for assessment</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.935 | Suppressing lattice: weighing 6 cluster(s) across 5 pathogen(s)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.938 | Suppressing lattice: 42 case link(s) read for 6 cluster(s), 0 assessed cluster(s) exempt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.956 | Suppressing lattice done: 0 cluster(s) suppressed (0 parent(s) behind a dominant child, 0 child(ren) behind a diffuse parent, 0 child(ren) behind a parent they make up together)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.958 | Nowcast: no stream carries an open cluster</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.959 | Epidemic direction: no open epidemic</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.961 | Epidemic outlook: no open epidemic</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.962 | Outbreak-end forecast: 0 of 0 open outbreak(s) of a transmissible pathogen computed, 0 point source, 0 without the parameters or reporting history, 0 failed</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.962 | Committing transaction</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.964 | Finishing run 1 (status: success)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 2026-12-12 08:56:02.967 | episodic_run_cron() finished in 1.4s (status: success)</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.remove</a></span><span class="op">(</span><span class="va">db_path</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 <span class="r-in"><span><span class="co"># }</span></span></span>

@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.27.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.28.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -329,25 +329,25 @@ before the lattice and reconciliation have done anything with its output
 <div class="section level2">
 <h2 id="what-the-study-found">What the study found<a class="anchor" aria-label="anchor" href="#what-the-study-found"></a>
 </h2>
-<p>The study of version 0.27.1 (<code>config_hash</code> 0e7407be44)
+<p>The study of version 0.28.0 (<code>config_hash</code> 0e7407be44)
 replays 34 generated histories, 204 outbreaks in all, over 884 weekly
 runs, for EpiSODIC and for every comparator alike. The strategies below
 were fixed before its results were read; every method at every lattice
 level is in the study’s <code>comparators.csv</code>.</p>
-<p>EpiSODIC found 125 of the 204 outbreaks (61.3%, 95% CI 54.2% to
-68.0%), at a precision of 78% (71% to 84%) and 0.04 false alarms per
+<p>EpiSODIC found 165 of the 204 outbreaks (80.9%, 95% CI 74.8% to
+86.0%), at a precision of 83% (77% to 88%) and 0.04 false alarms per
 weekly run. Improved Farrington at region, the comparator to beat, found
-123 (60.3%), at a precision of 39% and 0.24 false alarms per run. The
+129 (63.2%), at a precision of 40% and 0.23 false alarms per run. The
 highest F2, which weighs finding an outbreak twice as heavily as
 precision because a missed outbreak costs infection prevention more than
-a false alarm, is EpiSODIC’s (0.64). Weighed equally (F1) the highest is
-EpiSODIC’s (0.69), and with precision weighed twice as heavily (F0.5),
-EpiSODIC’s (0.74).</p>
+a false alarm, is EpiSODIC’s (0.81). Weighed equally (F1) the highest is
+EpiSODIC’s (0.82), and with precision weighed twice as heavily (F0.5),
+EpiSODIC’s (0.82).</p>
 <p>Where EpiSODIC does not lead, that is a result too. On recall alone,
-CUSUM reaches the most outbreaks (155, against EpiSODIC’s 141).
-Same-place, 3 in 7 days has the highest precision (96%) and finds 27.9%
+CUSUM reaches the most outbreaks (174, against EpiSODIC’s 170).
+Same-place, 3 in 7 days has the highest precision (97%) and finds 49.5%
 of the outbreaks. The shortest Kaplan-Meier median time to detection is
-Improved Farrington’s, 7 days, against EpiSODIC’s 10.</p>
+EpiSODIC’s, 7 days, against EpiSODIC’s 7.</p>
 <table style="width:100%;" class="table">
 <colgroup>
 <col width="20%">
@@ -374,90 +374,90 @@ Improved Farrington’s, 7 days, against EpiSODIC’s 10.</p>
 <tbody>
 <tr class="odd">
 <td align="left">EpiSODIC</td>
-<td align="left">125 (61.3%)</td>
-<td align="left">141</td>
-<td align="left">78%</td>
+<td align="left">165 (80.9%)</td>
+<td align="left">170</td>
+<td align="left">83%</td>
 <td align="left">0.04</td>
-<td align="left">0.64</td>
-<td align="left">0.69</td>
-<td align="left">0.74</td>
+<td align="left">0.81</td>
+<td align="left">0.82</td>
+<td align="left">0.82</td>
+<td align="left">7</td>
+</tr>
+<tr class="even">
+<td align="left">Space-time scan</td>
+<td align="left">144 (70.6%)</td>
+<td align="left">146</td>
+<td align="left">49%</td>
+<td align="left">0.19</td>
+<td align="left">0.65</td>
+<td align="left">0.58</td>
+<td align="left">0.53</td>
+<td align="left">7</td>
+</tr>
+<tr class="odd">
+<td align="left">Same-place, 3 in 14 days</td>
+<td align="left">109 (53.4%)</td>
+<td align="left">109</td>
+<td align="left">90%</td>
+<td align="left">0.02</td>
+<td align="left">0.58</td>
+<td align="left">0.67</td>
+<td align="left">0.79</td>
 <td align="left">10</td>
 </tr>
 <tr class="even">
 <td align="left">Improved Farrington</td>
-<td align="left">123 (60.3%)</td>
-<td align="left">146</td>
-<td align="left">39%</td>
-<td align="left">0.24</td>
-<td align="left">0.54</td>
-<td align="left">0.47</td>
-<td align="left">0.42</td>
+<td align="left">129 (63.2%)</td>
+<td align="left">152</td>
+<td align="left">40%</td>
+<td align="left">0.23</td>
+<td align="left">0.57</td>
+<td align="left">0.49</td>
+<td align="left">0.43</td>
 <td align="left">7</td>
 </tr>
 <tr class="odd">
-<td align="left">Shewhart</td>
-<td align="left">112 (54.9%)</td>
-<td align="left">130</td>
-<td align="left">33%</td>
-<td align="left">0.30</td>
-<td align="left">0.48</td>
-<td align="left">0.41</td>
-<td align="left">0.36</td>
-<td align="left">8</td>
+<td align="left">Same-place, 3 in 7 days</td>
+<td align="left">101 (49.5%)</td>
+<td align="left">101</td>
+<td align="left">97%</td>
+<td align="left">0.01</td>
+<td align="left">0.55</td>
+<td align="left">0.66</td>
+<td align="left">0.81</td>
+<td align="left">10</td>
 </tr>
 <tr class="even">
-<td align="left">Space-time scan</td>
-<td align="left">100 (49.0%)</td>
-<td align="left">101</td>
-<td align="left">42%</td>
-<td align="left">0.21</td>
-<td align="left">0.47</td>
-<td align="left">0.45</td>
-<td align="left">0.43</td>
-<td align="left">12</td>
+<td align="left">Shewhart</td>
+<td align="left">112 (54.9%)</td>
+<td align="left">129</td>
+<td align="left">32%</td>
+<td align="left">0.30</td>
+<td align="left">0.48</td>
+<td align="left">0.40</td>
+<td align="left">0.35</td>
+<td align="left">8</td>
 </tr>
 <tr class="odd">
 <td align="left">EARS C1</td>
-<td align="left">77 (37.7%)</td>
+<td align="left">82 (40.2%)</td>
 <td align="left">88</td>
 <td align="left">38%</td>
 <td align="left">0.20</td>
-<td align="left">0.38</td>
-<td align="left">0.38</td>
-<td align="left">0.38</td>
+<td align="left">0.40</td>
+<td align="left">0.39</td>
+<td align="left">0.39</td>
 <td align="left">not reached</td>
 </tr>
 <tr class="even">
 <td align="left">CUSUM</td>
-<td align="left">69 (33.8%)</td>
-<td align="left">155</td>
-<td align="left">37%</td>
+<td align="left">58 (28.4%)</td>
+<td align="left">174</td>
+<td align="left">33%</td>
 <td align="left">0.14</td>
-<td align="left">0.34</td>
-<td align="left">0.36</td>
-<td align="left">0.37</td>
-<td align="left">67</td>
-</tr>
-<tr class="odd">
-<td align="left">Same-place, 3 in 14 days</td>
-<td align="left">60 (29.4%)</td>
-<td align="left">60</td>
-<td align="left">85%</td>
-<td align="left">0.02</td>
-<td align="left">0.34</td>
-<td align="left">0.44</td>
-<td align="left">0.62</td>
-<td align="left">not reached</td>
-</tr>
-<tr class="even">
-<td align="left">Same-place, 3 in 7 days</td>
-<td align="left">57 (27.9%)</td>
-<td align="left">57</td>
-<td align="left">96%</td>
-<td align="left">0.01</td>
-<td align="left">0.33</td>
-<td align="left">0.43</td>
-<td align="left">0.64</td>
+<td align="left">0.29</td>
+<td align="left">0.31</td>
+<td align="left">0.32</td>
 <td align="left">not reached</td>
 </tr>
 </tbody>
@@ -476,13 +476,13 @@ it in the table.</li>
 which any cluster on the board, as it stood that day, met the matching
 rule. From the first case, that took a median of 6 days for EpiSODIC’s
 detected outbreaks; timed by the matched cluster’s own opening instead,
-8.5 days. The Kaplan-Meier median in the table keeps the outbreaks never
+7.2 days. The Kaplan-Meier median in the table keeps the outbreaks never
 found in, as censored.</li>
 <li>
 <strong>Precision.</strong> Each outbreak is counted once: the
 outbreaks reached over those plus the false alarms, so a strategy is not
 rewarded for raising one outbreak as several dossiers. Counted per
-cluster, EpiSODIC’s precision is 89%. A cluster raised by MEM alone is a
+cluster, EpiSODIC’s precision is 91%. A cluster raised by MEM alone is a
 season signal, neither a detection nor a false alarm, and MEM’s season
 does not hold back Farrington or CUSUM in the shipped configuration
 (<code>mem.in_season_expectation: none</code>).</li>

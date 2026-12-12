@@ -295,38 +295,38 @@ Farrington per level among them.
 
 ## What the study found
 
-The study of version 0.27.1 (`config_hash` 0e7407be44) replays 34
+The study of version 0.28.0 (`config_hash` 0e7407be44) replays 34
 generated histories, 204 outbreaks in all, over 884 weekly runs, for
 EpiSODIC and for every comparator alike. The strategies below were fixed
 before its results were read; every method at every lattice level is in
 the study’s `comparators.csv`.
 
-EpiSODIC found 125 of the 204 outbreaks (61.3%, 95% CI 54.2% to 68.0%),
-at a precision of 78% (71% to 84%) and 0.04 false alarms per weekly run.
-Improved Farrington at region, the comparator to beat, found 123
-(60.3%), at a precision of 39% and 0.24 false alarms per run. The
+EpiSODIC found 165 of the 204 outbreaks (80.9%, 95% CI 74.8% to 86.0%),
+at a precision of 83% (77% to 88%) and 0.04 false alarms per weekly run.
+Improved Farrington at region, the comparator to beat, found 129
+(63.2%), at a precision of 40% and 0.23 false alarms per run. The
 highest F2, which weighs finding an outbreak twice as heavily as
 precision because a missed outbreak costs infection prevention more than
-a false alarm, is EpiSODIC’s (0.64). Weighed equally (F1) the highest is
-EpiSODIC’s (0.69), and with precision weighed twice as heavily (F0.5),
-EpiSODIC’s (0.74).
+a false alarm, is EpiSODIC’s (0.81). Weighed equally (F1) the highest is
+EpiSODIC’s (0.82), and with precision weighed twice as heavily (F0.5),
+EpiSODIC’s (0.82).
 
 Where EpiSODIC does not lead, that is a result too. On recall alone,
-CUSUM reaches the most outbreaks (155, against EpiSODIC’s 141).
-Same-place, 3 in 7 days has the highest precision (96%) and finds 27.9%
+CUSUM reaches the most outbreaks (174, against EpiSODIC’s 170).
+Same-place, 3 in 7 days has the highest precision (97%) and finds 49.5%
 of the outbreaks. The shortest Kaplan-Meier median time to detection is
-Improved Farrington’s, 7 days, against EpiSODIC’s 10.
+EpiSODIC’s, 7 days, against EpiSODIC’s 7.
 
 | Strategy | Found | Recall only | Precision | False alarms per run | F2 | F1 | F0.5 | Median days to detection |
 |:---|:---|:---|:---|:---|:---|:---|:---|:---|
-| EpiSODIC | 125 (61.3%) | 141 | 78% | 0.04 | 0.64 | 0.69 | 0.74 | 10 |
-| Improved Farrington | 123 (60.3%) | 146 | 39% | 0.24 | 0.54 | 0.47 | 0.42 | 7 |
-| Shewhart | 112 (54.9%) | 130 | 33% | 0.30 | 0.48 | 0.41 | 0.36 | 8 |
-| Space-time scan | 100 (49.0%) | 101 | 42% | 0.21 | 0.47 | 0.45 | 0.43 | 12 |
-| EARS C1 | 77 (37.7%) | 88 | 38% | 0.20 | 0.38 | 0.38 | 0.38 | not reached |
-| CUSUM | 69 (33.8%) | 155 | 37% | 0.14 | 0.34 | 0.36 | 0.37 | 67 |
-| Same-place, 3 in 14 days | 60 (29.4%) | 60 | 85% | 0.02 | 0.34 | 0.44 | 0.62 | not reached |
-| Same-place, 3 in 7 days | 57 (27.9%) | 57 | 96% | 0.01 | 0.33 | 0.43 | 0.64 | not reached |
+| EpiSODIC | 165 (80.9%) | 170 | 83% | 0.04 | 0.81 | 0.82 | 0.82 | 7 |
+| Space-time scan | 144 (70.6%) | 146 | 49% | 0.19 | 0.65 | 0.58 | 0.53 | 7 |
+| Same-place, 3 in 14 days | 109 (53.4%) | 109 | 90% | 0.02 | 0.58 | 0.67 | 0.79 | 10 |
+| Improved Farrington | 129 (63.2%) | 152 | 40% | 0.23 | 0.57 | 0.49 | 0.43 | 7 |
+| Same-place, 3 in 7 days | 101 (49.5%) | 101 | 97% | 0.01 | 0.55 | 0.66 | 0.81 | 10 |
+| Shewhart | 112 (54.9%) | 129 | 32% | 0.30 | 0.48 | 0.40 | 0.35 | 8 |
+| EARS C1 | 82 (40.2%) | 88 | 38% | 0.20 | 0.40 | 0.39 | 0.39 | not reached |
+| CUSUM | 58 (28.4%) | 174 | 33% | 0.14 | 0.29 | 0.31 | 0.32 | not reached |
 
 Three rules carry these numbers, and each has an alternative reported
 beside it rather than in its place.
@@ -340,12 +340,12 @@ beside it rather than in its place.
   cluster on the board, as it stood that day, met the matching rule.
   From the first case, that took a median of 6 days for EpiSODIC’s
   detected outbreaks; timed by the matched cluster’s own opening
-  instead, 8.5 days. The Kaplan-Meier median in the table keeps the
+  instead, 7.2 days. The Kaplan-Meier median in the table keeps the
   outbreaks never found in, as censored.
 - **Precision.** Each outbreak is counted once: the outbreaks reached
   over those plus the false alarms, so a strategy is not rewarded for
   raising one outbreak as several dossiers. Counted per cluster,
-  EpiSODIC’s precision is 89%. A cluster raised by MEM alone is a season
+  EpiSODIC’s precision is 91%. A cluster raised by MEM alone is a season
   signal, neither a detection nor a false alarm, and MEM’s season does
   not hold back Farrington or CUSUM in the shipped configuration
   (`mem.in_season_expectation: none`).

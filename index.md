@@ -168,6 +168,88 @@ Building the package locally (or browsing offline) works the same way:
 [`vignette("data-format", package = "EpiSODIC")`](https://msberends.github.io/EpiSODIC/articles/data-format.md)
 (etc.) opens one.
 
+## Where to find what
+
+| Path | Holds |
+|----|----|
+| `R/` | The package: detectors (`detect_*.R`), the lattice and reconciliation, the database layer, the dashboard (`app_*.R`), reports, notifications, import and export, plugins, and the synthetic data generator (`cases_synthetic.R`) |
+| `inst/config/` | The shipped configuration, pathogen configuration and colour palette, which an operator’s own files overlay |
+| `inst/sql/` | The database schema |
+| `inst/app/`, `inst/i18n/`, `inst/mail/`, `inst/report/` | The dashboard’s assets, its eight languages, email and outbreak report templates |
+| `tests/testthat/` | The test suite |
+| `vignettes/` | The documentation published on this website |
+| `data-raw/validation/` | The detection validation study: `run_study.R` runs it, `results/` holds its output, `HANDOVER.md` its methods, results and limitations, `outbreak_realism_literature.md` the literature the outbreak generator is based on |
+| `data-raw/abstract_escmid_2027/` | The figures of the study, and the chance reference |
+| `data-raw/literature/` | Openly licensed source data cited by the study, with the scripts that summarise it |
+| `data-raw/verification/` | Checks the package cannot make of itself in the test suite |
+
+Nothing under `data-raw/` is part of the installed package: to run any
+of it, clone the repository.
+
+## Reproducing the validation study
+
+The study measures detection on synthetic case histories with outbreaks
+of known size, place and time. The outbreaks are drawn by
+[`episodic_synthetic_cases()`](https://msberends.github.io/EpiSODIC/reference/episodic_synthetic_cases.md),
+from a generative model that encodes no detector’s trigger condition and
+whose spread over wards, institutions and municipalities follows
+published outbreak reports
+(`data-raw/validation/outbreak_realism_literature.md`; every parameter
+is documented with the generator in `R/cases_synthetic.R`). One seed
+always gives the same history, so every history in the study can be
+regenerated exactly.
+
+### One history of the study
+
+Version 0.28.0 of the study used seeds 1 to 34, six generated outbreaks
+per history, four years of history before a 26-week evaluation window,
+and a last run on 28 June 2026 (all recorded in
+`data-raw/validation/results/study_meta.csv`). The history of any one
+seed is:
+
+``` r
+
+library(EpiSODIC)
+
+last_run <- as.Date("2026-06-28")
+first_run <- last_run - 7 * 25           # 26 weekly runs
+cases <- episodic_synthetic_cases(
+  start_date = first_run - 4 * 365,      # four years of history
+  end_date = last_run,
+  seed = 1,                              # the study used 1 to 34
+  outbreaks = FALSE,                     # no hand-written reference outbreaks
+  generated_outbreaks = 6,
+  generated_window = c(first_run, last_run - 28)
+)
+
+# What the detectors are measured against: every outbreak, and every
+# case that belongs to one.
+truth <- episodic_synthetic_ground_truth(cases)
+truth$outbreaks
+```
+
+For each of the 34 seeds this gives exactly the outbreaks the study
+evaluated. The cases themselves are the input to every method alike,
+EpiSODIC and comparators.
+
+### The whole study
+
+At the commit of the version reported (`git checkout v0.28.0`), from the
+root of the repository:
+
+``` bash
+EPISODIC_VALIDATION_FRESH=true EPISODIC_VALIDATION_WORKERS=8 Rscript data-raw/validation/run_study.R
+Rscript data-raw/abstract_escmid_2027/chance_reference.R data-raw/validation/results 50
+Rscript data-raw/validation/table_results.R        # outbreaks of 3 or more cases
+Rscript data-raw/validation/table_results.R 2      # every outbreak (supplementary)
+Rscript data-raw/abstract_escmid_2027/figure2_precision.R
+```
+
+`EPISODIC_VALIDATION_WORKERS` sets the number of parallel workers; the
+results do not depend on it. With 15 workers the study takes about three
+and a half hours. `data-raw/validation/README.md` describes every
+scenario and output file. Version 0.28.0 was run on R 4.6.2.
+
 ## Licence
 
 GPL-2.
