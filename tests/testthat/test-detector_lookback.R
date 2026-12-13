@@ -29,6 +29,7 @@ lookback_case <- function(source_key, sample_date, institution_id, pathogen = "H
   data.frame(
     source_key = source_key,
     pathogen = pathogen,
+    pathogen_id = test_pathogen_id(pathogen),
     institution_id = institution_id,
     ward = ward,
     sample_date = sample_date,
