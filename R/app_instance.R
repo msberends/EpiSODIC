@@ -41,16 +41,17 @@ episodic_app_instance <- function(con, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     archive_outbreaks = sum(archive$scale == "outbreak"),
     archive_epidemics = sum(archive$scale == "epidemic"),
     overall_ppv = episodic_app_overall_ppv(con),
-    version = episodic_app_package_meta()$version
+    version = episodic_app_package_meta()$version,
+    pathogen_names_waiting = episodic_app_pathogen_pending(con)$n_names
   )
 }
 
-#' The five screens that describe the instance rather than a cluster
+#' The screens that describe the instance rather than a cluster
 #'
 #' The navigation bar carries the three screens an epidemiologist moves
-#' between while assessing a signal. These five are about the system:
-#' what it watches, what it did, how well it detects, what it is, and how
-#' it is configured. They are read occasionally rather than daily, and a
+#' between while assessing a signal. These are about the system: what it
+#' watches, what it did, how well it detects, what it is, how it is
+#' configured, and what it counts each pathogen name as. They are read occasionally rather than daily, and a
 #' flat bar of eight peers over items of such different frequency is what
 #' makes a navigation impossible to fit on a narrow screen without
 #' hiding some of it.
@@ -62,7 +63,8 @@ episodic_app_instance <- function(con, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 #'
 #' @param instance The list from `episodic_app_instance()`.
 #' @param current_user The session's signed-in user row, or `NULL`. The
-#'   Settings and Import and export cards are omitted for anyone who is not an
+#'   Settings, Import and export, Plugins and Pathogen names cards are
+#'   omitted for anyone who is not an
 #'   admin, the same gate `episodic_app_server_settings()` and
 #'   `episodic_app_server_import_export()` re-check server-side before they
 #'   render those screens at all.
@@ -165,7 +167,25 @@ episodic_ui_instance_screen <- function(instance,
         # Admin-only: a plugin runs code on the server and can send data
         # out of the instance. Re-checked server-side
         # (episodic_app_server_plugins()).
-        list(view = "plugins", meta = NULL)
+        list(view = "plugins", meta = NULL),
+        # Admin-only: deciding what a pathogen name is decides what every
+        # detector counts. Re-checked server-side
+        # (episodic_app_server_pathogen_names()).
+        list(
+          view = "pathogen_names",
+          meta = if (isTRUE(instance$pathogen_names_waiting > 0)) {
+            episodic_tr(
+              "instance.card.pathogen_names.meta",
+              names = episodic_count_phrase(
+                instance$pathogen_names_waiting,
+                episodic_tr("unit.pathogen_name", lang = lang),
+                episodic_tr("unit.pathogen_names", lang = lang),
+                lang = lang
+              ),
+              lang = lang
+            )
+          }
+        )
       )
     )
   }

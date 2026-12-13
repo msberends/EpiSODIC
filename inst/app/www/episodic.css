@@ -185,7 +185,8 @@ body {
   height: 100dvh;
 }
 .episodic-shell > .episodic-header,
-.episodic-shell > .episodic-brandbar {
+.episodic-shell > .episodic-brandbar,
+.episodic-shell > #pathogen_banner {
   flex: none;
 }
 /* Every screen is in the page at once and exactly one is shown, chosen
@@ -250,7 +251,8 @@ body {
 .episodic-shell[data-view="info"] .episodic-screen[data-screen="info"],
 .episodic-shell[data-view="settings"] .episodic-screen[data-screen="settings"],
 .episodic-shell[data-view="import_export"] .episodic-screen[data-screen="import_export"],
-.episodic-shell[data-view="plugins"] .episodic-screen[data-screen="plugins"] {
+.episodic-shell[data-view="plugins"] .episodic-screen[data-screen="plugins"],
+.episodic-shell[data-view="pathogen_names"] .episodic-screen[data-screen="pathogen_names"] {
   display: flex;
 }
 
@@ -2306,4 +2308,52 @@ dl.episodic-settings dd { margin: 0; }
   background: var(--episodic-bg-subtle);
   border: 1px solid var(--episodic-border);
   padding: 8px;
+}
+
+/* The bar under the header while pathogen names await an admin's
+   decision: every count below it is short of their cases until then. */
+.episodic-action-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 7px 18px;
+  font-size: 13px;
+  background: var(--episodic-notice-action-needed);
+  color: var(--episodic-notice-action-needed-on);
+}
+.episodic-action-banner-urgent {
+  background: var(--episodic-notice-action-urgent);
+  color: var(--episodic-notice-action-urgent-on);
+  font-weight: 600;
+}
+.episodic-action-banner-link {
+  color: inherit;
+  text-decoration: underline;
+  font-weight: 600;
+}
+.episodic-action-banner-hint {
+  opacity: 0.85;
+}
+.episodic-pathogen-names td {
+  vertical-align: top;
+}
+.episodic-pathogen-decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.episodic-pathogen-choice {
+  min-inline-size: 16em;
+}
+.episodic-pathogen-urgent {
+  display: inline-block;
+  margin-block-start: 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--episodic-notice-action-urgent);
+  color: var(--episodic-notice-action-urgent-on);
 }

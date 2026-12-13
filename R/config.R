@@ -715,13 +715,16 @@ episodic_pathogen_config_merge <- function(defaults, overlay, source_label = "op
 #' whether a run warns that no new data has arrived cannot change what it
 #' detects.
 #'
+#' `run` is here because it names the command the dashboard starts a run
+#' with, which is how a run is started, not what it computes.
+#'
 #' `geography` is deliberately *not* here. `region_code` and the area
 #' rule both feed `episodic_stream_key()`, so a change to either changes
 #' every geographic stream's identity - which is exactly the kind of
 #' difference the hash exists to make visible.
 #' @keywords internal
 #' @noRd
-episodic_config_unhashed_sections <- c("notifications", "access", "report", "database", "export", "plugins", "stale_data")
+episodic_config_unhashed_sections <- c("notifications", "access", "report", "database", "export", "plugins", "stale_data", "run")
 
 #' The scale a lattice level belongs to
 #'

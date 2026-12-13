@@ -888,6 +888,15 @@ episodic_app_server_factory <- function(db_path,
       selected_cluster_id = selected_cluster_id,
       selected_epidemic_id = selected_epidemic_id
     )
+    episodic_app_server_pathogen_names(
+      input,
+      output,
+      session,
+      con,
+      lang = lang,
+      current_user = current_user,
+      access_granted = access_granted
+    )
   }
 }
 
