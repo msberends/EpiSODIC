@@ -103,17 +103,17 @@ episodic_db_exists <- function(path) {
   length(mine) > 0
 }
 
-#' The tables an EpiSODIC database has had since before schema versioning
+#' The tables that mark a database as one EpiSODIC has created
 #'
-#' A database with no `episodic_schema_version` table is either a real
-#' EpiSODIC database from 0.12.x or earlier, or a schema where EpiSODIC
-#' has never created anything. `episodic_db_migrate()` has to tell those
-#' apart, because the answer to the first is "adopt it at version 1" and
-#' the answer to the second is "you wanted `episodic_db_create()`".
+#' A database with no schema version is either one written by a
+#' pre-release EpiSODIC or a schema where EpiSODIC has never created
+#' anything. `episodic_db_migrate()` tells those apart, because the
+#' answer to the first is "recreate it" and the answer to the second is
+#' "you wanted `episodic_db_create()`".
 #'
-#' These four have carried the core of the model since long before
-#' versioning existed, so a database missing any of them is not an old
-#' EpiSODIC database that needs bringing forward.
+#' These four have carried the core of the model in every schema
+#' EpiSODIC has written, so a database missing any of them is not an
+#' EpiSODIC database at all.
 #' @return A character vector of table names.
 #' @keywords internal
 #' @noRd
@@ -358,7 +358,18 @@ episodic_db_apply_schema <- function(con, dialect) {
 #' never reused.
 #' @keywords internal
 #' @noRd
-episodic_schema_version <- 18L
+episodic_schema_version <- 19L
+
+#' The lowest schema version a database can be brought forward from
+#'
+#' A database below it, or one carrying no version at all, was written
+#' by a pre-release EpiSODIC whose schema has no migration path: it is
+#' refused with `episodic_db_schema_prerelease_message()` and has to be
+#' recreated with `episodic_db_create()`. Every version from here up to
+#' `episodic_schema_version` is reached through `episodic_db_migrations()`.
+#' @keywords internal
+#' @noRd
+episodic_schema_baseline <- 19L
 
 #' Record that a schema version has been applied
 #' @keywords internal
@@ -379,11 +390,10 @@ episodic_db_schema_version_stamp <- function(con, version) {
 
 #' The schema version a database is currently at
 #'
-#' `NA_integer_` for a database created before the version table
-#' existed - which is every database written by EpiSODIC up to and
-#' including 0.12.x. Those are schema version 1 by construction (the
-#' table is the only thing they lack), so `episodic_db_migrate()` adopts
-#' them rather than refusing them.
+#' `NA_integer_` for a database with no version table, or an empty one:
+#' either a database EpiSODIC has never created anything in, or one
+#' written by a pre-release EpiSODIC. Neither can be brought forward
+#' (see `episodic_schema_baseline`).
 #' @param con A [DBI::DBIConnection-class].
 #' @return A single integer, or `NA_integer_`.
 #' @keywords internal
@@ -404,22 +414,31 @@ episodic_db_schema_version <- function(con) {
 
 #' The forward migrations this build knows how to apply
 #'
-#' A named list, one entry per version above 1, each a function
-#' `(con, dialect)` that brings a database from the previous version to
-#' that one. Empty at version 1: there is nothing before it to migrate
-#' from. It exists now rather than when it is first needed because the
-#' alternative - discovering on the day of the first schema change that
-#' every deployed instance has no upgrade path - is how a research tool
-#' becomes a tool people stop upgrading.
+#' A named list, one entry per version above `episodic_schema_baseline`,
+#' each a function `(con, dialect)` that brings a database from the
+#' previous version to that one. Empty at the baseline: a database is
+#' either created at it by `episodic_db_create()` or comes from a
+#' pre-release schema that is refused rather than brought forward.
 #'
 #' A migration must be idempotent per version (it runs exactly once,
 #' inside a transaction, and the version row is written in the same
 #' transaction) and must never destroy data: adding a column, adding a
-#' table, backfilling a value. A column may be dropped only when nothing
-#' reads it any more and it holds no value on any row
-#' (`episodic_db_drop_empty_column()`); one that holds data is kept. A
-#' change that cannot be made that way is a change that needs a
-#' documented export/reimport, not a silent one.
+#' table, backfilling a value. MariaDB/MySQL commit implicitly on DDL,
+#' so a step that fails after a `CREATE` leaves that change behind with
+#' no version row recorded; every step must therefore skip what it finds
+#' already in place. A change that cannot be made that way is a change
+#' that needs a documented export/reimport, not a silent one.
+#'
+#' The helpers a step is written with follow below:
+#' `episodic_db_column_exists()` and `episodic_db_index_exists()` to skip
+#' what is already in place, and `episodic_db_schema_statements_for()` and
+#' `episodic_db_schema_index_statement()` to take a new table's or index's
+#' DDL from `inst/sql/schema.sql` rather than repeating it, so a migrated
+#' database and a freshly created one cannot drift apart.
+#' `episodic_db_drop_empty_column()` removes a column nothing reads any
+#' more, only where it holds no data, and
+#' `episodic_db_detector_check_rebuild()` brings a table's `detector`
+#' CHECK to the schema file's list when a detector is added.
 #'
 #' A step may return a character vector of lines to report, which
 #' `episodic_db_migration_step()` passes to `say` once the step has
@@ -427,635 +446,7 @@ episodic_db_schema_version <- function(con) {
 #' @keywords internal
 #' @noRd
 episodic_db_migrations <- function() {
-  list(
-    # 2: episodic_app_login_failure, the audit record of sign-ins that
-    # did not succeed. Purely additive - one new table and its index,
-    # taken from the same schema file every other table comes from, so
-    # there is still only one place the table is defined.
-    #
-    # The existence check is not belt and braces: MariaDB/MySQL commit
-    # implicitly on DDL, so a migration that creates a table and then
-    # fails before its version row is written leaves the table behind
-    # and nothing recorded. Skipping what is already there is what makes
-    # the second attempt work rather than fail on "table already
-    # exists". (Under SQLite the whole step really is transactional and
-    # this never fires.)
-    "2" = function(con, dialect) {
-      if (DBI::dbExistsTable(con, "episodic_app_login_failure")) {
-        return(invisible(NULL))
-      }
-      for (statement in episodic_db_schema_statements_for(
-        dialect,
-        "episodic_app_login_failure"
-      )) {
-        episodic_db_execute(con, statement)
-      }
-      invisible(NULL)
-    },
-    # 3: episodic_report_version_claim, the register that hands out a
-    # report's version_no before the render rather than after it, and
-    # the unique index on episodic_report_render that makes a duplicate
-    # number an error rather than a quiet overwrite. Additive: one new
-    # table, one new index, and a backfill of the register from the
-    # renders already recorded, so a migrated database allocates from the
-    # same place a fresh one does.
-    #
-    # The index cannot be created over rows that already violate it, and
-    # renumbering them would be rewriting an audit trail - so a database
-    # that carries duplicates is refused here, by name, with the two
-    # facts an operator needs to reconcile them by hand.
-    "3" = function(con, dialect) {
-      duplicates <- episodic_db_get_query(
-        con,
-        "SELECT cluster_id, version_no, COUNT(*) AS n
-           FROM episodic_report_render
-          GROUP BY cluster_id, version_no
-         HAVING COUNT(*) > 1
-          ORDER BY cluster_id, version_no"
-      )
-      if (nrow(duplicates) > 0) {
-        stop(
-          "This database already holds ",
-          nrow(duplicates),
-          " report version number(s) used more than once: ",
-          paste(
-            sprintf(
-              "cluster %d version %d (%d renders)",
-              as.integer(duplicates$cluster_id),
-              as.integer(duplicates$version_no),
-              as.integer(duplicates$n)
-            ),
-            collapse = "; "
-          ),
-          ". Each of those rows carries a file_sha256 and only one of ",
-          "them can match the file on disk, so which render the record ",
-          "describes is a question about your reports, not one this ",
-          "migration may answer by renumbering an audit trail. Decide ",
-          "per cluster which row is authoritative, correct ",
-          "episodic_report_render by hand, and run episodic_db_migrate() ",
-          "again.",
-          call. = FALSE
-        )
-      }
-      if (!DBI::dbExistsTable(con, "episodic_report_version_claim")) {
-        for (statement in episodic_db_schema_statements_for(
-          dialect,
-          "episodic_report_version_claim"
-        )) {
-          episodic_db_execute(con, statement)
-        }
-      }
-      # Additive, and idempotent by the NOT EXISTS: every version
-      # already rendered is a version already taken, and the register
-      # has to say so or the first claim after a migration hands out a
-      # number a report is using.
-      episodic_db_execute(
-        con,
-        "INSERT INTO episodic_report_version_claim
-           (cluster_id, version_no, claimed_at, claimed_by)
-         SELECT r.cluster_id, r.version_no, r.rendered_at, ?
-           FROM episodic_report_render r
-          WHERE NOT EXISTS (
-            SELECT 1 FROM episodic_report_version_claim c
-             WHERE c.cluster_id = r.cluster_id
-               AND c.version_no = r.version_no
-          )",
-        params = list("migration to schema version 3")
-      )
-      if (!episodic_db_index_exists(
-        con,
-        dialect,
-        "idx_episodic_report_render_version",
-        "episodic_report_render"
-      )) {
-        episodic_db_execute(
-          con,
-          episodic_db_schema_index_statement(
-            dialect,
-            "idx_episodic_report_render_version"
-          )
-        )
-      }
-      invisible(NULL)
-    },
-    # 4: the two backfill flags. `episodic_cluster.opened_in_backfill`
-    # marks a cluster opened by a run that reported the whole case
-    # history rather than only what falls inside the detectors' lookback
-    # windows, and `episodic_detection_run.is_backfill` marks the run
-    # that did it.
-    #
-    # Two added columns, both NOT NULL DEFAULT 0, so every row already on
-    # file is stamped "not a backfill" - which is true of every cluster
-    # opened before this version existed, since no run before it could
-    # report an archive. `ALTER TABLE ... ADD COLUMN` is the one schema
-    # change SQLite performs in place, so nothing here rebuilds a table
-    # or rewrites a row.
-    #
-    # A flag rather than a third `origin`: a backfilled cluster is a
-    # detected cluster in every respect that matters to the pipeline, and
-    # `episodic_db_clusters_for_stream()` and
-    # `episodic_db_clusters_for_suppression()` both select on `origin =
-    # 'detected'`. Under a third origin value they would exclude it from
-    # reconciliation and from suppression, so it would never age, never
-    # close, and the next run to detect on that stream would open a
-    # duplicate cluster beside it.
-    "4" = function(con, dialect) {
-      add <- function(table, column, definition) {
-        if (episodic_db_column_exists(con, dialect, table, column)) {
-          return(invisible(NULL))
-        }
-        episodic_db_execute(
-          con,
-          paste0("ALTER TABLE ", table, " ADD COLUMN ", column, " ", definition)
-        )
-        invisible(NULL)
-      }
-      add(
-        "episodic_cluster",
-        "opened_in_backfill",
-        "INTEGER NOT NULL DEFAULT 0 CHECK (opened_in_backfill IN (0, 1))"
-      )
-      add(
-        "episodic_detection_run",
-        "is_backfill",
-        "INTEGER NOT NULL DEFAULT 0 CHECK (is_backfill IN (0, 1))"
-      )
-      invisible(NULL)
-    },
-    # 5: the two composite indexes on episodic_case that the dashboard's
-    # pathogen reads need - see their own comment in
-    # inst/sql/schema.sql for what each serves. Purely additive: two
-    # indexes, no column added, no row touched, and taken from the
-    # schema file rather than restated here so a migrated database
-    # carries exactly the index a fresh one does.
-    "5" = function(con, dialect) {
-      for (index in c(
-        "idx_episodic_case_pathogen_date",
-        "idx_episodic_case_pathogen_institution"
-      )) {
-        if (episodic_db_index_exists(con, dialect, index, "episodic_case")) {
-          next
-        }
-        episodic_db_execute(
-          con,
-          episodic_db_schema_index_statement(dialect, index)
-        )
-      }
-      invisible(NULL)
-    },
-    # 6: mem_applicable -> mem_mode. The boolean column is replaced by a
-    # three-state text column ('auto', 'yes', 'no') so that an operator
-    # can override the derived seasonality test per pathogen. Existing
-    # rows map: 0 -> 'auto' (not 'no', because the old 0 meant "not
-    # curated", and 'auto' is the new equivalent: let the data decide),
-    # 1 -> 'auto' (the old 1 meant "fits", and under the new scheme
-    # 'auto' also fits when the data show a season, which is exactly the
-    # case for the pathogens that shipped with mem_applicable = 1).
-    "6" = function(con, dialect) {
-      if (episodic_db_column_exists(
-        con, dialect, "episodic_pathogen_config", "mem_mode"
-      )) {
-        return(invisible(NULL))
-      }
-      if (dialect == "mariadb") {
-        episodic_db_execute(
-          con,
-          paste0(
-            "ALTER TABLE episodic_pathogen_config ADD COLUMN ",
-            "mem_mode VARCHAR(4) NOT NULL DEFAULT 'auto'"
-          )
-        )
-      } else {
-        episodic_db_execute(
-          con,
-          paste0(
-            "ALTER TABLE episodic_pathogen_config ADD COLUMN ",
-            "mem_mode TEXT NOT NULL DEFAULT 'auto'",
-            " CHECK (mem_mode IN ('auto', 'yes', 'no'))"
-          )
-        )
-      }
-      if (episodic_db_column_exists(
-        con, dialect, "episodic_pathogen_config", "mem_applicable"
-      )) {
-        if (dialect == "sqlite") {
-          # SQLite cannot DROP COLUMN on older versions, but the column
-          # is harmless once mem_mode exists: no code reads it.
-        } else {
-          episodic_db_execute(
-            con,
-            "ALTER TABLE episodic_pathogen_config DROP COLUMN mem_applicable"
-          )
-        }
-      }
-      invisible(NULL)
-    },
-    # 7: the epidemic reform's schema additions. A `scale` discriminator
-    # on `episodic_cluster` (backfilled from each cluster's stream
-    # level), the `episodic_epidemic_season` satellite table, the
-    # `episodic_cluster_link` relation table, and three declaration
-    # verdicts on `episodic_assessment_event`.
-    "7" = function(con, dialect) {
-      if (!episodic_db_column_exists(
-        con, dialect, "episodic_cluster", "scale"
-      )) {
-        if (dialect == "mariadb") {
-          episodic_db_execute(
-            con,
-            paste0(
-              "ALTER TABLE episodic_cluster ADD COLUMN ",
-              "scale VARCHAR(20) NOT NULL DEFAULT 'outbreak'"
-            )
-          )
-        } else {
-          episodic_db_execute(
-            con,
-            paste0(
-              "ALTER TABLE episodic_cluster ADD COLUMN ",
-              "scale TEXT NOT NULL DEFAULT 'outbreak'",
-              " CHECK (scale IN ('outbreak', 'epidemic'))"
-            )
-          )
-        }
-        config <- tryCatch(
-          episodic_config_resolve(),
-          error = function(e) NULL
-        )
-        epidemic_levels <- if (!is.null(config)) {
-          config$scale$epidemic_levels
-        } else {
-          c("pathogen_province", "pathogen_region")
-        }
-        if (length(epidemic_levels) > 0) {
-          placeholders <- paste(rep("?", length(epidemic_levels)), collapse = ", ")
-          episodic_db_execute(
-            con,
-            paste0(
-              "UPDATE episodic_cluster SET scale = 'epidemic' ",
-              "WHERE stream_id IN (",
-              "  SELECT stream_id FROM episodic_stream WHERE level IN (",
-              placeholders,
-              "))"
-            ),
-            params = as.list(epidemic_levels)
-          )
-        }
-      }
-
-      if (!DBI::dbExistsTable(con, "episodic_epidemic_season")) {
-        for (statement in episodic_db_schema_statements_for(
-          dialect,
-          "episodic_epidemic_season"
-        )) {
-          episodic_db_execute(con, statement)
-        }
-      }
-
-      if (!DBI::dbExistsTable(con, "episodic_cluster_link")) {
-        for (statement in episodic_db_schema_statements_for(
-          dialect,
-          "episodic_cluster_link"
-        )) {
-          episodic_db_execute(con, statement)
-        }
-      }
-
-      # Extend the verdict CHECK on episodic_assessment_event to
-      # include the three declaration verdicts. SQLite cannot ALTER a
-      # CHECK constraint, so the table is recreated with the extended
-      # one (create-copy-drop-rename). MariaDB can MODIFY in place.
-      if (dialect == "mariadb") {
-        episodic_db_execute(
-          con,
-          paste0(
-            "ALTER TABLE episodic_assessment_event MODIFY COLUMN ",
-            "verdict TEXT CHECK (verdict IS NULL OR verdict IN (",
-            "'artefact', 'expected_variation', 'cluster_not_yet', ",
-            "'possible_epidemic', 'confirmed_epidemic', ",
-            "'season_started', 'season_not_yet', 'season_ended'))"
-          )
-        )
-      } else {
-        episodic_db_execute(con, paste0(
-          "CREATE TABLE episodic_assessment_event_new (\n",
-          "  event_id       INTEGER PRIMARY KEY AUTOINCREMENT,\n",
-          "  cluster_id     INTEGER NOT NULL REFERENCES episodic_cluster(cluster_id),\n",
-          "  user_id        INTEGER NOT NULL REFERENCES episodic_app_user(user_id),\n",
-          "  created_at     TEXT NOT NULL,\n",
-          "  verdict        TEXT CHECK (verdict IS NULL OR verdict IN (\n",
-          "                   'artefact', 'expected_variation', 'cluster_not_yet',\n",
-          "                   'possible_epidemic', 'confirmed_epidemic',\n",
-          "                   'season_started', 'season_not_yet', 'season_ended')),\n",
-          "  rationale      TEXT NOT NULL,\n",
-          "  wpg_notifiable INTEGER CHECK (wpg_notifiable IS NULL OR wpg_notifiable IN (0, 1)),\n",
-          "  ggd_informed   INTEGER CHECK (ggd_informed IS NULL OR ggd_informed IN (0, 1)),\n",
-          "  ggd_note       TEXT,\n",
-          "  snooze_until   TEXT,\n",
-          "  supersedes     INTEGER REFERENCES episodic_assessment_event_new(event_id)\n",
-          ")"
-        ))
-        # Named rather than `SELECT *`: the copy carries the columns the
-        # two tables share, whatever the source table has since lost.
-        shared <- intersect(
-          episodic_db_get_query(
-            con,
-            "PRAGMA table_info(episodic_assessment_event_new)"
-          )$name,
-          episodic_db_get_query(
-            con,
-            "PRAGMA table_info(episodic_assessment_event)"
-          )$name
-        )
-        columns <- paste(shared, collapse = ", ")
-        episodic_db_execute(con, paste0(
-          "INSERT INTO episodic_assessment_event_new (", columns, ") ",
-          "SELECT ", columns, " FROM episodic_assessment_event"
-        ))
-        episodic_db_execute(con, "DROP TABLE episodic_assessment_event")
-        episodic_db_execute(con, paste0(
-          "ALTER TABLE episodic_assessment_event_new ",
-          "RENAME TO episodic_assessment_event"
-        ))
-        episodic_db_execute(con, paste0(
-          "CREATE INDEX idx_episodic_assessment_event_cluster ",
-          "ON episodic_assessment_event(cluster_id)"
-        ))
-      }
-
-      invisible(NULL)
-    },
-    # 8: episodic_detector_cache, a detector's model fit kept with a hash
-    # of exactly what went into it. Purely additive, taken from the
-    # schema file; skipped when present for the same reason as 2.
-    "8" = function(con, dialect) {
-      if (DBI::dbExistsTable(con, "episodic_detector_cache")) {
-        return(invisible(NULL))
-      }
-      for (statement in episodic_db_schema_statements_for(
-        dialect,
-        "episodic_detector_cache"
-      )) {
-        episodic_db_execute(con, statement)
-      }
-      invisible(NULL)
-    },
-    # 9: three assessment columns for country-specific notification
-    # bookkeeping that no form collects and nothing reads. Each is
-    # dropped only when it holds no value on any row; a column that does
-    # is kept, since this table is the record of what was decided.
-    "9" = function(con, dialect) {
-      notes <- character(0)
-      for (column in c("wpg_notifiable", "ggd_informed", "ggd_note")) {
-        notes <- c(
-          notes,
-          episodic_db_drop_empty_column(
-            con,
-            dialect,
-            "episodic_assessment_event",
-            column
-          )
-        )
-      }
-      notes
-    },
-    # 10: a seasonal epidemic's weekly counts and bands
-    # (episodic_epidemic_week), and the cluster an assessed cluster would
-    # have been suppressed behind (episodic_cluster.would_be_suppressed_by).
-    # Purely additive: one table taken from the schema file, one nullable
-    # column. Both are filled by the next detection run, which recomputes
-    # them from scratch; nothing here reads or rewrites a row.
-    "10" = function(con, dialect) {
-      if (!DBI::dbExistsTable(con, "episodic_epidemic_week")) {
-        for (statement in episodic_db_schema_statements_for(
-          dialect,
-          "episodic_epidemic_week"
-        )) {
-          episodic_db_execute(con, statement)
-        }
-      }
-      if (!episodic_db_column_exists(
-        con, dialect, "episodic_cluster", "would_be_suppressed_by"
-      )) {
-        # MySQL parses an inline column reference and discards it, so the
-        # foreign key is declared as a clause of its own there.
-        episodic_db_execute(
-          con,
-          if (dialect == "mariadb") {
-            paste0(
-              "ALTER TABLE episodic_cluster ADD COLUMN would_be_suppressed_by INTEGER, ",
-              "ADD FOREIGN KEY (would_be_suppressed_by) REFERENCES episodic_cluster(cluster_id)"
-            )
-          } else {
-            paste0(
-              "ALTER TABLE episodic_cluster ADD COLUMN would_be_suppressed_by INTEGER ",
-              "REFERENCES episodic_cluster(cluster_id)"
-            )
-          }
-        )
-      }
-      invisible(NULL)
-    },
-    # 11: forecasts per run (episodic_forecast) and their values
-    # (episodic_forecast_value). Purely additive, taken from the schema
-    # file; each skipped when present for the same reason as 2. Filled
-    # from the next detection run on.
-    "11" = function(con, dialect) {
-      for (table in c("episodic_forecast", "episodic_forecast_value")) {
-        if (DBI::dbExistsTable(con, table)) {
-          next
-        }
-        for (statement in episodic_db_schema_statements_for(dialect, table)) {
-          episodic_db_execute(con, statement)
-        }
-      }
-      invisible(NULL)
-    },
-    # 12: the offspring distribution of an outbreak's cases
-    # (episodic_pathogen_config.end_r and end_k), and forecasts about one
-    # cluster per run (episodic_cluster_forecast and its values). Purely
-    # additive: two nullable columns, filled from the pathogen CSV by the
-    # next run, which loads it whole, and two tables taken from the schema
-    # file, each skipped when present for the same reason as 2.
-    "12" = function(con, dialect) {
-      columns <- c(
-        end_r = "REAL CHECK (end_r IS NULL OR end_r >= 0)",
-        end_k = "REAL CHECK (end_k IS NULL OR end_k > 0)"
-      )
-      for (column in names(columns)) {
-        if (!episodic_db_column_exists(con, dialect, "episodic_pathogen_config", column)) {
-          episodic_db_execute(
-            con,
-            paste(
-              "ALTER TABLE episodic_pathogen_config ADD COLUMN",
-              column,
-              columns[[column]]
-            )
-          )
-        }
-      }
-      for (table in c("episodic_cluster_forecast", "episodic_cluster_forecast_value")) {
-        if (DBI::dbExistsTable(con, table)) {
-          next
-        }
-        for (statement in episodic_db_schema_statements_for(dialect, table)) {
-          episodic_db_execute(con, statement)
-        }
-      }
-      invisible(NULL)
-    },
-    # 13: the typical past season of a seasonal epidemic (six nullable
-    # typical_* columns on episodic_epidemic_season, and
-    # episodic_epidemic_typical_week) and a cluster forecast's estimates
-    # (episodic_cluster_forecast_estimate). Purely additive: an epidemic
-    # opened before it has no typical season, which is what the columns
-    # and the empty table say; the tables are taken from the schema file,
-    # each skipped when present for the same reason as 2.
-    "13" = function(con, dialect) {
-      columns <- c(
-        typical_curve = paste(
-          "TEXT CHECK (typical_curve IS NULL OR typical_curve IN",
-          "('median', 'geometric_mean', 'arithmetic_mean'))"
-        ),
-        typical_onset_week = paste(
-          "INTEGER CHECK (typical_onset_week IS NULL OR",
-          "(typical_onset_week >= 1 AND typical_onset_week <= 53))"
-        ),
-        typical_onset_shift_weeks = "INTEGER",
-        typical_length_weeks = paste(
-          "REAL CHECK (typical_length_weeks IS NULL OR typical_length_weeks > 0)"
-        ),
-        typical_length_lower = "REAL",
-        typical_length_upper = "REAL"
-      )
-      for (column in names(columns)) {
-        if (!episodic_db_column_exists(con, dialect, "episodic_epidemic_season", column)) {
-          episodic_db_execute(
-            con,
-            paste(
-              "ALTER TABLE episodic_epidemic_season ADD COLUMN",
-              column,
-              columns[[column]]
-            )
-          )
-        }
-      }
-      for (table in c("episodic_epidemic_typical_week", "episodic_cluster_forecast_estimate")) {
-        if (DBI::dbExistsTable(con, table)) {
-          next
-        }
-        for (statement in episodic_db_schema_statements_for(dialect, table)) {
-          episodic_db_execute(con, statement)
-        }
-      }
-      invisible(NULL)
-    },
-    # 14: an epidemic's outlook by week (episodic_cluster_forecast_week).
-    # Purely additive: one table taken from the schema file, skipped when
-    # present for the same reason as 2.
-    "14" = function(con, dialect) {
-      if (!DBI::dbExistsTable(con, "episodic_cluster_forecast_week")) {
-        for (statement in episodic_db_schema_statements_for(
-          dialect,
-          "episodic_cluster_forecast_week"
-        )) {
-          episodic_db_execute(con, statement)
-        }
-      }
-      invisible(NULL)
-    },
-    # 15: the instance's own identity (episodic_instance), generated here
-    # once for a database that has none, the tables of the encrypted
-    # import and export between instances, and the instance an imported case came
-    # from (episodic_case.origin_instance_id: NULL on every case already
-    # on file, which is true of all of them, since no case could be
-    # imported before this version). Purely additive: one nullable
-    # column, tables taken from the schema file, each skipped when present
-    # for the same reason as 2, and one row written only when
-    # episodic_instance holds none, so a second pass neither adds a row
-    # nor replaces the identity a partner may already have been given.
-    "15" = function(con, dialect) {
-      if (!episodic_db_column_exists(con, dialect, "episodic_case", "origin_instance_id")) {
-        episodic_db_execute(
-          con,
-          paste(
-            "ALTER TABLE episodic_case ADD COLUMN origin_instance_id TEXT",
-            "CHECK (origin_instance_id IS NULL OR length(origin_instance_id) = 10)"
-          )
-        )
-      }
-      for (table in episodic_db_import_export_tables()) {
-        if (DBI::dbExistsTable(con, table)) {
-          next
-        }
-        for (statement in episodic_db_schema_statements_for(dialect, table)) {
-          episodic_db_execute(con, statement)
-        }
-      }
-      id <- episodic_db_instance_ensure(con)
-      paste0("This instance's identifier is ", id, ".")
-    },
-    # 16: the record of plugin runs (episodic_plugin_run_event). Purely
-    # additive: one table taken from the schema file, skipped when present
-    # for the same reason as 2. Plugins themselves and whether they are
-    # enabled live in files, not in the database.
-    "16" = function(con, dialect) {
-      if (!DBI::dbExistsTable(con, "episodic_plugin_run_event")) {
-        for (statement in episodic_db_schema_statements_for(dialect, "episodic_plugin_run_event")) {
-          episodic_db_execute(con, statement)
-        }
-      }
-      invisible(NULL)
-    },
-    # 17: the tests behind statistical detections. episodic_detection and
-    # episodic_stream_trend gain p_value (and the detection the alpha it
-    # was judged against), and episodic_detection_run_detector records
-    # per run how many hypotheses each detector tested and the false
-    # alarms that implies. Purely additive: nullable columns, NULL on
-    # every row already on file because no run before this version
-    # recorded them, and one table taken from the schema file, skipped
-    # when present for the same reason as 2.
-    "17" = function(con, dialect) {
-      columns <- list(
-        c("episodic_detection", "p_value"),
-        c("episodic_detection", "alpha"),
-        c("episodic_stream_trend", "p_value")
-      )
-      checks <- c(
-        p_value = "CHECK (p_value IS NULL OR (p_value >= 0 AND p_value <= 1))",
-        alpha = "CHECK (alpha IS NULL OR (alpha > 0 AND alpha <= 1))"
-      )
-      for (column in columns) {
-        if (!episodic_db_column_exists(con, dialect, column[1], column[2])) {
-          episodic_db_execute(
-            con,
-            paste(
-              "ALTER TABLE", column[1], "ADD COLUMN", column[2], "REAL",
-              checks[[column[2]]]
-            )
-          )
-        }
-      }
-      if (!DBI::dbExistsTable(con, "episodic_detection_run_detector")) {
-        for (statement in episodic_db_schema_statements_for(
-          dialect,
-          "episodic_detection_run_detector"
-        )) {
-          episodic_db_execute(con, statement)
-        }
-      }
-      invisible(NULL)
-    },
-    # 18: the CUSUM detector. The detector CHECK on episodic_detection
-    # and episodic_detection_run_detector names every detector a row may
-    # come from, and gains 'cusum'. No row changes: every detector name
-    # already on file is in the new list too.
-    "18" = function(con, dialect) {
-      for (table in c("episodic_detection", "episodic_detection_run_detector")) {
-        episodic_db_detector_check_rebuild(con, dialect, table)
-      }
-      invisible(NULL)
-    }
-  )
+  list()
 }
 
 #' Bring a table's `detector` CHECK to what the schema file says
@@ -1397,10 +788,13 @@ episodic_db_schema_statements_for <- function(dialect, table) {
 #' minutes on MariaDB/MySQL, five seconds per step on SQLite), finds the
 #' work done, and carries on.
 #'
-#' A database created by EpiSODIC 0.12.x or earlier carries no version
-#' at all, since the version table postdates it. Such a database is
-#' adopted at version 1 (which is the shape it already has) rather than
-#' refused.
+#' A database from before schema version 19 was written by a pre-release
+#' EpiSODIC and cannot be brought forward: it is refused, with an error
+#' saying so, whether it carries an older version or none at all.
+#' Recreate it with [episodic_db_create()] (`overwrite = TRUE`) and run
+#' [episodic_run_cron()], whose first run backfills the case history.
+#' Assessments, declarations and dashboard accounts in the old database
+#' are not carried over.
 #'
 #' @param db_path Path to an existing SQLite database, or a MariaDB/MySQL
 #'   DSN (see [episodic_db_dsn_mariadb()]). Defaults to the `EPISODIC_DB`
@@ -1443,9 +837,10 @@ episodic_db_migrate <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
 #'   file name and the dialect.
 #' @param backup Whether to copy a SQLite database before the first step.
 #' @param say A function taking `...`, called with each progress line.
-#' @return A list with `from` (the version found, `NA` for a database
-#'   that had none), `to` (the version afterwards) and `backup` (the
-#'   backup's path, or `NA`).
+#' @return A list with `from` (the version found), `to` (the version
+#'   afterwards) and `backup` (the backup's path, or `NA`). A database
+#'   with no version, or one below `episodic_schema_baseline`, is refused
+#'   with an error before anything is changed.
 #' @keywords internal
 #' @noRd
 episodic_db_migrate_con <- function(con,
@@ -1460,43 +855,19 @@ episodic_db_migrate_con <- function(con,
   # migration finds the database already brought forward here, and does
   # nothing.
   current <- episodic_db_schema_version(con)
-  found <- current
   if (is.na(current)) {
-    # "No schema version" means one of two things, and they need
-    # different answers: a real EpiSODIC database from before versioning
-    # existed, or a database EpiSODIC has never created anything in.
-    # Adopting the second at version 1 would stamp it as current and then
-    # apply the migrations from there, leaving most of the schema missing
-    # behind a version gate that passes on every later connection.
-    missing <- setdiff(episodic_db_core_tables(), DBI::dbListTables(con))
-    if (length(missing) > 0) {
-      stop(
-        "This database carries no schema version and is missing ",
-        paste0("`", missing, "`", collapse = ", "),
-        ", so it is not an EpiSODIC database to bring forward - it is a ",
-        "database EpiSODIC has never created anything in. Run ",
-        "episodic_db_create() on it instead. (A schema shared with another ",
-        "application looks non-empty without holding any EpiSODIC table.)",
-        call. = FALSE
-      )
-    }
-    # Pre-versioning database: it is version 1 by construction, so record
-    # that rather than refusing it or trying to migrate it from nowhere.
-    if (!DBI::dbExistsTable(con, "episodic_schema_version")) {
-      for (statement in episodic_db_schema_version_statements(dialect)) {
-        episodic_db_execute(con, statement)
-      }
-    }
-    episodic_db_schema_version_stamp(con, 1L)
-    current <- 1L
-    say("Adopted this database at schema version 1.")
+    stop(episodic_db_schema_unversioned_message(con), call. = FALSE)
+  }
+  if (current < episodic_schema_baseline) {
+    stop(episodic_db_schema_prerelease_message(current), call. = FALSE)
   }
 
   if (current > episodic_schema_version) {
     stop(episodic_db_schema_newer_message(current), call. = FALSE)
   }
 
-  pending <- setdiff(seq_len(episodic_schema_version), seq_len(current))
+  pending <- seq_len(episodic_schema_version)
+  pending <- pending[pending > current]
   backup_path <- NA_character_
   if (length(pending) > 0) {
     if (dialect == "sqlite" && isTRUE(backup)) {
@@ -1534,7 +905,7 @@ episodic_db_migrate_con <- function(con,
 
   final <- episodic_db_schema_version(con)
   say("Database is at schema version ", final, ".")
-  list(from = found, to = final, backup = backup_path)
+  list(from = current, to = final, backup = backup_path)
 }
 
 #' Apply one migration step, unless it has already been applied
@@ -1755,6 +1126,63 @@ episodic_db_migration_backup <- function(con, db_path, from, to, say) {
   path
 }
 
+#' What a database from a pre-release schema is refused with
+#'
+#' One text for every place that meets such a database (connecting,
+#' `episodic_db_migrate()`, `episodic_run_cron()`), so the operator reads
+#' the same remedy whichever of them they ran first.
+#'
+#' @param version The database's schema version, or `NA` for a database
+#'   that carries none.
+#' @return A single string.
+#' @keywords internal
+#' @noRd
+episodic_db_schema_prerelease_message <- function(version) {
+  found <- if (is.na(version)) {
+    "This database carries no schema version"
+  } else {
+    paste0("This database is at schema version ", version)
+  }
+  paste0(
+    found,
+    ", so it was written by a pre-release EpiSODIC from before schema ",
+    "version ",
+    episodic_schema_baseline,
+    ". Such a database cannot be brought forward. Recreate it with ",
+    "episodic_db_create(path, overwrite = TRUE) and run ",
+    "episodic_run_cron(); its first run backfills the case history. ",
+    "Assessments, declarations and dashboard accounts in the old ",
+    "database are not carried over."
+  )
+}
+
+#' What a database carrying no schema version is refused with
+#'
+#' "No schema version" means one of two things, and they need different
+#' answers: a database EpiSODIC has never created anything in (run
+#' `episodic_db_create()`), or one written by a pre-release EpiSODIC
+#' (recreate it, `episodic_db_schema_prerelease_message()`). The core
+#' tables tell them apart.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @return A single string.
+#' @keywords internal
+#' @noRd
+episodic_db_schema_unversioned_message <- function(con) {
+  missing <- setdiff(episodic_db_core_tables(), DBI::dbListTables(con))
+  if (length(missing) == 0) {
+    return(episodic_db_schema_prerelease_message(NA_integer_))
+  }
+  paste0(
+    "This database carries no schema version and is missing ",
+    paste0("`", missing, "`", collapse = ", "),
+    ", so it is not an EpiSODIC database to bring forward - it is a ",
+    "database EpiSODIC has never created anything in. Run ",
+    "episodic_db_create() on it instead. (A schema shared with another ",
+    "application looks non-empty without holding any EpiSODIC table.)"
+  )
+}
+
 #' What a database newer than this build is refused with
 #'
 #' @param version The database's schema version.
@@ -1773,16 +1201,6 @@ episodic_db_schema_newer_message <- function(version) {
     "upgrade is already installed, restart the R process that is still ",
     "running the old one (a dashboard's, for instance)."
   )
-}
-
-#' The `CREATE TABLE` statements for `episodic_schema_version` alone
-#'
-#' Needed on its own by `episodic_db_migrate()`, to give a
-#' pre-versioning database somewhere to record that it is version 1.
-#' @keywords internal
-#' @noRd
-episodic_db_schema_version_statements <- function(dialect) {
-  episodic_db_schema_statements_for(dialect, "episodic_schema_version")
 }
 
 #' Empty Every EpiSODIC Table, Keeping the Schema Itself
@@ -1981,7 +1399,9 @@ episodic_db_truncate <- function(path) {
 #'   database.
 #' @param check_schema_version Whether to refuse a database whose schema
 #'   version is not the one this build of EpiSODIC expects, with an
-#'   error naming [episodic_db_migrate()] as the fix. `TRUE` (the
+#'   error naming the fix: [episodic_db_migrate()] for a database behind
+#'   it, [episodic_db_create()] for one from a pre-release schema (before
+#'   schema version 19). `TRUE` (the
 #'   default) everywhere except inside `episodic_db_migrate()` itself,
 #'   which by definition has to open a database that is out of date.
 #' @return An open [DBI::DBIConnection-class].
@@ -2037,13 +1457,12 @@ episodic_db_check_schema_version <- function(con) {
     stop(..., call. = FALSE)
   }
   if (is.na(version)) {
-    refuse(
-      "This database carries no schema version, so it was created by ",
-      "EpiSODIC 0.12.x or earlier. The next episodic_run_cron() brings ",
-      "it up to date on its own unless `database.auto_migrate` is set to ",
-      "false; episodic_db_migrate() does it now (nothing is dropped or ",
-      "rewritten)."
-    )
+    # Read before refuse() disconnects: its argument is evaluated lazily.
+    unversioned <- episodic_db_schema_unversioned_message(con)
+    refuse(unversioned)
+  }
+  if (version < episodic_schema_baseline) {
+    refuse(episodic_db_schema_prerelease_message(version))
   }
   if (version < episodic_schema_version) {
     refuse(
@@ -2284,7 +1703,8 @@ episodic_db_schema_statements <- function(dialect) {
     text_to_varchar <- list(
       episodic_stream = c(
         "stream_key      TEXT NOT NULL UNIQUE" = "stream_key      VARCHAR(40) NOT NULL UNIQUE",
-        "  pathogen        TEXT NOT NULL,  -- raw lab-provided string, deliberately unconstrained free text" = "  pathogen        VARCHAR(191) NOT NULL,  -- raw lab-provided string, deliberately unconstrained free text",
+        "  pathogen        TEXT NOT NULL,  -- formal name of pathogen_id, relabelled on a rename" = "  pathogen        VARCHAR(191) NOT NULL,  -- formal name of pathogen_id, relabelled on a rename",
+        "  pathogen_id     TEXT NOT NULL,  -- the pathogen, as in episodic_case.pathogen_id; hashed into stream_key" = "  pathogen_id     VARCHAR(191) NOT NULL,  -- the pathogen, as in episodic_case.pathogen_id; hashed into stream_key",
         "denominator     TEXT NOT NULL DEFAULT 'none' CHECK (denominator IN (" = "denominator     VARCHAR(20) NOT NULL DEFAULT 'none' CHECK (denominator IN ("
       ),
       episodic_institution = c(
@@ -2294,7 +1714,7 @@ episodic_db_schema_statements <- function(dialect) {
         "  period_start   TEXT NOT NULL," = "  period_start   VARCHAR(10) NOT NULL,"
       ),
       episodic_pathogen_config = c(
-        "  pathogen        TEXT NOT NULL PRIMARY KEY,  -- matches episodic_case.pathogen exactly" = "  pathogen        VARCHAR(191) NOT NULL PRIMARY KEY,  -- matches episodic_case.pathogen exactly",
+        "  pathogen        TEXT NOT NULL PRIMARY KEY,  -- formal name, as episodic_case.pathogen" = "  pathogen        VARCHAR(191) NOT NULL PRIMARY KEY,  -- formal name, as episodic_case.pathogen",
         "mem_mode        TEXT NOT NULL DEFAULT 'auto' CHECK (mem_mode IN ('auto', 'yes', 'no'))" = "mem_mode        VARCHAR(4) NOT NULL DEFAULT 'auto' CHECK (mem_mode IN ('auto', 'yes', 'no'))"
       ),
       episodic_case = c(
@@ -2302,8 +1722,23 @@ episodic_db_schema_statements <- function(dialect) {
         "  lab_number     TEXT NOT NULL,  -- the lab's own specimen/culture number; not unique, unlike source_key" = "  lab_number     VARCHAR(191) NOT NULL,  -- the lab's own specimen/culture number; not unique, unlike source_key",
         "  patient_key    TEXT NOT NULL," = "  patient_key    VARCHAR(191) NOT NULL,",
         "  sample_date    TEXT NOT NULL," = "  sample_date    VARCHAR(10) NOT NULL,",
-        "  pathogen       TEXT NOT NULL,  -- raw lab-provided string, used verbatim" = "  pathogen       VARCHAR(191) NOT NULL,  -- raw lab-provided string, used verbatim",
+        "  pathogen       TEXT NOT NULL,  -- formal name of pathogen_id, written by the run" = "  pathogen       VARCHAR(191) NOT NULL,  -- formal name of pathogen_id, written by the run",
+        "  pathogen_id    TEXT NOT NULL," = "  pathogen_id    VARCHAR(191) NOT NULL,",
         "care_line      TEXT NOT NULL DEFAULT 'unknown' CHECK (care_line IN ('first', 'second', 'third', 'other', 'unknown'))," = "care_line      VARCHAR(20) NOT NULL DEFAULT 'unknown' CHECK (care_line IN ('first', 'second', 'third', 'other', 'unknown')),"
+      ),
+      episodic_pathogen_name = c(
+        "  name_key         TEXT NOT NULL PRIMARY KEY," = "  name_key         VARCHAR(191) NOT NULL PRIMARY KEY,",
+        "  status           TEXT NOT NULL CHECK (status IN ('resolved', 'held', 'excluded'))," = "  status           VARCHAR(20) NOT NULL CHECK (status IN ('resolved', 'held', 'excluded')),"
+      ),
+      episodic_case_held = c(
+        "  source_key         TEXT NOT NULL UNIQUE," = "  source_key         VARCHAR(191) NOT NULL UNIQUE,",
+        "  name_key           TEXT NOT NULL," = "  name_key           VARCHAR(191) NOT NULL,"
+      ),
+      episodic_pathogen_custom = c(
+        "  name       TEXT NOT NULL UNIQUE," = "  name       VARCHAR(191) NOT NULL UNIQUE,"
+      ),
+      episodic_pathogen_decision_event = c(
+        "  name_key    TEXT NOT NULL," = "  name_key    VARCHAR(191) NOT NULL,"
       ),
       episodic_stream_trend = c(
         "  week_start TEXT NOT NULL," = "  week_start VARCHAR(10) NOT NULL,"
@@ -2345,10 +1780,6 @@ episodic_db_schema_statements <- function(dialect) {
       episodic_app_user = c(
         "username      TEXT NOT NULL UNIQUE," = "username      VARCHAR(191) NOT NULL UNIQUE,"
       ),
-      episodic_app_config_event = c(
-        "  created_at  TEXT NOT NULL," = "  created_at  VARCHAR(30) NOT NULL,",
-        "  section     TEXT NOT NULL CHECK (section IN ('notifications'))," = "  section     VARCHAR(20) NOT NULL CHECK (section IN ('notifications')),"
-      ),
       episodic_cluster = c(
         "  origin                   TEXT NOT NULL DEFAULT 'detected' CHECK (origin IN ('detected', 'manual'))" = "  origin                   VARCHAR(20) NOT NULL DEFAULT 'detected' CHECK (origin IN ('detected', 'manual'))",
         "  scale                    TEXT NOT NULL DEFAULT 'outbreak' CHECK (scale IN ('outbreak', 'epidemic'))" = "  scale                    VARCHAR(20) NOT NULL DEFAULT 'outbreak' CHECK (scale IN ('outbreak', 'epidemic'))"
@@ -2361,6 +1792,9 @@ episodic_db_schema_statements <- function(dialect) {
       ),
       episodic_app_login_failure = c(
         "  attempted_at TEXT NOT NULL," = "  attempted_at VARCHAR(30) NOT NULL,"
+      ),
+      episodic_app_resume_event = c(
+        "  token_hash  TEXT NOT NULL CHECK (length(token_hash) = 64)," = "  token_hash  VARCHAR(64) NOT NULL CHECK (length(token_hash) = 64),"
       )
     )
     for (table in names(text_to_varchar)) {

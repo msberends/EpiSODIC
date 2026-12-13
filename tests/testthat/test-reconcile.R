@@ -45,13 +45,14 @@ reconcile_setup <- function() {
     con,
     stream_key = episodic_stream_key(
       "pathogen_institution",
-      "Test pathogen",
+      "Human bocavirus",
       institution_id = institution_id
     ),
     level = "pathogen_institution",
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     institution_id = institution_id,
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
 
   list(con = con, institution_id = institution_id, stream_id = stream_id)
@@ -72,8 +73,8 @@ reconcile_detect <- function(env,
     source_key <- sprintf("CASE-%s-%d-%d", first_day, run_id, i)
     DBI::dbExecute(
       env$con,
-      "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date, pathogen,
-        care_line, institution_id, first_seen_run) VALUES (?, ?, ?, ?, 'Test pathogen', 'second', ?, ?)",
+      "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported,
+        care_line, institution_id, first_seen_run) VALUES (?, ?, ?, ?, 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?, ?)",
       params = list(
         source_key,
         source_key,
@@ -1150,7 +1151,8 @@ test_that("a cluster's recounted n_cases respects the stream's ward, not just it
     care_line = "second",
     institution_id = institution_id,
     ward = "B4",
-    observed_date = "2025-01-05"
+    observed_date = "2025-01-05",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "h", "a", run_date = "2025-01-10")
   # Three on the stream's own ward, seven elsewhere in the same hospital,
@@ -1168,8 +1170,8 @@ test_that("a cluster's recounted n_cases respects the stream's ward, not just it
     DBI::dbExecute(
       con,
       "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date,
-         pathogen, care_line, institution_id, ward, first_seen_run)
-       VALUES (?, ?, ?, '2025-01-05', 'Norovirus', 'second', ?, ?, ?)",
+         pathogen, pathogen_id, pathogen_reported, care_line, institution_id, ward, first_seen_run)
+       VALUES (?, ?, ?, '2025-01-05', 'Norovirus', 'V_NORO', 'Norovirus', 'second', ?, ?, ?)",
       params = params
     )
   }

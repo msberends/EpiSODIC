@@ -29,30 +29,22 @@
 #' @noRd
 episodic_app_server_factory <- function(db_path,
                                         lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  # Once per dashboard process, before any session: settings the Settings
-  # screen once saved to the database move into the configuration file.
-  # A failure is said and never stops the dashboard.
-  tryCatch(
-    {
-      con <- episodic_db_connect(db_path)
-      on.exit(DBI::dbDisconnect(con), add = TRUE)
-      episodic_app_settings_migrate(con)
-    },
-    error = function(e) {
-      message("Saved notification settings could not be checked for moving into the configuration file: ", conditionMessage(e))
-    }
-  )
   function(input, output, session) {
     con <- episodic_db_connect(db_path)
-    session$onSessionEnded(function() {
-      if (DBI::dbIsValid(con)) DBI::dbDisconnect(con)
-    })
+
+    # A browser drops the connection when the tab goes to the background
+    # (Safari within seconds). Without this the page greys out and needs a
+    # reload; with it, the page reconnects as a new session, sends every
+    # input it had, and is redrawn where it was. "force" because plain
+    # runApp(), without Shiny Server, is how EpiSODIC is served.
+    session$allowReconnect("force")
 
     # Read once per session rather than per render: the access policy is
     # a property of the deployment, and re-reading the YAML on every
     # reactive invalidation would let it change under a session halfway
     # through.
     require_login <- episodic_app_require_login()
+    resume_minutes <- episodic_auth_resume_minutes()
 
     # Set up before anything that reads it, because `access_granted()` is
     # the gate every output below gets its data past, and a gate defined
@@ -64,8 +56,14 @@ episodic_app_server_factory <- function(db_path,
       session,
       con,
       lang = lang,
-      require_login = require_login
+      require_login = require_login,
+      resume_minutes = resume_minutes
     )
+    # After the sign-in logic's own end-of-session record, which needs it:
+    # session-end callbacks run in the order they are registered.
+    session$onSessionEnded(function() {
+      if (DBI::dbIsValid(con)) DBI::dbDisconnect(con)
+    })
 
     # The one place the anonymous-access policy is decided. Everything
     # that would put surveillance data on the page is behind it, and what
@@ -900,6 +898,15 @@ episodic_app_server_factory <- function(db_path,
       access_granted = access_granted,
       selected_cluster_id = selected_cluster_id,
       selected_epidemic_id = selected_epidemic_id
+    )
+    episodic_app_server_pathogen_names(
+      input,
+      output,
+      session,
+      con,
+      lang = lang,
+      current_user = current_user,
+      access_granted = access_granted
     )
   }
 }

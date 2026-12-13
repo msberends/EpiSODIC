@@ -18,7 +18,7 @@
 # ===================================================================== #
 
 pathogen_config_fixture <- data.frame(
-  pathogen = "Test pathogen",
+  pathogen = "Human bocavirus",
   episode_days = 30,
   stringsAsFactors = FALSE
 )
@@ -26,7 +26,7 @@ pathogen_config_fixture <- data.frame(
 raw_case <- function(source_key,
                      patient_key,
                      sample_date,
-                     pathogen = "Test pathogen",
+                     pathogen = "Human bocavirus",
                      lab_number = paste0("LAB-", source_key)) {
   data.frame(
     source_key = source_key,
@@ -76,7 +76,7 @@ test_that("a positive within episode_days of an already-stored episode is droppe
     pathogen_config_fixture,
     existing = stats::setNames(
       "2025-01-01",
-      episodic_case_group_key("P1", "Test pathogen")
+      episodic_case_group_key("P1", "Human bocavirus")
     )
   )
   expect_equal(nrow(deduped), 0)
@@ -89,7 +89,7 @@ test_that("a positive beyond episode_days of an already-stored episode starts a 
     pathogen_config_fixture,
     existing = stats::setNames(
       "2025-01-01",
-      episodic_case_group_key("P1", "Test pathogen")
+      episodic_case_group_key("P1", "Human bocavirus")
     )
   )
   expect_equal(nrow(deduped), 1)
@@ -119,7 +119,7 @@ test_that("a batch spanning both a continuation and a new episode keeps only the
     pathogen_config_fixture,
     existing = stats::setNames(
       "2025-01-01",
-      episodic_case_group_key("P1", "Test pathogen")
+      episodic_case_group_key("P1", "Human bocavirus")
     )
   )
   expect_equal(nrow(deduped), 1)
@@ -143,7 +143,7 @@ test_that("different patients are never merged", {
 
 test_that("different pathogens for the same patient are never merged", {
   raw <- rbind(
-    raw_case("K1", "P1", "2025-01-01", pathogen = "Test pathogen"),
+    raw_case("K1", "P1", "2025-01-01", pathogen = "Human bocavirus"),
     raw_case("K2", "P1", "2025-01-01", pathogen = "Other pathogen")
   )
   deduped <- episodic_cases_deduplicate(raw, pathogen_config_fixture)
@@ -330,7 +330,7 @@ test_that("episodic_db_last_case_dates() returns the latest sample_date per pati
     patient_key = c("P1", "P1"),
     sample_date = c("2025-01-01", "2025-01-20"),
     receipt_date = c("2025-01-01", "2025-01-20"),
-    pathogen = c("Test pathogen", "Other pathogen"),
+    pathogen = c("Human bocavirus", "Other pathogen"),
     care_line = "second",
     institution_id = institution_id,
     ward = "ICU",
@@ -340,18 +340,18 @@ test_that("episodic_db_last_case_dates() returns the latest sample_date per pati
     age = 40L,
     stringsAsFactors = FALSE
   )
-  episodic_db_case_insert_new(con, cases, run_id)
+  episodic_db_case_insert_new(con, test_with_pathogen_id(cases), run_id)
 
-  result <- episodic_db_last_case_dates(con, "P1", "Test pathogen")
+  result <- episodic_db_last_case_dates(con, "P1", "Human bocavirus")
   expect_equal(unname(result), "2025-01-01")
   expect_equal(
     names(result),
-    episodic_case_group_key("P1", "Test pathogen")
+    episodic_case_group_key("P1", "Human bocavirus")
   )
 
   # a patient/pathogen combination with nothing stored yet
   expect_equal(
-    length(episodic_db_last_case_dates(con, "P2", "Test pathogen")),
+    length(episodic_db_last_case_dates(con, "P2", "Human bocavirus")),
     0
   )
 })
@@ -375,7 +375,7 @@ test_that("episodic_db_case_insert_new() stores a Date-typed sample_date as ISO 
     patient_key = "P1",
     sample_date = as.Date("2025-01-01"),
     receipt_date = as.Date("2025-01-02"),
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     care_line = "second",
     institution_id = institution_id,
     ward = "ICU",
@@ -385,7 +385,7 @@ test_that("episodic_db_case_insert_new() stores a Date-typed sample_date as ISO 
     age = 40L,
     stringsAsFactors = FALSE
   )
-  episodic_db_case_insert_new(con, cases, run_id)
+  episodic_db_case_insert_new(con, test_with_pathogen_id(cases), run_id)
 
   stored <- DBI::dbGetQuery(
     con,
@@ -395,7 +395,7 @@ test_that("episodic_db_case_insert_new() stores a Date-typed sample_date as ISO 
   expect_equal(stored$receipt_date, "2025-01-02")
 
   # And the round-trip readers that depend on that text shape still work.
-  result <- episodic_db_last_case_dates(con, "P1", "Test pathogen")
+  result <- episodic_db_last_case_dates(con, "P1", "Human bocavirus")
   expect_equal(unname(result), "2025-01-01")
   expect_silent(as.Date(stored$sample_date))
 })
@@ -403,7 +403,7 @@ test_that("episodic_db_case_insert_new() stores a Date-typed sample_date as ISO 
 test_that("episodic_db_last_case_dates() returns an empty named vector when either input is empty", {
   con <- episodic_test_db()
   on.exit(DBI::dbDisconnect(con))
-  result <- episodic_db_last_case_dates(con, character(0), "Test pathogen")
+  result <- episodic_db_last_case_dates(con, character(0), "Human bocavirus")
   expect_equal(length(result), 0)
   expect_true(is.character(result))
 })
@@ -448,8 +448,8 @@ test_that("the stored-anchor lookup is keyed exactly as deduplication groups", {
   DBI::dbExecute(
     con,
     "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date,
-       pathogen, care_line, first_seen_run)
-     VALUES ('A', 'A', 'PT-1', '2025-01-01', 'Norovirus', 'second', ?)",
+       pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
+     VALUES ('A', 'A', 'PT-1', '2025-01-01', 'Norovirus', 'V_NORO', 'Norovirus', 'second', ?)",
     params = list(run_id)
   )
   existing <- episodic_db_last_case_dates(con, "PT-1", "Norovirus")

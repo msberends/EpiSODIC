@@ -167,6 +167,11 @@ components:
     rising: danger
     falling: success
     steady: muted
+  # Something an admin has to act on before the data is complete, on the
+  # bar under the header (pathogen names not yet decided).
+  notice:
+    action_needed: warning
+    action_urgent: danger
   chart:
     bars: primary                     # case counts
     observed: ink                     # an observed line against an expected one

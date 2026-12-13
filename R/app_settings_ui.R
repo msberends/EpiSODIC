@@ -68,7 +68,7 @@ episodic_ui_settings_screen <- function(con,
     episodic_ui_settings_detection_panel(config, lang = lang),
     episodic_ui_settings_notif_panel(
       config$notifications,
-      notices = episodic_ui_settings_file_notices(con, config, lang = lang),
+      notices = episodic_ui_settings_file_notices(lang = lang),
       lang = lang
     ),
     episodic_ui_settings_export_panel(lang = lang),
@@ -139,6 +139,16 @@ episodic_ui_settings_notif_panel <- function(notif,
           checked = if (isTRUE(notif$triggers$stale_data)) NA else NULL
         ),
         episodic_tr("settings.notif.trigger_stale_data", lang = lang)
+      ),
+      shiny::tags$label(
+        class = "episodic-form-checkbox-label",
+        shiny::tags$input(
+          type = "checkbox",
+          id = "stg_notif_trigger_pathogen_names",
+          class = "episodic-settings-input",
+          checked = if (isTRUE(notif$triggers$pathogen_names)) NA else NULL
+        ),
+        episodic_tr("settings.notif.trigger_pathogen_names", lang = lang)
       )
     ),
     shiny::tags$div(
@@ -607,24 +617,17 @@ episodic_ui_settings_export_panel <- function(lang = Sys.getenv("EPISODIC_LANGUA
   )
 }
 
-#' Why the notification settings cannot be saved, or are not what was saved
+#' Why the notification settings cannot be saved
 #'
-#' Two situations a reader of the form needs to know about before using
-#' it. Without a writable configuration file the form can show settings
-#' but not save them. And notification settings saved from this screen
-#' before it wrote the configuration file sit in the database, which is
-#' no longer read: while they would still change something, the screen
-#' says so, so they do not lapse unannounced.
+#' Without a writable configuration file the form can show settings but
+#' not save them, and a reader of the form needs to know that before
+#' using it.
 #'
-#' @param con A [DBI::DBIConnection-class].
-#' @param config The resolved configuration.
 #' @param lang Session language.
 #' @return A `shiny::tagList` of notices, empty when there is nothing to say.
 #' @keywords internal
 #' @noRd
-episodic_ui_settings_file_notices <- function(con,
-                                              config,
-                                              lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+episodic_ui_settings_file_notices <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   notices <- list()
   notice <- function(key, ...) {
     shiny::tags$div(
@@ -638,20 +641,6 @@ episodic_ui_settings_file_notices <- function(con,
     notices <- c(notices, list(notice("settings.notif.no_file")))
   } else if (file.access(path, mode = 2) != 0) {
     notices <- c(notices, list(notice("settings.notif.not_writable", path = path)))
-  }
-  latest <- episodic_db_app_config_latest(con, "notifications")
-  if (!is.null(latest)) {
-    saved <- tryCatch(
-      jsonlite::fromJSON(latest$config_json, simplifyVector = FALSE),
-      error = function(e) NULL
-    )
-    current <- config$notifications %||% list()
-    if (is.null(saved) || !episodic_config_same(episodic_config_merge(current, saved), current)) {
-      notices <- c(notices, list(notice(
-        "settings.notif.retired_overlay",
-        date = episodic_ui_format_stamp(latest$created_at, lang = lang)
-      )))
-    }
   }
   shiny::tagList(notices)
 }

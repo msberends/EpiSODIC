@@ -39,23 +39,6 @@ episodic_test_db_path <- function() {
   path
 }
 
-# The three assessment columns schema version 8 carried and version 9
-# drops, put back on a database created at the current version, so it
-# has the shape of a version-8 database.
-schema_v8_assessment_columns <- function(con) {
-  for (definition in c(
-    "wpg_notifiable INTEGER CHECK (wpg_notifiable IS NULL OR wpg_notifiable IN (0, 1))",
-    "ggd_informed INTEGER CHECK (ggd_informed IS NULL OR ggd_informed IN (0, 1))",
-    "ggd_note TEXT"
-  )) {
-    DBI::dbExecute(
-      con,
-      paste0("ALTER TABLE episodic_assessment_event ADD COLUMN ", definition)
-    )
-  }
-  invisible(NULL)
-}
-
 # Locate the package's own R/ sources, for the handful of invariants that
 # are load-bearing but not observable at runtime (see
 # test-insert_only.R). An installed
@@ -121,6 +104,8 @@ episodic_test_seed_completion <- function(con,
         key,
         sample_date,
         pathogen,
+        test_with_pathogen_id(data.frame(pathogen = pathogen))$pathogen_id,
+        pathogen,
         institution_id,
         ward,
         run_id
@@ -128,8 +113,9 @@ episodic_test_seed_completion <- function(con,
       DBI::dbExecute(
         con,
         "INSERT INTO episodic_case (source_key, lab_number, patient_key,
-           sample_date, pathogen, care_line, institution_id, ward, first_seen_run)
-         VALUES (?, ?, ?, ?, ?, 'second', ?, ?, ?)",
+           sample_date, pathogen, pathogen_id, pathogen_reported, care_line,
+           institution_id, ward, first_seen_run)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'second', ?, ?, ?)",
         params = params
       )
     }
@@ -270,7 +256,8 @@ app_read_setup <- function() {
     institution_id = institution_id,
     ward = "B4",
     denominator = "patient_days",
-    observed_date = "2025-01-15"
+    observed_date = "2025-01-15",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
 
   run_id <- episodic_db_run_start(con, "host", "account")
@@ -306,7 +293,7 @@ app_read_setup <- function() {
     first_seen_run = run_id,
     stringsAsFactors = FALSE
   )
-  episodic_db_case_insert_new(con, cases, run_id)
+  episodic_db_case_insert_new(con, test_with_pathogen_id(cases), run_id)
 
   cluster_id <- episodic_db_cluster_insert(
     con,
@@ -354,9 +341,24 @@ app_read_setup <- function() {
   )
 }
 
-# The typical-season columns schema version 13 adds to
-# episodic_epidemic_season.
-v13_typical_columns <- c(
-  "typical_curve", "typical_onset_week", "typical_onset_shift_weeks", "typical_length_weeks",
-  "typical_length_lower", "typical_length_upper"
-)
+# Cases written straight to the table, past the run's own resolution:
+# each carries the pathogen it is counted under as a run would store it.
+# A name the resolver knows takes its id; a placeholder name a test uses
+# for a pathogen nothing knows takes an id of its own, so the test keeps
+# the name it asserts on.
+test_with_pathogen_id <- function(cases) {
+  cases$pathogen_reported <- cases$pathogen
+  resolved <- episodic_pathogen_resolve(unique(cases$pathogen))
+  at <- match(episodic_pathogen_key(cases$pathogen), resolved$name_key)
+  id <- resolved$pathogen_id[at]
+  placeholder <- is.na(id)
+  id[placeholder] <- paste0("T_", gsub("[^A-Za-z0-9]+", "_", cases$pathogen[placeholder]))
+  cases$pathogen_id <- id
+  cases
+}
+
+# The id a stream or case of `pathogen` is filed under in a test: the one
+# it resolves to, or a placeholder for a name only a test uses.
+test_pathogen_id <- function(pathogen) {
+  test_with_pathogen_id(data.frame(pathogen = pathogen))$pathogen_id
+}

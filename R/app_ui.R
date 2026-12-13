@@ -45,15 +45,16 @@ episodic_app_views <- function() {
     "info",
     "settings",
     "import_export",
-    "plugins"
+    "plugins",
+    "pathogen_names"
   )
 }
 
 #' The navigation link a screen lights up
 #'
-#' Five links carry eleven screens. The four surveillance screens are
-#' their own group; the seven that describe the instance rather than a
-#' cluster are reached from the Instance screen and light its link, so a
+#' Four links carry thirteen screens. The three surveillance screens are
+#' their own group; the Instance screen and the nine it opens describe the
+#' instance rather than a cluster, and all light its link, so a
 #' reader on the Performance screen can still see where they are.
 #'
 #' This mapping is stated once, here, and reaches the browser twice: as
@@ -253,6 +254,10 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       # the screens already return NULL to a visitor who may see
       # nothing, so this is the only thing left to draw.
       shiny::uiOutput("locked_screen"),
+      # Every count on every screen is short of the held cases until an
+      # admin decides what their pathogen names are, so the bar saying so
+      # stands above all of them rather than on one.
+      shiny::uiOutput("pathogen_banner"),
       shiny::tags$div(
         class = "episodic-screens",
         episodic_ui_screen(
@@ -369,7 +374,8 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
         episodic_ui_screen("info", shiny::uiOutput("info_screen")),
         episodic_ui_screen("settings", shiny::uiOutput("settings_screen")),
         episodic_ui_screen("import_export", shiny::uiOutput("import_export_screen")),
-        episodic_ui_screen("plugins", shiny::uiOutput("plugins_screen"))
+        episodic_ui_screen("plugins", shiny::uiOutput("plugins_screen")),
+        episodic_ui_screen("pathogen_names", shiny::uiOutput("pathogen_names_screen"))
       )
     )
   )

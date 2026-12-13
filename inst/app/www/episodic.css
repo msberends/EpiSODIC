@@ -185,7 +185,8 @@ body {
   height: 100dvh;
 }
 .episodic-shell > .episodic-header,
-.episodic-shell > .episodic-brandbar {
+.episodic-shell > .episodic-brandbar,
+.episodic-shell > #pathogen_banner {
   flex: none;
 }
 /* Every screen is in the page at once and exactly one is shown, chosen
@@ -250,7 +251,8 @@ body {
 .episodic-shell[data-view="info"] .episodic-screen[data-screen="info"],
 .episodic-shell[data-view="settings"] .episodic-screen[data-screen="settings"],
 .episodic-shell[data-view="import_export"] .episodic-screen[data-screen="import_export"],
-.episodic-shell[data-view="plugins"] .episodic-screen[data-screen="plugins"] {
+.episodic-shell[data-view="plugins"] .episodic-screen[data-screen="plugins"],
+.episodic-shell[data-view="pathogen_names"] .episodic-screen[data-screen="pathogen_names"] {
   display: flex;
 }
 
@@ -532,6 +534,12 @@ body {
   color: var(--episodic-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+/* A renamed pathogen's former name, under the title. */
+.episodic-dossier-formerly {
+  font-size: 0.962rem;
+  color: var(--episodic-muted);
+  margin-top: 2px;
 }
 .episodic-dossier-meta {
   font-size: 0.962rem;
@@ -1417,6 +1425,16 @@ dl.episodic-settings dd { margin: 0; }
   font-weight: 500;
   cursor: help;
   border-bottom: 1px dotted var(--episodic-warning);
+}
+
+/* A term whose meaning is one click away: the dotted underline and help
+   cursor of .episodic-id-unlinked, in the text's own colour, linking to
+   where the term is defined. */
+.episodic-term-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: help;
+  border-bottom: 1px dotted currentColor;
 }
 
 /* Settings screen: notification channel cards, read-only detection config
@@ -2306,4 +2324,83 @@ dl.episodic-settings dd { margin: 0; }
   background: var(--episodic-bg-subtle);
   border: 1px solid var(--episodic-border);
   padding: 8px;
+}
+
+/* The bar under the header while pathogen names await an admin's
+   decision: every count below it is short of their cases until then. */
+.episodic-action-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 7px 18px;
+  font-size: 13px;
+  background: var(--episodic-notice-action-needed);
+  color: var(--episodic-notice-action-needed-on);
+}
+.episodic-action-banner-urgent {
+  background: var(--episodic-notice-action-urgent);
+  color: var(--episodic-notice-action-urgent-on);
+  font-weight: 600;
+}
+.episodic-action-banner-link {
+  color: inherit;
+  text-decoration: underline;
+  font-weight: 600;
+}
+.episodic-action-banner-hint {
+  opacity: 0.85;
+}
+.episodic-pathogen-names td {
+  vertical-align: top;
+}
+.episodic-pathogen-decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.episodic-pathogen-choice {
+  min-inline-size: 16em;
+}
+/* The pathogen boxes' own list: opens on the whole list, narrows as one
+   types (see episodic_ui_pathogen_names_bind_script()). */
+.episodic-combo {
+  position: relative;
+  display: inline-block;
+}
+.episodic-combo-list {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 100%;
+  z-index: 20;
+  min-inline-size: 100%;
+  max-block-size: 16em;
+  overflow-y: auto;
+  margin: 2px 0 0;
+  padding: 2px 0;
+  list-style: none;
+  background: var(--episodic-surface);
+  border: 1px solid var(--episodic-border);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.episodic-combo-list li {
+  padding: 4px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.episodic-combo-list li:hover,
+.episodic-combo-list li[aria-selected="true"] {
+  background: var(--episodic-border);
+}
+.episodic-pathogen-urgent {
+  display: inline-block;
+  margin-block-start: 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--episodic-notice-action-urgent);
+  color: var(--episodic-notice-action-urgent-on);
 }

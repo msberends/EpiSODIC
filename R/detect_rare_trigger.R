@@ -25,9 +25,10 @@
 #' against. This detector needs no baseline and no eligibility gate: any
 #' occurrence at or above `min_cases` fires.
 #'
-#' Matching is against the raw `pathogen` string, case-insensitively, since
-#' operators supply free text and a curated list
-#' should not silently miss a hit over a capitalisation difference.
+#' Matching is on the formal pathogen name the cases carry: the run
+#' resolves the configured list to formal names first
+#' (`episodic_pathogen_config_apply()`), so `"Candida auris"` in the
+#' configuration matches the cases of *Candidozyma auris*.
 #'
 #' Only cases sampled within `config$rare_trigger$lookback_days` of
 #' `run_date` are considered. A single case is notable when it is
@@ -47,6 +48,9 @@
 #' @param backfill When `TRUE`, the lookback window does not apply: this
 #'   run reports every matching case in the history it was given. See
 #'   `episodic_detector_lookback_cutoff()`.
+#' @param decided The `source_key`s of cases an admin's decision brought
+#'   into this run: one is reported whatever its age, since no earlier run
+#'   saw it.
 #' @return A data frame of detection records plus a `stream_id` column, one
 #'   row per matching case (or per institution-day group when several
 #'   matching cases share an institution and date), carrying what the
@@ -57,7 +61,8 @@ episodic_detect_rare_trigger <- function(con,
                                          cases,
                                          config,
                                          run_date = Sys.Date(),
-                                         backfill = FALSE) {
+                                         backfill = FALSE,
+                                         decided = character(0)) {
   empty <- episodic_detection_none()
 
   if (!episodic_detector_enabled(config, "rare_trigger")) {
@@ -72,7 +77,7 @@ episodic_detect_rare_trigger <- function(con,
   if (nrow(cases) == 0) {
     return(empty)
   }
-  matches <- tolower(cases$pathogen) %in% tolower(rt$pathogens)
+  matches <- cases$pathogen %in% unlist(rt$pathogens)
   cutoff <- episodic_detector_lookback_cutoff(
     run_date,
     rt$lookback_days,
@@ -80,7 +85,8 @@ episodic_detect_rare_trigger <- function(con,
   )
   current <- matches
   if (!is.null(cutoff)) {
-    current <- matches & as.Date(cases$sample_date) >= cutoff
+    current <- matches & (as.Date(cases$sample_date) >= cutoff |
+      episodic_detector_cases_decided(cases, decided))
   }
   # Counted before the cases are cut down, so a run that reports nothing
   # can still say whether there was nothing to report or an archive of
@@ -93,6 +99,7 @@ episodic_detect_rare_trigger <- function(con,
   if (nrow(hits) == 0) {
     return(note(empty))
   }
+  episodic_cases_require_pathogen_id(hits, "episodic_detect_rare_trigger()")
 
   min_cases <- if (is.null(rt$min_cases)) 1L else rt$min_cases
 
@@ -120,7 +127,7 @@ episodic_detect_rare_trigger <- function(con,
     # detector.
     stream_key <- episodic_stream_key(
       level = "pathogen_institution",
-      pathogen = pathogen,
+      pathogen_id = grp$pathogen_id[1],
       care_line = NA,
       region_code = NA,
       institution_id = institution_id
@@ -134,7 +141,8 @@ episodic_detect_rare_trigger <- function(con,
       region_code = NA,
       institution_id = institution_id,
       denominator = "none",
-      observed_date = grp$sample_date[1]
+      observed_date = grp$sample_date[1],
+      pathogen_id = grp$pathogen_id[1]
     )
 
     records[[length(records) + 1]] <- episodic_detection_record(

@@ -467,6 +467,46 @@ episodic_validation_km_from <- function(outbreaks) {
   )
 }
 
+#' Make a replay's pathogen copies pathogens of its database's own
+#'
+#' A copy (`"Norovirus #2"`) is a pathogen that exists only in the replay,
+#' so no name of it resolves, and a run holds its cases and refuses to
+#' start. Each copy is added the way an admin adds a pathogen of an
+#' instance's own, with its original as parent, under an account of the
+#' throwaway database's own, before the first run.
+#'
+#' @param db_path The replicate's database, not created yet.
+#' @param copies `pathogen_copies`, at least 2.
+#' @return Invisibly, the ids the copies received.
+#' @keywords internal
+#' @noRd
+episodic_validation_register_copies <- function(db_path, copies) {
+  episodic_db_create(db_path)
+  con <- episodic_db_connect(db_path)
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+  originals <- episodic_synthetic_pathogen_profiles()$pathogen
+  user_id <- episodic_db_app_user_insert(
+    con,
+    username = "validation",
+    full_name = "Validation replay",
+    email = "validation@localhost",
+    password_hash = "!",
+    is_admin = TRUE
+  )
+  ids <- unlist(lapply(seq(2L, copies), function(j) {
+    vapply(originals, function(original) {
+      episodic_pathogen_custom_record(
+        con,
+        name = episodic_synthetic_copy_name(original, j),
+        user_id = user_id,
+        parent = original,
+        definition = "An independent copy of its parent, generated for a validation replay"
+      )
+    }, character(1), USE.NAMES = FALSE)
+  }))
+  invisible(ids)
+}
+
 #' Every detector, as configuration section names
 #' @keywords internal
 #' @noRd
@@ -526,6 +566,9 @@ episodic_validation_replicate <- function(seed,
 
   db_path <- tempfile(pattern = "episodic-validation-", fileext = ".sqlite")
   on.exit(unlink(db_path), add = TRUE)
+  if (pathogen_copies > 1) {
+    episodic_validation_register_copies(db_path, pathogen_copies)
+  }
 
   available <- as.Date(cases$sample_date) +
     episodic_validation_reporting_delays(nrow(cases), reporting_delay_days, seed)

@@ -29,7 +29,7 @@ episodic_db_pathogen_config <- function(con) {
   episodic_db_get_query(con, "SELECT * FROM episodic_pathogen_config")
 }
 
-#' @param pathogen A single raw pathogen string.
+#' @param pathogen A single formal pathogen name.
 #' @keywords internal
 #' @noRd
 episodic_db_pathogen_config_get <- function(con, pathogen) {
@@ -97,25 +97,60 @@ episodic_db_cases_for_pathogen <- function(con,
                                            columns = "*",
                                            from = NULL,
                                            to = NULL) {
-  where <- "pathogen = ?"
-  params <- list(pathogen)
+  where <- character(0)
+  params <- list()
   if (!is.null(from)) {
-    where <- paste(where, "AND sample_date >= ?")
+    where <- c(where, "sample_date >= ?")
     params <- c(params, list(episodic_sql_date(from)))
   }
   if (!is.null(to)) {
-    where <- paste(where, "AND sample_date <= ?")
+    where <- c(where, "sample_date <= ?")
     params <- c(params, list(episodic_sql_date(to)))
   }
-  episodic_db_get_query(
+  cases <- episodic_db_cases_of_pathogen(
     con,
-    sprintf(
-      "SELECT %s FROM episodic_case WHERE %s ORDER BY sample_date",
-      paste(columns, collapse = ", "),
-      where
-    ),
-    params = params
+    episodic_db_pathogen_id_for_name(con, pathogen),
+    where = where,
+    params = params,
+    columns = columns
   )
+  if (!identical(columns, "*")) {
+    cases <- cases[, columns, drop = FALSE]
+  }
+  cases
+}
+
+#' The pathogen id behind a formal pathogen name
+#'
+#' Read from the cases or the streams that carry the name, which is what
+#' they were counted under; a name neither carries (a pathogen counted
+#' only through the pathogens that belong to it) is resolved literally.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param pathogen A single formal pathogen name.
+#' @return A single pathogen id.
+#' @keywords internal
+#' @noRd
+episodic_db_pathogen_id_for_name <- function(con, pathogen) {
+  for (table in c("episodic_case", "episodic_stream")) {
+    hit <- episodic_db_get_query(
+      con,
+      sprintf("SELECT DISTINCT pathogen_id FROM %s WHERE pathogen = ?", table),
+      params = list(pathogen)
+    )$pathogen_id
+    if (length(hit) == 1) {
+      return(hit)
+    }
+    if (length(hit) > 1) {
+      stop(
+        "The pathogen name \"", pathogen, "\" is stored under more than one ",
+        "pathogen id (", paste(hit, collapse = ", "), "), so which cases are ",
+        "its own cannot be told.",
+        call. = FALSE
+      )
+    }
+  }
+  episodic_pathogen_id_of(con, pathogen)
 }
 
 #' The most recent stored episode anchor per patient/pathogen
@@ -449,7 +484,7 @@ episodic_db_clusters_for_suppression <- function(con) {
   # nothing with.
   episodic_db_get_query(
     con,
-    "SELECT c.*, s.pathogen, s.level
+    "SELECT c.*, s.pathogen, s.pathogen_id, s.level
      FROM episodic_cluster c
      INNER JOIN episodic_stream s ON s.stream_id = c.stream_id
      WHERE c.merged_into IS NULL AND c.origin = 'detected'"
@@ -531,7 +566,7 @@ episodic_db_cases_for_stream_id <- function(con,
   params <- list(stream_id)
   stream <- episodic_db_get_query(
     con,
-    "SELECT pathogen, institution_id, ward, region_code, level
+    "SELECT pathogen, pathogen_id, institution_id, ward, region_code, level
      FROM episodic_stream WHERE stream_id = ?",
     params = params
   )
@@ -547,9 +582,8 @@ episodic_db_cases_for_stream_id <- function(con,
     df
   }
 
-  where <- "pathogen = ? AND (? IS NULL OR institution_id = ?)"
+  where <- "(? IS NULL OR institution_id = ?)"
   params <- list(
-    stream$pathogen[1],
     stream$institution_id[1],
     stream$institution_id[1]
   )
@@ -578,11 +612,16 @@ episodic_db_cases_for_stream_id <- function(con,
     where <- paste(where, "AND sample_date <= ?")
     params <- c(params, list(episodic_sql_date(last_day)))
   }
-  cases <- episodic_db_get_query(
+  # The pathogen's own cases and those counted towards it from the
+  # pathogens that belong to it, as the run counted them.
+  cases <- episodic_db_cases_of_pathogen(
     con,
-    sprintf("SELECT %s FROM episodic_case WHERE %s", select, where),
-    params = params
+    stream$pathogen_id[1],
+    where = where,
+    params = params,
+    columns = unique(c(columns, "ward", "pc"))
   )
+  cases <- cases[, unique(c(columns, "ward", "pc")), drop = FALSE]
 
   # Keyed on pathogen and institution alone, a ward cluster would take in
   # every case in the building and an area cluster every case in the
@@ -1009,31 +1048,6 @@ episodic_db_app_login_failures <- function(con, limit = 200) {
   )
 }
 
-#' The most recent settings row once saved to the database, or `NULL`
-#'
-#' The Settings screen writes the configuration file; this table is no
-#' longer written or applied. It is read only so the screen can say when
-#' settings saved there would still change something (see
-#' `episodic_ui_settings_file_notices()`).
-#'
-#' @param con A [DBI::DBIConnection-class].
-#' @param section A section name, e.g. `"notifications"`.
-#' @return The most recent `episodic_app_config_event` row for `section`,
-#'   or `NULL` if there is none.
-#' @keywords internal
-#' @noRd
-episodic_db_app_config_latest <- function(con, section) {
-  res <- episodic_db_get_query(
-    con,
-    "SELECT * FROM episodic_app_config_event
-      WHERE section = ?
-      ORDER BY created_at DESC, event_id DESC
-      LIMIT 1",
-    params = list(section)
-  )
-  if (nrow(res) == 0) NULL else res[1, ]
-}
-
 #' @param limit Maximum number of rows to return, most recent first.
 #' @keywords internal
 #' @noRd
@@ -1067,10 +1081,8 @@ episodic_db_run <- function(con, run_id) {
 
 #' How many clusters a run auto-closed
 #'
-#' `episodic_detection_run` has no `n_signals_closed` column of its own
-#' (adding one would need a schema migration this package does not have -
-#' `episodic_db_create()` only ever builds a fresh database), so this is
-#' answered by counting `episodic_cluster_state` rows a system trigger
+#' `episodic_detection_run` has no `n_signals_closed` column of its own,
+#' so this is answered by counting `episodic_cluster_state` rows a system trigger
 #' wrote during the run's own time window instead of a stored count.
 #' `entered_at` is `episodic_now()`, called strictly between the run's own
 #' `started_at` and `finished_at`, so the window is exact for any run that
@@ -1713,7 +1725,7 @@ episodic_db_link_epidemics <- function(con) {
     con,
     "SELECT c.cluster_id, c.stream_id, c.first_day, c.last_day,
             c.scale,
-            s.pathogen, s.level, s.region_code, s.institution_id
+            s.pathogen, s.pathogen_id, s.level, s.region_code, s.institution_id
        FROM episodic_cluster c
        INNER JOIN episodic_stream s ON s.stream_id = c.stream_id
       WHERE c.merged_into IS NULL
@@ -1736,7 +1748,7 @@ episodic_db_link_outbreaks <- function(con) {
     con,
     "SELECT c.cluster_id, c.stream_id, c.first_day, c.last_day,
             c.scale,
-            s.pathogen, s.level, s.region_code, s.institution_id, s.ward
+            s.pathogen, s.pathogen_id, s.level, s.region_code, s.institution_id, s.ward
        FROM episodic_cluster c
        INNER JOIN episodic_stream s ON s.stream_id = c.stream_id
       WHERE c.merged_into IS NULL

@@ -7,7 +7,7 @@ This is an R package that detects aberrations in laboratory-confirmed infections
 **Status: not released, and not in production anywhere.** EpiSODIC is in development. It has not been shipped to any laboratory, no epidemiologist relies on it, and no outbreak decision is taken on its output. The instances that exist, including the maintainer's own with real case data, are development and test instances. So:
 
 - A change in what the dashboard shows affects nobody's work. Do not frame changes in terms of users, colleagues or deployments that would be affected; there are none.
-- Schema migrations are still required and must still work (`episodic_db_migrations()`, never removing old ones), because the product is built for the day it is released and every instance after it.
+- Until the first release, the schema is redesigned in place in `inst/sql/schema.sql`, and the baseline (`episodic_schema_baseline`) may be reset: databases below it are refused as pre-release and recreated, never migrated. From the first release onwards the baseline is frozen, and every schema change needs a working migration in `episodic_db_migrations()`, because the product is built for the day it is released and every instance after it.
 - The quality standard below applies in full regardless: the package is built to production grade for when it is released, not to "beta grade" because it is not yet.
 
 ## Quality standard
@@ -29,6 +29,7 @@ EpiSODIC is designed to run at any laboratory, in any country, against any set o
 case data (data frame)
   -> episodic_run_cron()          # scheduled detection run
     -> fetch registered import sources (a failing source marks the run partial)
+    -> resolve pathogen names (own small transaction; uncertain names held)
     -> validate + deduplicate (own cases and imported ones together)
     -> detect (5 detectors, per stream)
     -> reconcile (match detections to persistent outbreaks/epidemics)
@@ -71,7 +72,7 @@ A "stream" is a unique surveillance unit: a (pathogen, level, location) tuple. L
 
 A configurable boundary (`scale.epidemic_levels`) splits the lattice: streams at or above the boundary produce **epidemics**, those below produce **outbreaks**. Suppression is continuous across the scale boundary. Outbreaks are linked to concurrent epidemics via `episodic_cluster_link`, defined on pathogen, time overlap and geographic nesting, never on case-set containment.
 
-Stream keys are SHA-1 hashes computed in `R/lattice_stream_key.R`.
+Stream keys are SHA-1 hashes computed in `R/lattice_stream_key.R`, over the pathogen's id (`pathogen_id`), never its name.
 
 The geography a run uses is resolved once from that run's own config and passed down. Nothing is hardcoded to one country: L5 and L3 come from `config$geography`; L4 is an operator-supplied postcode-to-province CSV (`EPISODIC_PC_PROVINCE_MAP`); `EPISODIC_GEO_DATA` has no default.
 
@@ -79,9 +80,13 @@ The geography a run uses is resolved once from that run's own config and passed 
 
 Single schema in `inst/sql/schema.sql` (SQLite dialect), adapted at load time for MariaDB/MySQL. The MariaDB adapter derives table-level `FOREIGN KEY` clauses from inline `REFERENCES` (MySQL silently discards inline references), and applies the schema with `FOREIGN_KEY_CHECKS = 0`.
 
-The schema is versioned (`episodic_schema_version` in `R/schema_migrate.R`). `episodic_run_cron()` auto-migrates via `episodic_run_cron_connect()` unless `database.auto_migrate` is `false`. Any change to `inst/sql/schema.sql` means bumping the version constant and adding a matching entry to `episodic_db_migrations()`, a function `(con, dialect)` that is idempotent, runs inside a transaction, and never drops or rewrites data. Exception: a column holding no data on any row may be dropped via `episodic_db_drop_empty_column()`. Never remove an old migration.
+The schema is versioned (`episodic_schema_version` in `R/schema_migrate.R`), from a baseline (`episodic_schema_baseline`, currently 19). A database below the baseline, or with no version, was written by a pre-release EpiSODIC: connecting, `episodic_db_migrate()` and `episodic_run_cron()` all refuse it with `episodic_db_schema_prerelease_message()`, and it is recreated with `episodic_db_create()`. `episodic_run_cron()` auto-migrates a database between the baseline and the current version via `episodic_run_cron_connect()` unless `database.auto_migrate` is `false`. Until the first release, a schema change may instead be made in place with the baseline reset (version numbers are never reused). From the first release onwards the baseline is frozen: any change to `inst/sql/schema.sql` means bumping the version constant and adding a matching entry to `episodic_db_migrations()`, a function `(con, dialect)` that is idempotent, runs inside a transaction, and never drops or rewrites data. Never remove an old migration.
 
-Write ownership is strict: cron-owned tables are written only by `episodic_run_cron()`, app-owned tables only by the Shiny app (append-only, event-sourced). Three deliberate exceptions: `episodic_add_manual_cluster()` writes to cron-owned tables for `origin = 'manual'` clusters, `episodic_add_user()` writes to `episodic_app_user`, and `episodic_export_event` is written by the export itself, whichever process runs it (`episodic_cases_export()` from a script, the cron's scheduled exports, the dashboard's download button), insert-only, through `episodic_db_export_record()`. `episodic_plugin_run_event` is the same kind of exception: written by whichever process ran the plugin (a dossier button, the cron's hook, `episodic_plugin_run()`), insert-only, through `episodic_db_plugin_run_record()`. `episodic_instance` belongs to the database: written once by `episodic_db_create()` or the migration to version 15, never by either process.
+Write ownership is strict: cron-owned tables are written only by `episodic_run_cron()`, app-owned tables only by the Shiny app (append-only, event-sourced). Three deliberate exceptions: `episodic_add_manual_cluster()` writes to cron-owned tables for `origin = 'manual'` clusters, `episodic_add_user()` writes to `episodic_app_user`, and `episodic_export_event` is written by the export itself, whichever process runs it (`episodic_cases_export()` from a script, the cron's scheduled exports, the dashboard's download button), insert-only, through `episodic_db_export_record()`. `episodic_plugin_run_event` is the same kind of exception: written by whichever process ran the plugin (a dossier button, the cron's hook, `episodic_plugin_run()`), insert-only, through `episodic_db_plugin_run_record()`. So are `episodic_pathogen_decision_event` and `episodic_pathogen_custom`: app-owned, written also by `episodic_pathogen_decide()` and `episodic_pathogen_add()` from the console, insert-only, admins only. `episodic_instance` belongs to the database: written once by `episodic_db_create()`, never by either process.
+
+### Pathogen names
+
+`R/pathogen_*.R`, `R/app_pathogen_names.R`; see `vignette("pathogen-names")`. Every case's pathogen name is resolved by `episodic_pathogen_resolve()` before detection, in its own transaction ahead of the run's: an admin's decision, then a literal match (letter case, spaces, hyphens and underscores aside) against an admin's own pathogen (`L_<id>`), the catalogue in `inst/pathogens/` (built by `data-raw/pathogen_catalogue.R`), or `AMR::microorganisms` (synonyms counted under the accepted name). Never an approximate match: anything else is held in `episodic_case_held` until an admin decides, and its suggestion is advice only. Cases store the formal name in `pathogen`, the id in `pathogen_id`, the delivered name in `pathogen_reported`. Streams carry `pathogen_id` and are keyed on it; a taxonomic rename gives a new id, and `episodic_pathogen_relabel()` updates the stream row in place (same `stream_id`, clusters and history) with its key recomputed. A renamed species' former name is shown under its name in the dossier header and on the Pathogen names screen (`episodic_pathogen_former_name()`, from `AMR::mo_synonyms()`). A case also counts towards every pathogen it belongs to (catalogue `parent`, a custom pathogen's `parent_id`, chains followed; never an AMR species to its genus) through `episodic_cases_attribute()`, deduplicated per patient episode there; the run applies it to `cases_all`, and every read of a pathogen's or stream's cases goes through `episodic_db_cases_of_pathogen()`, so the two agree. Suppression weighs a pathogen's clusters against its ancestors' like lattice levels. A case a decision brings in reaches detection through `decided` (`episodic_detector_cases_decided()`), which lifts the lookback for its window only. Configuration names must resolve, or the run stops.
 
 ### Import and export between instances
 
@@ -95,7 +100,9 @@ Write ownership is strict: cron-owned tables are written only by `episodic_run_c
 
 YAML-based with recursive merge. `inst/config/episodic_default_config.yaml` ships defaults; an operator's config (`EPISODIC_CONFIG`) overlays key-by-key. The resolved config is hashed (SHA-1 over canonical JSON) and stored per run. `episodic_config_unhashed_sections` (`notifications`, `access`, `report`, `database`, `export`, `plugins`) are stripped before hashing.
 
-The operator's configuration file is the only record of an instance's settings. When the dashboard changes one (notification settings, enabled plugins), it writes that file through `episodic_config_set()`, which replaces one key on the text, keeps every other line and comment, proves the edit by reading it back and validating it, and writes atomically under a lock. Never add a database overlay for settings; `episodic_app_config_event` is retired, kept only because it holds data: `episodic_app_settings_migrate()` moves its last row into the file once, at dashboard start, and records the move with a marker row so that row never applies again.
+`run.command` (unhashed section `run`) names the command the Pathogen names screen's button starts; unset, there is no button.
+
+The operator's configuration file is the only record of an instance's settings. When the dashboard changes one (notification settings, enabled plugins), it writes that file through `episodic_config_set()`, which replaces one key on the text, keeps every other line and comment, proves the edit by reading it back and validating it, and writes atomically under a lock. Never add a database overlay for settings.
 
 Validation (`episodic_config_validate()`) checks against shipped defaults: unknown keys, wrong types, or nulls where values are needed stop the run. Adding a new key means adding it to the defaults, or to `episodic_config_open_sections` for operator-named children. A nullable setting must be listed in `episodic_config_nullable_keys`.
 
@@ -133,7 +140,7 @@ Email bodies can be operator Quarto templates (`EPISODIC_MAIL_TEMPLATE_NEW_CLUST
 - `epidemiologist`: read + write (assess, classify, close, mute, declare, render reports)
 - `viewer`: read-only (sees everything but cannot record assessments or declarations)
 
-`access.require_login` ships `false`; fails closed on anything it cannot read as `false`. Both sign-in outcomes are recorded (success as event, failure in `episodic_app_login_failure`). The auth endpoint reveals nothing about which failure reason applied.
+`access.require_login` ships `false`; fails closed on anything it cannot read as `false`. The app reconnects after a dropped connection (`session$allowReconnect("force")`); a sign-in carries over through a resume token in the tab's sessionStorage, stored hashed in the app-owned, insert-only `episodic_app_resume_event`, valid for `access.resume_minutes` since last use, revoked on sign-out. Both sign-in outcomes are recorded (success as event, failure in `episodic_app_login_failure`). The auth endpoint reveals nothing about which failure reason applied.
 
 ### Measuring detection
 

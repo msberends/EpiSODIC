@@ -30,6 +30,9 @@
 #'   visitors (`episodic_app_require_login()`). When it does, the sign-in
 #'   prompt is raised on connect and again on sign-out, and cannot be
 #'   dismissed - there is nothing behind it to go back to.
+#' @param resume_minutes From `episodic_auth_resume_minutes()`: how long
+#'   after its connection drops a sign-in carries over to the reconnected
+#'   page, or `NULL` for never.
 #' @return A `shiny::reactiveVal` holding the signed-in user's account row,
 #'   or `NULL`.
 #' @keywords internal
@@ -39,8 +42,48 @@ episodic_app_server_auth <- function(input,
                                      session,
                                      con,
                                      lang = Sys.getenv("EPISODIC_LANGUAGE"),
-                                     require_login = FALSE) {
+                                     require_login = FALSE,
+                                     resume_minutes = NULL) {
   current_user <- shiny::reactiveVal(NULL)
+  # The hash of the token this session's sign-in can be resumed with,
+  # recorded as 'seen' when the session ends: the window a reconnected
+  # page has runs from when its connection dropped.
+  resume_hash <- NULL
+  resume_hold <- function(user) {
+    if (is.null(resume_minutes)) {
+      return(invisible(NULL))
+    }
+    token <- episodic_auth_resume_issue(con, user$user_id)
+    resume_hash <<- episodic_auth_resume_hash(token)
+    session$sendCustomMessage("episodic_resume", list(token = token))
+  }
+  resume_drop <- function(user) {
+    if (!is.null(resume_hash) && !is.null(user)) {
+      episodic_auth_resume_record(con, resume_hash, user$user_id, "revoked")
+    }
+    resume_hash <<- NULL
+    session$sendCustomMessage("episodic_resume", list(token = NULL))
+  }
+  session$onSessionEnded(function() {
+    user <- shiny::isolate(current_user())
+    if (!is.null(resume_hash) && !is.null(user) && DBI::dbIsValid(con)) {
+      try(episodic_auth_resume_record(con, resume_hash, user$user_id, "seen"), silent = TRUE)
+    }
+  })
+  # Offered by a page that reconnected after its connection dropped.
+  shiny::observeEvent(input$auth_resume_token, {
+    if (!is.null(current_user())) {
+      return(invisible(NULL))
+    }
+    user <- episodic_auth_resume(con, input$auth_resume_token, resume_minutes)
+    if (is.null(user)) {
+      session$sendCustomMessage("episodic_resume", list(token = NULL))
+      return(invisible(NULL))
+    }
+    resume_hash <<- episodic_auth_resume_hash(input$auth_resume_token)
+    current_user(user)
+    shiny::removeModal()
+  })
   prompt <- function(error = FALSE) {
     shiny::showModal(episodic_ui_login_modal(
       error = error,
@@ -72,11 +115,13 @@ episodic_app_server_auth <- function(input,
     if (isTRUE(result$must_change)) {
       shiny::showModal(episodic_ui_must_change_modal(lang = lang))
     } else {
+      resume_hold(result$user)
       shiny::removeModal()
     }
   })
 
   shiny::observeEvent(input$auth_signout, {
+    resume_drop(current_user())
     current_user(NULL)
     # Signing out of a login-required instance lands back where an
     # anonymous session starts, prompt and all, rather than on a locked
@@ -108,6 +153,7 @@ episodic_app_server_auth <- function(input,
     }
 
     episodic_auth_change_password(con, user$user_id, new_pw)
+    resume_hold(user)
     shiny::removeModal()
   })
 

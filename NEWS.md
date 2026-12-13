@@ -1,3 +1,45 @@
+# EpiSODIC 0.29.0
+
+## New
+
+- Every pathogen name in the case data is resolved to one pathogen before detection; only a literal match is taken in on its own (issue #99)
+- A name resolves literally against `AMR::microorganisms` (former names included), EpiSODIC's own catalogue, a pathogen an admin added, or an admin's decision
+- Cases of any other name are held, counted by no detector, until an admin decides what the name is, and the run is partial meanwhile
+- EpiSODIC's own catalogue of viruses (ICTV VMR MSL41, NCBI taxonomy) and of resistance and pathotype groups (MRSA, VRE, CPE, ESBL, STEC and others), with aliases in five languages
+- `episodic_pathogen_names()`, `episodic_pathogen_decide()` and `episodic_pathogen_add()` list names, record an admin's decision, and add a pathogen of an instance's own (`L_1`)
+- `episodic_pathogen_catalogue_table()` returns the shipped catalogue
+- The dashboard's Instance screen gains Pathogen names, where an admin assigns, excludes or reviews each held name and adds pathogens, and a banner on every screen says when names wait
+- `run.command` names the command the Pathogen names screen's button runs to start a detection run
+- The `pathogen_names` notification trigger tells of a newly held name once, urgently when it may be a rare pathogen
+- A case an admin's decision brings into a run is reported, and its weeks tested, however long ago it was sampled
+- A renamed species carries its cases and streams to its current name; a merge of two species that both have cases is flagged, not merged
+- `vignette("pathogen-names")` describes how names are resolved and decided
+- `episodic_detection_run` records `n_cases_held`, `n_cases_released`, `n_cases_excluded` and `n_denominators_skipped`
+- A renamed pathogen's former name is shown under its name in the dossier header and on the Pathogen names screen
+- A case counts towards every pathogen it belongs to through the catalogue's parents and an admin's own (Norovirus genogroup II towards Norovirus, MRSA towards *S. aureus*), once per patient episode there
+- A cluster and the cluster of a pathogen it belongs to are weighed against each other like two levels of one pathogen, and one is filed behind the other
+- The dashboard reconnects by itself when the browser drops its connection, as Safari does to a tab in the background
+- A signed-in reader stays signed in across a reconnect for `access.resume_minutes` (120), through a token held in the tab and stored hashed in `episodic_app_resume_event`
+- The Pathogen names screen lists all names alphabetically, a hundred to a page
+- The Pathogen names screen's "Belongs to" field offers the whole list of pathogens on focus
+
+## Changed
+
+- Streams are keyed on the pathogen's id (`episodic_stream.pathogen_id`), no longer on its name
+- `episodic_add_manual_cluster()` resolves its pathogen like a case's name, files the cluster under the formal name, and refuses a name that does not resolve
+- Cases are stored and counted under their pathogen's formal name (`Influenza A virus`, `Methicillin-resistant Staphylococcus aureus`), with its id in `pathogen_id` and the delivered name in `pathogen_reported`
+- The first run against a database is refused while any pathogen name is held
+- Pathogen names in the configuration (pathogen configuration file, `rare_trigger.pathogens`, `same_place.overrides`) must resolve, or the run stops
+- The rare-trigger list matches a pathogen by any name that resolves to it, no longer by a case-insensitive comparison of names
+- Denominator rows whose pathogen name does not resolve are skipped and counted, and the run is partial
+- `episodic_check_cases()` advises on pathogen names that would be held, with a suggestion, in place of its advice on spelling variants
+- A suggestion's score on the Pathogen names screen is a "Match score" linked to `AMR::as.mo()`, and the screen names the AMR package as a package wherever it is meant
+
+- The database schema starts again at version 19, the baseline from which every later schema change is migrated
+- A database from before schema version 19, or with no schema version, is refused as pre-release by `episodic_db_connect()`, `episodic_db_migrate()` and `episodic_run_cron()`, and must be recreated with `episodic_db_create()`
+- Schema migrations 2 to 18 are removed, with the adoption of databases that carry no schema version
+- The retired table of notification settings once saved from the Settings screen, `episodic_app_config_event`, is removed, with the dashboard's move of its last row into the configuration file
+
 # EpiSODIC 0.28.0
 
 ## Changed

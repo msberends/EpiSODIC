@@ -57,10 +57,13 @@ MariaDB schema. One migrates; the other waits for it (up to ten
 minutes on MariaDB/MySQL, five seconds per step on SQLite), finds the
 work done, and carries on.
 
-A database created by EpiSODIC 0.12.x or earlier carries no version
-at all, since the version table postdates it. Such a database is
-adopted at version 1 (which is the shape it already has) rather than
-refused.
+A database from before schema version 19 was written by a pre-release
+EpiSODIC and cannot be brought forward: it is refused, with an error
+saying so, whether it carries an older version or none at all.
+Recreate it with \code{\link[=episodic_db_create]{episodic_db_create()}} (\code{overwrite = TRUE}) and run
+\code{\link[=episodic_run_cron]{episodic_run_cron()}}, whose first run backfills the case history.
+Assessments, declarations and dashboard accounts in the old database
+are not carried over.
 }
 \examples{
 db_path <- tempfile(fileext = ".sqlite")

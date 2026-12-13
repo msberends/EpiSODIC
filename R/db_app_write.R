@@ -242,9 +242,10 @@ episodic_db_report_version_claim <- function(con,
 
 #' The version number a claim would take next, for one cluster
 #'
-#' Over the claims *and* the renders, not the claims alone: a database
-#' migrated from before the claim register existed carries renders that
-#' were never claimed, and those numbers are as taken as any other.
+#' Over the claims *and* the renders, not the claims alone: a render row
+#' whose number was never claimed (one written other than through
+#' `episodic_db_report_version_claim()`) holds that number as firmly as
+#' any other.
 #' @param con A [DBI::DBIConnection-class].
 #' @param cluster_id A cluster id.
 #' @return A single integer, `1L` for a cluster with no report yet.
@@ -436,26 +437,6 @@ episodic_db_app_user_event_insert <- function(con,
       (user_id, created_at, event_type, actor_user_id, password_hash, new_role, new_is_admin, new_is_active)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     params = params
-  )
-  episodic_db_last_insert_id(con)
-}
-
-#' Record that the saved notification settings moved into the file
-#'
-#' An empty overlay with `episodic_app_settings_migrated_note`, inserted
-#' after the row it supersedes, so that row is never applied again. The
-#' one row this table still receives; see `episodic_app_settings_migrate()`.
-#' @param con A [DBI::DBIConnection-class].
-#' @param user_id The account that saved the row it supersedes.
-#' @return The new row's `event_id`.
-#' @keywords internal
-#' @noRd
-episodic_db_app_config_migrated_insert <- function(con, user_id) {
-  episodic_db_execute(
-    con,
-    "INSERT INTO episodic_app_config_event (user_id, created_at, section, config_json, note)
-     VALUES (?, ?, 'notifications', '{}', ?)",
-    params = list(as.integer(user_id), episodic_now(), episodic_app_settings_migrated_note)
   )
   episodic_db_last_insert_id(con)
 }

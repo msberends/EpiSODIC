@@ -212,22 +212,60 @@ episodic_detector_lookback_cutoff <- function(run_date,
 #' yesterday is current news however far back it started, and a window
 #' that ended before the cutoff is settled history whatever its length.
 #'
+#' Except where the window holds a case an admin's decision brought into
+#' this run: one held until its pathogen name was decided, or one moved
+#' to this pathogen by a changed decision. No earlier run could see that
+#' window whole, so it is news to this run, whatever its age. Settled
+#' history is what earlier runs already reported; the bound exists to
+#' stop re-reporting it, never to stop reporting what was never there to
+#' report. An ordinary late report is not such a case: reporting delay is
+#' what the detectors and the nowcast already allow for, and re-testing
+#' old windows for every delayed result would test each one many times.
+#'
 #' @param windows A list of `list(first_day, last_day, n_cases)`.
 #' @param cutoff From `episodic_detector_lookback_cutoff()`; `NULL`
 #'   applies no lower bound.
+#' @param late Sample dates of this group's cases a decision brought in
+#'   (`episodic_detector_cases_decided()`).
 #' @return The kept subset of `windows`.
 #' @keywords internal
 #' @noRd
-episodic_detector_windows_within <- function(windows, cutoff) {
+episodic_detector_windows_within <- function(windows, cutoff, late = NULL) {
   if (is.null(cutoff) || length(windows) == 0) {
     return(windows)
   }
+  late <- as.Date(late)
   keep <- vapply(
     windows,
-    function(w) as.Date(w$last_day) >= cutoff,
+    function(w) {
+      as.Date(w$last_day) >= cutoff ||
+        any(late >= as.Date(w$first_day) & late <= as.Date(w$last_day))
+    },
     logical(1)
   )
   windows[keep]
+}
+
+#' Which of a detector's cases an admin's decision brought into this run
+#'
+#' @param cases Case rows, with `source_key`.
+#' @param decided The `source_key`s of the cases this run took in from
+#'   holding or moved to another pathogen (`character(0)` for none).
+#' @return A logical vector, one per row.
+#' @keywords internal
+#' @noRd
+episodic_detector_cases_decided <- function(cases, decided) {
+  if (length(decided) == 0 || nrow(cases) == 0) {
+    return(rep(FALSE, nrow(cases)))
+  }
+  if (!"source_key" %in% names(cases)) {
+    stop(
+      "episodic_detector_cases_decided(): cases carry no source_key, so ",
+      "a case a decision brought in could not be told from any other.",
+      call. = FALSE
+    )
+  }
+  cases$source_key %in% decided
 }
 
 #' What a lookback window kept out of a detector's own output

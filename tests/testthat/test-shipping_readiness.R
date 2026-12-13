@@ -150,90 +150,88 @@ test_that("a freshly created database records the schema version it was built at
   expect_equal(episodic_db_schema_version(con), episodic_schema_version)
 })
 
-test_that("a database from before schema versioning is refused, then adopted and brought forward", {
+# A database from a pre-release schema: the current one with its version
+# rows replaced by `version`, or with the version table dropped when
+# `version` is NA.
+prerelease_db <- function(version) {
   path <- episodic_test_db_path()
-  on.exit(unlink(path))
-
-  # Exactly the shape EpiSODIC 0.12.x left behind: no version table, and
-  # none of the tables or indexes added since.
   con <- episodic_db_connect(path)
-  DBI::dbExecute(con, "DROP TABLE episodic_schema_version")
-  DBI::dbExecute(con, "DROP TABLE episodic_app_login_failure")
-  DBI::dbExecute(con, "DROP TABLE episodic_report_version_claim")
-  DBI::dbExecute(con, "DROP INDEX idx_episodic_report_render_version")
+  if (is.na(version)) {
+    DBI::dbExecute(con, "DROP TABLE episodic_schema_version")
+  } else {
+    DBI::dbExecute(con, "DELETE FROM episodic_schema_version")
+    DBI::dbExecute(
+      con,
+      "INSERT INTO episodic_schema_version (version, applied_at, applied_by)
+       VALUES (?, '2026-01-01T00:00:00Z', '0.27.0')",
+      params = list(as.integer(version))
+    )
+  }
   DBI::dbDisconnect(con)
+  path
+}
 
-  expect_error(episodic_db_connect(path), "episodic_db_migrate")
-  expect_message(
-    version <- episodic_db_migrate(path),
-    "schema version 1"
-  )
-  expect_equal(version, episodic_schema_version)
+test_that("a database with no schema version is refused as pre-release, and left as it was", {
+  path <- prerelease_db(NA)
+  on.exit(unlink(c(path, Sys.glob(paste0(path, ".schema-*.bak")))))
 
-  con <- episodic_db_connect(path)
-  on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
-  expect_equal(episodic_db_schema_version(con), episodic_schema_version)
-  # Every step it passed through is recorded, not just the last.
-  expect_setequal(
-    DBI::dbGetQuery(con, "SELECT version FROM episodic_schema_version")$version,
-    seq_len(episodic_schema_version)
-  )
-  # And the migration built the real tables, not an approximation of them.
-  expect_true(DBI::dbExistsTable(con, "episodic_app_login_failure"))
-  expect_setequal(
-    DBI::dbListFields(con, "episodic_app_login_failure"),
-    c("failure_id", "attempted_at", "username", "user_id", "reason")
-  )
-  expect_true(DBI::dbExistsTable(con, "episodic_report_version_claim"))
-  expect_setequal(
-    DBI::dbListFields(con, "episodic_report_version_claim"),
-    c("claim_id", "cluster_id", "version_no", "claimed_at", "claimed_by")
-  )
-  expect_true(episodic_db_index_exists(
-    con,
-    "sqlite",
-    "idx_episodic_report_render_version",
-    "episodic_report_render"
-  ))
-})
-
-test_that("a migration that fails is rolled back and does not record its version", {
-  path <- episodic_test_db_path()
-  on.exit(unlink(path))
-  con <- episodic_db_connect(path)
-  DBI::dbExecute(con, "DROP TABLE episodic_schema_version")
-  DBI::dbDisconnect(con)
-
-  local_mocked_bindings(
-    episodic_db_migrations = function() {
-      list("2" = function(con, dialect) stop("deliberate failure", call. = FALSE))
-    }
-  )
-  expect_error(episodic_db_migrate(path), "rolled back")
+  expect_error(episodic_db_connect(path), "pre-release EpiSODIC")
+  expect_error(episodic_db_connect(path), "episodic_db_create(path, overwrite = TRUE)", fixed = TRUE)
+  expect_error(episodic_db_migrate(path), "carries no schema version")
+  expect_error(episodic_db_migrate(path), "cannot be brought forward")
 
   con <- episodic_db_connect(path, check_schema_version = FALSE)
   on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
-  # Adopted at 1, and stopped there: the failed step wrote nothing.
-  expect_equal(episodic_db_schema_version(con), 1L)
+  # Not adopted: no version table is created, nothing is stamped, and no
+  # copy is taken of a database nothing was done to.
+  expect_false(DBI::dbExistsTable(con, "episodic_schema_version"))
+  expect_length(Sys.glob(paste0(path, ".schema-*.bak")), 0L)
 })
 
-test_that("a migration re-run after a partial MariaDB-style failure completes", {
-  # MariaDB and MySQL commit implicitly on DDL, so a step can leave its
-  # table behind with no version row recorded. Every migration is
-  # written to skip what it finds already done, so the second attempt
-  # is the fix rather than a second failure.
-  path <- episodic_test_db_path()
-  on.exit(unlink(path))
-  con <- episodic_db_connect(path)
-  # Exactly that state: the new table present, the version table gone.
-  DBI::dbExecute(con, "DROP TABLE episodic_schema_version")
-  DBI::dbDisconnect(con)
+test_that("a database below the baseline is refused as pre-release by connect, migrate and a run", {
+  path <- prerelease_db(episodic_schema_baseline - 1L)
+  on.exit(unlink(c(path, Sys.glob(paste0(path, ".schema-*.bak")))))
 
-  expect_message(
-    version <- episodic_db_migrate(path),
-    "schema version"
+  below <- paste0("schema version ", episodic_schema_baseline - 1L)
+  expect_error(episodic_db_connect(path), below)
+  expect_error(episodic_db_connect(path), "pre-release EpiSODIC")
+  expect_error(episodic_db_migrate(path), "cannot be brought forward")
+  expect_error(
+    suppressMessages(episodic_run_cron(
+      cases = episodic_synthetic_cases(
+        start_date = as.Date("2024-06-01"),
+        end_date = as.Date("2024-08-31"),
+        seed = 3
+      ),
+      db_path = path,
+      run_date = as.Date("2024-08-31")
+    )),
+    "pre-release EpiSODIC"
   )
-  expect_equal(version, episodic_schema_version)
+
+  con <- episodic_db_connect(path, check_schema_version = FALSE)
+  on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
+  # Never brought forward, whatever asked.
+  expect_equal(episodic_db_schema_version(con), episodic_schema_baseline - 1L)
+  expect_length(Sys.glob(paste0(path, ".schema-*.bak")), 0L)
+  # The refused run is recorded where the database can hold it.
+  runs <- DBI::dbGetQuery(con, "SELECT status, error_text FROM episodic_detection_run")
+  expect_identical(runs$status, "failed")
+  expect_match(runs$error_text, "pre-release EpiSODIC")
+})
+
+test_that("the pre-release refusal names the remedy and what is not carried over", {
+  message <- episodic_db_schema_prerelease_message(7L)
+  expect_match(message, "schema version 7", fixed = TRUE)
+  expect_match(message, paste0("before schema version ", episodic_schema_baseline), fixed = TRUE)
+  expect_match(message, "episodic_db_create(path, overwrite = TRUE)", fixed = TRUE)
+  expect_match(message, "episodic_run_cron()", fixed = TRUE)
+  expect_match(message, "not carried over", fixed = TRUE)
+  expect_match(episodic_db_schema_prerelease_message(NA_integer_), "carries no schema version")
+})
+
+test_that("the baseline is not above the current schema version", {
+  expect_true(episodic_schema_baseline <= episodic_schema_version)
 })
 
 test_that("a database from a newer EpiSODIC is refused rather than half-read", {
@@ -259,13 +257,14 @@ test_that("migrating an already-current database changes nothing", {
   expect_equal(version, episodic_schema_version)
 })
 
-test_that("every version between 1 and the current one has a migration registered", {
+test_that("every version above the baseline up to the current one has a migration registered", {
   # A version bumped without a migration is a database nobody can bring
   # forward, discovered by an operator on upgrade day rather than here.
   migrations <- episodic_db_migrations()
-  expect_setequal(
-    names(migrations),
-    as.character(seq_len(episodic_schema_version)[-1])
+  versions <- seq_len(episodic_schema_version)
+  expect_identical(
+    as.character(names(migrations)),
+    as.character(versions[versions > episodic_schema_baseline])
   )
   for (step in migrations) {
     expect_type(step, "closure")

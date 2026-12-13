@@ -25,10 +25,11 @@
 # resets runs_since_detected to zero, so reconciliation.close_after_runs
 # can never fire for it and the cluster stays on the board for good.
 
-lookback_case <- function(source_key, sample_date, institution_id, pathogen = "Test pathogen", ward = "ICU") {
+lookback_case <- function(source_key, sample_date, institution_id, pathogen = "Human bocavirus", ward = "ICU") {
   data.frame(
     source_key = source_key,
     pathogen = pathogen,
+    pathogen_id = test_pathogen_id(pathogen),
     institution_id = institution_id,
     ward = ward,
     sample_date = sample_date,
@@ -242,7 +243,7 @@ test_that("rare_trigger says how many matching cases its lookback kept out", {
     lookback_case("K1", "2020-05-05", id, pathogen = "Candida auris"),
     lookback_case("K2", "2021-05-05", id, pathogen = "Candida auris"),
     lookback_case("K3", "2025-06-10", id, pathogen = "Candida auris"),
-    lookback_case("K4", "2025-06-11", id, pathogen = "Test pathogen")
+    lookback_case("K4", "2025-06-11", id, pathogen = "Human bocavirus")
   )
 
   reported <- episodic_detect_rare_trigger(

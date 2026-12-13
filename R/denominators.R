@@ -30,15 +30,22 @@
 #' @param con A [DBI::DBIConnection-class].
 #' @param denominators A data frame (or tibble) with columns `pathogen`,
 #'   `sample_date`, `care_line`, `area_code` (nullable) and `n_tests`.
-#' @return Invisibly, a list with `n_supplied` and `n_written`. On a feed
-#'   the database has not seen these are equal; re-sending a feed unchanged
-#'   writes nothing, and `n_written` says so.
+#' @param names The run's resolution of pathogen names
+#'   (`episodic_pathogen_cases_prepare()`), or `NULL` to resolve here. A
+#'   row's `pathogen` is stored as the formal name it resolves to, the
+#'   name the cases carry; a row whose name does not resolve is skipped
+#'   and counted, since a number of tests is a denominator only of a
+#'   known pathogen.
+#' @return Invisibly, a list with `n_supplied`, `n_written` and
+#'   `n_skipped`. On a feed the database has not seen `n_supplied` is
+#'   `n_written` plus `n_skipped`; re-sending a feed unchanged writes
+#'   nothing, and `n_written` says so.
 #'
 #' Not exported: an operator supplies a source to [episodic_run_cron()] via
 #' `denominators`; this is the internal write step run against it.
 #' @keywords internal
 #' @noRd
-episodic_denominators_load <- function(con, denominators) {
+episodic_denominators_load <- function(con, denominators, names = NULL) {
   # Checked by episodic_run_cron() before the run starts as well, so a
   # problem with this feed reaches the operator the same way a problem
   # with the case feed does.
@@ -49,7 +56,36 @@ episodic_denominators_load <- function(con, denominators) {
 
   n_supplied <- nrow(denominators)
   if (n_supplied == 0) {
-    return(invisible(list(n_supplied = 0L, n_written = 0L)))
+    return(invisible(list(n_supplied = 0L, n_written = 0L, n_skipped = 0L)))
+  }
+  keys <- episodic_pathogen_key(denominators$pathogen)
+  if (is.null(names)) {
+    names <- episodic_pathogen_resolve(denominators$pathogen, con = con)
+  }
+  missing <- !keys %in% names$name_key
+  if (any(missing)) {
+    names <- rbind(
+      names[, c("name_key", "status", "pathogen")],
+      episodic_pathogen_resolve(denominators$pathogen[missing], con = con)[, c("name_key", "status", "pathogen")]
+    )
+  }
+  at <- match(keys, names$name_key)
+  usable <- names$status[at] == "resolved"
+  n_skipped <- sum(!usable)
+  if (n_skipped > 0) {
+    episodic_trace(
+      n_skipped, " denominator row(s) skipped: their pathogen name does ",
+      "not resolve to a known pathogen (",
+      paste0("\"", unique(denominators$pathogen[!usable]), "\"", collapse = ", "),
+      "). Use the name the case data uses once it is resolved, or a ",
+      "formal name.",
+      severity = "warn"
+    )
+  }
+  denominators$pathogen <- names$pathogen[at]
+  denominators <- denominators[usable, , drop = FALSE]
+  if (nrow(denominators) == 0) {
+    return(invisible(list(n_supplied = n_supplied, n_written = 0L, n_skipped = n_skipped)))
   }
   denominators$sample_date <- episodic_sql_date(denominators$sample_date)
 
@@ -122,7 +158,8 @@ episodic_denominators_load <- function(con, denominators) {
 
   invisible(list(
     n_supplied = n_supplied,
-    n_written = sum(new) + length(moved)
+    n_written = sum(new) + length(moved),
+    n_skipped = n_skipped
   ))
 }
 

@@ -40,15 +40,16 @@ suppress_setup <- function(child_share = 1, n_children = 1, n_cases = 10) {
       con,
       stream_key = episodic_stream_key(
         level,
-        "Test pathogen",
+        "Human bocavirus",
         institution_id = institution_id,
         ward = ward
       ),
       level = level,
-      pathogen = "Test pathogen",
+      pathogen = "Human bocavirus",
       institution_id = institution_id,
       ward = ward,
-      observed_date = "2026-07-06"
+      observed_date = "2026-07-06",
+      pathogen_id = test_pathogen_id("Human bocavirus")
     )
   }
   cluster <- function(stream_id, n) {
@@ -80,8 +81,8 @@ suppress_setup <- function(child_share = 1, n_children = 1, n_cases = 10) {
       DBI::dbExecute(
         con,
         "INSERT INTO episodic_case
-        (source_key, lab_number, patient_key, sample_date, pathogen, care_line, institution_id, first_seen_run)
-       VALUES (?, ?, ?, '2026-07-10', 'Test pathogen', 'second', ?, ?)",
+        (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line, institution_id, first_seen_run)
+       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?, ?)",
         params = list(
           sprintf("C%d", i),
           sprintf("C%d", i),
@@ -394,13 +395,14 @@ test_that("suppression never chains: a suppressed cluster suppresses nothing fur
       con,
       stream_key = episodic_stream_key(
         level,
-        "Test pathogen",
+        "Human bocavirus",
         region_code = region_code
       ),
       level = level,
-      pathogen = "Test pathogen",
+      pathogen = "Human bocavirus",
       region_code = region_code,
-      observed_date = "2026-07-10"
+      observed_date = "2026-07-10",
+      pathogen_id = test_pathogen_id("Human bocavirus")
     )
   }
   geo_cluster <- function(stream_id, n) {
@@ -424,8 +426,8 @@ test_that("suppression never chains: a suppressed cluster suppresses nothing fur
     DBI::dbExecute(
       con,
       "INSERT INTO episodic_case
-        (source_key, lab_number, patient_key, sample_date, pathogen, care_line, pc, first_seen_run)
-       VALUES (?, ?, ?, '2026-07-10', 'Test pathogen', 'second', '9711', ?)",
+        (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line, pc, first_seen_run)
+       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', '9711', ?)",
       params = list(sprintf("G%d", i), sprintf("G%d", i), sprintf("PG%d", i), run_id)
     )
     DBI::dbGetQuery(con, "SELECT last_insert_rowid() AS id")$id[1]
@@ -561,10 +563,11 @@ suppress_extra_parent <- function(con, key, case_ids) {
     con,
     stream_key = digest::digest(key, algo = "sha1"),
     level = "pathogen_institution",
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     institution_id = NA,
     ward = NA,
-    observed_date = "2026-07-06"
+    observed_date = "2026-07-06",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
   cluster_id <- episodic_db_cluster_insert(
     con,
@@ -597,8 +600,8 @@ test_that("a child sharing no case with a parent is not one of its children", {
     DBI::dbExecute(
       env$con,
       "INSERT INTO episodic_case
-        (source_key, lab_number, patient_key, sample_date, pathogen, care_line, first_seen_run)
-       VALUES (?, ?, ?, '2026-07-10', 'Test pathogen', 'second', ?)",
+        (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
+       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?)",
       params = list(sprintf("E%d", i), sprintf("E%d", i), sprintf("Q%d", i), episodic_db_latest_run(env$con)$run_id)
     )
     DBI::dbGetQuery(env$con, "SELECT last_insert_rowid() AS id")$id[1]
@@ -627,10 +630,11 @@ test_that("children that share nothing with a parent do not make its rise diffus
       env$con,
       stream_key = digest::digest(ward, algo = "sha1"),
       level = "pathogen_ward",
-      pathogen = "Test pathogen",
+      pathogen = "Human bocavirus",
       institution_id = NA,
       ward = ward,
-      observed_date = "2026-07-06"
+      observed_date = "2026-07-06",
+      pathogen_id = test_pathogen_id("Human bocavirus")
     )
     episodic_db_cluster_insert(
       env$con,
@@ -788,14 +792,15 @@ test_that("levels no fixed pair connects are weighed by the cases they share", {
   con <- env$con
   area_stream <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_area", "Test pathogen", NA, "AREA-97", NA, NA),
+    stream_key = episodic_stream_key("pathogen_area", "Human bocavirus", NA, "AREA-97", NA, NA),
     level = "pathogen_area",
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     care_line = NA,
     region_code = "AREA-97",
     institution_id = NA,
     ward = NA,
-    observed_date = "2026-07-06"
+    observed_date = "2026-07-06",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
   run_id <- DBI::dbGetQuery(con, "SELECT MIN(run_id) AS id FROM episodic_detection_run")$id
   area <- episodic_db_cluster_insert(
@@ -817,8 +822,8 @@ test_that("levels no fixed pair connects are weighed by the cases they share", {
     DBI::dbExecute(
       con,
       "INSERT INTO episodic_case
-        (source_key, lab_number, patient_key, sample_date, pathogen, care_line, first_seen_run)
-       VALUES (?, ?, ?, '2026-07-10', 'Test pathogen', 'first', ?)",
+        (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
+       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'first', ?)",
       params = list(sprintf("B%d", i), sprintf("B%d", i), sprintf("Q%d", i), run_id)
     )
     DBI::dbGetQuery(con, "SELECT last_insert_rowid() AS id")$id[1]
@@ -836,9 +841,9 @@ test_that("a parent never files a child behind itself that lies mostly outside i
   # parents first and nearest children first.
   pairs <- episodic_suppression_pairs()
   expect_length(pairs, 10)
-  expect_equal(pairs[[1]], list(child = "pathogen_ward", parent = "pathogen_institution"))
-  expect_equal(pairs[[2]], list(child = "pathogen_institution", parent = "pathogen_area"))
-  expect_equal(pairs[[10]], list(child = "pathogen_ward", parent = "pathogen_region"))
+  expect_equal(pairs[[1]], list(child = "pathogen_ward", parent = "pathogen_institution", absorbs = TRUE))
+  expect_equal(pairs[[2]], list(child = "pathogen_institution", parent = "pathogen_area", absorbs = FALSE))
+  expect_equal(pairs[[10]], list(child = "pathogen_ward", parent = "pathogen_region", absorbs = FALSE))
 
   # A child sharing one of its ten cases with a parent: a child of it in
   # the sense that it explains a little of its rise, but not inside it.
@@ -859,14 +864,15 @@ test_that("a diffuse regional rise leaves an institution outbreak it holds stand
   con <- env$con
   region_stream <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_region", "Test pathogen", NA, "REGION", NA, NA),
+    stream_key = episodic_stream_key("pathogen_region", "Human bocavirus", NA, "REGION", NA, NA),
     level = "pathogen_region",
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     care_line = NA,
     region_code = "REGION",
     institution_id = NA,
     ward = NA,
-    observed_date = "2026-07-06"
+    observed_date = "2026-07-06",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
   run_id <- DBI::dbGetQuery(con, "SELECT MIN(run_id) AS id FROM episodic_detection_run")$id
   region <- episodic_db_cluster_insert(
@@ -954,17 +960,18 @@ multi_site_setup <- function(background = 0) {
       con,
       stream_key = episodic_stream_key(
         level,
-        "Test pathogen",
+        "Human bocavirus",
         region_code = region_code,
         institution_id = institution_id,
         ward = ward
       ),
       level = level,
-      pathogen = "Test pathogen",
+      pathogen = "Human bocavirus",
       region_code = region_code,
       institution_id = institution_id,
       ward = ward,
-      observed_date = "2026-07-06"
+      observed_date = "2026-07-06",
+      pathogen_id = test_pathogen_id("Human bocavirus")
     )
   }
   cluster <- function(stream_id, case_ids) {
@@ -986,9 +993,9 @@ multi_site_setup <- function(background = 0) {
       DBI::dbExecute(
         con,
         "INSERT INTO episodic_case
-          (source_key, lab_number, patient_key, sample_date, pathogen, care_line,
+          (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line,
            institution_id, first_seen_run)
-         VALUES (?, ?, ?, '2026-07-10', 'Test pathogen', 'first', ?, ?)",
+         VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'first', ?, ?)",
         params = list(
           paste0(prefix, i), paste0(prefix, i), paste0("P", prefix, i),
           institution_id, run_id
@@ -1135,7 +1142,7 @@ test_that("concurrency is widened by the incubation period, and stops at the sca
   # seeded B: concurrent.
   DBI::dbExecute(
     con,
-    "INSERT INTO episodic_pathogen_config (pathogen, incub_max_days) VALUES ('Test pathogen', 7)"
+    "INSERT INTO episodic_pathogen_config (pathogen, incub_max_days) VALUES ('Human bocavirus', 7)"
   )
   expect_equal(episodic_db_clusters_concurrent_with(con, env$a)$cluster_id, env$b)
 

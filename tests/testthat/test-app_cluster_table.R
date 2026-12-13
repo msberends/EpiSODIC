@@ -357,13 +357,14 @@ test_that("case_days counts distinct dates with a case, not the case count or th
     con,
     stream_key = episodic_stream_key(
       "pathogen_region",
-      "Test pathogen",
+      "Human bocavirus",
       region_code = "NL"
     ),
     level = "pathogen_region",
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     region_code = "NL",
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
   cluster_id <- episodic_db_cluster_insert(
     con,
@@ -382,14 +383,16 @@ test_that("case_days counts distinct dates with a case, not the case count or th
     DBI::dbExecute(
       con,
       "INSERT INTO episodic_case
-        (source_key, lab_number, patient_key, sample_date, pathogen, first_seen_run)
-       VALUES (?, ?, ?, ?, ?, ?)",
+        (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id,
+         pathogen_reported, first_seen_run)
+       VALUES (?, ?, ?, ?, ?, 'V_HBOV', ?, ?)",
       params = list(
         paste0("case-", i),
         paste0("lab-", i),
         paste0("pt-", i),
         sample_dates[i],
-        "Test pathogen",
+        "Human bocavirus",
+        "Human bocavirus",
         run_id
       )
     )

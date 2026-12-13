@@ -51,7 +51,8 @@ pathogen_screen_setup <- function() {
     level = "pathogen_region",
     pathogen = "Influenza A",
     region_code = "REGION",
-    observed_date = "2025-03-01"
+    observed_date = "2025-03-01",
+    pathogen_id = test_pathogen_id("Influenza A")
   )
   run_id <- episodic_db_run_start(con, "host", "account")
 
@@ -95,7 +96,7 @@ pathogen_screen_setup <- function() {
     first_seen_run = run_id,
     stringsAsFactors = FALSE
   )
-  episodic_db_case_insert_new(con, cases, run_id)
+  episodic_db_case_insert_new(con, test_with_pathogen_id(cases), run_id)
   episodic_db_run_finish(
     con,
     run_id,
@@ -388,7 +389,7 @@ test_that("the pathogen selector lists pathogens by name, case-insensitively", {
     first_seen_run = env$run_id,
     stringsAsFactors = FALSE
   )
-  episodic_db_case_insert_new(env$con, extra, env$run_id)
+  episodic_db_case_insert_new(env$con, test_with_pathogen_id(extra), env$run_id)
 
   options <- episodic_app_pathogen_options(env$con)
   expect_equal(
@@ -551,9 +552,9 @@ test_that("the pathogen config panel writes its numbers in the session language'
 
 test_that("the pathogen config panel shows the offspring distribution, or that it is not configured", {
   screen <- list(
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     config = data.frame(
-      pathogen = "Test pathogen",
+      pathogen = "Human bocavirus",
       episode_days = 14,
       incub_min_days = 2,
       incub_max_days = 3,
@@ -592,9 +593,9 @@ test_that("the pathogen config panel shows the offspring distribution, or that i
 
 test_that("the pathogen config panel dashes a parameter this instance leaves unset", {
   screen <- list(
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     config = data.frame(
-      pathogen = "Test pathogen",
+      pathogen = "Human bocavirus",
       episode_days = 14,
       incub_min_days = 2,
       incub_max_days = NA_real_,

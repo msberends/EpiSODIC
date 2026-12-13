@@ -793,6 +793,9 @@ episodic_palette_derive <- function(palette) {
     palette[[paste0(role, "_on")]] <- episodic_colour_on(palette[[role]], palette$ink)
   }
   palette$header_navbar_on <- episodic_colour_on(palette$header_navbar, palette$ink)
+  for (name in c("notice_action_needed", "notice_action_urgent")) {
+    palette[[paste0(name, "_on")]] <- episodic_colour_on(palette[[name]], palette$ink)
+  }
   palette$header_brand_accent <- episodic_colour_readable(
     palette$header_brand_accent,
     palette$header_navbar,

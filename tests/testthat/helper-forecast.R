@@ -37,7 +37,7 @@ nowcast_line_list <- function(from, to, per_day = 4, seed = 1) {
 # cluster and a reporting history the nowcast can learn from.
 #
 # `pathogen_lines`, when given, is a pathogen configuration overlay (a
-# header and rows) for the runs, so "Test pathogen" can be given the
+# header and rows) for the runs, so "Human bocavirus" can be given the
 # serial interval and offspring distribution of a transmissible one.
 nowcast_cron_database <- function(config_lines = character(0),
                                   n_runs = 16L,
@@ -69,7 +69,7 @@ nowcast_cron_database <- function(config_lines = character(0),
       patient_key = paste0("P-", rows$source_key),
       sample_date = format(rows$sample_date),
       receipt_date = format(rows$sample_date),
-      pathogen = "Test pathogen",
+      pathogen = "Human bocavirus",
       care_line = "second",
       institution_key = "HOSP-01",
       institution_display_name = "Hospital",
@@ -102,7 +102,7 @@ nowcast_cron_database <- function(config_lines = character(0),
   )
 }
 
-# "Test pathogen" as a transmissible pathogen with a norovirus-like serial
+# "Human bocavirus" as a transmissible pathogen with a norovirus-like serial
 # interval, with or without an offspring distribution.
 outbreak_end_pathogen_lines <- function(end_r = 0.8, end_k = 0.5) {
   c(
@@ -111,7 +111,7 @@ outbreak_end_pathogen_lines <- function(end_r = 0.8, end_k = 0.5) {
       "si_sd_days,si_dist,mem_mode,severity_weight,end_r,end_k"
     ),
     paste0(
-      "Test pathogen,30,14,1,3.6,1.9,gamma,no,1,",
+      "Human bocavirus,30,14,1,3.6,1.9,gamma,no,1,",
       if (is.na(end_r)) "" else end_r,
       ",",
       if (is.na(end_k)) "" else end_k

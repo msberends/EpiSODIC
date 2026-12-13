@@ -430,3 +430,63 @@ test_that("a postcode cut shorter than the receiver's areas is said so", {
   expect_true(any(grepl("streams of their own", warnings)))
   expect_true(any(grepl("No EPISODIC_PC_PROVINCE_MAP is configured", warnings)))
 })
+
+test_that("a sender's own pathogen arrives by name, is held at the receiver, and keeps its origin when taken in", {
+  sender <- import_export_test_party()
+  receiver <- import_export_test_party()
+  db <- episodic_test_db_path()
+  receiver_db <- episodic_test_db_path()
+  on.exit(unlink(c(sender$dir, receiver$dir, db, receiver_db), recursive = TRUE))
+  con <- episodic_db_connect(db)
+  episodic_db_app_user_insert(con, "admin1", "Admin One", "a@example.org", "x", is_admin = TRUE)
+  DBI::dbDisconnect(con)
+  episodic_pathogen_add(db, name = "Klebsiella pneumoniae ST307", username = "admin1")
+  cases <- import_export_test_cases()
+  cases$pathogen <- "Klebsiella pneumoniae ST307"
+  con <- episodic_db_connect(db)
+  run_id <- episodic_db_run_start(con, "test", "test", as.Date("2025-04-30"))
+  suppressMessages(episodic_cases_load(con, cases, episodic_pathogen_config_resolve(NA), run_id))
+  episodic_db_run_finish(con, run_id, status = "success")
+  DBI::dbDisconnect(con)
+  imported <- import_export_test_import(import_export_test_export(db, receiver, sender)$file, receiver, sender)
+  # The id L_1 is the sender's alone: the export carries the name.
+  expect_identical(unique(imported$pathogen), "Klebsiella pneumoniae ST307")
+
+  run <- function(imports, run_date) {
+    suppressMessages(suppressWarnings(episodic_run_cron(
+      cases = import_export_test_cases(),
+      imports = imports,
+      db_path = receiver_db,
+      run_date = as.Date(run_date)
+    )))
+  }
+  run(NULL, "2025-04-30")
+  run(imported, "2025-05-01")
+  sender_id <- episodic_instance_id(db)
+  con <- episodic_db_connect(receiver_db)
+  on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
+  status <- DBI::dbGetQuery(con, "SELECT status FROM episodic_detection_run ORDER BY run_id")$status
+  expect_identical(status[2], "partial")
+  held <- DBI::dbGetQuery(con, "SELECT source_key, origin_instance_id FROM episodic_case_held")
+  expect_equal(nrow(held), nrow(imported))
+  expect_true(all(held$origin_instance_id == sender_id))
+
+  episodic_db_app_user_insert(con, "admin2", "Admin Two", "b@example.org", "x", is_admin = TRUE)
+  episodic_pathogen_decide(
+    receiver_db,
+    name = "Klebsiella pneumoniae ST307",
+    pathogen = "Klebsiella pneumoniae",
+    username = "admin2"
+  )
+  run(NULL, "2025-05-02")
+  stored <- DBI::dbGetQuery(
+    con,
+    "SELECT pathogen, pathogen_reported, origin_instance_id FROM episodic_case
+      WHERE origin_instance_id IS NOT NULL"
+  )
+  expect_equal(nrow(stored), nrow(imported))
+  expect_true(all(stored$pathogen == "Klebsiella pneumoniae"))
+  expect_true(all(stored$pathogen_reported == "Klebsiella pneumoniae ST307"))
+  expect_true(all(stored$origin_instance_id == sender_id))
+  expect_equal(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM episodic_case_held")$n, 0)
+})

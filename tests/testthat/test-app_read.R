@@ -794,7 +794,7 @@ test_that("episodic_app_denominator_series() computes positivity from region-wid
     first_seen_run = env$run_id,
     stringsAsFactors = FALSE
   )
-  episodic_db_case_insert_new(env$con, extra, env$run_id)
+  episodic_db_case_insert_new(env$con, test_with_pathogen_id(extra), env$run_id)
   episodic_denominators_load(
     env$con,
     data.frame(

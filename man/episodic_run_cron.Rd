@@ -135,7 +135,10 @@ to date before the run starts, the way \code{\link[=episodic_db_migrate]{episodi
 so upgrading an instance is upgrading the package. Set
 \code{database.auto_migrate} to \code{false} in your configuration where schema
 changes go through a DBA instead; the run then refuses such a database
-and records why. See \code{vignette("deployment")}, "Upgrading EpiSODIC".
+and records why. A database from before schema version 19 was written
+by a pre-release EpiSODIC and is refused either way: recreate it with
+\code{\link[=episodic_db_create]{episodic_db_create()}}. See \code{vignette("deployment")}, "Upgrading
+EpiSODIC".
 
 So is what each feed delivered. Before the run writes anything, your
 case data goes through \code{\link[=episodic_check_cases]{episodic_check_cases()}}. Structural problems -

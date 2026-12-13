@@ -50,9 +50,13 @@
 #'   - required, since provenance ("who added this, and when") is exactly
 #'   what a hand-added cluster most needs. Recorded as the author of the
 #'   seed note when `note` is supplied.
-#' @param pathogen Raw pathogen string, exactly as it would appear in
-#'   `episodic_case$pathogen` - used verbatim, not matched against any
-#'   fixed list.
+#' @param pathogen The pathogen, by any name that resolves to it exactly
+#'   as a case's name would (`vignette("pathogen-names")`): a name in
+#'   `AMR::microorganisms`, a name or alias in the pathogen catalogue, a
+#'   pathogen added with [episodic_pathogen_add()], or a name an admin
+#'   decided on. The cluster is filed under its formal name. A name that
+#'   does not resolve is an error, since the cluster could not be placed
+#'   in any stream.
 #' @param level One of the five lattice levels: `"pathogen_ward"`,
 #'   `"pathogen_institution"`, `"pathogen_area"`, `"pathogen_province"`,
 #'   `"pathogen_region"` (see the "The lattice: streams, not one big
@@ -162,6 +166,13 @@ episodic_add_manual_cluster <- function(db_path = Sys.getenv("EPISODIC_DB", unse
 
   con <- episodic_db_open(db_path)
   on.exit(DBI::dbDisconnect(con))
+  resolved <- episodic_pathogen_resolve_strict(
+    spec$pathogen,
+    con = con,
+    where = "episodic_add_manual_cluster()"
+  )
+  spec$pathogen <- resolved$pathogen
+  spec$pathogen_id <- resolved$pathogen_id
 
   config <- episodic_config_resolve()
   weights <- config$priority_score$weights
@@ -192,7 +203,7 @@ episodic_add_manual_cluster <- function(db_path = Sys.getenv("EPISODIC_DB", unse
 episodic_add_one_manual_cluster <- function(con, spec, i, user_id, weights, config) {
   stream_key <- episodic_stream_key(
     level = spec$level[i],
-    pathogen = spec$pathogen[i],
+    pathogen_id = spec$pathogen_id[i],
     care_line = spec$care_line[i],
     region_code = spec$region_code[i],
     institution_id = spec$institution_id[i],
@@ -214,7 +225,8 @@ episodic_add_one_manual_cluster <- function(con, spec, i, user_id, weights, conf
     institution_id = spec$institution_id[i],
     ward = spec$ward[i],
     severity_weight = severity_weight,
-    observed_date = spec$last_day[i]
+    observed_date = spec$last_day[i],
+    pathogen_id = spec$pathogen_id[i]
   )
 
   cases_i <- spec$cases[[i]]

@@ -29,8 +29,11 @@
 #' field order.
 #'
 #' @param level One of the five lattice levels, e.g. `"pathogen_ward"`.
-#' @param pathogen The raw lab-provided pathogen string, used as-is (no
-#'   taxonomy resolution).
+#' @param pathogen_id The pathogen's id (`episodic_case.pathogen_id`), not
+#'   its name: a name is a label, and a pathogen whose formal name changes
+#'   while its id stays is the same stream. A taxonomic rename gives a
+#'   species a new id; `episodic_pathogen_relabel()` then recomputes the
+#'   key of each of its streams in place, keeping the stream.
 #' @param care_line One of `"first"`, `"second"`, `"third"`, `"other"`, `"unknown"`, or
 #'   `NA` if care line does not apply at this level.
 #' @param region_code The region/area code, or `NA`.
@@ -40,14 +43,20 @@
 #' @keywords internal
 #' @noRd
 episodic_stream_key <- function(level,
-                                pathogen,
+                                pathogen_id,
                                 care_line = NA,
                                 region_code = NA,
                                 institution_id = NA,
                                 ward = NA) {
-  stopifnot(length(level) == 1, length(pathogen) == 1)
+  if (length(level) != 1 || length(pathogen_id) != 1 || is.na(pathogen_id) ||
+    !nzchar(pathogen_id)) {
+    stop(
+      "episodic_stream_key(): a stream needs one level and one pathogen id.",
+      call. = FALSE
+    )
+  }
   fields <- vapply(
-    list(level, pathogen, care_line, region_code, institution_id, ward),
+    list(level, pathogen_id, care_line, region_code, institution_id, ward),
     function(x) if (is.na(x)) "NA" else as.character(x),
     character(1)
   )

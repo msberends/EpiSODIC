@@ -87,6 +87,14 @@
 #' two levels of one scale: a parent that is mostly its children's cases
 #' is no vaguer than they are.
 #'
+#' The same rules weigh a pathogen against each pathogen it belongs to
+#' (Norovirus genogroup II against Norovirus, MRSA against
+#' *Staphylococcus aureus*), at one level and across levels, since the
+#' cases of the one are counted in the other too
+#' (`episodic_cases_attribute()`). A genogroup II ward outbreak that is
+#' most of the Norovirus ward cluster beside it takes that cluster; a
+#' Norovirus cluster spread over both genogroups takes each.
+#'
 #' Nothing is discarded. A suppressed cluster keeps its cases, its
 #' history and its assessment, and is attached to the cluster that
 #' suppressed it (`episodic_cluster.suppressed_by`), which is where the
@@ -221,6 +229,142 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
   n_by_parent <- 0L
   n_by_children <- 0L
   last_progress <- Sys.time()
+  # One parent level weighed against one child level. `pair` names the
+  # two levels, and whether a parent may file a child of that level
+  # behind itself (`absorbs`).
+  weigh <- function(parents, children, pair) {
+    for (p in seq_len(nrow(parents))) {
+      parent <- parents[p, ]
+      overlapping <- children[
+        episodic_suppression_overlaps(parent, children),
+      ]
+      if (nrow(overlapping) == 0) {
+        next
+      }
+
+      parent_cases <- cases_of(parent$cluster_id)
+      # Nothing to measure a share against. Zero shares would otherwise
+      # read as "spread thinly across the children", which is a
+      # statement about the data this parent does not have.
+      if (length(parent_cases) == 0) {
+        next
+      }
+
+      basis <- episodic_suppression_basis(
+        parent_cases,
+        windows[windows$cluster_id == parent$cluster_id, , drop = FALSE],
+        case_dates
+      )
+      shares <- vapply(
+        overlapping$cluster_id,
+        function(child_id) {
+          length(intersect(basis$cases, cases_of(child_id))) / basis$rise
+        },
+        numeric(1)
+      )
+      contained <- vapply(
+        overlapping$cluster_id,
+        function(child_id) {
+          episodic_suppression_containment(parent_cases, cases_of(child_id))
+        },
+        numeric(1)
+      )
+      # Overlapping in time at the child level is not being one of the
+      # parent's children: a ward cluster in another hospital overlaps
+      # every institution cluster of the same weeks and shares none of
+      # its cases. Its share of zero is not a measurement of a rise
+      # spread thinly across this parent - there is nothing of the
+      # parent in it to measure - so it is no child of this parent,
+      # neither counted towards a diffuse rise nor suppressed by one.
+      own <- contained > 0
+      overlapping <- overlapping[own, , drop = FALSE]
+      shares <- shares[own]
+      contained <- contained[own]
+      if (length(shares) == 0) {
+        next
+      }
+
+      # Several children that together are most of the parent: one
+      # outbreak at several places, which the parent, holding exactly
+      # those places, describes whole. It takes them all, and is
+      # weighed before any one child may take the parent.
+      inside_any <- contained >= child_dominance
+      covered <- if (sum(inside_any) >= 2L) {
+        episodic_suppression_coverage(
+          parent_cases,
+          lapply(overlapping$cluster_id[inside_any], cases_of)
+        )
+      } else {
+        0
+      }
+      if (covered >= min_coverage) {
+        same_scale <- identical(
+          episodic_scale_for_level(pair$child, config),
+          episodic_scale_for_level(pair$parent, config)
+        )
+        # Across the scale boundary the parent is the sum of several
+        # outbreaks, a restatement of none of them: all stand.
+        if (!same_scale) {
+          next
+        }
+        if (free_to_suppress(parent$cluster_id)) {
+          for (child_id in overlapping$cluster_id[inside_any]) {
+            if (child_id %in% suppressed_ids) {
+              next
+            }
+            # A child that has already taken clusters of its own hands
+            # them up to this parent, so every link stays one step.
+            held <- as.integer(names(filed_behind)[filed_behind == child_id])
+            applied <- file_behind(child_id, parent$cluster_id)
+            if (applied == 0L) {
+              next
+            }
+            n_suppressed <<- n_suppressed + applied
+            n_by_children <<- n_by_children + applied
+            suppressor_ids <<- setdiff(suppressor_ids, child_id)
+            for (grandchild_id in held) {
+              episodic_db_cluster_set_suppressed_by(con, grandchild_id, parent$cluster_id)
+              filed_behind[as.character(grandchild_id)] <<- parent$cluster_id
+            }
+          }
+        }
+        next
+      }
+
+      dominant <- which(shares >= child_dominance)
+      if (length(dominant) > 0) {
+        # The largest child of a parent it dominates: one cluster
+        # survives, and it is the one the cases are actually in.
+        strongest <- dominant[which.max(shares[dominant])]
+        winner <- overlapping$cluster_id[strongest]
+        if (
+          free_to_suppress(winner) &&
+            free_to_be_suppressed(parent$cluster_id)
+        ) {
+          applied <- file_behind(parent$cluster_id, winner)
+          n_suppressed <<- n_suppressed + applied
+          n_by_child <<- n_by_child + applied
+        }
+        next
+      }
+
+      inside <- contained >= child_dominance &
+        pair$absorbs
+      diffuse <- all(shares < parent_diffuse) &&
+        sum(inside) >= min_children
+      if (diffuse && free_to_suppress(parent$cluster_id)) {
+        for (child_id in overlapping$cluster_id[inside]) {
+          if (!free_to_be_suppressed(child_id)) {
+            next
+          }
+          applied <- file_behind(child_id, parent$cluster_id)
+          n_suppressed <<- n_suppressed + applied
+          n_by_parent <<- n_by_parent + applied
+        }
+      }
+    }
+  }
+
   for (i in seq_along(pathogens)) {
     pathogen <- pathogens[i]
     if (
@@ -245,137 +389,33 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
       if (nrow(parents) == 0 || nrow(children) == 0) {
         next
       }
+      weigh(parents, children, pair)
+    }
+  }
 
-      for (p in seq_len(nrow(parents))) {
-        parent <- parents[p, ]
-        overlapping <- children[
-          episodic_suppression_overlaps(parent, children),
-        ]
-        if (nrow(overlapping) == 0) {
-          next
-        }
-
-        parent_cases <- cases_of(parent$cluster_id)
-        # Nothing to measure a share against. Zero shares would otherwise
-        # read as "spread thinly across the children", which is a
-        # statement about the data this parent does not have.
-        if (length(parent_cases) == 0) {
-          next
-        }
-
-        basis <- episodic_suppression_basis(
-          parent_cases,
-          windows[windows$cluster_id == parent$cluster_id, , drop = FALSE],
-          case_dates
-        )
-        shares <- vapply(
-          overlapping$cluster_id,
-          function(child_id) {
-            length(intersect(basis$cases, cases_of(child_id))) / basis$rise
-          },
-          numeric(1)
-        )
-        contained <- vapply(
-          overlapping$cluster_id,
-          function(child_id) {
-            episodic_suppression_containment(parent_cases, cases_of(child_id))
-          },
-          numeric(1)
-        )
-        # Overlapping in time at the child level is not being one of the
-        # parent's children: a ward cluster in another hospital overlaps
-        # every institution cluster of the same weeks and shares none of
-        # its cases. Its share of zero is not a measurement of a rise
-        # spread thinly across this parent - there is nothing of the
-        # parent in it to measure - so it is no child of this parent,
-        # neither counted towards a diffuse rise nor suppressed by one.
-        own <- contained > 0
-        overlapping <- overlapping[own, , drop = FALSE]
-        shares <- shares[own]
-        contained <- contained[own]
-        if (length(shares) == 0) {
-          next
-        }
-
-        # Several children that together are most of the parent: one
-        # outbreak at several places, which the parent, holding exactly
-        # those places, describes whole. It takes them all, and is
-        # weighed before any one child may take the parent.
-        inside_any <- contained >= child_dominance
-        covered <- if (sum(inside_any) >= 2L) {
-          episodic_suppression_coverage(
-            parent_cases,
-            lapply(overlapping$cluster_id[inside_any], cases_of)
-          )
-        } else {
-          0
-        }
-        if (covered >= min_coverage) {
-          same_scale <- identical(
-            episodic_scale_for_level(pair$child, config),
-            episodic_scale_for_level(pair$parent, config)
-          )
-          # Across the scale boundary the parent is the sum of several
-          # outbreaks, a restatement of none of them: all stand.
-          if (!same_scale) {
-            next
-          }
-          if (free_to_suppress(parent$cluster_id)) {
-            for (child_id in overlapping$cluster_id[inside_any]) {
-              if (child_id %in% suppressed_ids) {
-                next
-              }
-              # A child that has already taken clusters of its own hands
-              # them up to this parent, so every link stays one step.
-              held <- as.integer(names(filed_behind)[filed_behind == child_id])
-              applied <- file_behind(child_id, parent$cluster_id)
-              if (applied == 0L) {
-                next
-              }
-              n_suppressed <- n_suppressed + applied
-              n_by_children <- n_by_children + applied
-              suppressor_ids <- setdiff(suppressor_ids, child_id)
-              for (grandchild_id in held) {
-                episodic_db_cluster_set_suppressed_by(con, grandchild_id, parent$cluster_id)
-                filed_behind[as.character(grandchild_id)] <- parent$cluster_id
-              }
-            }
-          }
-          next
-        }
-
-        dominant <- which(shares >= child_dominance)
-        if (length(dominant) > 0) {
-          # The largest child of a parent it dominates: one cluster
-          # survives, and it is the one the cases are actually in.
-          strongest <- dominant[which.max(shares[dominant])]
-          winner <- overlapping$cluster_id[strongest]
-          if (
-            free_to_suppress(winner) &&
-              free_to_be_suppressed(parent$cluster_id)
-          ) {
-            applied <- file_behind(parent$cluster_id, winner)
-            n_suppressed <- n_suppressed + applied
-            n_by_child <- n_by_child + applied
-          }
-          next
-        }
-
-        inside <- contained >= child_dominance &
-          episodic_suppression_absorbs(pair$child, pair$parent)
-        diffuse <- all(shares < parent_diffuse) &&
-          sum(inside) >= min_children
-        if (diffuse && free_to_suppress(parent$cluster_id)) {
-          for (child_id in overlapping$cluster_id[inside]) {
-            if (!free_to_be_suppressed(child_id)) {
-              next
-            }
-            applied <- file_behind(child_id, parent$cluster_id)
-            n_suppressed <- n_suppressed + applied
-            n_by_parent <- n_by_parent + applied
-          }
-        }
+  # Then between a pathogen and each pathogen it belongs to: every case
+  # of Norovirus genogroup II is a case of Norovirus too
+  # (`episodic_cases_attribute()`), so a genogroup II cluster and the
+  # Norovirus cluster it raised are one rise counted twice, weighed by
+  # the same rules as two levels of one pathogen. After the lattice
+  # within each pathogen, so that each restatement there is settled
+  # first.
+  ancestry <- episodic_pathogen_ancestry(con)
+  ancestry <- ancestry[
+    ancestry$pathogen_id %in% clusters$pathogen_id &
+      ancestry$ancestor_id %in% clusters$pathogen_id, ,
+    drop = FALSE
+  ]
+  for (k in seq_len(nrow(ancestry))) {
+    below <- clusters[clusters$pathogen_id == ancestry$pathogen_id[k], ]
+    above <- clusters[clusters$pathogen_id == ancestry$ancestor_id[k], ]
+    for (pair in episodic_suppression_pathogen_pairs()) {
+      parents <- above[above$level == pair$parent, ]
+      children <- below[below$level == pair$child, ]
+      if (nrow(parents) == 0 || nrow(children) == 0) {
+        next
       }
+      weigh(parents, children, pair)
     }
   }
 
@@ -411,10 +451,33 @@ episodic_suppression_pairs <- function() {
   pairs <- list()
   for (p in seq(2, length(levels))) {
     for (ch in rev(seq_len(p - 1))) {
-      pairs[[length(pairs) + 1]] <- list(child = levels[ch], parent = levels[p])
+      pairs[[length(pairs) + 1]] <- list(
+        child = levels[ch],
+        parent = levels[p],
+        absorbs = episodic_suppression_absorbs(levels[ch], levels[p])
+      )
     }
   }
   pairs
+}
+
+#' Which levels of a pathogen are weighed against which of one it belongs to
+#'
+#' Each level against itself first, then every finer level of the
+#' pathogen below against every coarser one of the pathogen above. At
+#' one level the cluster below is part of the one above by construction
+#' (its cases are all counted there), so the one above may file it
+#' behind itself; across levels only along the chains
+#' `episodic_suppression_absorbs()` names.
+#' @keywords internal
+#' @noRd
+episodic_suppression_pathogen_pairs <- function() {
+  levels <- c(
+    "pathogen_ward", "pathogen_institution", "pathogen_area",
+    "pathogen_province", "pathogen_region"
+  )
+  pairs <- lapply(levels, function(l) list(child = l, parent = l, absorbs = TRUE))
+  c(pairs, episodic_suppression_pairs())
 }
 
 #' Whether a parent may file a child of this level behind itself

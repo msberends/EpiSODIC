@@ -454,6 +454,7 @@ episodic_lattice_upsert_group <- function(con,
   # created streams get their ids in group order.
   heads <- vapply(groups, function(g) g[1], integer(1))
   reps <- cases[heads, , drop = FALSE]
+  episodic_cases_require_pathogen_id(reps, "episodic_lattice_upsert_group()")
   pick <- function(col) if (is.null(col)) rep(NA, nrow(reps)) else reps[[col]]
 
   care_line <- pick(care_line_col)
@@ -470,7 +471,7 @@ episodic_lattice_upsert_group <- function(con,
     function(i) {
       episodic_stream_key(
         level = level,
-        pathogen = reps$pathogen[i],
+        pathogen_id = reps$pathogen_id[i],
         care_line = care_line[i],
         region_code = region_code[i],
         institution_id = institution_id[i],
@@ -508,6 +509,7 @@ episodic_lattice_upsert_group <- function(con,
         "stream_key",
         "level",
         "pathogen",
+        "pathogen_id",
         "care_line",
         "region_code",
         "institution_id",
@@ -523,6 +525,7 @@ episodic_lattice_upsert_group <- function(con,
         stream_key = stream_key[new],
         level = rep(level, sum(new)),
         pathogen = reps$pathogen[new],
+        pathogen_id = reps$pathogen_id[new],
         care_line = care_line[new],
         region_code = region_code[new],
         institution_id = institution_id[new],

@@ -96,10 +96,11 @@ test_that("episodic_triangle_completeness() derives the completion curve from ca
   on.exit(DBI::dbDisconnect(con))
   stream_id <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_region", "Test pathogen"),
+    stream_key = episodic_stream_key("pathogen_region", "Human bocavirus"),
     level = "pathogen_region",
-    pathogen = "Test pathogen",
-    observed_date = "2025-01-05"
+    pathogen = "Human bocavirus",
+    observed_date = "2025-01-05",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
 
   # Two runs a day apart. The first sees two of the three cases for
@@ -115,8 +116,8 @@ test_that("episodic_triangle_completeness() derives the completion curve from ca
     DBI::dbExecute(
       con,
       "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date,
-         pathogen, care_line, first_seen_run)
-       VALUES (?, ?, ?, ?, 'Test pathogen', 'second', ?)",
+         pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
+       VALUES (?, ?, ?, ?, 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?)",
       params = params
     )
   }
@@ -142,10 +143,11 @@ test_that("episodic_triangle_completeness() ignores runs that never committed", 
   on.exit(DBI::dbDisconnect(con))
   stream_id <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_region", "Test pathogen"),
+    stream_key = episodic_stream_key("pathogen_region", "Human bocavirus"),
     level = "pathogen_region",
-    pathogen = "Test pathogen",
-    observed_date = "2025-01-05"
+    pathogen = "Human bocavirus",
+    observed_date = "2025-01-05",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
   # A failed run rolled its body back, so it never made anything visible;
   # counting it would invent a lag at which nothing had been reported.
@@ -157,8 +159,8 @@ test_that("episodic_triangle_completeness() ignores runs that never committed", 
   DBI::dbExecute(
     con,
     "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date,
-       pathogen, care_line, first_seen_run)
-     VALUES ('A', 'A', 'A', '2025-01-01', 'Test pathogen', 'second', ?)",
+       pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
+     VALUES ('A', 'A', 'A', '2025-01-01', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?)",
     params = params
   )
   completeness <- episodic_triangle_completeness(con, stream_id)
@@ -416,10 +418,11 @@ test_that("episodic_triangle_completeness() counts a lag at which nothing had ar
   on.exit(DBI::dbDisconnect(con))
   stream_id <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_region", "Test pathogen"),
+    stream_key = episodic_stream_key("pathogen_region", "Human bocavirus"),
     level = "pathogen_region",
-    pathogen = "Test pathogen",
-    observed_date = "2025-01-10"
+    pathogen = "Human bocavirus",
+    observed_date = "2025-01-10",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
 
   runs <- vapply(
@@ -436,8 +439,8 @@ test_that("episodic_triangle_completeness() counts a lag at which nothing had ar
     DBI::dbExecute(
       con,
       "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date,
-         pathogen, care_line, first_seen_run)
-       VALUES (?, ?, ?, ?, 'Test pathogen', 'second', ?)",
+         pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
+       VALUES (?, ?, ?, ?, 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?)",
       params = list(key, key, key, sample_date, run_id)
     )
   }
