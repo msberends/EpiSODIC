@@ -653,6 +653,7 @@ test_that("an epidemic no outbreak overlaps, or a cluster with an unreadable day
         last_day = c("2020-02-02", "2026-09-30"),
         scale = "epidemic",
         pathogen = "Norovirus",
+        pathogen_id = "V_NORO",
         level = "pathogen_region",
         region_code = "NNL",
         institution_id = NA_integer_,
@@ -669,6 +670,7 @@ test_that("an epidemic no outbreak overlaps, or a cluster with an unreadable day
         last_day = c("2026-09-11", "2026-09-10"),
         scale = "outbreak",
         pathogen = "Norovirus",
+        pathogen_id = "V_NORO",
         level = "pathogen_institution",
         region_code = NA_character_,
         institution_id = c(10L, 11L),
@@ -1315,7 +1317,7 @@ test_that("suppression fires across the outbreak/epidemic scale boundary", {
       con,
       "INSERT INTO episodic_case
         (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
-       VALUES (?, ?, ?, '2026-01-15', 'RSV', 'T_RSV', 'RSV', 'second', ?)",
+       VALUES (?, ?, ?, '2026-01-15', 'RSV', 'V_HRSV', 'RSV', 'second', ?)",
       params = list(
         sprintf("C%d", i),
         sprintf("C%d", i),
@@ -1480,7 +1482,7 @@ test_that("the case-sharing relation stops at the scale boundary", {
     env$con,
     "INSERT INTO episodic_case (source_key, lab_number, patient_key,
        sample_date, pathogen, pathogen_id, pathogen_reported, care_line, institution_id, first_seen_run)
-     VALUES ('C-1', 'C-1', 'C-1', '2026-01-15', 'RSV', 'T_RSV', 'RSV', 'second', ?, ?)",
+     VALUES ('C-1', 'C-1', 'C-1', '2026-01-15', 'RSV', 'V_HRSV', 'RSV', 'second', ?, ?)",
     params = list(env$inst_id, env$run_id)
   )
   case_id <- DBI::dbGetQuery(env$con, "SELECT last_insert_rowid() AS id")$id[1]

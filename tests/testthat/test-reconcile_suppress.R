@@ -82,7 +82,7 @@ suppress_setup <- function(child_share = 1, n_children = 1, n_cases = 10) {
         con,
         "INSERT INTO episodic_case
         (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line, institution_id, first_seen_run)
-       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'T_Human_bocavirus', 'Human bocavirus', 'second', ?, ?)",
+       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?, ?)",
         params = list(
           sprintf("C%d", i),
           sprintf("C%d", i),
@@ -427,7 +427,7 @@ test_that("suppression never chains: a suppressed cluster suppresses nothing fur
       con,
       "INSERT INTO episodic_case
         (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line, pc, first_seen_run)
-       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'T_Human_bocavirus', 'Human bocavirus', 'second', '9711', ?)",
+       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', '9711', ?)",
       params = list(sprintf("G%d", i), sprintf("G%d", i), sprintf("PG%d", i), run_id)
     )
     DBI::dbGetQuery(con, "SELECT last_insert_rowid() AS id")$id[1]
@@ -601,7 +601,7 @@ test_that("a child sharing no case with a parent is not one of its children", {
       env$con,
       "INSERT INTO episodic_case
         (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
-       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'T_Human_bocavirus', 'Human bocavirus', 'second', ?)",
+       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?)",
       params = list(sprintf("E%d", i), sprintf("E%d", i), sprintf("Q%d", i), episodic_db_latest_run(env$con)$run_id)
     )
     DBI::dbGetQuery(env$con, "SELECT last_insert_rowid() AS id")$id[1]
@@ -823,7 +823,7 @@ test_that("levels no fixed pair connects are weighed by the cases they share", {
       con,
       "INSERT INTO episodic_case
         (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
-       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'T_Human_bocavirus', 'Human bocavirus', 'first', ?)",
+       VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'first', ?)",
       params = list(sprintf("B%d", i), sprintf("B%d", i), sprintf("Q%d", i), run_id)
     )
     DBI::dbGetQuery(con, "SELECT last_insert_rowid() AS id")$id[1]
@@ -995,7 +995,7 @@ multi_site_setup <- function(background = 0) {
         "INSERT INTO episodic_case
           (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line,
            institution_id, first_seen_run)
-         VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'T_Human_bocavirus', 'Human bocavirus', 'first', ?, ?)",
+         VALUES (?, ?, ?, '2026-07-10', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'first', ?, ?)",
         params = list(
           paste0(prefix, i), paste0(prefix, i), paste0("P", prefix, i),
           institution_id, run_id

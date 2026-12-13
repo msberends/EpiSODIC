@@ -399,7 +399,8 @@ test_that("every stream a run creates is keyed on its pathogen's id, never on it
   con <- episodic_db_connect(path)
   on.exit(DBI::dbDisconnect(con))
   streams <- DBI::dbGetQuery(con, "SELECT * FROM episodic_stream")
-  expect_setequal(unique(streams$pathogen_id), c("V_NORO", "G_MRSA"))
+  # MRSA counts towards Staphylococcus aureus too, which gets streams.
+  expect_setequal(unique(streams$pathogen_id), c("V_NORO", "G_MRSA", "B_STPHY_AURS"))
   for (i in seq_len(nrow(streams))) {
     expect_equal(
       streams$stream_key[i],

@@ -46,7 +46,7 @@ stale_data_seed_run <- function(con, run_date, origin_instance_id = NULL) {
     con,
     "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date,
                                 pathogen, pathogen_id, pathogen_reported, first_seen_run, origin_instance_id)
-     VALUES (?, ?, 'P', ?, 'Norovirus', 'T_Norovirus', 'Norovirus', ?, ?)",
+     VALUES (?, ?, 'P', ?, 'Norovirus', 'V_NORO', 'Norovirus', ?, ?)",
     params = list(
       paste0("S", run_id),
       paste0("L", run_id),

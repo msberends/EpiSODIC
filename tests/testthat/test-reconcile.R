@@ -74,7 +74,7 @@ reconcile_detect <- function(env,
     DBI::dbExecute(
       env$con,
       "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported,
-        care_line, institution_id, first_seen_run) VALUES (?, ?, ?, ?, 'Human bocavirus', 'T_Human_bocavirus', 'Human bocavirus', 'second', ?, ?)",
+        care_line, institution_id, first_seen_run) VALUES (?, ?, ?, ?, 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?, ?)",
       params = list(
         source_key,
         source_key,
@@ -1171,7 +1171,7 @@ test_that("a cluster's recounted n_cases respects the stream's ward, not just it
       con,
       "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date,
          pathogen, pathogen_id, pathogen_reported, care_line, institution_id, ward, first_seen_run)
-       VALUES (?, ?, ?, '2025-01-05', 'Norovirus', 'T_Norovirus', 'Norovirus', 'second', ?, ?, ?)",
+       VALUES (?, ?, ?, '2025-01-05', 'Norovirus', 'V_NORO', 'Norovirus', 'second', ?, ?, ?)",
       params = params
     )
   }

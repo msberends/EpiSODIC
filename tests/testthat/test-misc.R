@@ -117,7 +117,7 @@ test_that("episodic_triangle_completeness() derives the completion curve from ca
       con,
       "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date,
          pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
-       VALUES (?, ?, ?, ?, 'Human bocavirus', 'T_Human_bocavirus', 'Human bocavirus', 'second', ?)",
+       VALUES (?, ?, ?, ?, 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?)",
       params = params
     )
   }
@@ -160,7 +160,7 @@ test_that("episodic_triangle_completeness() ignores runs that never committed", 
     con,
     "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date,
        pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
-     VALUES ('A', 'A', 'A', '2025-01-01', 'Human bocavirus', 'T_Human_bocavirus', 'Human bocavirus', 'second', ?)",
+     VALUES ('A', 'A', 'A', '2025-01-01', 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?)",
     params = params
   )
   completeness <- episodic_triangle_completeness(con, stream_id)
@@ -440,7 +440,7 @@ test_that("episodic_triangle_completeness() counts a lag at which nothing had ar
       con,
       "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date,
          pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
-       VALUES (?, ?, ?, ?, 'Human bocavirus', 'T_Human_bocavirus', 'Human bocavirus', 'second', ?)",
+       VALUES (?, ?, ?, ?, 'Human bocavirus', 'V_HBOV', 'Human bocavirus', 'second', ?)",
       params = list(key, key, key, sample_date, run_id)
     )
   }

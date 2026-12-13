@@ -449,7 +449,7 @@ test_that("the stored-anchor lookup is keyed exactly as deduplication groups", {
     con,
     "INSERT INTO episodic_case (source_key, lab_number, patient_key, sample_date,
        pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
-     VALUES ('A', 'A', 'PT-1', '2025-01-01', 'Norovirus', 'T_Norovirus', 'Norovirus', 'second', ?)",
+     VALUES ('A', 'A', 'PT-1', '2025-01-01', 'Norovirus', 'V_NORO', 'Norovirus', 'second', ?)",
     params = list(run_id)
   )
   existing <- episodic_db_last_case_dates(con, "PT-1", "Norovirus")
