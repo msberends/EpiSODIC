@@ -2404,3 +2404,22 @@ dl.episodic-settings dd { margin: 0; }
   background: var(--episodic-notice-action-urgent);
   color: var(--episodic-notice-action-urgent-on);
 }
+.episodic-pathogen-property {
+  font-size: 0.808rem;
+  line-height: 1.5;
+}
+.episodic-pathogen-property-label {
+  color: var(--episodic-muted);
+}
+.episodic-pathogen-property summary {
+  cursor: pointer;
+}
+.episodic-pathogen-snomed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  max-inline-size: 22em;
+}
+.episodic-pathogen-snomed code {
+  font-size: 0.75rem;
+}

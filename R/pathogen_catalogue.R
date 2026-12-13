@@ -168,6 +168,84 @@ episodic_pathogen_former_name <- function(pathogen) {
   }, character(1), USE.NAMES = FALSE)
 }
 
+#' The morphologies `AMR::microorganisms` records
+#'
+#' A morphology outside this list is shown as AMR words it, untranslated.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_morphologies <- c("cocci", "coccobacilli", "filamentous", "rods", "spirilla")
+
+#' What the AMR package records about a pathogen
+#'
+#' Read from `AMR::microorganisms` on every call and never stored, so that
+#' it always reflects the installed AMR. Only an id that is exactly an AMR
+#' code is described: the catalogue's own entries and an admin's (`L_`)
+#' have no AMR record, and an id is never passed through `AMR::as.mo()`,
+#' which would guess at one.
+#'
+#' @param pathogen_id Pathogen ids, as stored in `episodic_case`.
+#' @return A data frame with one row per id: `pathogen_id`, `genus`,
+#'   `family`, `gramstain` (`"positive"`, `"negative"` or `NA`),
+#'   `morphology` (as AMR records it, `NA` when it records none),
+#'   `morphology_presumed` (whether AMR marks it "likely": inferred, not
+#'   described) and `snomed` (a list of SNOMED CT concept ids, empty when
+#'   AMR lists none). Anything AMR does not record is `NA`.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_properties <- function(pathogen_id) {
+  pathogen_id <- as.character(pathogen_id)
+  n <- length(pathogen_id)
+  out <- data.frame(
+    pathogen_id = pathogen_id,
+    genus = rep(NA_character_, n),
+    family = rep(NA_character_, n),
+    gramstain = rep(NA_character_, n),
+    morphology = rep(NA_character_, n),
+    morphology_presumed = rep(FALSE, n),
+    stringsAsFactors = FALSE
+  )
+  out$snomed <- rep(list(character(0)), n)
+  if (n == 0) {
+    return(out)
+  }
+  mo <- AMR::microorganisms
+  at <- match(pathogen_id, as.character(mo$mo))
+  found <- which(!is.na(at))
+  if (length(found) == 0) {
+    return(out)
+  }
+  rows <- at[found]
+  text <- function(x) {
+    x <- as.character(x)
+    x[!is.na(x) & !nzchar(trimws(x))] <- NA_character_
+    x
+  }
+  out$genus[found] <- text(mo$genus[rows])
+  out$family[found] <- text(mo$family[rows])
+  # AMR derives the Gram stain from the taxonomy rather than storing it.
+  # The codes passed are AMR's own, so as.mo() inside it matches exactly;
+  # synonyms are kept so that the record described is the one stored.
+  gram <- AMR::mo_gramstain(
+    as.character(mo$mo[rows]),
+    language = NULL,
+    keep_synonyms = TRUE
+  )
+  out$gramstain[found] <- ifelse(
+    gram %in% "Gram-positive", "positive",
+    ifelse(gram %in% "Gram-negative", "negative", NA_character_)
+  )
+  morphology <- text(mo$morphology[rows])
+  presumed <- !is.na(morphology) & startsWith(morphology, "likely ")
+  morphology[presumed] <- sub("^likely ", "", morphology[presumed])
+  out$morphology[found] <- morphology
+  out$morphology_presumed[found] <- presumed
+  out$snomed[found] <- lapply(mo$snomed[rows], function(codes) {
+    codes <- as.character(codes)
+    unique(codes[!is.na(codes) & nzchar(codes)])
+  })
+  out
+}
+
 #' The pathogens an admin added to this instance
 #'
 #' @param con A [DBI::DBIConnection-class], or `NULL` for none.

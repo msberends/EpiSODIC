@@ -252,6 +252,7 @@ episodic_ui_pathogen_names_all <- function(names, page = 1L, lang = Sys.getenv("
 #' @noRd
 episodic_ui_pathogen_names_table <- function(names, held, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   num <- function(x) episodic_format_number(x, lang = lang)
+  properties <- if (held) NULL else episodic_pathogen_properties(names$pathogen_id)
   shiny::tags$table(
     class = "episodic-table episodic-pathogen-names",
     shiny::tags$thead(shiny::tags$tr(
@@ -260,6 +261,9 @@ episodic_ui_pathogen_names_table <- function(names, held, lang = Sys.getenv("EPI
         shiny::tags$th(episodic_tr("pathogen_names.col.held", lang = lang))
       } else {
         shiny::tags$th(episodic_tr("pathogen_names.col.counted_under", lang = lang))
+      },
+      if (!held) {
+        shiny::tags$th(episodic_tr("pathogen_names.col.properties", lang = lang))
       },
       if (held) {
         shiny::tags$th(episodic_tr("pathogen_names.col.suggestion", lang = lang))
@@ -307,6 +311,9 @@ episodic_ui_pathogen_names_table <- function(names, held, lang = Sys.getenv("EPI
               )
             }
           )
+        },
+        if (!held) {
+          shiny::tags$td(episodic_ui_pathogen_properties(properties[i, , drop = FALSE], lang = lang))
         },
         if (held) {
           shiny::tags$td(
@@ -372,6 +379,96 @@ episodic_ui_pathogen_names_table <- function(names, held, lang = Sys.getenv("EPI
       )
     }))
   )
+}
+
+#' What the AMR package records about one pathogen, for its table row
+#'
+#' @param properties One row of `episodic_pathogen_properties()`.
+#' @param lang Session language.
+#' @return A `shiny::tagList`, or `NULL` when AMR records nothing (a
+#'   pathogen from the catalogue or one an admin added, or a name counted
+#'   under no pathogen).
+#' @keywords internal
+#' @noRd
+episodic_ui_pathogen_properties <- function(properties, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  line <- function(label_key, value) {
+    shiny::tags$div(
+      class = "episodic-pathogen-property",
+      shiny::tags$span(
+        class = "episodic-pathogen-property-label",
+        episodic_tr(label_key, lang = lang)
+      ),
+      " ",
+      value
+    )
+  }
+  taxon <- function(name) {
+    if (is.na(name)) NULL else shiny::HTML(episodic_ui_italicise_taxon(name))
+  }
+  # The Gram stain and the morphology are one phrase ("Gram-negative
+  # rods"), translated whole: word order and the adjective's form differ
+  # between languages ("bacilles à Gram négatif", "gramnegatieve staven").
+  morphology <- properties$morphology
+  if (!is.na(morphology) && morphology %in% episodic_pathogen_morphologies) {
+    morphology <- episodic_tr(paste0("pathogen.morphology.", morphology), lang = lang)
+  }
+  gram <- properties$gramstain
+  shape <- if (!is.na(gram) && !is.na(morphology)) {
+    episodic_tr(paste0("pathogen.gramstain.", gram, "_morphology"), morphology = morphology, lang = lang)
+  } else if (!is.na(gram)) {
+    episodic_tr(paste0("pathogen.gramstain.", gram), lang = lang)
+  } else {
+    NA_character_
+  }
+  if (!is.na(shape)) {
+    shape <- paste0(toupper(substr(shape, 1, 1)), substr(shape, 2, nchar(shape)))
+  }
+  presumed <- function(text) {
+    if (isTRUE(properties$morphology_presumed)) {
+      episodic_tr("pathogen.morphology_presumed", text = text, lang = lang)
+    } else {
+      text
+    }
+  }
+  snomed <- properties$snomed[[1]]
+  lines <- list(
+    if (!is.na(properties$genus)) line("pathogen.property.genus", taxon(properties$genus)),
+    if (!is.na(properties$family)) line("pathogen.property.family", taxon(properties$family)),
+    if (!is.na(shape)) {
+      shiny::tags$div(
+        class = "episodic-pathogen-property",
+        if (is.na(morphology)) shape else presumed(shape)
+      )
+    } else if (!is.na(morphology)) {
+      line("pathogen.property.morphology", presumed(morphology))
+    },
+    if (length(snomed) == 1) {
+      line("pathogen.property.snomed", shiny::tags$code(snomed))
+    } else if (length(snomed) > 1) {
+      # AMR lists every SNOMED CT concept for the organism, often more than
+      # ten; folded, so that a row stays as tall as its other cells.
+      shiny::tags$details(
+        class = "episodic-pathogen-property",
+        shiny::tags$summary(
+          shiny::tags$span(
+            class = "episodic-pathogen-property-label",
+            episodic_tr("pathogen.property.snomed", lang = lang)
+          ),
+          " ",
+          episodic_format_number(length(snomed), lang = lang)
+        ),
+        shiny::tags$div(
+          class = "episodic-pathogen-snomed",
+          lapply(snomed, shiny::tags$code)
+        )
+      )
+    }
+  )
+  lines <- Filter(Negate(is.null), lines)
+  if (length(lines) == 0) {
+    return(NULL)
+  }
+  shiny::tagList(lines)
 }
 
 #' A row action on the Pathogen names screen

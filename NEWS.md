@@ -16,6 +16,7 @@
 - `vignette("pathogen-names")` describes how names are resolved and decided
 - `episodic_detection_run` records `n_cases_held`, `n_cases_released`, `n_cases_excluded` and `n_denominators_skipped`
 - A renamed pathogen's former name is shown under its name in the dossier header and on the Pathogen names screen
+- The Pathogen names screen's All names table shows what the AMR package records about each pathogen: genus, family, Gram stain, morphology and SNOMED CT codes
 - A case counts towards every pathogen it belongs to through the catalogue's parents and an admin's own (Norovirus genogroup II towards Norovirus, MRSA towards *S. aureus*), once per patient episode there
 - A cluster and the cluster of a pathogen it belongs to are weighed against each other like two levels of one pathogen, and one is filed behind the other
 - The dashboard reconnects by itself when the browser drops its connection, as Safari does to a tab in the background
