@@ -435,6 +435,10 @@ episodic_db_schema_version <- function(con) {
 #' `episodic_db_schema_index_statement()` to take a new table's or index's
 #' DDL from `inst/sql/schema.sql` rather than repeating it, so a migrated
 #' database and a freshly created one cannot drift apart.
+#' `episodic_db_drop_empty_column()` removes a column nothing reads any
+#' more, only where it holds no data, and
+#' `episodic_db_detector_check_rebuild()` brings a table's `detector`
+#' CHECK to the schema file's list when a detector is added.
 #'
 #' A step may return a character vector of lines to report, which
 #' `episodic_db_migration_step()` passes to `say` once the step has
@@ -443,6 +447,178 @@ episodic_db_schema_version <- function(con) {
 #' @noRd
 episodic_db_migrations <- function() {
   list()
+}
+
+#' Bring a table's `detector` CHECK to what the schema file says
+#'
+#' The list of detectors a row may name is written once, in
+#' `inst/sql/schema.sql`, and this reads it from there rather than
+#' carrying a second copy.
+#'
+#' MariaDB/MySQL replace a column's definition in place
+#' (`MODIFY COLUMN`), with the column as the adapted schema defines it,
+#' type included: `episodic_detection_run_detector.detector` is part of
+#' a primary key, and is a bounded `VARCHAR` there for that reason.
+#'
+#' SQLite cannot alter a constraint, so the table is rebuilt: created
+#' under a temporary name from the schema file's own statement, filled
+#' with every row, the old one dropped, the new one renamed into its
+#' place and its indexes recreated. Columns are copied by name, the ones
+#' the two share. No table references either of these two, so nothing
+#' points at the table while it is replaced.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param dialect `"sqlite"` or `"mariadb"`.
+#' @param table The table to bring along.
+#' @keywords internal
+#' @noRd
+episodic_db_detector_check_rebuild <- function(con, dialect, table) {
+  statements <- episodic_db_schema_statements_for(dialect, table)
+  create <- statements[grepl(paste0("CREATE TABLE\\s+", table, "\\s*\\("), statements)]
+  indexes <- setdiff(statements, create)
+  if (length(create) != 1) {
+    stop(
+      "Expected one CREATE TABLE statement for \"", table,
+      "\" in inst/sql/schema.sql, found ", length(create), ".",
+      call. = FALSE
+    )
+  }
+  if (dialect == "mariadb") {
+    column <- regmatches(
+      create,
+      regexpr("\\bdetector\\s+[^\n]*CHECK \\(detector IN \\([^)]*\\)\\)", create)
+    )
+    if (length(column) != 1) {
+      stop(
+        "Could not find the detector column of \"", table,
+        "\" in inst/sql/schema.sql.",
+        call. = FALSE
+      )
+    }
+    episodic_db_execute(
+      con,
+      paste0("ALTER TABLE ", table, " MODIFY COLUMN ", gsub("\\s+", " ", column))
+    )
+    return(invisible(NULL))
+  }
+  staging <- paste0(table, "_new")
+  episodic_db_execute(
+    con,
+    sub(
+      paste0("CREATE TABLE\\s+", table, "\\s*\\("),
+      paste0("CREATE TABLE ", staging, " ("),
+      create
+    )
+  )
+  shared <- intersect(
+    episodic_db_get_query(con, paste0("PRAGMA table_info(", staging, ")"))$name,
+    episodic_db_get_query(con, paste0("PRAGMA table_info(", table, ")"))$name
+  )
+  columns <- paste(shared, collapse = ", ")
+  episodic_db_execute(con, paste0(
+    "INSERT INTO ", staging, " (", columns, ") SELECT ", columns, " FROM ", table
+  ))
+  episodic_db_execute(con, paste0("DROP TABLE ", table))
+  episodic_db_execute(con, paste0("ALTER TABLE ", staging, " RENAME TO ", table))
+  for (statement in indexes) {
+    episodic_db_execute(con, statement)
+  }
+  invisible(NULL)
+}
+
+#' Drop a column that holds no data
+#'
+#' The one way a migration removes a column: only when it exists and
+#' every row holds `NULL` in it. A column with a value on any row is kept
+#' and said so, never emptied first. SQLite before 3.35 has no
+#' `DROP COLUMN`, and there the column is kept and said so too; it is
+#' harmless, since nothing reads it.
+#'
+#' A server that records a column's `CHECK` as a table constraint can
+#' refuse to drop a column one still names. So on MariaDB/MySQL a refused
+#' drop is retried once after dropping the `CHECK` constraints on the
+#' table that name the column; a drop refused again, or refused with no
+#' such constraint to blame, fails the step. A refused `ALTER TABLE`
+#' changes nothing, so the retry starts from the same table.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param dialect `"sqlite"` or `"mariadb"`.
+#' @param table The table.
+#' @param column The column to drop.
+#' @return A character vector of lines to report: empty when the column
+#'   was already absent, otherwise one line saying it was dropped or why
+#'   it was kept.
+#' @keywords internal
+#' @noRd
+episodic_db_drop_empty_column <- function(con, dialect, table, column) {
+  if (!episodic_db_column_exists(con, dialect, table, column)) {
+    return(character(0))
+  }
+  qualified <- paste0(table, ".", column)
+  held <- as.numeric(episodic_db_get_query(
+    con,
+    paste0(
+      "SELECT COUNT(*) AS n FROM ", table,
+      " WHERE ", column, " IS NOT NULL"
+    )
+  )$n)
+  if (held > 0) {
+    return(paste0(
+      "Kept ", qualified, ": it holds a value on ", held,
+      " row(s), and a migration never deletes data."
+    ))
+  }
+  drop <- paste0("ALTER TABLE ", table, " DROP COLUMN ", column)
+  if (dialect == "sqlite") {
+    version <- episodic_db_get_query(con, "SELECT sqlite_version() AS v")$v
+    if (numeric_version(version) < numeric_version("3.35.0")) {
+      return(paste0(
+        "Kept ", qualified, ", which holds no data: SQLite ", version,
+        " cannot drop a column (3.35.0 or later can). Nothing reads it."
+      ))
+    }
+    episodic_db_execute(con, drop)
+  } else {
+    refused <- tryCatch(
+      {
+        episodic_db_execute(con, drop)
+        NULL
+      },
+      error = function(e) e
+    )
+    if (!is.null(refused)) {
+      # A server without `information_schema.CHECK_CONSTRAINTS` (MySQL
+      # before 8.0.16) enforces no CHECK, so none can be what refused the
+      # drop: the original refusal is the one to report.
+      checks <- tryCatch(
+        episodic_db_get_query(
+          con,
+          "SELECT tc.CONSTRAINT_NAME AS name
+             FROM information_schema.TABLE_CONSTRAINTS tc
+             JOIN information_schema.CHECK_CONSTRAINTS cc
+               ON cc.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA
+              AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
+            WHERE tc.TABLE_SCHEMA = DATABASE()
+              AND tc.TABLE_NAME = ?
+              AND tc.CONSTRAINT_TYPE = 'CHECK'
+              AND cc.CHECK_CLAUSE LIKE ?",
+          params = list(table, paste0("%", column, "%"))
+        )$name,
+        error = function(e) character(0)
+      )
+      if (length(checks) == 0) {
+        stop(refused)
+      }
+      for (name in unique(checks)) {
+        episodic_db_execute(con, paste0(
+          "ALTER TABLE ", table, " DROP CONSTRAINT `",
+          gsub("`", "``", name, fixed = TRUE), "`"
+        ))
+      }
+      episodic_db_execute(con, drop)
+    }
+  }
+  paste0("Dropped ", qualified, ", which held no data and nothing reads.")
 }
 
 #' Whether a column already exists on a table

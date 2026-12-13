@@ -177,6 +177,26 @@ test_that("a column and an index are found on the server where they exist, and o
   ))
 })
 
+test_that("an empty column a CHECK names is dropped on the server, constraint and all", {
+  dsn <- mariadb_fresh()
+  con <- episodic_db_connect(dsn)
+  on.exit(DBI::dbDisconnect(con))
+  DBI::dbExecute(
+    con,
+    "ALTER TABLE episodic_app_login_failure
+       ADD COLUMN probe_flag INTEGER CHECK (probe_flag IN (0, 1))"
+  )
+  expect_identical(
+    episodic_db_drop_empty_column(con, "mariadb", "episodic_app_login_failure", "probe_flag"),
+    "Dropped episodic_app_login_failure.probe_flag, which held no data and nothing reads."
+  )
+  expect_false(episodic_db_column_exists(con, "mariadb", "episodic_app_login_failure", "probe_flag"))
+  expect_identical(
+    episodic_db_drop_empty_column(con, "mariadb", "episodic_app_login_failure", "probe_flag"),
+    character(0)
+  )
+})
+
 test_that("a schema shared with another application is not mistaken for ours", {
   dsn <- mariadb_dsn()
   con <- episodic_db_connect(dsn, check_schema_version = FALSE)
