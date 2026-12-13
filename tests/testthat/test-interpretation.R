@@ -25,7 +25,7 @@
 base_cluster <- function(...) {
   defaults <- list(
     id = 1L,
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     n_cases = 11L,
     expected = 1.4,
     ratio = 7.9,

@@ -48,6 +48,12 @@
 #'   `institution_key` is already the stored hash (the exporting instance
 #'   hashed it, and its file declares so), so it is used as it is; hashing
 #'   it again would match no institution anywhere.
+#' @param resolved One row per row of `cases`: `pathogen_id` and
+#'   `pathogen` (the formal name), as `episodic_pathogen_cases_prepare()`
+#'   resolves them; `cases$pathogen` is kept as `pathogen_reported`. `NULL`
+#'   resolves the names here, and stops on any that does not resolve:
+#'   only a run holds cases (`episodic_case_held`), so only a run may
+#'   take in a name nobody has decided on.
 #' @return Invisibly, a list with `n_supplied`, `n_deduplicated` and `n_inserted`.
 #'
 #' Not exported: an operator's own transform step supplies the case data
@@ -60,7 +66,8 @@ episodic_cases_load <- function(con,
                                 cases,
                                 pathogen_config,
                                 run_id,
-                                origin_instance_id = NA_character_) {
+                                origin_instance_id = NA_character_,
+                                resolved = NULL) {
   # Validated by episodic_run_cron() before the run starts, so that a
   # data problem reaches the operator who can fix it rather than only the
   # run row - kept here as the last guard for any other caller.
@@ -96,6 +103,35 @@ episodic_cases_load <- function(con,
     )
   }
 
+  # Resolved after validation: the case data interface is an allow-list,
+  # and the pathogen a name is counted under is the run's knowledge about
+  # a row, not a column a feed supplies.
+  if (is.null(resolved)) {
+    names <- episodic_pathogen_resolve(cases$pathogen, con = con)
+    at <- match(episodic_pathogen_key(cases$pathogen), names$name_key)
+    open <- unique(cases$pathogen[names$status[at] != "resolved"])
+    if (length(open) > 0) {
+      stop(
+        "Pathogen name(s) that do not resolve to a known pathogen: ",
+        paste0("\"", open, "\"", collapse = ", "),
+        ". Only episodic_run_cron() holds such cases until an admin decides.",
+        call. = FALSE
+      )
+    }
+    resolved <- names[at, c("pathogen_id", "pathogen")]
+  }
+  if (nrow(resolved) != nrow(cases) ||
+    anyNA(resolved$pathogen_id) || anyNA(resolved$pathogen)) {
+    stop(
+      "`resolved` must name a pathogen for every case row (", nrow(cases),
+      "), with no missing value.",
+      call. = FALSE
+    )
+  }
+  cases$pathogen_reported <- cases$pathogen
+  cases$pathogen <- as.character(resolved$pathogen)
+  cases$pathogen_id <- as.character(resolved$pathogen_id)
+
   existing <- episodic_db_last_case_dates(
     con,
     unique(cases$patient_key),
@@ -120,6 +156,8 @@ episodic_cases_load <- function(con,
     "sample_date",
     "receipt_date",
     "pathogen",
+    "pathogen_id",
+    "pathogen_reported",
     "care_line",
     "institution_id",
     "ward",

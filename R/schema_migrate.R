@@ -1703,7 +1703,7 @@ episodic_db_schema_statements <- function(dialect) {
     text_to_varchar <- list(
       episodic_stream = c(
         "stream_key      TEXT NOT NULL UNIQUE" = "stream_key      VARCHAR(40) NOT NULL UNIQUE",
-        "  pathogen        TEXT NOT NULL,  -- raw lab-provided string, deliberately unconstrained free text" = "  pathogen        VARCHAR(191) NOT NULL,  -- raw lab-provided string, deliberately unconstrained free text",
+        "  pathogen        TEXT NOT NULL,  -- formal name of the pathogen (see episodic_case.pathogen_id)" = "  pathogen        VARCHAR(191) NOT NULL,  -- formal name of the pathogen (see episodic_case.pathogen_id)",
         "denominator     TEXT NOT NULL DEFAULT 'none' CHECK (denominator IN (" = "denominator     VARCHAR(20) NOT NULL DEFAULT 'none' CHECK (denominator IN ("
       ),
       episodic_institution = c(
@@ -1713,7 +1713,7 @@ episodic_db_schema_statements <- function(dialect) {
         "  period_start   TEXT NOT NULL," = "  period_start   VARCHAR(10) NOT NULL,"
       ),
       episodic_pathogen_config = c(
-        "  pathogen        TEXT NOT NULL PRIMARY KEY,  -- matches episodic_case.pathogen exactly" = "  pathogen        VARCHAR(191) NOT NULL PRIMARY KEY,  -- matches episodic_case.pathogen exactly",
+        "  pathogen        TEXT NOT NULL PRIMARY KEY,  -- formal name, as episodic_case.pathogen" = "  pathogen        VARCHAR(191) NOT NULL PRIMARY KEY,  -- formal name, as episodic_case.pathogen",
         "mem_mode        TEXT NOT NULL DEFAULT 'auto' CHECK (mem_mode IN ('auto', 'yes', 'no'))" = "mem_mode        VARCHAR(4) NOT NULL DEFAULT 'auto' CHECK (mem_mode IN ('auto', 'yes', 'no'))"
       ),
       episodic_case = c(
@@ -1721,8 +1721,23 @@ episodic_db_schema_statements <- function(dialect) {
         "  lab_number     TEXT NOT NULL,  -- the lab's own specimen/culture number; not unique, unlike source_key" = "  lab_number     VARCHAR(191) NOT NULL,  -- the lab's own specimen/culture number; not unique, unlike source_key",
         "  patient_key    TEXT NOT NULL," = "  patient_key    VARCHAR(191) NOT NULL,",
         "  sample_date    TEXT NOT NULL," = "  sample_date    VARCHAR(10) NOT NULL,",
-        "  pathogen       TEXT NOT NULL,  -- raw lab-provided string, used verbatim" = "  pathogen       VARCHAR(191) NOT NULL,  -- raw lab-provided string, used verbatim",
+        "  pathogen       TEXT NOT NULL,  -- formal name of pathogen_id, written by the run" = "  pathogen       VARCHAR(191) NOT NULL,  -- formal name of pathogen_id, written by the run",
+        "  pathogen_id    TEXT NOT NULL," = "  pathogen_id    VARCHAR(191) NOT NULL,",
         "care_line      TEXT NOT NULL DEFAULT 'unknown' CHECK (care_line IN ('first', 'second', 'third', 'other', 'unknown'))," = "care_line      VARCHAR(20) NOT NULL DEFAULT 'unknown' CHECK (care_line IN ('first', 'second', 'third', 'other', 'unknown')),"
+      ),
+      episodic_pathogen_name = c(
+        "  name_key         TEXT NOT NULL PRIMARY KEY," = "  name_key         VARCHAR(191) NOT NULL PRIMARY KEY,",
+        "  status           TEXT NOT NULL CHECK (status IN ('resolved', 'held', 'excluded'))," = "  status           VARCHAR(20) NOT NULL CHECK (status IN ('resolved', 'held', 'excluded')),"
+      ),
+      episodic_case_held = c(
+        "  source_key         TEXT NOT NULL UNIQUE," = "  source_key         VARCHAR(191) NOT NULL UNIQUE,",
+        "  name_key           TEXT NOT NULL," = "  name_key           VARCHAR(191) NOT NULL,"
+      ),
+      episodic_pathogen_custom = c(
+        "  name       TEXT NOT NULL UNIQUE," = "  name       VARCHAR(191) NOT NULL UNIQUE,"
+      ),
+      episodic_pathogen_decision_event = c(
+        "  name_key    TEXT NOT NULL," = "  name_key    VARCHAR(191) NOT NULL,"
       ),
       episodic_stream_trend = c(
         "  week_start TEXT NOT NULL," = "  week_start VARCHAR(10) NOT NULL,"

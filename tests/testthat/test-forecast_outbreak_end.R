@@ -266,7 +266,7 @@ test_that("an outbreak without a configured offspring distribution records why, 
   ))
   expect_no_match(html, "End of outbreak", fixed = TRUE)
 
-  # "Test pathogen" with no configuration row is not transmissible.
+  # "Human bocavirus" with no configuration row is not transmissible.
   plain <- nowcast_cron_database(n_runs = 4L)
   on.exit(unlink(c(plain$path, plain$config_path)), add = TRUE)
   plain_con <- episodic_db_connect(plain$path)
@@ -372,7 +372,7 @@ test_that("an outbreak-end probability is scored once its case-free window is re
   expect_equal(row(after_last)$brier, 0.1^2)
 
   performance <- episodic_outbreak_end_performance(con)
-  expect_identical(performance$pathogen, "Test pathogen")
+  expect_identical(performance$pathogen, "Human bocavirus")
   expect_identical(performance$n_scored, 2L)
   expect_identical(performance$n_pending, sum(!scores$final))
   expect_equal(performance$mean_probability, 0.6)

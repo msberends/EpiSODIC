@@ -83,6 +83,9 @@
 #' @param backfill When `TRUE`, the lookback window does not apply: this
 #'   run reports every hit in the history it was given. See
 #'   `episodic_detector_lookback_cutoff()`.
+#' @param decided The `source_key`s of cases an admin's decision brought
+#'   into this run: a window holding one is reported whatever its age
+#'   (`episodic_detector_windows_within()`).
 #' @return A data frame of detection records (`episodic_detection_record()`
 #'   shape) plus a `stream_id` column, one row per hit, carrying what the
 #'   lookback kept out of it (`episodic_detector_lookback_note()`).
@@ -93,7 +96,8 @@ episodic_detect_same_place <- function(con,
                                        institutions,
                                        config,
                                        run_date = Sys.Date(),
-                                       backfill = FALSE) {
+                                       backfill = FALSE,
+                                       decided = character(0)) {
   if (!episodic_detector_enabled(config, "same_place")) {
     return(episodic_detection_none())
   }
@@ -121,7 +125,8 @@ episodic_detect_same_place <- function(con,
       con = con,
       catchment = cases,
       run_date = run_date,
-      backfill = backfill
+      backfill = backfill,
+      decided = decided
     )
   }
 
@@ -135,7 +140,8 @@ episodic_detect_same_place <- function(con,
       con = con,
       catchment = cases,
       run_date = run_date,
-      backfill = backfill
+      backfill = backfill,
+      decided = decided
     )
   }
 
@@ -174,7 +180,9 @@ episodic_same_place_scan <- function(cases,
                                      con,
                                      catchment = cases,
                                      run_date = Sys.Date(),
-                                     backfill = FALSE) {
+                                     backfill = FALSE,
+                                     decided = character(0)) {
+  cases$.decided <- episodic_detector_cases_decided(cases, decided)
   cutoff <- episodic_detector_lookback_cutoff(
     run_date,
     config$same_place$lookback_days,
@@ -220,7 +228,11 @@ episodic_same_place_scan <- function(cases,
       n = required,
       k_days = rule$k_days
     )
-    current <- episodic_detector_windows_within(windows, cutoff)
+    current <- episodic_detector_windows_within(
+      windows,
+      cutoff,
+      late = as.Date(grp$sample_date[grp$.decided])
+    )
     n_dropped <- n_dropped + (length(windows) - length(current))
     windows <- current
     if (length(windows) == 0) {

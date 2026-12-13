@@ -88,9 +88,9 @@ test_that("episodic_db_stream_trend_upsert() and episodic_db_stream_trend() roun
   on.exit(DBI::dbDisconnect(con))
   stream_id <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_region", "Test pathogen"),
+    stream_key = episodic_stream_key("pathogen_region", "Human bocavirus"),
     level = "pathogen_region",
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     observed_date = "2025-01-06"
   )
   episodic_db_stream_trend_upsert(

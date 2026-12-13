@@ -32,10 +32,11 @@
 #' the same formatting as the shipped one. Input text is always HTML-escaped
 #' first, so the result is safe to pass on to [shiny::HTML()].
 #'
-#' `episodic_ui_italicise_taxon()` italicises pathogen names that `AMR`
-#' recognises as a taxonomic binomial (e.g. *Escherichia coli*), following
-#' standard microbiological convention. Names it does not recognise (e.g.
-#' "Influenza A", a virus type rather than a species) are left as-is.
+#' `episodic_ui_italicise_taxon()` italicises pathogen names that are a
+#' formal taxon name: a name in `AMR::microorganisms` (e.g. *Escherichia
+#' coli*), or a virus genus in EpiSODIC's catalogue (e.g. *Norovirus*),
+#' following microbiological and ICTV convention. A virus name (e.g.
+#' "Influenza A virus") is not a taxon name and is left as it is.
 #'
 #' `episodic_ui_code_join()` renders a vector of detector names (e.g.
 #' `"farrington"`, `"same_place"`) as inline `<code>`, joined into one
@@ -45,14 +46,16 @@
 #' @return A character vector (or, for `episodic_ui_code_join()`, a single
 #'   string), safe to pass to [shiny::HTML()].
 #' @examples
-#' episodic_ui_italicise_taxon(c("Escherichia coli", "Influenza A"))
+#' episodic_ui_italicise_taxon(c("Escherichia coli", "Norovirus", "Influenza A virus"))
 #' episodic_ui_code_join(c("farrington", "same_place"))
 #' @export
 episodic_ui_italicise_taxon <- function(pathogen) {
   escaped <- gsub("&", "&amp;", pathogen, fixed = TRUE)
   escaped <- gsub("<", "&lt;", escaped, fixed = TRUE)
   escaped <- gsub(">", "&gt;", escaped, fixed = TRUE)
-  is_taxon <- pathogen %in% AMR::microorganisms$fullname
+  catalogue <- episodic_pathogen_catalogue()$pathogens
+  genera <- catalogue$name[catalogue$rank == "genus" & catalogue$name %in% catalogue$ictv_genus]
+  is_taxon <- pathogen %in% c(AMR::microorganisms$fullname, genera)
   escaped[is_taxon] <- paste0("<i>", escaped[is_taxon], "</i>")
   escaped
 }

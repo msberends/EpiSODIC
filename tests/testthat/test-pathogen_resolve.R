@@ -1,0 +1,210 @@
+# ===================================================================== #
+#  This open-source project is publicly available at:                   #
+#  https://github.com/msberends/EpiSODIC                                #
+#                                                                       #
+#  Licensed as GPL-v2.0.                                                #
+#                                                                       #
+#  Developed at the University Medical Center Groningen, and non-profit #
+#  organisation Certe Medical Diagnostics & Advice, in the Netherlands. #
+#                                                                       #
+#  This R package is free software; you can freely use and distribute   #
+#  it for both personal and commercial purposes under the terms of the  #
+#  GNU General Public License version 2.0 (GNU GPL-2), as published by  #
+#  the Free Software Foundation.                                        #
+#                                                                       #
+#  We created this package for both routine data analysis and academic  #
+#  research and it was publicly released in the hope that it will be    #
+#  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
+
+
+# Resolving pathogen names: only a literal match, or an admin's decision,
+# counts a name as a pathogen; everything else is held with a suggestion.
+
+pathogen_test_admin <- function(con, username = "admin1") {
+  episodic_db_app_user_insert(con, username, "Admin One", "a@example.org", "hash", is_admin = TRUE)
+}
+
+test_that("a name is matched on letter case, spacing, hyphens and underscores alone", {
+  expect_equal(
+    episodic_pathogen_key(c("Influenza A-virus", " influenza_a  VIRUS ", NA)),
+    c("influenza a virus", "influenza a virus", NA)
+  )
+})
+
+test_that("the shipped catalogue gives every name and alias to one pathogen only", {
+  catalogue <- episodic_pathogen_catalogue()
+  ids <- catalogue$pathogens$id
+  expect_false(anyDuplicated(ids) > 0)
+  expect_true(all(catalogue$aliases$id %in% ids))
+  keys <- data.frame(
+    key = episodic_pathogen_key(c(catalogue$pathogens$name, catalogue$aliases$alias)),
+    id = c(ids, catalogue$aliases$id)
+  )
+  keys <- unique(keys)
+  expect_false(anyDuplicated(keys$key) > 0)
+})
+
+test_that("no catalogue name or alias is also a name in AMR", {
+  catalogue <- episodic_pathogen_catalogue()
+  keys <- episodic_pathogen_key(c(catalogue$pathogens$name, catalogue$aliases$alias))
+  expect_length(intersect(keys, episodic_pathogen_amr_keys()$key), 0)
+})
+
+test_that("every catalogue parent is a catalogue entry or an AMR code", {
+  pathogens <- episodic_pathogen_catalogue()$pathogens
+  parents <- unlist(strsplit(stats::na.omit(pathogens$parent), "|", fixed = TRUE))
+  expect_true(all(parents %in% c(pathogens$id, as.character(AMR::microorganisms$mo))))
+})
+
+test_that("every test of a routine diagnostic virology panel gets a suggestion, and none is resolved on its own", {
+  panel <- testthat::test_path("..", "..", "data-raw", "virus_tests_dutch_lab.txt")
+  skip_if_not(file.exists(panel), "the panel file is only in the source tree")
+  names <- unique(readLines(panel, warn = FALSE))
+  resolved <- episodic_pathogen_resolve(names)
+  expect_true(all(resolved$status == "held"))
+  # One test, influenza typing by sequencing, names no type, and the
+  # catalogue has no single influenza virus to suggest.
+  expect_lte(sum(is.na(resolved$suggestion_id)), 1)
+})
+
+test_that("catalogue names, aliases and AMR names resolve on their own, to the name the pathogen has now", {
+  resolved <- episodic_pathogen_resolve(c(
+    "MRSA", "Norovirus", "RSV", "Escherichia coli", "Candida auris", "Mycoplasma pneumoniae"
+  ))
+  expect_true(all(resolved$status == "resolved"))
+  expect_equal(
+    resolved$method,
+    c("catalogue", "catalogue", "catalogue", "amr", "amr", "amr")
+  )
+  expect_equal(
+    resolved$pathogen,
+    c(
+      "Methicillin-resistant Staphylococcus aureus", "Norovirus",
+      "Human respiratory syncytial virus", "Escherichia coli",
+      "Candidozyma auris", "Mycoplasmoides pneumoniae"
+    )
+  )
+  # The former name is what was matched, the current one what is counted.
+  expect_equal(resolved$matched_id[5], "F_CANDD_AURS")
+  expect_equal(resolved$pathogen_id[5], "F_CNDDZ_AURS")
+})
+
+test_that("an approximate name is held with a suggestion, never resolved: a species is not its resistance group", {
+  resolved <- episodic_pathogen_resolve(c("S. aureus MRSA", "E. coli", "Mazelenvirus IgM (CLIA)"))
+  expect_true(all(resolved$status == "held"))
+  expect_true(all(is.na(resolved$pathogen_id)))
+  expect_equal(resolved$suggestion_id, c("G_MRSA", "B_ESCHR_COLI", "V_MEV"))
+  # AMR's score where AMR suggested, none where the catalogue did.
+  expect_true(is.na(resolved$suggestion_score[1]))
+  expect_true(resolved$suggestion_score[2] > 0 && resolved$suggestion_score[2] <= 1)
+})
+
+test_that("a held name whose suggestion is on the rare-trigger list is urgent", {
+  resolved <- episodic_pathogen_resolve(
+    c("Mazelenvirus IgM", "Norovirus RNA"),
+    rare = c("Measles virus")
+  )
+  expect_equal(resolved$urgent, c(TRUE, FALSE))
+})
+
+test_that("an admin's decision resolves a name, can make it not a pathogen, and can be withdrawn", {
+  con <- episodic_test_db()
+  on.exit(DBI::dbDisconnect(con))
+  admin <- pathogen_test_admin(con)
+  episodic_pathogen_decision_record(con, "E. coli", pathogen = "Escherichia coli", user_id = admin)
+  episodic_pathogen_decision_record(con, "Geen groei", decision = "not_pathogen", user_id = admin)
+  resolved <- episodic_pathogen_resolve(c("e. coli", "Geen groei"), con = con)
+  expect_equal(resolved$status, c("resolved", "excluded"))
+  expect_equal(resolved$method, c("decision", "not_pathogen"))
+  expect_equal(resolved$pathogen_id[1], "B_ESCHR_COLI")
+
+  episodic_pathogen_decision_record(con, "E. coli", decision = "review", user_id = admin)
+  expect_equal(episodic_pathogen_resolve("E. coli", con = con)$status, "held")
+})
+
+test_that("a decision must name a known pathogen, by id or by a name that resolves literally", {
+  con <- episodic_test_db()
+  on.exit(DBI::dbDisconnect(con))
+  admin <- pathogen_test_admin(con)
+  expect_error(
+    episodic_pathogen_decision_record(con, "E. coli", pathogen = "E. coli", user_id = admin),
+    "neither a pathogen id nor a name"
+  )
+  expect_error(
+    episodic_pathogen_decision_record(con, "E. coli", user_id = admin),
+    "must say which"
+  )
+  id <- episodic_pathogen_decision_record(con, "E. coli", pathogen = "B_ESCHR_COLI", user_id = admin)
+  expect_true(id > 0)
+})
+
+test_that("a pathogen an admin adds gets an id of its own and resolves its own name", {
+  con <- episodic_test_db()
+  on.exit(DBI::dbDisconnect(con))
+  admin <- pathogen_test_admin(con)
+  id <- episodic_pathogen_custom_record(
+    con, "Local outbreak strain X",
+    user_id = admin, parent = "Escherichia coli"
+  )
+  expect_match(id, "^L_[0-9]+$")
+  resolved <- episodic_pathogen_resolve("local outbreak strain x", con = con)
+  expect_equal(resolved$status, "resolved")
+  expect_equal(resolved$method, "custom")
+  expect_equal(resolved$pathogen_id, id)
+  expect_equal(episodic_pathogen_custom(con)$parent_id, "B_ESCHR_COLI")
+  expect_error(
+    episodic_pathogen_custom_record(con, "Escherichia coli", user_id = admin),
+    "already a known pathogen"
+  )
+})
+
+test_that("the console functions act only for an active admin", {
+  path <- episodic_test_db_path()
+  con <- episodic_db_connect(path)
+  episodic_db_app_user_insert(con, "viewer1", "View Er", "v@example.org", "hash", role = "viewer")
+  pathogen_test_admin(con)
+  DBI::dbDisconnect(con)
+  expect_error(
+    episodic_pathogen_decide(path, name = "E. coli", pathogen = "B_ESCHR_COLI", username = "viewer1"),
+    "not an active admin"
+  )
+  expect_error(
+    episodic_pathogen_decide(path, name = "E. coli", pathogen = "B_ESCHR_COLI", username = "nobody"),
+    "No account"
+  )
+  episodic_pathogen_decide(path, name = "E. coli", pathogen = "B_ESCHR_COLI", username = "admin1")
+  con <- episodic_db_connect(path)
+  on.exit(DBI::dbDisconnect(con))
+  expect_equal(episodic_pathogen_decisions(con)$pathogen_id, "B_ESCHR_COLI")
+})
+
+test_that("a configuration naming a pathogen that does not resolve, or one pathogen twice, stops", {
+  expect_error(
+    episodic_pathogen_config_names(c("Norovirus", "Some bug"), where = "The list"),
+    "The list names 1 pathogen\\(s\\) that do not resolve.*Some bug"
+  )
+  config <- list(rare_trigger = list(pathogens = list("Candida auris")))
+  pathogen_config <- data.frame(pathogen = c("MRSA", "Methicillin-resistant Staphylococcus aureus"))
+  expect_error(
+    episodic_pathogen_config_apply(config, pathogen_config),
+    "names one pathogen more than once"
+  )
+  applied <- episodic_pathogen_config_apply(config, pathogen_config[1, , drop = FALSE])
+  expect_equal(applied$config$rare_trigger$pathogens, "Candidozyma auris")
+  expect_equal(applied$pathogen_config$pathogen, "Methicillin-resistant Staphylococcus aureus")
+})
+
+test_that("the shipped pathogen configuration and rare-trigger list resolve in full", {
+  config <- episodic_config_resolve(NA)
+  pathogen_config <- episodic_pathogen_config_resolve(NA)
+  applied <- episodic_pathogen_config_apply(config, pathogen_config)
+  expect_equal(nrow(applied$pathogen_config), nrow(pathogen_config))
+  expect_false(anyNA(applied$config$rare_trigger$pathogens))
+})
+
+test_that("a virus genus is italicised as a taxon, and a virus name is not", {
+  expect_equal(
+    episodic_ui_italicise_taxon(c("Norovirus", "Influenza A virus", "Escherichia coli")),
+    c("<i>Norovirus</i>", "Influenza A virus", "<i>Escherichia coli</i>")
+  )
+})

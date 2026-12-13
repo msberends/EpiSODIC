@@ -336,6 +336,18 @@ episodic_db_case_insert_new <- function(con, cases, run_id) {
   if (nrow(cases) == 0) {
     return(0L)
   }
+  # A case is stored with the pathogen it is counted under; one that comes
+  # here without (any caller but episodic_cases_load()) has skipped the
+  # resolution every case goes through.
+  missing <- setdiff(c("pathogen_id", "pathogen_reported"), names(cases))
+  if (length(missing) > 0 || anyNA(cases$pathogen_id)) {
+    stop(
+      "episodic_db_case_insert_new(): every case needs the pathogen it is ",
+      "counted under (pathogen_id) and the name it was reported as ",
+      "(pathogen_reported); resolve them first (episodic_cases_load()).",
+      call. = FALSE
+    )
+  }
 
   existing <- episodic_db_existing_source_keys(con, cases$source_key)
   to_insert <- cases[!(cases$source_key %in% existing), , drop = FALSE]
@@ -358,6 +370,8 @@ episodic_db_case_insert_new <- function(con, cases, run_id) {
       "sample_date",
       "receipt_date",
       "pathogen",
+      "pathogen_id",
+      "pathogen_reported",
       "care_line",
       "institution_id",
       "ward",
@@ -375,6 +389,8 @@ episodic_db_case_insert_new <- function(con, cases, run_id) {
       sample_date = episodic_sql_date(to_insert$sample_date),
       receipt_date = episodic_sql_date(to_insert$receipt_date),
       pathogen = to_insert$pathogen,
+      pathogen_id = to_insert$pathogen_id,
+      pathogen_reported = to_insert$pathogen_reported,
       care_line = to_insert$care_line,
       institution_id = to_insert$institution_id,
       ward = to_insert$ward,
@@ -857,6 +873,10 @@ episodic_db_run_finish <- function(con,
                                    n_cases_deduplicated = NA,
                                    n_cases_inserted = NA,
                                    n_denominators_written = NA,
+                                   n_denominators_skipped = NA,
+                                   n_cases_held = NA,
+                                   n_cases_released = NA,
+                                   n_cases_excluded = NA,
                                    n_activity_supplied = NA,
                                    n_activity_written = NA,
                                    n_activity_skipped = NA,
@@ -881,6 +901,10 @@ episodic_db_run_finish <- function(con,
     n_cases_deduplicated,
     n_cases_inserted,
     n_denominators_written,
+    n_denominators_skipped,
+    n_cases_held,
+    n_cases_released,
+    n_cases_excluded,
     n_activity_supplied,
     n_activity_written,
     n_activity_skipped,
@@ -897,7 +921,9 @@ episodic_db_run_finish <- function(con,
     "UPDATE episodic_detection_run SET finished_at = ?, status = ?, n_streams = ?,
       n_detections = ?, n_signals_new = ?, n_signals_updated = ?,
       n_cases_supplied = ?, n_cases_deduplicated = ?, n_cases_inserted = ?,
-      n_denominators_written = ?, n_activity_supplied = ?, n_activity_written = ?,
+      n_denominators_written = ?, n_denominators_skipped = ?, n_cases_held = ?,
+      n_cases_released = ?, n_cases_excluded = ?,
+      n_activity_supplied = ?, n_activity_written = ?,
       n_activity_skipped = ?, code_version = ?,
       pkg_versions = ?, config_hash = ?, config_snapshot = ?, error_text = ?,
       is_backfill = ?

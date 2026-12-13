@@ -633,7 +633,12 @@ episodic_check_pc_geo_advice <- function(pc, geo_data = NULL) {
   ))
 }
 
-#' One pathogen spelled two ways is two streams, not one
+#' Pathogen names no run will count on its own, and ones with no settings
+#'
+#' A name resolves on a literal match only (see `episodic_pathogen_names`),
+#' so this says, before any run, which names a run would hold until an
+#' admin decides on them, with what the matcher would suggest. Without a
+#' database it cannot know a decision already taken, and says so.
 #' @keywords internal
 #' @noRd
 episodic_check_pathogen_advice <- function(cases) {
@@ -644,49 +649,45 @@ episodic_check_pathogen_advice <- function(cases) {
     return(found)
   }
 
-  normalised <- tolower(gsub("[[:space:]]+", " ", trimws(pathogens)))
-  clashing <- unique(normalised[duplicated(normalised)])
-  if (length(clashing) > 0) {
-    groups <- vapply(
-      clashing,
-      function(key) {
-        paste0(
-          "\"",
-          paste(pathogens[normalised == key], collapse = "\" / \""),
-          "\""
-        )
-      },
-      character(1)
-    )
+  resolved <- episodic_pathogen_resolve(pathogens)
+  held <- resolved[resolved$status != "resolved", , drop = FALSE]
+  if (nrow(held) > 0) {
+    suggestion <- episodic_pathogen_canonical(held$suggestion_id)$pathogen
     found[[length(found) + 1]] <- episodic_check_finding(
       severity = "advice",
-      issue = "pathogen_spelling_variants",
+      issue = "pathogen_unresolved",
       column = "pathogen",
-      n_rows = length(clashing),
-      values = groups,
+      n_rows = nrow(held),
+      values = paste0(
+        "\"", held$reported, "\"",
+        ifelse(is.na(suggestion), "", paste0(" (perhaps ", suggestion, ")"))
+      ),
       message = paste0(
-        length(clashing),
-        if (length(clashing) == 1) {
-          " pathogen name appears"
+        nrow(held),
+        " of ",
+        nrow(resolved),
+        if (nrow(held) == 1) {
+          " pathogen names does not resolve to a known pathogen on its own."
         } else {
-          " pathogen names appear"
-        },
-        " in more than one spelling, differing only in capitalisation ",
-        "or spacing."
+          " pathogen names do not resolve to a known pathogen on its own."
+        }
       ),
       fix = paste0(
-        "`pathogen` is used verbatim and never matched against a ",
-        "taxonomy, so each spelling becomes its own surveillance stream ",
-        "with its own history and its own baseline - splitting a cluster ",
-        "in half. Settle on one spelling per pathogen in your extract ",
-        "step, and keep it stable across runs."
+        "A run holds the cases of such a name, counted by no detector, ",
+        "until an admin decides what it is (Instance, Pathogen names, or ",
+        "episodic_pathogen_decide()); a decision already taken on this ",
+        "database is not visible here. A name resolves on its own when it ",
+        "is a name in AMR::microorganisms or in ",
+        "episodic_pathogen_catalogue_table(), letter case and spacing aside."
       )
     )
   }
 
   configured <- episodic_check_configured_pathogens()
   if (!is.null(configured)) {
-    unknown <- setdiff(pathogens, configured)
+    known <- resolved[resolved$status == "resolved", , drop = FALSE]
+    configured_names <- episodic_pathogen_resolve(configured)
+    unknown <- known$reported[!known$pathogen_id %in% configured_names$pathogen_id]
     if (length(unknown) > 0) {
       found[[length(found) + 1]] <- episodic_check_finding(
         severity = "advice",
@@ -707,9 +708,9 @@ episodic_check_pathogen_advice <- function(cases) {
         fix = paste0(
           "Not an error: these fall back to the schema defaults - a ",
           "30-day episode, 14 case-free days before a cluster closes, no ",
-          "reproduction number and no MEM. Add them to ",
-          "inst/config/episodic_default_pathogen_config.csv (or match the spelling used ",
-          "there) to get pathogen-specific behaviour."
+          "reproduction number and no MEM. Add them to your own pathogen ",
+          "configuration (EPISODIC_PATHOGEN_CONFIG) to get ",
+          "pathogen-specific behaviour."
         )
       )
     }

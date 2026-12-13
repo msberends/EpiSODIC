@@ -20,7 +20,7 @@
 same_place_case <- function(source_key,
                             sample_date,
                             institution_id,
-                            pathogen = "Test pathogen",
+                            pathogen = "Human bocavirus",
                             ward = "ICU") {
   data.frame(
     source_key = source_key,

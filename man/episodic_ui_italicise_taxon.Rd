@@ -28,16 +28,17 @@ the same formatting as the shipped one. Input text is always HTML-escaped
 first, so the result is safe to pass on to \code{\link[shiny:HTML]{shiny::HTML()}}.
 }
 \details{
-\code{episodic_ui_italicise_taxon()} italicises pathogen names that \code{AMR}
-recognises as a taxonomic binomial (e.g. \emph{Escherichia coli}), following
-standard microbiological convention. Names it does not recognise (e.g.
-"Influenza A", a virus type rather than a species) are left as-is.
+\code{episodic_ui_italicise_taxon()} italicises pathogen names that are a
+formal taxon name: a name in \code{AMR::microorganisms} (e.g. \emph{Escherichia
+coli}), or a virus genus in EpiSODIC's catalogue (e.g. \emph{Norovirus}),
+following microbiological and ICTV convention. A virus name (e.g.
+"Influenza A virus") is not a taxon name and is left as it is.
 
 \code{episodic_ui_code_join()} renders a vector of detector names (e.g.
 \code{"farrington"}, \code{"same_place"}) as inline \verb{<code>}, joined into one
 string - useful when listing which detectors flagged a cluster.
 }
 \examples{
-episodic_ui_italicise_taxon(c("Escherichia coli", "Influenza A"))
+episodic_ui_italicise_taxon(c("Escherichia coli", "Norovirus", "Influenza A virus"))
 episodic_ui_code_join(c("farrington", "same_place"))
 }

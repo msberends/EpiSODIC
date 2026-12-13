@@ -104,6 +104,8 @@ episodic_test_seed_completion <- function(con,
         key,
         sample_date,
         pathogen,
+        test_with_pathogen_id(data.frame(pathogen = pathogen))$pathogen_id,
+        pathogen,
         institution_id,
         ward,
         run_id
@@ -111,8 +113,9 @@ episodic_test_seed_completion <- function(con,
       DBI::dbExecute(
         con,
         "INSERT INTO episodic_case (source_key, lab_number, patient_key,
-           sample_date, pathogen, care_line, institution_id, ward, first_seen_run)
-         VALUES (?, ?, ?, ?, ?, 'second', ?, ?, ?)",
+           sample_date, pathogen, pathogen_id, pathogen_reported, care_line,
+           institution_id, ward, first_seen_run)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'second', ?, ?, ?)",
         params = params
       )
     }
@@ -289,7 +292,7 @@ app_read_setup <- function() {
     first_seen_run = run_id,
     stringsAsFactors = FALSE
   )
-  episodic_db_case_insert_new(con, cases, run_id)
+  episodic_db_case_insert_new(con, test_with_pathogen_id(cases), run_id)
 
   cluster_id <- episodic_db_cluster_insert(
     con,
@@ -335,4 +338,20 @@ app_read_setup <- function() {
     cluster_id = cluster_id,
     run_id = run_id
   )
+}
+
+# Cases written straight to the table, past the run's own resolution:
+# each carries the pathogen it is counted under as a run would store it.
+# A name the resolver knows takes its id; a placeholder name a test uses
+# for a pathogen nothing knows takes an id of its own, so the test keeps
+# the name it asserts on.
+test_with_pathogen_id <- function(cases) {
+  cases$pathogen_reported <- cases$pathogen
+  resolved <- episodic_pathogen_resolve(unique(cases$pathogen))
+  at <- match(episodic_pathogen_key(cases$pathogen), resolved$name_key)
+  id <- resolved$pathogen_id[at]
+  placeholder <- is.na(id)
+  id[placeholder] <- paste0("T_", gsub("[^A-Za-z0-9]+", "_", cases$pathogen[placeholder]))
+  cases$pathogen_id <- id
+  cases
 }

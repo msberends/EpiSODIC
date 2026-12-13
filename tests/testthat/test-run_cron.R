@@ -104,7 +104,7 @@ test_that("a second positive sent in a later, non-overlapping run still joins it
       patient_key = "P1",
       sample_date = sample_date,
       receipt_date = sample_date,
-      pathogen = "Test pathogen",
+      pathogen = "Human bocavirus",
       care_line = "second",
       institution_key = "HOSP-01",
       institution_display_name = "Hospital",
@@ -124,7 +124,7 @@ test_that("a second positive sent in a later, non-overlapping run still joins it
     cases = raw_case("K1", "2025-01-01"),
     run_date = as.Date("2025-01-01")
   )
-  # Test pathogen is not in inst/config/episodic_default_pathogen_config.csv, so it falls
+  # Human bocavirus is not in inst/config/episodic_default_pathogen_config.csv, so it falls
   # back to the schema default of 30 days - day 20 is well within that.
   episodic_run_cron(
     db_path = path,
@@ -480,7 +480,7 @@ test_that("episodic_lattice_enumerate() creates distinct streams per level", {
   on.exit(DBI::dbDisconnect(con))
   institution_id <- episodic_test_institution(con, "hosp")
   cases <- data.frame(
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     sample_date = "2025-01-01",
     care_line = "second",
     institution_id = institution_id,

@@ -1,0 +1,346 @@
+# ===================================================================== #
+#  This open-source project is publicly available at:                   #
+#  https://github.com/msberends/EpiSODIC                                #
+#                                                                       #
+#  Licensed as GPL-v2.0.                                                #
+#                                                                       #
+#  Developed at the University Medical Center Groningen, and non-profit #
+#  organisation Certe Medical Diagnostics & Advice, in the Netherlands. #
+#                                                                       #
+#  This R package is free software; you can freely use and distribute   #
+#  it for both personal and commercial purposes under the terms of the  #
+#  GNU General Public License version 2.0 (GNU GPL-2), as published by  #
+#  the Free Software Foundation.                                        #
+#                                                                       #
+#  We created this package for both routine data analysis and academic  #
+#  research and it was publicly released in the hope that it will be    #
+#  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
+
+#' The normalised form a pathogen name is matched on
+#'
+#' Matching is literal, and this is all that "literal" forgives: letter
+#' case, surrounding and repeated spaces, and the difference between a
+#' hyphen, an underscore and a space (`"Influenza A-virus"`,
+#' `"influenza a virus"`). Nothing else - no abbreviation is expanded, no
+#' word dropped, no typo tolerated - because each of those is a guess,
+#' and a guessed pathogen is a plausible-looking wrong result.
+#'
+#' @param x A character vector.
+#' @return A character vector of the same length; `NA` stays `NA`.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_key <- function(x) {
+  out <- tolower(enc2utf8(as.character(x)))
+  out <- gsub("[-_]+", " ", out)
+  out <- trimws(gsub("\\s+", " ", out))
+  out[is.na(x)] <- NA_character_
+  out
+}
+
+#' The pathogens EpiSODIC ships beside AMR
+#'
+#' Viruses, and groups defined by a resistance mechanism or a pathotype
+#' (`inst/pathogens/`, built by `data-raw/pathogen_catalogue.R` from the
+#' ICTV Virus Metadata Resource and NCBI Taxonomy). Read once per session.
+#'
+#' @return A list with `pathogens` (one row per entry) and `aliases` (`id`,
+#'   `alias`, `language`).
+#' @keywords internal
+#' @noRd
+episodic_pathogen_catalogue <- function() {
+  if (!is.null(episodic_pathogen_cache$catalogue)) {
+    return(episodic_pathogen_cache$catalogue)
+  }
+  read <- function(file) {
+    path <- system.file("pathogens", file, package = "EpiSODIC")
+    if (identical(path, "")) {
+      path <- file.path("inst", "pathogens", file)
+    }
+    if (!file.exists(path)) {
+      stop(
+        "The pathogen catalogue file ", file, " is missing from this ",
+        "installation of EpiSODIC; reinstall the package.",
+        call. = FALSE
+      )
+    }
+    utils::read.csv(
+      path,
+      stringsAsFactors = FALSE,
+      na.strings = "",
+      encoding = "UTF-8",
+      colClasses = "character"
+    )
+  }
+  catalogue <- list(
+    pathogens = read("episodic_pathogens.csv"),
+    aliases = read("episodic_pathogen_aliases.csv")
+  )
+  episodic_pathogen_cache$catalogue <- catalogue
+  catalogue
+}
+
+episodic_pathogen_cache <- new.env(parent = emptyenv())
+
+#' Every name in AMR, normalised, with the code it names
+#'
+#' Built once per session and AMR version: normalising every name in
+#' `AMR::microorganisms` is the slow part of a lookup, and the table only
+#' changes with AMR itself.
+#'
+#' @return A data frame with `key`, `pathogen_id` (the code as matched,
+#'   which may be a synonym's) and `status`.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_amr_keys <- function() {
+  version <- as.character(utils::packageVersion("AMR"))
+  cached <- episodic_pathogen_cache$amr
+  if (!is.null(cached) && identical(cached$version, version)) {
+    return(cached$keys)
+  }
+  mo <- AMR::microorganisms
+  keys <- data.frame(
+    key = episodic_pathogen_key(mo$fullname),
+    pathogen_id = as.character(mo$mo),
+    status = mo$status,
+    stringsAsFactors = FALSE
+  )
+  # Kingdom-level placeholders ("(unknown name)" and the like) are AMR's
+  # way of saying it does not know, never a pathogen to count.
+  keys <- keys[!grepl("^\\(", keys$key) & !startsWith(keys$pathogen_id, "UNKNOWN"), ]
+  # Where two AMR records share a name, the accepted one is the name.
+  keys <- keys[order(keys$status != "accepted"), ]
+  keys <- keys[!duplicated(keys$key), ]
+  episodic_pathogen_cache$amr <- list(version = version, keys = keys)
+  keys
+}
+
+#' The pathogens an admin added to this instance
+#'
+#' @param con A [DBI::DBIConnection-class], or `NULL` for none.
+#' @return A data frame with `pathogen_id` (`L_<custom_id>`), `name`,
+#'   `parent_id`, `definition`, `created_at` and `username`.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_custom <- function(con) {
+  empty <- data.frame(
+    pathogen_id = character(0),
+    name = character(0),
+    parent_id = character(0),
+    definition = character(0),
+    created_at = character(0),
+    username = character(0),
+    stringsAsFactors = FALSE
+  )
+  if (is.null(con)) {
+    return(empty)
+  }
+  rows <- episodic_db_get_query(
+    con,
+    "SELECT c.custom_id, c.name, c.parent_id, c.definition, c.created_at,
+            u.username
+       FROM episodic_pathogen_custom c
+       JOIN episodic_app_user u ON u.user_id = c.user_id
+      ORDER BY c.custom_id"
+  )
+  if (nrow(rows) == 0) {
+    return(empty)
+  }
+  data.frame(
+    pathogen_id = paste0("L_", rows$custom_id),
+    name = as.character(rows$name),
+    parent_id = as.character(rows$parent_id),
+    definition = as.character(rows$definition),
+    created_at = as.character(rows$created_at),
+    username = as.character(rows$username),
+    stringsAsFactors = FALSE
+  )
+}
+
+#' Every name that resolves on a literal match, and what it resolves to
+#'
+#' The catalogue's names and aliases, this instance's own pathogens, and
+#' every name in AMR. Earlier sources win where a name occurs in more
+#' than one: an admin's own pathogen is never shadowed by an AMR name
+#' spelled the same, and the catalogue is built so that none of its names
+#' is an AMR name (`data-raw/pathogen_catalogue.R` refuses one).
+#'
+#' @param con A [DBI::DBIConnection-class], or `NULL`.
+#' @return A data frame with `key`, `pathogen_id` (as matched) and
+#'   `method` (`"custom"`, `"catalogue"` or `"amr"`).
+#' @keywords internal
+#' @noRd
+episodic_pathogen_literal <- function(con = NULL) {
+  catalogue <- episodic_pathogen_catalogue()
+  custom <- episodic_pathogen_custom(con)
+  amr <- episodic_pathogen_amr_keys()
+  out <- rbind(
+    data.frame(
+      key = episodic_pathogen_key(custom$name),
+      pathogen_id = custom$pathogen_id,
+      method = rep("custom", nrow(custom)),
+      stringsAsFactors = FALSE
+    ),
+    data.frame(
+      key = episodic_pathogen_key(c(catalogue$pathogens$name, catalogue$aliases$alias)),
+      pathogen_id = c(catalogue$pathogens$id, catalogue$aliases$id),
+      method = "catalogue",
+      stringsAsFactors = FALSE
+    ),
+    data.frame(
+      key = amr$key,
+      pathogen_id = amr$pathogen_id,
+      method = "amr",
+      stringsAsFactors = FALSE
+    )
+  )
+  out[!duplicated(out$key), , drop = FALSE]
+}
+
+#' The pathogen an id is counted under, and its formal name
+#'
+#' An AMR code is followed to the currently accepted name, so that every
+#' former name of a species is counted under the one it has now (an AMR
+#' record and its code never change; a renamed species has a new record,
+#' and the old one is marked a synonym). A catalogue id and an admin's own
+#' pathogen are their own.
+#'
+#' @param ids A character vector of pathogen ids.
+#' @param con A [DBI::DBIConnection-class], or `NULL`; needed for `L_` ids.
+#' @return A data frame with `id`, `pathogen_id` (the id counted under)
+#'   and `pathogen` (its formal name), one row per element of `ids`. An id
+#'   nothing knows gets `NA` in both.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_canonical <- function(ids, con = NULL) {
+  ids <- as.character(ids)
+  out <- data.frame(
+    id = ids,
+    pathogen_id = rep(NA_character_, length(ids)),
+    pathogen = rep(NA_character_, length(ids)),
+    stringsAsFactors = FALSE
+  )
+  if (length(ids) == 0) {
+    return(out)
+  }
+  catalogue <- episodic_pathogen_catalogue()$pathogens
+  at <- match(ids, catalogue$id)
+  hit <- !is.na(at)
+  out$pathogen_id[hit] <- catalogue$id[at[hit]]
+  out$pathogen[hit] <- catalogue$name[at[hit]]
+
+  local <- !is.na(ids) & startsWith(ids, "L_") & !hit
+  if (any(local)) {
+    custom <- episodic_pathogen_custom(con)
+    at <- match(ids[local], custom$pathogen_id)
+    out$pathogen_id[local] <- custom$pathogen_id[at]
+    out$pathogen[local] <- custom$name[at]
+  }
+
+  amr <- !hit & !local & !is.na(ids)
+  if (any(amr)) {
+    mo <- AMR::microorganisms
+    known <- ids[amr] %in% as.character(mo$mo)
+    wanted <- unique(ids[amr][known])
+    if (length(wanted) > 0) {
+      accepted <- suppressWarnings(suppressMessages(
+        as.character(AMR::as.mo(wanted, keep_synonyms = FALSE, info = FALSE))
+      ))
+      names(accepted) <- wanted
+      rows <- which(amr)[known]
+      out$pathogen_id[rows] <- unname(accepted[ids[rows]])
+      out$pathogen[rows] <- mo$fullname[match(out$pathogen_id[rows], as.character(mo$mo))]
+    }
+  }
+  out
+}
+
+#' What the matcher would suggest for a name it will not resolve
+#'
+#' Never applied: a suggestion is shown to an admin, who decides. The
+#' catalogue is asked first, by its names and aliases occurring as whole
+#' words inside the name (a laboratory writes `"Mazelenvirus IgM (CLIA)"`,
+#' not `"Mazelenvirus"`), or else opening a word; the longest such name
+#' wins. AMR is asked
+#' otherwise, through `AMR::as.mo()`, with its matching score.
+#'
+#' @param names A character vector of reported names.
+#' @param con A [DBI::DBIConnection-class], or `NULL`.
+#' @return A data frame with `suggestion_id` and `suggestion_score`
+#'   (`NA` where the catalogue made the suggestion, or nothing did), one
+#'   row per element of `names`.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_suggest <- function(names, con = NULL) {
+  out <- data.frame(
+    suggestion_id = rep(NA_character_, length(names)),
+    suggestion_score = rep(NA_real_, length(names)),
+    stringsAsFactors = FALSE
+  )
+  if (length(names) == 0) {
+    return(out)
+  }
+  keys <- episodic_pathogen_key(names)
+  catalogue <- episodic_pathogen_catalogue()
+  custom <- episodic_pathogen_custom(con)
+  candidates <- data.frame(
+    key = episodic_pathogen_key(c(
+      custom$name,
+      catalogue$pathogens$name,
+      catalogue$aliases$alias
+    )),
+    pathogen_id = c(custom$pathogen_id, catalogue$pathogens$id, catalogue$aliases$id),
+    stringsAsFactors = FALSE
+  )
+  # Both sides without punctuation, so "Rhinovirus/enterovirus" finds
+  # the name written with a slash.
+  strip <- function(x) trimws(gsub("\\s+", " ", gsub("[^[:alnum:] ]+", " ", x)))
+  candidates$key <- strip(candidates$key)
+  candidates <- candidates[nzchar(candidates$key) & !duplicated(candidates$key), ]
+  candidates <- candidates[order(-nchar(candidates$key)), ]
+  padded <- paste0(" ", strip(keys), " ")
+  for (i in seq_along(keys)) {
+    if (is.na(keys[i])) {
+      next
+    }
+    found <- which(vapply(
+      candidates$key,
+      function(k) grepl(paste0(" ", k, " "), padded[i], fixed = TRUE),
+      logical(1)
+    ))
+    # Dutch and German write a test as one word ("Mazelenvirusserologie"),
+    # so a name may also open a word; only names of five characters or
+    # more, so that an abbreviation does not open every word it starts.
+    if (length(found) == 0) {
+      found <- which(vapply(
+        candidates$key,
+        function(k) nchar(k) >= 5 && grepl(paste0(" ", k), padded[i], fixed = TRUE),
+        logical(1)
+      ))
+    }
+    if (length(found) > 0) {
+      out$suggestion_id[i] <- candidates$pathogen_id[found[1]]
+    }
+  }
+
+  ask_amr <- which(is.na(out$suggestion_id) & !is.na(keys))
+  if (length(ask_amr) > 0) {
+    mo <- suppressWarnings(suppressMessages(
+      as.character(AMR::as.mo(names[ask_amr], keep_synonyms = TRUE, info = FALSE))
+    ))
+    usable <- !is.na(mo) & !startsWith(mo, "UNKNOWN")
+    if (any(usable)) {
+      rows <- ask_amr[usable]
+      out$suggestion_id[rows] <- mo[usable]
+      fullnames <- AMR::microorganisms$fullname[
+        match(mo[usable], as.character(AMR::microorganisms$mo))
+      ]
+      score <- suppressWarnings(suppressMessages(
+        AMR::mo_matching_score(names[rows], fullnames)
+      ))
+      score <- as.numeric(score)
+      score[!is.finite(score) | score < 0 | score > 1] <- NA_real_
+      out$suggestion_score[rows] <- score
+    }
+  }
+  out
+}

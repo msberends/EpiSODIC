@@ -481,7 +481,7 @@ test_that("a scoring closure that queries mid-reconciliation does not kill the s
     first_seen_run = run_id,
     stringsAsFactors = FALSE
   )
-  episodic_db_case_insert_new(con, cases, run_id)
+  episodic_db_case_insert_new(con, test_with_pathogen_id(cases), run_id)
 
   detections <- episodic_detection_record(
     stream_id = stream_id,

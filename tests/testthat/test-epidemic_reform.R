@@ -1311,8 +1311,8 @@ test_that("suppression fires across the outbreak/epidemic scale boundary", {
     DBI::dbExecute(
       con,
       "INSERT INTO episodic_case
-        (source_key, lab_number, patient_key, sample_date, pathogen, care_line, first_seen_run)
-       VALUES (?, ?, ?, '2026-01-15', 'RSV', 'second', ?)",
+        (source_key, lab_number, patient_key, sample_date, pathogen, pathogen_id, pathogen_reported, care_line, first_seen_run)
+       VALUES (?, ?, ?, '2026-01-15', 'RSV', 'T_RSV', 'RSV', 'second', ?)",
       params = list(
         sprintf("C%d", i),
         sprintf("C%d", i),
@@ -1476,8 +1476,8 @@ test_that("the case-sharing relation stops at the scale boundary", {
   DBI::dbExecute(
     env$con,
     "INSERT INTO episodic_case (source_key, lab_number, patient_key,
-       sample_date, pathogen, care_line, institution_id, first_seen_run)
-     VALUES ('C-1', 'C-1', 'C-1', '2026-01-15', 'RSV', 'second', ?, ?)",
+       sample_date, pathogen, pathogen_id, pathogen_reported, care_line, institution_id, first_seen_run)
+     VALUES ('C-1', 'C-1', 'C-1', '2026-01-15', 'RSV', 'T_RSV', 'RSV', 'second', ?, ?)",
     params = list(env$inst_id, env$run_id)
   )
   case_id <- DBI::dbGetQuery(env$con, "SELECT last_insert_rowid() AS id")$id[1]

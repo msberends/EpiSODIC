@@ -92,11 +92,11 @@ test_that("a new SQLite database accepts the three declaration verdicts", {
     con,
     stream_key = episodic_stream_key(
       level = "pathogen_region",
-      pathogen = "Test pathogen",
+      pathogen = "Human bocavirus",
       region_code = "TEST"
     ),
     level = "pathogen_region",
-    pathogen = "Test pathogen",
+    pathogen = "Human bocavirus",
     region_code = "TEST",
     observed_date = "2025-01-14"
   )

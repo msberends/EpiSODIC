@@ -764,6 +764,8 @@ test_that("stored episode anchors are found for more patients than one statement
       patient_key = keys,
       sample_date = as.character(as.Date("2024-01-01") + seq_len(n) %% 300),
       pathogen = c("A", "B")[seq_len(n) %% 2 + 1],
+      pathogen_id = c("T_A", "T_B")[seq_len(n) %% 2 + 1],
+      pathogen_reported = c("A", "B")[seq_len(n) %% 2 + 1],
       care_line = "second",
       first_seen_run = run_id,
       stringsAsFactors = FALSE

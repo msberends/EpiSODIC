@@ -20,7 +20,7 @@
 check_case <- function(source_key = "K1",
                        patient_key = "P1",
                        sample_date = "2025-01-01",
-                       pathogen = "Test pathogen",
+                       pathogen = "Human bocavirus",
                        receipt_date = "2025-01-02",
                        lab_number = paste0("LAB-", source_key)) {
   data.frame(
@@ -185,13 +185,24 @@ test_that("a function returning the data set is checked like the data set itself
   )
 })
 
-test_that("one pathogen spelled two ways is advised about, since it becomes two streams", {
+test_that("a pathogen name no run would resolve on its own is advised about, with a suggestion", {
+  cases <- rbind(
+    check_case("K1", "P1", "2025-01-01", pathogen = "Influenza A"),
+    check_case("K2", "P2", "2025-01-02", pathogen = "Mazelenvirus IgM (CLIA)")
+  )
+  advice <- advice_of(episodic_check_cases(cases))
+  unresolved <- advice[advice$issue == "pathogen_unresolved", ]
+  expect_equal(nrow(unresolved), 1)
+  expect_match(unresolved$values[[1]], "Mazelenvirus IgM \\(CLIA\\)\" \\(perhaps Measles virus\\)")
+})
+
+test_that("two spellings of one pathogen are one pathogen, and not advised about", {
   cases <- rbind(
     check_case("K1", "P1", "2025-01-01", pathogen = "Influenza A"),
     check_case("K2", "P2", "2025-01-02", pathogen = "influenza a")
   )
   advice <- advice_of(episodic_check_cases(cases))
-  expect_true("pathogen_spelling_variants" %in% advice$issue)
+  expect_false("pathogen_unresolved" %in% advice$issue)
 })
 
 test_that("a patient_key that never repeats is advised about, since deduplication cannot work", {

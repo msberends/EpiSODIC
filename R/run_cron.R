@@ -515,6 +515,52 @@ episodic_run_cron <- function(cases,
     )
   }
 
+  # Before the detection transaction, in one of its own: what it records
+  # (every name delivered, and the cases whose name is not resolved yet)
+  # must survive a run that stops, above all the first run refused below,
+  # or the names an admin has to decide on would never reach the screen
+  # that decides them.
+  episodic_trace("Resolving pathogen names")
+  pathogens <- tryCatch(
+    {
+      DBI::dbBegin(con)
+      p <- episodic_pathogen_cases_prepare(
+        con,
+        combined$cases,
+        combined$origin_instance_id,
+        run_id,
+        config
+      )
+      DBI::dbCommit(con)
+      p
+    },
+    error = function(e) {
+      try(DBI::dbRollback(con), silent = TRUE)
+      e
+    }
+  )
+  refusal <- if (inherits(pathogens, "condition")) {
+    conditionMessage(pathogens)
+  } else {
+    episodic_pathogen_trace(pathogens)
+    first_run <- if (is.null(backfill)) episodic_run_is_backfill(con) else isTRUE(backfill)
+    episodic_pathogen_first_run_refusal(pathogens$names, first_run)
+  }
+  if (!is.null(refusal)) {
+    episodic_trace("Run refused: ", refusal, severity = "danger")
+    failure <- episodic_run_cron_failure(refusal)
+    episodic_run_cron_finish(con, run_id, hashed, failure)
+    episodic_run_cron_notify_failure(
+      con,
+      config,
+      failure,
+      run_id = run_id,
+      run_date = run_date,
+      host = host
+    )
+    stop(refusal, call. = FALSE)
+  }
+
   episodic_trace("Beginning transaction")
   result <- tryCatch(
     {
@@ -523,14 +569,13 @@ episodic_run_cron <- function(cases,
         con,
         run_id,
         config,
-        combined$cases,
+        pathogens,
         denominators,
         institution_activity,
         run_date,
         pathogen_config_path = pathogen_config_path,
         backfill = backfill,
         debug = debug,
-        origin_instance_id = combined$origin_instance_id,
         import_entries = combined$entries
       )
       episodic_trace("Committing transaction")
@@ -910,6 +955,37 @@ episodic_run_is_backfill <- function(con) {
   is.null(previous) || is.na(previous$finished_at)
 }
 
+#' How many weeks one stream is tested this run
+#'
+#' The run's own count (`episodic_farrington_weeks_owed()`), or more when
+#' an admin's decision brought a case of the stream into this run (held
+#' until its pathogen name was decided, or moved here by a changed
+#' decision) sampled earlier than that: every week from the oldest such
+#' case on, so that week is tested with the case in it. Otherwise it lands
+#' in a week no run will ever test again. An ordinary late report does
+#' not widen the window: see `episodic_detector_windows_within()`.
+#'
+#' @param stream_cases The stream's cases, with `source_key`.
+#' @param decided From `episodic_detector_cases_decided()`'s caller: the
+#'   `source_key`s a decision brought in.
+#' @param run_date The date this run treats as today.
+#' @param weeks From `episodic_farrington_weeks_owed()`.
+#' @return A positive integer.
+#' @keywords internal
+#' @noRd
+episodic_farrington_weeks_late <- function(stream_cases, decided, run_date, weeks) {
+  new <- episodic_detector_cases_decided(stream_cases, decided)
+  if (!any(new)) {
+    return(weeks)
+  }
+  oldest <- episodic_week_start(min(as.Date(stream_cases$sample_date[new])))
+  last <- episodic_last_complete_week_start(run_date)
+  if (oldest > last) {
+    return(weeks)
+  }
+  max(as.integer(weeks), as.integer(round(as.numeric(last - oldest) / 7)) + 1L)
+}
+
 #' How many weeks of Farrington this run owes
 #'
 #' A nightly run owes one: the week that just became testable. A run
@@ -984,6 +1060,10 @@ episodic_run_cron_failure <- function(error_text) {
     n_cases_deduplicated = NA_integer_,
     n_cases_inserted = NA_integer_,
     n_denominators_written = NA_integer_,
+    n_denominators_skipped = NA_integer_,
+    n_cases_held = NA_integer_,
+    n_cases_released = NA_integer_,
+    n_cases_excluded = NA_integer_,
     n_activity_supplied = NA_integer_,
     n_activity_written = NA_integer_,
     n_activity_skipped = NA_integer_
@@ -1008,6 +1088,10 @@ episodic_run_cron_finish <- function(con, run_id, hashed, result) {
     n_cases_deduplicated = result$n_cases_deduplicated,
     n_cases_inserted = result$n_cases_inserted,
     n_denominators_written = result$n_denominators_written,
+    n_denominators_skipped = result$n_denominators_skipped,
+    n_cases_held = result$n_cases_held,
+    n_cases_released = result$n_cases_released,
+    n_cases_excluded = result$n_cases_excluded,
     n_activity_supplied = result$n_activity_supplied,
     n_activity_written = result$n_activity_written,
     n_activity_skipped = result$n_activity_skipped,
@@ -1084,22 +1168,31 @@ episodic_resolve_data <- function(x, ...) {
   )
 }
 
+#' The detection run itself, inside its transaction
+#'
+#' @param pathogens From `episodic_pathogen_cases_prepare()`: the case rows
+#'   whose pathogen name resolved, what each resolved to, and the
+#'   resolution of every name known.
 #' @keywords internal
 #' @noRd
 episodic_run_cron_body <- function(con,
                                    run_id,
                                    config,
-                                   cases,
+                                   pathogens,
                                    denominators,
                                    institution_activity,
                                    run_date,
                                    pathogen_config_path = NA,
                                    backfill = NULL,
                                    debug = FALSE,
-                                   origin_instance_id = NA_character_,
                                    import_entries = list()) {
   episodic_trace("Loading pathogen configuration")
   pathogen_config <- episodic_pathogen_config_resolve(pathogen_config_path)
+  # The configuration names pathogens the way a laboratory might; every
+  # one is resolved to the formal name the cases carry, or the run stops.
+  named <- episodic_pathogen_config_apply(config, pathogen_config, con = con)
+  config <- named$config
+  pathogen_config <- named$pathogen_config
   if (!is.na(pathogen_config_path) && nzchar(pathogen_config_path)) {
     episodic_trace(
       "Pathogen configuration overlaid from ",
@@ -1113,14 +1206,35 @@ episodic_run_cron_body <- function(con,
     " pathogen(s))"
   )
 
+  relabelled <- episodic_pathogen_relabel(con, pathogens$names)
+
+  released <- episodic_pathogen_cases_release(
+    con,
+    pathogens$names,
+    delivered = as.character(pathogens$cases$source_key)
+  )
+  if (released$n_released + released$n_excluded > 0) {
+    episodic_trace(
+      "Held cases whose pathogen name is now decided: ",
+      released$n_released,
+      " taken in, ",
+      released$n_excluded,
+      " dropped as not a pathogen"
+    )
+  }
+  cases <- episodic_pathogen_cases_bind(pathogens$cases, released$cases)
+  # Cases an admin's decision brought into this run, whatever their age:
+  # their windows are reported and their weeks tested though they lie
+  # behind the lookback (episodic_detector_windows_within()).
+  decided <- unique(c(released$source_keys, relabelled$source_keys))
   episodic_trace("Loading case data into the database")
-  cases <- episodic_resolve_data(cases)
   case_counts <- episodic_cases_load(
     con,
     cases,
     pathogen_config,
     run_id,
-    origin_instance_id = origin_instance_id
+    origin_instance_id = c(pathogens$origin_instance_id, released$origin_instance_id),
+    resolved = rbind(pathogens$resolved, released$resolved)
   )
   episodic_trace(
     "Case data loaded: supplied=",
@@ -1141,7 +1255,11 @@ episodic_run_cron_body <- function(con,
   denominators <- episodic_resolve_data(denominators)
   if (!is.null(denominators)) {
     episodic_trace("Loading denominator (positivity) data")
-    denominator_counts <- episodic_denominators_load(con, denominators)
+    denominator_counts <- episodic_denominators_load(
+      con,
+      denominators,
+      names = pathogens$names
+    )
     episodic_trace(
       "Denominator data loaded: supplied=",
       denominator_counts$n_supplied,
@@ -1151,7 +1269,8 @@ episodic_run_cron_body <- function(con,
   } else {
     denominator_counts <- list(
       n_supplied = NA_integer_,
-      n_written = NA_integer_
+      n_written = NA_integer_,
+      n_skipped = NA_integer_
     )
   }
 
@@ -1278,7 +1397,8 @@ episodic_run_cron_body <- function(con,
     institutions,
     config,
     run_date = run_date,
-    backfill = backfill
+    backfill = backfill,
+    decided = decided
   )
   episodic_trace(
     "Same-place detector found ",
@@ -1292,7 +1412,8 @@ episodic_run_cron_body <- function(con,
     cases_all,
     config,
     run_date = run_date,
-    backfill = backfill
+    backfill = backfill,
+    decided = decided
   )
   episodic_trace(
     "Rare-trigger detector found ",
@@ -1483,6 +1604,15 @@ episodic_run_cron_body <- function(con,
       })
     }
 
+    # A stream that took in late cases is tested back to the oldest of
+    # them: those weeks were tested before without them, and nothing else
+    # will ever test them again with them.
+    stream_weeks <- episodic_farrington_weeks_late(
+      stream_cases,
+      decided,
+      run_date,
+      farrington_weeks
+    )
     stage$time("eligibility", {
       eligible <- !muted &&
         nrow(stream_cases) > 0 &&
@@ -1545,7 +1675,7 @@ episodic_run_cron_body <- function(con,
         config,
         run_date,
         population = population,
-        n_weeks = farrington_weeks,
+        n_weeks = stream_weeks,
         fit = farrington_fit
       )
       tested <- episodic_farrington_tested(farrington)
@@ -1629,7 +1759,7 @@ episodic_run_cron_body <- function(con,
             stream$stream_id,
             config,
             run_date,
-            n_weeks = farrington_weeks,
+            n_weeks = stream_weeks,
             reference = if (
               isTRUE(config$cusum$space_adjust) &&
                 !identical(stream$level, "pathogen_region")
@@ -2101,7 +2231,14 @@ episodic_run_cron_body <- function(con,
   )
 
   list(
-    status = if (isTRUE(activity_counts$n_skipped > 0) || length(imports_failed) > 0) {
+    # Cases held because their pathogen name is not decided are rows of
+    # this instance's data the run did not count, and a run that left
+    # rows out is never green.
+    status = if (isTRUE(activity_counts$n_skipped > 0) ||
+      isTRUE(denominator_counts$n_skipped > 0) ||
+      length(imports_failed) > 0 ||
+      any(pathogens$names$status == "held") ||
+      relabelled$n_merges > 0) {
       "partial"
     } else {
       "success"
@@ -2114,6 +2251,19 @@ episodic_run_cron_body <- function(con,
     n_cases_deduplicated = case_counts$n_deduplicated,
     n_cases_inserted = case_counts$n_inserted,
     n_denominators_written = denominator_counts$n_written,
+    n_denominators_skipped = denominator_counts$n_skipped,
+    n_cases_held = as.integer(episodic_db_get_query(
+      con,
+      "SELECT COUNT(*) AS n FROM episodic_case_held"
+    )$n),
+    n_cases_released = released$n_released,
+    n_cases_excluded = pathogens$n_excluded + released$n_excluded,
+    # Held names first seen by this run: what the pathogen_names trigger
+    # tells, once, rather than every run while they wait.
+    new_held_names = pathogens$names[
+      pathogens$names$status == "held" & pathogens$names$is_new, ,
+      drop = FALSE
+    ],
     n_activity_supplied = activity_counts$n_supplied,
     n_activity_written = activity_counts$n_written,
     n_activity_skipped = activity_counts$n_skipped,

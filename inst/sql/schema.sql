@@ -49,7 +49,7 @@ CREATE TABLE episodic_stream (
   level           TEXT NOT NULL CHECK (level IN (
                     'pathogen_ward', 'pathogen_institution', 'pathogen_area',
                     'pathogen_province', 'pathogen_region')),
-  pathogen        TEXT NOT NULL,  -- raw lab-provided string, deliberately unconstrained free text
+  pathogen        TEXT NOT NULL,  -- formal name of the pathogen (see episodic_case.pathogen_id)
   care_line       TEXT CHECK (care_line IN ('first', 'second', 'third', 'other', 'unknown')),
   region_code     TEXT,
   institution_id  INTEGER REFERENCES episodic_institution(institution_id),
@@ -111,7 +111,16 @@ CREATE TABLE episodic_detection_run (
   n_cases_supplied       INTEGER,
   n_cases_deduplicated   INTEGER,
   n_cases_inserted       INTEGER,
+  -- Cases set aside because their pathogen name is not resolved yet
+  -- (episodic_case_held), cases taken back in because it now is, and cases
+  -- dropped because an admin decided their name is not a pathogen.
+  n_cases_held           INTEGER,
+  n_cases_released       INTEGER,
+  n_cases_excluded       INTEGER,
   n_denominators_written INTEGER,
+  -- Denominator rows whose pathogen name is not resolved: not written,
+  -- since a count of tests is only a denominator for a known pathogen.
+  n_denominators_skipped INTEGER,
   n_activity_supplied    INTEGER,
   n_activity_written     INTEGER,
   n_activity_skipped     INTEGER,
@@ -164,7 +173,7 @@ CREATE TABLE episodic_institution_activity (
 -- not written by either process at runtime, loaded from CSV)
 -- ---------------------------------------------------------------------
 CREATE TABLE episodic_pathogen_config (
-  pathogen        TEXT NOT NULL PRIMARY KEY,  -- matches episodic_case.pathogen exactly
+  pathogen        TEXT NOT NULL PRIMARY KEY,  -- formal name, as episodic_case.pathogen
   episode_days    INTEGER NOT NULL DEFAULT 30,
   incub_min_days  REAL,
   incub_max_days  REAL,
@@ -194,7 +203,15 @@ CREATE TABLE episodic_case (
   patient_key    TEXT NOT NULL,
   sample_date    TEXT NOT NULL,
   receipt_date   TEXT,
-  pathogen       TEXT NOT NULL,  -- raw lab-provided string, used verbatim
+  pathogen       TEXT NOT NULL,  -- formal name of pathogen_id, written by the run
+  -- The pathogen this case is counted under: an AMR::microorganisms code,
+  -- an id from inst/pathogens/episodic_pathogens.csv (V_..., G_...), or
+  -- an admin's own pathogen (L_<custom_id>). Always the currently accepted
+  -- name, so a renamed species carries its history with it.
+  pathogen_id    TEXT NOT NULL,
+  -- The name exactly as the laboratory delivered it. Provenance only:
+  -- nothing groups or detects on it.
+  pathogen_reported TEXT NOT NULL,
   care_line      TEXT NOT NULL DEFAULT 'unknown' CHECK (care_line IN ('first', 'second', 'third', 'other', 'unknown')),
   institution_id INTEGER REFERENCES episodic_institution(institution_id),
   ward           TEXT,
@@ -214,6 +231,7 @@ CREATE TABLE episodic_case (
 
 CREATE INDEX idx_episodic_case_sample_date ON episodic_case(sample_date);
 CREATE INDEX idx_episodic_case_pathogen ON episodic_case(pathogen);
+CREATE INDEX idx_episodic_case_pathogen_id ON episodic_case(pathogen_id);
 CREATE INDEX idx_episodic_case_patient ON episodic_case(patient_key);
 CREATE INDEX idx_episodic_case_institution ON episodic_case(institution_id);
 -- Serves episodic_db_last_case_dates(), the per-run lookup that lets an
@@ -233,6 +251,92 @@ CREATE INDEX idx_episodic_case_pathogen_institution ON episodic_case(pathogen, i
 -- Finds every other result from the same culture (e.g. two isolates of
 -- the same pathogen reported separately with different antibiograms).
 CREATE INDEX idx_episodic_case_lab_number ON episodic_case(lab_number);
+
+-- ---------------------------------------------------------------------
+-- 5.4.4 Pathogen names (see vignette("pathogen-names"))
+--
+-- Every name a laboratory delivers is resolved to one pathogen before
+-- anything is detected on it. A name is resolved automatically only on a
+-- literal match (an AMR::microorganisms name, a catalogue name or alias,
+-- an admin's own pathogen) or by an admin's decision; anything else is
+-- held, never guessed.
+-- ---------------------------------------------------------------------
+
+-- Every name this instance has been delivered, and what became of it
+-- (cron). One row per normalised name (episodic_pathogen_key()), written
+-- by every run that sees the name or decides it anew.
+CREATE TABLE episodic_pathogen_name (
+  name_key         TEXT NOT NULL PRIMARY KEY,
+  reported         TEXT NOT NULL,  -- one spelling as delivered, for display
+  status           TEXT NOT NULL CHECK (status IN ('resolved', 'held', 'excluded')),
+  method           TEXT NOT NULL CHECK (method IN (
+                     'decision', 'catalogue', 'amr', 'custom', 'not_pathogen', 'uncertain')),
+  pathogen_id      TEXT,
+  pathogen         TEXT,
+  -- What the matcher would suggest for a held name, never applied without
+  -- an admin. score is AMR's matching score where AMR made the
+  -- suggestion, NULL where the catalogue did.
+  suggestion_id    TEXT,
+  suggestion_score REAL CHECK (suggestion_score IS NULL OR (suggestion_score >= 0 AND suggestion_score <= 1)),
+  -- A held name whose suggestion is a pathogen on the rare-trigger list:
+  -- one case of it may be an alarm, so it is reviewed first and notified
+  -- as urgent.
+  urgent           INTEGER NOT NULL DEFAULT 0 CHECK (urgent IN (0, 1)),
+  n_held           INTEGER NOT NULL DEFAULT 0 CHECK (n_held >= 0),
+  -- Set when AMR now files this name's pathogen under a name that already
+  -- has streams of its own: the run does not merge the two, and says so.
+  flag             TEXT CHECK (flag IS NULL OR flag IN ('taxonomic_merge')),
+  first_seen_run   INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  last_seen_run    INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  CHECK ((status = 'resolved') = (pathogen_id IS NOT NULL))
+);
+
+CREATE INDEX idx_episodic_pathogen_name_status ON episodic_pathogen_name(status);
+
+-- Cases whose pathogen name is held (cron). The row exactly as delivered,
+-- as JSON, so that it enters the run that resolves its name the way any
+-- other delivered case does: validated, deduplicated, then inserted.
+CREATE TABLE episodic_case_held (
+  held_id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_key         TEXT NOT NULL UNIQUE,
+  name_key           TEXT NOT NULL,
+  sample_date        TEXT NOT NULL,
+  origin_instance_id TEXT CHECK (origin_instance_id IS NULL OR length(origin_instance_id) = 10),
+  case_json          TEXT NOT NULL,
+  held_run_id        INTEGER NOT NULL REFERENCES episodic_detection_run(run_id)
+);
+
+CREATE INDEX idx_episodic_case_held_name ON episodic_case_held(name_key);
+
+-- Pathogens an admin added because neither AMR nor the catalogue has them
+-- (app, insert-only). Its id is 'L_' followed by custom_id. A name is
+-- never changed once added: a correction is a new pathogen and a new
+-- decision.
+CREATE TABLE episodic_pathogen_custom (
+  custom_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL UNIQUE,
+  parent_id  TEXT,  -- an AMR::microorganisms code or a catalogue id, optional
+  definition TEXT,
+  user_id    INTEGER NOT NULL REFERENCES episodic_app_user(user_id),
+  created_at TEXT NOT NULL
+);
+
+-- An admin's decision on a pathogen name (app, append-only). The latest
+-- event per name_key is in force; 'review' takes a name back to being
+-- resolved automatically, or held.
+CREATE TABLE episodic_pathogen_decision_event (
+  event_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+  name_key    TEXT NOT NULL,
+  reported    TEXT NOT NULL,
+  decision    TEXT NOT NULL CHECK (decision IN ('pathogen', 'not_pathogen', 'review')),
+  pathogen_id TEXT,
+  user_id     INTEGER NOT NULL REFERENCES episodic_app_user(user_id),
+  created_at  TEXT NOT NULL,
+  note        TEXT,
+  CHECK ((decision = 'pathogen') = (pathogen_id IS NOT NULL))
+);
+
+CREATE INDEX idx_episodic_pathogen_decision_name ON episodic_pathogen_decision_event(name_key, event_id);
 
 -- ---------------------------------------------------------------------
 -- 5.5 Detections and clusters (cron)

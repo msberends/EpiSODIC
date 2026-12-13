@@ -69,12 +69,15 @@ test_that("a pathogen not on the curated list never fires", {
   expect_equal(nrow(result), 0)
 })
 
-test_that("matching is case-insensitive against the curated list", {
+test_that("the curated list matches a pathogen by any name that resolves to it", {
   con <- episodic_test_db()
   on.exit(DBI::dbDisconnect(con))
   id <- rare_add_institution(con)
-  cases <- rare_case("K1", "2025-01-01", "neisseria meningitidis", id)
+  # Cases carry the formal name; the configuration may use a former one.
+  cases <- rare_case("K1", "2025-01-01", "Candidozyma auris", id)
   config <- episodic_test_config()
+  config$rare_trigger$pathogens <- list("candida auris")
+  config <- episodic_pathogen_config_apply(config, NULL)$config
 
   result <- episodic_detect_rare_trigger(
     con,

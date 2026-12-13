@@ -18,7 +18,7 @@
 # ===================================================================== #
 
 test_that("episodic_stream_key() is a 40-character hex digest", {
-  key <- episodic_stream_key("pathogen_region", "Test pathogen")
+  key <- episodic_stream_key("pathogen_region", "Human bocavirus")
   expect_equal(nchar(key), 40)
   expect_match(key, "^[0-9a-f]{40}$")
 })
@@ -26,13 +26,13 @@ test_that("episodic_stream_key() is a 40-character hex digest", {
 test_that("episodic_stream_key() is deterministic for identical inputs", {
   k1 <- episodic_stream_key(
     "pathogen_ward",
-    "Test pathogen",
+    "Human bocavirus",
     institution_id = 3,
     ward = "ICU"
   )
   k2 <- episodic_stream_key(
     "pathogen_ward",
-    "Test pathogen",
+    "Human bocavirus",
     institution_id = 3,
     ward = "ICU"
   )
@@ -42,13 +42,13 @@ test_that("episodic_stream_key() is deterministic for identical inputs", {
 test_that("episodic_stream_key() differs when ward differs (item 20 fix)", {
   k1 <- episodic_stream_key(
     "pathogen_ward",
-    "Test pathogen",
+    "Human bocavirus",
     institution_id = 3,
     ward = "ICU"
   )
   k2 <- episodic_stream_key(
     "pathogen_ward",
-    "Test pathogen",
+    "Human bocavirus",
     institution_id = 3,
     ward = "Pulmonology"
   )
@@ -58,7 +58,7 @@ test_that("episodic_stream_key() differs when ward differs (item 20 fix)", {
 test_that("episodic_stream_key() differs when any other dimension differs", {
   base <- episodic_stream_key(
     "pathogen_institution",
-    "Test pathogen",
+    "Human bocavirus",
     institution_id = 1
   )
   expect_false(identical(
@@ -73,25 +73,25 @@ test_that("episodic_stream_key() differs when any other dimension differs", {
     base,
     episodic_stream_key(
       "pathogen_institution",
-      "Test pathogen",
+      "Human bocavirus",
       institution_id = 2
     )
   ))
   expect_false(identical(
     base,
-    episodic_stream_key("pathogen_area", "Test pathogen", institution_id = 1)
+    episodic_stream_key("pathogen_area", "Human bocavirus", institution_id = 1)
   ))
 })
 
 test_that("NA dimensions are treated consistently (no accidental collision with the string 'NA')", {
   k_na <- episodic_stream_key(
     "pathogen_region",
-    "Test pathogen",
+    "Human bocavirus",
     region_code = NA
   )
   k_literal <- episodic_stream_key(
     "pathogen_region",
-    "Test pathogen",
+    "Human bocavirus",
     region_code = "NA"
   )
   expect_equal(k_na, k_literal) # documented behaviour: NA maps to the literal "NA"
