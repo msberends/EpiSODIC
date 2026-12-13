@@ -841,9 +841,9 @@ test_that("a parent never files a child behind itself that lies mostly outside i
   # parents first and nearest children first.
   pairs <- episodic_suppression_pairs()
   expect_length(pairs, 10)
-  expect_equal(pairs[[1]], list(child = "pathogen_ward", parent = "pathogen_institution"))
-  expect_equal(pairs[[2]], list(child = "pathogen_institution", parent = "pathogen_area"))
-  expect_equal(pairs[[10]], list(child = "pathogen_ward", parent = "pathogen_region"))
+  expect_equal(pairs[[1]], list(child = "pathogen_ward", parent = "pathogen_institution", absorbs = TRUE))
+  expect_equal(pairs[[2]], list(child = "pathogen_institution", parent = "pathogen_area", absorbs = FALSE))
+  expect_equal(pairs[[10]], list(child = "pathogen_ward", parent = "pathogen_region", absorbs = FALSE))
 
   # A child sharing one of its ten cases with a parent: a child of it in
   # the sense that it explains a little of its rise, but not inside it.

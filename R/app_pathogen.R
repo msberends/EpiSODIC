@@ -66,6 +66,25 @@ episodic_app_pathogen_options <- function(con) {
       stringsAsFactors = FALSE
     ))
   }
+  # A pathogen whose cases come partly or wholly from the pathogens that
+  # belong to it is counted as the run counts it.
+  present <- episodic_db_get_query(con, "SELECT DISTINCT pathogen_id FROM episodic_case")$pathogen_id
+  ancestry <- episodic_pathogen_ancestry(con)
+  above <- unique(ancestry$ancestor_id[ancestry$pathogen_id %in% present])
+  for (id in above) {
+    cases <- episodic_db_cases_of_pathogen(con, id, columns = "sample_date")
+    if (nrow(cases) == 0) {
+      next
+    }
+    row <- data.frame(
+      pathogen = cases$pathogen[1],
+      n_cases = nrow(cases),
+      first_day = min(cases$sample_date),
+      last_day = max(cases$sample_date),
+      stringsAsFactors = FALSE
+    )
+    out <- rbind(out[out$pathogen != row$pathogen, , drop = FALSE], row)
+  }
   out <- out[order(tolower(out$pathogen), out$pathogen), , drop = FALSE]
   rownames(out) <- NULL
   out

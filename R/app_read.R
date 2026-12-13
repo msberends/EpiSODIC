@@ -573,10 +573,12 @@ episodic_app_density <- function(con, stream, cases) {
   # not a fitted model (that is farringtonFlexible's own populationOffset
   # baseline), just the descriptive rate the cluster's own density is
   # being read against.
-  all_cases <- episodic_db_get_query(
+  all_cases <- episodic_db_cases_of_pathogen(
     con,
-    "SELECT sample_date FROM episodic_case WHERE pathogen = ? AND institution_id = ?",
-    params = list(stream$pathogen, stream$institution_id)
+    episodic_db_stream_pathogen_id(con, stream),
+    where = "institution_id = ?",
+    params = list(stream$institution_id),
+    columns = "sample_date"
   )
   baseline <- NA_real_
   if (nrow(all_cases) >= 5) {
@@ -1012,11 +1014,11 @@ episodic_app_demography_shift <- function(con, stream_id, cases) {
   cluster_band <- band_of(cases$age)
   cluster_dominant <- names(sort(-table(cluster_band)))[1]
 
-  stream_pathogen <- episodic_db_get_query(
+  stream_pathogen_id <- episodic_db_get_query(
     con,
-    "SELECT pathogen FROM episodic_stream WHERE stream_id = ?",
+    "SELECT pathogen_id FROM episodic_stream WHERE stream_id = ?",
     params = list(stream_id)
-  )$pathogen[1]
+  )$pathogen_id[1]
   # Cases belonging to any cluster in this stream are excluded from the
   # baseline, so the comparison is against the endemic background rather
   # than against a history that already contains this cluster. Leaving
@@ -1033,19 +1035,18 @@ episodic_app_demography_shift <- function(con, stream_id, cases) {
   # the same rows, but the correlated form is answered per candidate
   # case through `idx_episodic_cluster_case_case`, where the nested one
   # materialises every case id of every cluster in the stream first.
-  all_cases <- episodic_db_get_query(
+  all_cases <- episodic_db_cases_of_pathogen(
     con,
-    "SELECT c.age
-       FROM episodic_case c
-      WHERE c.pathogen = ?
-        AND NOT EXISTS (
+    stream_pathogen_id,
+    where = "NOT EXISTS (
           SELECT 1
             FROM episodic_cluster_case cc
             JOIN episodic_cluster cl ON cl.cluster_id = cc.cluster_id
-           WHERE cc.case_id = c.case_id
+           WHERE cc.case_id = episodic_case.case_id
              AND cl.stream_id = ?
         )",
-    params = list(stream_pathogen, stream_id)
+    params = list(stream_id),
+    columns = "age"
   )
   if (nrow(all_cases) < 5 || all(is.na(all_cases$age))) {
     return(list(

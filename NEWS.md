@@ -16,6 +16,12 @@
 - `vignette("pathogen-names")` describes how names are resolved and decided
 - `episodic_detection_run` records `n_cases_held`, `n_cases_released`, `n_cases_excluded` and `n_denominators_skipped`
 - A renamed pathogen's former name is shown under its name in the dossier header and on the Pathogen names screen
+- A case counts towards every pathogen it belongs to through the catalogue's parents and an admin's own (Norovirus genogroup II towards Norovirus, MRSA towards *S. aureus*), once per patient episode there
+- A cluster and the cluster of a pathogen it belongs to are weighed against each other like two levels of one pathogen, and one is filed behind the other
+- The dashboard reconnects by itself when the browser drops its connection, as Safari does to a tab in the background
+- A signed-in reader stays signed in across a reconnect for `access.resume_minutes` (120), through a token held in the tab and stored hashed in `episodic_app_resume_event`
+- The Pathogen names screen lists all names alphabetically, a hundred to a page
+- The Pathogen names screen's "Belongs to" field offers the whole list of pathogens on focus
 
 ## Changed
 
@@ -27,6 +33,7 @@
 - The rare-trigger list matches a pathogen by any name that resolves to it, no longer by a case-insensitive comparison of names
 - Denominator rows whose pathogen name does not resolve are skipped and counted, and the run is partial
 - `episodic_check_cases()` advises on pathogen names that would be held, with a suggestion, in place of its advice on spelling variants
+- A suggestion's score on the Pathogen names screen is a "Match score" linked to `AMR::as.mo()`, and the screen names the AMR package as a package wherever it is meant
 
 - The database schema starts again at version 19, the baseline from which every later schema change is migrated
 - A database from before schema version 19, or with no schema version, is refused as pre-release by `episodic_db_connect()`, `episodic_db_migrate()` and `episodic_run_cron()`, and must be recreated with `episodic_db_create()`

@@ -1287,6 +1287,22 @@ episodic_run_cron_body <- function(con,
     episodic_trace_memory()
   )
 
+  # Each case counts towards its own pathogen and every pathogen it
+  # belongs to (Norovirus genogroup II towards Norovirus), so that those
+  # get streams, detection and clusters of their own.
+  n_own_cases <- nrow(cases_all)
+  cases_all <- episodic_cases_attribute(
+    cases_all,
+    episodic_pathogen_ancestry(con),
+    pathogen_config
+  )
+  if (nrow(cases_all) > n_own_cases) {
+    episodic_trace(
+      "Counted ", nrow(cases_all) - n_own_cases,
+      " case(s) also towards the pathogen(s) they belong to"
+    )
+  }
+
   institution_activity <- episodic_resolve_data(
     institution_activity,
     institutions
@@ -2542,6 +2558,7 @@ episodic_epidemic_link_outbreaks <- function(con, cases, geography, run_id) {
     existing$epidemic_cluster_id
   )
 
+  ancestry <- episodic_pathogen_ancestry(con)
   cases_by_pathogen <- split(cases, cases$pathogen)
   codes_cache <- new.env(parent = emptyenv())
   outbreak_codes <- function(ob, level) {
@@ -2591,7 +2608,7 @@ episodic_epidemic_link_outbreaks <- function(con, cases, geography, run_id) {
     epi <- epidemics[i, ]
     candidates <- outbreaks[
       which(
-        outbreaks$pathogen == epi$pathogen &
+        outbreaks$pathogen_id %in% episodic_pathogen_family(epi$pathogen_id, ancestry) &
           outbreaks$first_date <= epi$last_date &
           outbreaks$last_date >= epi$first_date
       ), ,

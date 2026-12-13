@@ -70,7 +70,7 @@ To be told when a name waits, set the `pathogen_names` notification trigger; see
 
 ## Pathogens of your own
 
-A pathogen that neither AMR nor the catalogue knows can be added, in the dashboard or from the console. It receives an id of its own (`L_1`, `L_2`, and so on) and can then be chosen for any name:
+A pathogen that neither the AMR package nor the catalogue knows can be added, in the dashboard or from the console. It receives an id of its own (`L_1`, `L_2`, and so on) and can then be chosen for any name:
 
 ```r
 episodic_pathogen_add(
@@ -84,15 +84,21 @@ episodic_pathogen_add(
 
 A pathogen of your own exists only in your instance. An exported case carries its name, not its id, and a partner instance that imports it holds the name until its own admin decides what it is.
 
+## Pathogens that belong to another
+
+A case of Norovirus genogroup II is a case of Norovirus as well. Every case counts towards its own pathogen and towards each pathogen it belongs to: genogroup II towards Norovirus, MRSA towards *Staphylococcus aureus*, STEC towards *Escherichia coli*, ESBL- and carbapenemase-producing Enterobacterales towards Enterobacterales. These links are the catalogue's, plus the parent you give a pathogen of your own, followed along the whole chain. A species in the AMR package does not count towards its genus: counting every *Klebsiella pneumoniae* under *Klebsiella* would be a choice about surveillance, not a fact of taxonomy.
+
+Each pathogen counted this way has streams, detection and clusters of its own. At the pathogen above, a patient's cases are taken again as episodes, under that pathogen's own episode length: a patient with a genogroup I and a genogroup II positive in one week is one Norovirus case. A cluster of genogroup II and the Norovirus cluster it raises are one rise seen twice, and are weighed against each other as the levels of one pathogen are: the one that describes the rise best stays in the queue, and the other is shown on its dossier. The dashboard reads a pathogen's cases by the same rule as the run, so a Norovirus stream shows the cases the run counted in it.
+
 ## Renamed species
 
-Taxonomy changes: *Candida auris* is now *Candidozyma auris*. AMR keeps every former name as a synonym of the current one, so a case reported under the former name is counted under the current one, with the name the laboratory delivered kept beside it. When an AMR update renames a species that already has cases, the next run moves its cases and streams to the new name and id. Each stream keeps its history, clusters and assessments; only its key is recomputed, since streams are keyed on the pathogen's id. The dossier header and the Pathogen names screen show the name it had before, such as *formerly Clostridium difficile* under *Clostridioides difficile*: the latest synonym in AMR that is older than the current name. A synonym described after the current name, a species later folded into it, is never shown as a former name.
+Taxonomy changes: *Candida auris* is now *Candidozyma auris*. The AMR package keeps every former name as a synonym of the current one, so a case reported under the former name is counted under the current one, with the name the laboratory delivered kept beside it. When an update of the AMR package renames a species that already has cases, the next run moves its cases and streams to the new name and id. Each stream keeps its history, clusters and assessments; only its key is recomputed, since streams are keyed on the pathogen's id. The dossier header and the Pathogen names screen show the name it had before, such as *formerly Clostridium difficile* under *Clostridioides difficile*: the latest synonym in the AMR package that is older than the current name. A synonym described after the current name, a species later folded into it, is never shown as a former name.
 
 When two species that both have cases are merged into one, EpiSODIC does not merge their counts on its own: the history of each would change in a way no earlier assessment saw. The name is flagged on the Pathogen names screen, and every run is `partial` and logs the merge until an admin decides.
 
 ## The catalogue
 
-EpiSODIC's catalogue holds what AMR does not: viruses, and groups defined by a resistance mechanism or a pathotype rather than by taxonomy. The viruses are those behind the viral diseases under EU surveillance (Commission Implementing Decision (EU) 2018/945) and those of a routine diagnostic virology panel, each named and placed after the [ICTV](https://ictv.global) Virus Metadata Resource (Master Species List 41), with its NCBI taxonomy id. The groups follow the EUCAST guidelines for the detection of resistance mechanisms, and the established *E. coli* pathotypes. Each alias is a name a laboratory writes for exactly that entity, in English, Dutch, German, French or Spanish; an abbreviation that names more than one virus (`RV`, `NV`) is left out on purpose. A virus that is not in the catalogue is held like any other unknown name, and can be added as a pathogen of your own. The whole catalogue can be read with:
+EpiSODIC's catalogue holds what the AMR package does not: viruses, and groups defined by a resistance mechanism or a pathotype rather than by taxonomy. The viruses are those behind the viral diseases under EU surveillance (Commission Implementing Decision (EU) 2018/945) and those of a routine diagnostic virology panel, each named and placed after the [ICTV](https://ictv.global) Virus Metadata Resource (Master Species List 41), with its NCBI taxonomy id. The groups follow the EUCAST guidelines for the detection of resistance mechanisms, and the established *E. coli* pathotypes. Each alias is a name a laboratory writes for exactly that entity, in English, Dutch, German, French or Spanish; an abbreviation that names more than one virus (`RV`, `NV`) is left out on purpose. A virus that is not in the catalogue is held like any other unknown name, and can be added as a pathogen of your own. The whole catalogue can be read with:
 
 ```r
 episodic_pathogen_catalogue_table(aliases = TRUE)
