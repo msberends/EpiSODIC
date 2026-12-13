@@ -17,27 +17,30 @@ they also render on the CRAN page), regenerated against episodic_demo().
   <em>A cluster dossier - case stats, status trajectory, an automatically generated interpretation of the evidence, the epidemic curve, and the classification panel, alongside the rail of open clusters.</em>
 </p>
 
-Statistical methods for spotting an unusual rise in infections are not new. The Farrington algorithm and its successors have run at national public health institutes since the early 1990s, and R has long had a solid reference implementation in the `surveillance` package. What has been missing is twofold. First, a system that actually runs such a method, day after day, in an ordinary laboratory: one that signals at ward level as readily as across a whole region, records each assessment an epidemiologist or surveillance scientist makes, and runs reliably while giving everyone involved a clear picture. Second, a detector that is better than each of those methods on its own: one that finds more outbreaks without burying the people who assess them in false alarms.
+Statistical methods for spotting an unusual rise in infections are not new: the Farrington algorithm and its successors have run at national public health institutes since the early 1990s, and R has a solid reference implementation in the `surveillance` package. Two things have been missing:
 
-**EpiSODIC is both.** It is the best overall outbreak detector of every established method it has been measured against: in a validation study with known outbreaks, it found significantly more of them than the improved Farrington method, the space-time scan statistic and five other methods, with a fraction of their false alarms ([How well it detects](#how-well-it-detects)). It takes a stream of laboratory-confirmed infections and carries it all the way from statistical detection through reconciliation into persistent clusters, structured epidemiologist assessment with a full audit trail, to an outbreak report ready for clinical colleagues, fully automated and running on a schedule of your choosing.
+- **A system that runs such a method every day in an ordinary laboratory**, signalling at ward level as readily as across a region, recording every assessment, and giving everyone involved a clear picture.
+- **A detector that is better than each of those methods on its own**, finding more outbreaks without burying the people who assess them in false alarms.
+
+**EpiSODIC is both.** In a validation study with known outbreaks, it found significantly more of them than the improved Farrington method, the space-time scan statistic and five other methods, with a fraction of their false alarms ([How well it detects](#how-well-it-detects)). It carries laboratory-confirmed infections from detection, through reconciliation and assessment with a full audit trail, to an outbreak report, fully automated and on a schedule of your choosing.
 
 ### It Detects
-Combines the Improved Farrington method with rule-based detectors for pathogens too rare for a statistical baseline, and the Moving Epidemic Method for seasonal ones such as influenza and RSV, applied automatically across every ward, institution, and region in your data.
+Combines the Improved Farrington method with rule-based detectors for rare pathogens and the Moving Epidemic Method for seasonal ones such as influenza and RSV, across every ward, institution and region in your data.
 
 ### It Reconciles
-Recognises the same signal across repeated runs and across geographic levels, so one outbreak stays one dossier, not a pile of restatements.
+Recognises the same signal across repeated runs and geographic levels, so one outbreak stays one dossier. Pathogen names are reconciled too: however a laboratory writes them, naming them is near-fully automated through the [AMR package](https://amr-for-r.org), and the few names left over wait for one decision by an admin.
 
 ### It Assesses
-Gives epidemiologists a dossier per cluster with an automatically generated interpretation of the evidence, and records every judgement made on it, kept as a full, immutable audit trail.
+Gives epidemiologists a dossier per cluster with an automatically generated interpretation of the evidence, and keeps every judgement made on it in an immutable audit trail.
 
 ### It Reports
-Turns a confirmed cluster into an outbreak report for clinical microbiologists and infection prevention practitioners, rendered in the language your colleagues read, with every new version showing what changed since the last one. A cluster can also be put on a recurring schedule - every N days, to a list of addresses - so colleagues without a dashboard account still get their update automatically.
+Turns a confirmed cluster into an outbreak report for clinical microbiologists and infection prevention practitioners, in their own language, showing what changed since the previous version. Reports can also be sent on a schedule, to colleagues without a dashboard account.
 
 ### It Notifies
-Pushes new clusters to your team the moment they arise, by email, Microsoft Teams, Slack, or even an ntfy server.
+Sends new clusters to your team as they arise, by email, Microsoft Teams, Slack or ntfy.
 
 ### It Adapts
-Works against any laboratory information system, any coding system, any administrative geography. Nothing about how it interprets your data is hardcoded.
+Works with any laboratory information system, coding system and administrative geography. Nothing about how it reads your data is hardcoded.
 
 An instance needs R, a database (SQLite, MariaDB or MySQL) and a regular case extract from your laboratory information system; `vignette("deployment")` describes the steps. Case data is stored only on infrastructure you control, and leaves it only through channels you configure yourself, such as notifications and exports to other instances. The dashboard and its outbreak reports are available in English, (Modern Standard) Arabic, Dutch, French, German, Hindi, Mandarin Chinese, and Spanish.
 
