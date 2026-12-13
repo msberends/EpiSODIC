@@ -139,6 +139,16 @@ episodic_ui_settings_notif_panel <- function(notif,
           checked = if (isTRUE(notif$triggers$stale_data)) NA else NULL
         ),
         episodic_tr("settings.notif.trigger_stale_data", lang = lang)
+      ),
+      shiny::tags$label(
+        class = "episodic-form-checkbox-label",
+        shiny::tags$input(
+          type = "checkbox",
+          id = "stg_notif_trigger_pathogen_names",
+          class = "episodic-settings-input",
+          checked = if (isTRUE(notif$triggers$pathogen_names)) NA else NULL
+        ),
+        episodic_tr("settings.notif.trigger_pathogen_names", lang = lang)
       )
     ),
     shiny::tags$div(

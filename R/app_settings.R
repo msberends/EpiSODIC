@@ -217,7 +217,8 @@ episodic_app_settings_build_notifications <- function(input, existing) {
     triggers = list(
       new_clusters = isTRUE(input$stg_notif_trigger_new_clusters),
       run_failure = isTRUE(input$stg_notif_trigger_run_failure),
-      stale_data = isTRUE(input$stg_notif_trigger_stale_data)
+      stale_data = isTRUE(input$stg_notif_trigger_stale_data),
+      pathogen_names = isTRUE(input$stg_notif_trigger_pathogen_names)
     ),
     channels = channels
   )

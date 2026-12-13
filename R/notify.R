@@ -77,8 +77,13 @@ episodic_notify <- function(con, config, result, run_id, run_date, host) {
   trigger_stale <- isTRUE(triggers$stale_data) &&
     !identical(status, "failed") &&
     isTRUE(result$stale_data$stale)
+  # Once per name, on the run that first holds it: an admin needs to hear
+  # that a name waits, not to be told again every night it still does.
+  trigger_names <- isTRUE(triggers$pathogen_names) &&
+    !identical(status, "failed") &&
+    isTRUE(nrow(result$new_held_names) > 0)
 
-  if (!trigger_new && !trigger_failure && !trigger_stale) {
+  if (!trigger_new && !trigger_failure && !trigger_stale && !trigger_names) {
     return(invisible(NULL))
   }
 
@@ -123,6 +128,16 @@ episodic_notify <- function(con, config, result, run_id, run_date, host) {
       result$error_text,
       run_date,
       host,
+      lang = lang
+    )
+    episodic_notify_dispatch(channels, message)
+  }
+
+  if (trigger_names) {
+    message <- episodic_notify_build_pathogen_names(
+      result$new_held_names,
+      run_date,
+      dashboard_url,
       lang = lang
     )
     episodic_notify_dispatch(channels, message)
@@ -740,6 +755,104 @@ episodic_notify_build_stale_data <- function(check,
     html_content = html_content,
     teams_card = teams_card,
     slack_text = slack_text
+  )
+}
+
+#' The message that pathogen names wait for an admin's decision
+#'
+#' One fact per name: how many cases it holds and what the matcher would
+#' suggest. Titled urgent when a suggestion is a pathogen on the
+#' rare-trigger list, where a single case can be an alarm.
+#'
+#' @param names Held names first seen by this run, as the run's result
+#'   carries them (`reported`, `n_held`, `suggestion_id`, `urgent`).
+#' @param run_date The run date.
+#' @param dashboard_url The dashboard's address, or `NULL`.
+#' @param lang Language.
+#' @param style From `episodic_mail_style()`.
+#' @return A message list, as `episodic_notify_build_stale_data()` returns.
+#' @keywords internal
+#' @noRd
+episodic_notify_build_pathogen_names <- function(names,
+                                                 run_date,
+                                                 dashboard_url = NULL,
+                                                 lang = episodic_lang(),
+                                                 style = episodic_mail_style()) {
+  urgent <- any(names$urgent)
+  names_phrase <- episodic_count_phrase(
+    nrow(names),
+    episodic_tr("unit.pathogen_name", lang = lang),
+    episodic_tr("unit.pathogen_names", lang = lang),
+    lang = lang
+  )
+  title <- episodic_tr(
+    if (urgent) "notif.title_pathogen_names_urgent" else "notif.title_pathogen_names",
+    names = names_phrase,
+    lang = lang
+  )
+  body <- episodic_tr("notif.pathogen_names.body", lang = lang)
+  suggestion <- episodic_pathogen_canonical(names$suggestion_id)$pathogen
+  facts <- c(
+    list(list(
+      title = episodic_tr("notif.label.date", lang = lang),
+      value = episodic_format_date(run_date, lang = lang)
+    )),
+    lapply(seq_len(nrow(names)), function(i) {
+      list(
+        title = names$reported[i],
+        value = paste0(
+          episodic_count_phrase(
+            names$n_held[i],
+            episodic_tr("unit.case", lang = lang),
+            episodic_tr("unit.cases", lang = lang),
+            lang = lang
+          ),
+          if (!is.na(suggestion[i])) {
+            paste0(
+              "; ",
+              episodic_tr("notif.pathogen_names.suggestion", pathogen = suggestion[i], lang = lang)
+            )
+          } else {
+            ""
+          }
+        )
+      )
+    })
+  )
+  fact_lines <- vapply(facts, function(f) paste0(f$title, ": ", f$value), character(1))
+  has_url <- !is.null(dashboard_url) && nzchar(dashboard_url)
+  plain <- paste0(
+    title, "\n\n", body, "\n\n", paste(fact_lines, collapse = "\n"),
+    if (has_url) paste0("\n\n", dashboard_url) else ""
+  )
+  p_open <- paste0("<p", episodic_mail_style_attr(style$paragraph), ">")
+  body_html <- paste0(
+    p_open, episodic_html_escape(body), "</p>",
+    paste0(
+      vapply(facts, function(f) {
+        paste0(
+          p_open, "<strong>", episodic_html_escape(f$title), ":</strong> ",
+          episodic_html_escape(f$value), "</p>"
+        )
+      }, character(1)),
+      collapse = ""
+    )
+  )
+  html_content <- episodic_notify_html_content(title, body_html, dashboard_url, lang = lang, style = style)
+  list(
+    title = title,
+    plain = plain,
+    html = episodic_notify_html_document(html_content, style = style),
+    html_content = html_content,
+    teams_card = episodic_notify_teams_card(title, facts, dashboard_url, lang = lang),
+    slack_text = paste0(
+      "*", title, "*\n\n", body, "\n\n", paste(fact_lines, collapse = "\n"),
+      if (has_url) {
+        paste0("\n\n<", dashboard_url, "|", episodic_tr("notif.open_dashboard", lang = lang), ">")
+      } else {
+        ""
+      }
+    )
   )
 }
 
