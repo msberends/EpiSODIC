@@ -156,6 +156,27 @@ test_that("a pre-release database is refused, not migrated, against MariaDB", {
   )
 })
 
+test_that("a column and an index are found on the server where they exist, and only there", {
+  dsn <- mariadb_fresh()
+  con <- episodic_db_connect(dsn)
+  on.exit(DBI::dbDisconnect(con))
+
+  expect_true(episodic_db_column_exists(con, "mariadb", "episodic_cluster", "scale"))
+  expect_false(episodic_db_column_exists(con, "mariadb", "episodic_cluster", "no_such_column"))
+  expect_true(episodic_db_index_exists(
+    con,
+    "mariadb",
+    "idx_episodic_app_login_failure_at",
+    "episodic_app_login_failure"
+  ))
+  expect_false(episodic_db_index_exists(
+    con,
+    "mariadb",
+    "idx_no_such_index",
+    "episodic_app_login_failure"
+  ))
+})
+
 test_that("a schema shared with another application is not mistaken for ours", {
   dsn <- mariadb_dsn()
   con <- episodic_db_connect(dsn, check_schema_version = FALSE)
@@ -251,7 +272,9 @@ test_that("a run migrates a database one schema version behind, against MariaDB"
   expect_length(grep("No copy of a MariaDB/MySQL database", log), 1L)
 
   con <- episodic_db_connect(dsn)
-  on.exit(DBI::dbDisconnect(con))
+  # Added to, not replacing, the exit handlers: the mocked bindings are
+  # restored through the same frame's on.exit().
+  on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
   expect_equal(episodic_db_schema_version(con), to)
   expect_true(DBI::dbExistsTable(con, "episodic_auto_migrate_probe"))
   expect_equal(

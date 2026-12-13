@@ -384,3 +384,90 @@ test_that("the run log names the database server it connected to", {
   expect_identical(server("8.4.0-commercial"), "MySQL 8.4.0")
   expect_identical(server(NULL), "MariaDB/MySQL")
 })
+
+# ---- The helpers a migration step is written with ------------------------
+
+test_that("a column and an index are found where they exist, and only there", {
+  path <- episodic_test_db_path()
+  on.exit(unlink(path))
+  con <- episodic_db_connect(path)
+  on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
+
+  expect_true(episodic_db_column_exists(con, "sqlite", "episodic_cluster", "scale"))
+  expect_false(episodic_db_column_exists(con, "sqlite", "episodic_cluster", "no_such_column"))
+  expect_true(episodic_db_index_exists(
+    con,
+    "sqlite",
+    "idx_episodic_app_login_failure_at",
+    "episodic_app_login_failure"
+  ))
+  expect_false(episodic_db_index_exists(
+    con,
+    "sqlite",
+    "idx_no_such_index",
+    "episodic_app_login_failure"
+  ))
+})
+
+test_that("a table's statements are taken from the schema file, and no other table's", {
+  statements <- episodic_db_schema_statements_for("sqlite", "episodic_app_user")
+  expect_length(grep("CREATE TABLE\\s+episodic_app_user\\s*\\(", statements), 1L)
+  # A prefix of another table's name does not pull in that table.
+  expect_length(grep("episodic_app_user_event", statements), 0L)
+
+  login <- episodic_db_schema_statements_for("sqlite", "episodic_app_login_failure")
+  expect_true(any(grepl("CREATE INDEX\\s+idx_episodic_app_login_failure_at", login)))
+
+  expect_error(
+    episodic_db_schema_statements_for("sqlite", "episodic_no_such_table"),
+    "No statements for table"
+  )
+})
+
+test_that("an index's statement is taken from the schema file, exactly once", {
+  statement <- episodic_db_schema_index_statement(
+    "sqlite",
+    "idx_episodic_app_login_failure_at"
+  )
+  expect_length(statement, 1L)
+  expect_match(statement, "ON episodic_app_login_failure")
+  expect_error(
+    episodic_db_schema_index_statement("sqlite", "idx_no_such_index"),
+    "Expected exactly one statement"
+  )
+})
+
+test_that("a step built from the helpers restores a table as the schema defines it, and runs twice", {
+  fresh_path <- episodic_test_db_path()
+  path <- episodic_test_db_path()
+  on.exit(unlink(c(fresh_path, path)))
+  fresh <- episodic_db_connect(fresh_path)
+  on.exit(DBI::dbDisconnect(fresh), add = TRUE, after = FALSE)
+  con <- episodic_db_connect(path)
+  on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
+
+  table <- "episodic_app_login_failure"
+  index <- "idx_episodic_app_login_failure_at"
+  DBI::dbExecute(con, paste("DROP TABLE", table))
+  expect_false(episodic_db_index_exists(con, "sqlite", index, table))
+
+  step <- function(con, dialect) {
+    statements <- episodic_db_schema_statements_for(dialect, table)
+    if (!DBI::dbExistsTable(con, table)) {
+      episodic_db_execute(con, statements[grepl("CREATE TABLE", statements)])
+    }
+    if (!episodic_db_index_exists(con, dialect, index, table)) {
+      episodic_db_execute(con, episodic_db_schema_index_statement(dialect, index))
+    }
+    invisible(NULL)
+  }
+  step(con, "sqlite")
+  # A second pass finds everything in place and changes nothing.
+  expect_no_error(step(con, "sqlite"))
+
+  expect_true(episodic_db_index_exists(con, "sqlite", index, table))
+  expect_identical(
+    DBI::dbGetQuery(con, paste0("PRAGMA table_info(", table, ")")),
+    DBI::dbGetQuery(fresh, paste0("PRAGMA table_info(", table, ")"))
+  )
+})

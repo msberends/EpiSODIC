@@ -429,6 +429,13 @@ episodic_db_schema_version <- function(con) {
 #' already in place. A change that cannot be made that way is a change
 #' that needs a documented export/reimport, not a silent one.
 #'
+#' The helpers a step is written with follow below:
+#' `episodic_db_column_exists()` and `episodic_db_index_exists()` to skip
+#' what is already in place, and `episodic_db_schema_statements_for()` and
+#' `episodic_db_schema_index_statement()` to take a new table's or index's
+#' DDL from `inst/sql/schema.sql` rather than repeating it, so a migrated
+#' database and a freshly created one cannot drift apart.
+#'
 #' A step may return a character vector of lines to report, which
 #' `episodic_db_migration_step()` passes to `say` once the step has
 #' committed.
@@ -436,6 +443,136 @@ episodic_db_schema_version <- function(con) {
 #' @noRd
 episodic_db_migrations <- function() {
   list()
+}
+
+#' Whether a column already exists on a table
+#'
+#' Asked the way each server answers it, and for the same reason
+#' `episodic_db_index_exists()` is: MariaDB/MySQL commit implicitly on
+#' DDL, so a migration that adds one column and fails before the next
+#' leaves the first behind with no version row recorded, and the retry
+#' must not fall over on "Duplicate column name".
+#' @param con A [DBI::DBIConnection-class].
+#' @param dialect `"sqlite"` or `"mariadb"`.
+#' @param table The table to look in.
+#' @param column The column name.
+#' @return A single logical.
+#' @keywords internal
+#' @noRd
+episodic_db_column_exists <- function(con, dialect, table, column) {
+  if (dialect == "sqlite") {
+    found <- episodic_db_get_query(
+      con,
+      paste0("PRAGMA table_info(", table, ")")
+    )
+    return(column %in% found$name)
+  }
+  found <- episodic_db_get_query(
+    con,
+    "SELECT COLUMN_NAME FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME = ?
+        AND COLUMN_NAME = ?",
+    params = list(table, column)
+  )
+  nrow(found) > 0
+}
+
+#' Whether an index already exists on a table
+#'
+#' Asked the way each server answers it: SQLite lists indexes in
+#' `sqlite_master`, MariaDB/MySQL in `information_schema.STATISTICS` for
+#' the schema the connection is already using. Needed because a MariaDB
+#' migration that fails after its `CREATE INDEX` leaves the index behind
+#' with no version row recorded, and the retry must not fall over on
+#' "Duplicate key name".
+#' @param con A [DBI::DBIConnection-class].
+#' @param dialect `"sqlite"` or `"mariadb"`.
+#' @param index The index name.
+#' @param table The table it belongs to.
+#' @return A single logical.
+#' @keywords internal
+#' @noRd
+episodic_db_index_exists <- function(con, dialect, index, table) {
+  if (dialect == "sqlite") {
+    found <- episodic_db_get_query(
+      con,
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?",
+      params = list(index)
+    )
+  } else {
+    found <- episodic_db_get_query(
+      con,
+      "SELECT INDEX_NAME FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = ?
+          AND INDEX_NAME = ?",
+      params = list(table, index)
+    )
+  }
+  nrow(found) > 0
+}
+
+#' One `CREATE INDEX` statement, by name, from the dialect-adapted schema
+#'
+#' Same reason `episodic_db_schema_statements_for()` exists: a migration
+#' that adds an index adds exactly the index the schema file declares,
+#' rather than a second copy of the DDL that can drift from it.
+#' @param dialect `"sqlite"` or `"mariadb"`.
+#' @param index The index name.
+#' @return A single SQL statement.
+#' @keywords internal
+#' @noRd
+episodic_db_schema_index_statement <- function(dialect, index) {
+  statements <- episodic_db_schema_statements(dialect)
+  wanted <- statements[grepl(
+    paste0("CREATE (UNIQUE )?INDEX\\s+", index, "\\s+ON\\s"),
+    statements
+  )]
+  if (length(wanted) != 1) {
+    stop(
+      "Expected exactly one statement creating index \"",
+      index,
+      "\" in inst/sql/schema.sql, found ",
+      length(wanted),
+      ". The package installation may be corrupted.",
+      call. = FALSE
+    )
+  }
+  wanted
+}
+
+#' The `CREATE` statements naming one table, from the dialect-adapted schema
+#'
+#' A migration that adds a table must create exactly the table the
+#' schema file describes, or a migrated database and a freshly created
+#' one drift apart - so it takes the statements from there rather than
+#' repeating the DDL. Matches the table's `CREATE TABLE` and every
+#' `CREATE INDEX` on it, and nothing else: a plain substring match would
+#' give `episodic_app_user` every statement belonging to
+#' `episodic_app_user_event` as well.
+#'
+#' @param dialect `"sqlite"` or `"mariadb"`.
+#' @param table The table name.
+#' @return A character vector of SQL statements, in schema-file order.
+#' @keywords internal
+#' @noRd
+episodic_db_schema_statements_for <- function(dialect, table) {
+  statements <- episodic_db_schema_statements(dialect)
+  wanted <- paste0(
+    "(CREATE TABLE\\s+", table, "\\s*\\(|CREATE INDEX\\s+\\S+\\s+ON\\s+", table, "\\s*\\()"
+  )
+  matches <- statements[grepl(wanted, statements)]
+  if (length(matches) == 0) {
+    stop(
+      "No statements for table \"",
+      table,
+      "\" in inst/sql/schema.sql. The package installation may be ",
+      "corrupted.",
+      call. = FALSE
+    )
+  }
+  matches
 }
 
 #' Bring an Existing Database up to the Current Schema
