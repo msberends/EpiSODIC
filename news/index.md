@@ -41,6 +41,9 @@
   `n_cases_excluded` and `n_denominators_skipped`
 - A renamed pathogen’s former name is shown under its name in the
   dossier header and on the Pathogen names screen
+- The Pathogen names screen’s All names table shows what the AMR package
+  records about each pathogen: genus, family, Gram stain, morphology and
+  SNOMED CT codes
 - A case counts towards every pathogen it belongs to through the
   catalogue’s parents and an admin’s own (Norovirus genogroup II towards
   Norovirus, MRSA towards *S. aureus*), once per patient episode there
