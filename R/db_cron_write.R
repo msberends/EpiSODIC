@@ -158,7 +158,11 @@ episodic_db_stream_upsert <- function(con,
                                       ward = NA,
                                       denominator = "none",
                                       severity_weight = 1.00,
-                                      observed_date) {
+                                      observed_date,
+                                      pathogen_id) {
+  if (missing(pathogen_id) || length(pathogen_id) != 1 || is.na(pathogen_id)) {
+    stop("episodic_db_stream_upsert(): a stream needs its pathogen id.", call. = FALSE)
+  }
   observed_date <- episodic_sql_date(observed_date)
   existing <- episodic_db_stream_get(con, stream_key)
   if (!is.null(existing)) {
@@ -176,6 +180,7 @@ episodic_db_stream_upsert <- function(con,
     stream_key,
     level,
     pathogen,
+    pathogen_id,
     care_line,
     region_code,
     institution_id,
@@ -189,9 +194,9 @@ episodic_db_stream_upsert <- function(con,
   episodic_db_execute(
     con,
     "INSERT INTO episodic_stream
-      (stream_key, level, pathogen, care_line, region_code, institution_id,
+      (stream_key, level, pathogen, pathogen_id, care_line, region_code, institution_id,
        ward, denominator, severity_weight, is_active, first_seen, last_seen, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
     params = params
   )
   episodic_db_last_insert_id(con)

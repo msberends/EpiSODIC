@@ -99,6 +99,7 @@ episodic_detect_rare_trigger <- function(con,
   if (nrow(hits) == 0) {
     return(note(empty))
   }
+  episodic_cases_require_pathogen_id(hits, "episodic_detect_rare_trigger()")
 
   min_cases <- if (is.null(rt$min_cases)) 1L else rt$min_cases
 
@@ -126,7 +127,7 @@ episodic_detect_rare_trigger <- function(con,
     # detector.
     stream_key <- episodic_stream_key(
       level = "pathogen_institution",
-      pathogen = pathogen,
+      pathogen_id = grp$pathogen_id[1],
       care_line = NA,
       region_code = NA,
       institution_id = institution_id
@@ -140,7 +141,8 @@ episodic_detect_rare_trigger <- function(con,
       region_code = NA,
       institution_id = institution_id,
       denominator = "none",
-      observed_date = grp$sample_date[1]
+      observed_date = grp$sample_date[1],
+      pathogen_id = grp$pathogen_id[1]
     )
 
     records[[length(records) + 1]] <- episodic_detection_record(

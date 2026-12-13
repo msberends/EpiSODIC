@@ -29,7 +29,7 @@ episodic_db_pathogen_config <- function(con) {
   episodic_db_get_query(con, "SELECT * FROM episodic_pathogen_config")
 }
 
-#' @param pathogen A single raw pathogen string.
+#' @param pathogen A single formal pathogen name.
 #' @keywords internal
 #' @noRd
 episodic_db_pathogen_config_get <- function(con, pathogen) {

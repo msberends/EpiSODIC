@@ -396,3 +396,41 @@ test_that("manual cluster at an epidemic-scale level gets scale = 'epidemic'", {
   )
   expect_equal(cluster$scale[1], "epidemic")
 })
+
+test_that("a manual cluster is filed under its pathogen's formal name and id, and an unknown name is refused", {
+  db_path <- episodic_test_db_path()
+  con <- episodic_db_connect(db_path)
+  user_id <- episodic_db_app_user_insert(
+    con,
+    username = "jdoe",
+    full_name = "Jane Doe",
+    email = "jdoe@example.com",
+    password_hash = "x",
+    role = "epidemiologist"
+  )
+  DBI::dbDisconnect(con)
+  add <- function(pathogen) {
+    episodic_add_manual_cluster(
+      db_path = db_path,
+      user_id = user_id,
+      pathogen = pathogen,
+      level = "pathogen_area",
+      first_day = "2025-01-10",
+      last_day = "2025-01-20",
+      n_cases = 3L,
+      region_code = "GR"
+    )
+  }
+  add("MRSA")
+  con <- episodic_db_connect(db_path)
+  on.exit(DBI::dbDisconnect(con))
+  stream <- DBI::dbGetQuery(con, "SELECT * FROM episodic_stream")
+  expect_equal(stream$pathogen, "Methicillin-resistant Staphylococcus aureus")
+  expect_equal(stream$pathogen_id, "G_MRSA")
+  expect_equal(
+    stream$stream_key,
+    episodic_stream_key("pathogen_area", "G_MRSA", NA, "GR", NA, NA)
+  )
+  expect_error(add("Some local bug"), "do not resolve")
+  expect_equal(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM episodic_stream")$n, 1)
+})

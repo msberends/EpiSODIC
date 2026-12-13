@@ -363,7 +363,8 @@ test_that("case_days counts distinct dates with a case, not the case count or th
     level = "pathogen_region",
     pathogen = "Human bocavirus",
     region_code = "NL",
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
   cluster_id <- episodic_db_cluster_insert(
     con,

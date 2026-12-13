@@ -51,7 +51,8 @@ pathogen_screen_setup <- function() {
     level = "pathogen_region",
     pathogen = "Influenza A",
     region_code = "REGION",
-    observed_date = "2025-03-01"
+    observed_date = "2025-03-01",
+    pathogen_id = test_pathogen_id("Influenza A")
   )
   run_id <- episodic_db_run_start(con, "host", "account")
 

@@ -49,7 +49,8 @@ CREATE TABLE episodic_stream (
   level           TEXT NOT NULL CHECK (level IN (
                     'pathogen_ward', 'pathogen_institution', 'pathogen_area',
                     'pathogen_province', 'pathogen_region')),
-  pathogen        TEXT NOT NULL,  -- formal name of the pathogen (see episodic_case.pathogen_id)
+  pathogen        TEXT NOT NULL,  -- formal name of pathogen_id, relabelled on a rename
+  pathogen_id     TEXT NOT NULL,  -- the pathogen, as in episodic_case.pathogen_id; hashed into stream_key
   care_line       TEXT CHECK (care_line IN ('first', 'second', 'third', 'other', 'unknown')),
   region_code     TEXT,
   institution_id  INTEGER REFERENCES episodic_institution(institution_id),
@@ -64,6 +65,7 @@ CREATE TABLE episodic_stream (
 );
 
 CREATE INDEX idx_episodic_stream_pathogen ON episodic_stream(pathogen);
+CREATE INDEX idx_episodic_stream_pathogen_id ON episodic_stream(pathogen_id);
 CREATE INDEX idx_episodic_stream_active ON episodic_stream(is_active);
 
 -- ---------------------------------------------------------------------

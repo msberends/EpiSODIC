@@ -546,7 +546,8 @@ test_that("a detector CHECK is widened to the schema file's list, keeping every 
     region_code = "R1",
     institution_id = NA,
     ward = NA,
-    observed_date = "2026-01-05"
+    observed_date = "2026-01-05",
+    pathogen_id = test_pathogen_id("X")
   )
   for (run_date in c("2026-01-12", "2026-01-19")) {
     DBI::dbExecute(

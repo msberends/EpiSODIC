@@ -179,8 +179,19 @@ episodic_pathogen_resolve <- function(names, con = NULL, rare = character(0)) {
 #' @keywords internal
 #' @noRd
 episodic_pathogen_config_names <- function(names, con = NULL, where) {
+  episodic_pathogen_resolve_strict(names, con = con, where = where)$pathogen
+}
+
+#' Resolve names that must resolve, or stop
+#'
+#' @inheritParams episodic_pathogen_config_names
+#' @return A data frame with `pathogen` (formal name) and `pathogen_id`,
+#'   one row per element of `names`.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_resolve_strict <- function(names, con = NULL, where) {
   if (length(names) == 0) {
-    return(character(0))
+    return(data.frame(pathogen = character(0), pathogen_id = character(0)))
   }
   resolved <- episodic_pathogen_resolve(names, con = con)
   at <- match(episodic_pathogen_key(names), resolved$name_key)
@@ -195,5 +206,30 @@ episodic_pathogen_config_names <- function(names, con = NULL, where) {
       call. = FALSE
     )
   }
-  resolved$pathogen[at]
+  data.frame(
+    pathogen = resolved$pathogen[at],
+    pathogen_id = resolved$pathogen_id[at],
+    stringsAsFactors = FALSE
+  )
+}
+
+#' Stop when case rows carry no pathogen id
+#'
+#' A stream is keyed on its pathogen's id (`episodic_stream_key()`), so
+#' cases handed over without one would key a stream on nothing.
+#'
+#' @param cases Case rows.
+#' @param where The caller, for the error.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
+episodic_cases_require_pathogen_id <- function(cases, where) {
+  if (!"pathogen_id" %in% names(cases) || anyNA(cases$pathogen_id)) {
+    stop(
+      where, ": not every case carries a pathogen id. Cases are read ",
+      "from episodic_case, where every row has one.",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
 }

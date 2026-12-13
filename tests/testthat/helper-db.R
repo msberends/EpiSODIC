@@ -256,7 +256,8 @@ app_read_setup <- function() {
     institution_id = institution_id,
     ward = "B4",
     denominator = "patient_days",
-    observed_date = "2025-01-15"
+    observed_date = "2025-01-15",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
 
   run_id <- episodic_db_run_start(con, "host", "account")
@@ -354,4 +355,10 @@ test_with_pathogen_id <- function(cases) {
   id[placeholder] <- paste0("T_", gsub("[^A-Za-z0-9]+", "_", cases$pathogen[placeholder]))
   cases$pathogen_id <- id
   cases
+}
+
+# The id a stream or case of `pathogen` is filed under in a test: the one
+# it resolves to, or a placeholder for a name only a test uses.
+test_pathogen_id <- function(pathogen) {
+  test_with_pathogen_id(data.frame(pathogen = pathogen))$pathogen_id
 }

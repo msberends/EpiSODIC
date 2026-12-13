@@ -1703,7 +1703,8 @@ episodic_db_schema_statements <- function(dialect) {
     text_to_varchar <- list(
       episodic_stream = c(
         "stream_key      TEXT NOT NULL UNIQUE" = "stream_key      VARCHAR(40) NOT NULL UNIQUE",
-        "  pathogen        TEXT NOT NULL,  -- formal name of the pathogen (see episodic_case.pathogen_id)" = "  pathogen        VARCHAR(191) NOT NULL,  -- formal name of the pathogen (see episodic_case.pathogen_id)",
+        "  pathogen        TEXT NOT NULL,  -- formal name of pathogen_id, relabelled on a rename" = "  pathogen        VARCHAR(191) NOT NULL,  -- formal name of pathogen_id, relabelled on a rename",
+        "  pathogen_id     TEXT NOT NULL,  -- the pathogen, as in episodic_case.pathogen_id; hashed into stream_key" = "  pathogen_id     VARCHAR(191) NOT NULL,  -- the pathogen, as in episodic_case.pathogen_id; hashed into stream_key",
         "denominator     TEXT NOT NULL DEFAULT 'none' CHECK (denominator IN (" = "denominator     VARCHAR(20) NOT NULL DEFAULT 'none' CHECK (denominator IN ("
       ),
       episodic_institution = c(

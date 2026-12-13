@@ -198,7 +198,7 @@ test_that("cases on file under a former name are carried over, streams and all, 
     "UPDATE episodic_case SET pathogen = 'Candida auris', pathogen_id = 'F_CANDD_AURS',
             pathogen_reported = 'Candida auris'"
   )
-  DBI::dbExecute(con, "UPDATE episodic_stream SET pathogen = 'Candida auris'")
+  DBI::dbExecute(con, "UPDATE episodic_stream SET pathogen = 'Candida auris', pathogen_id = 'F_CANDD_AURS'")
   DBI::dbDisconnect(con)
   pathogen_run(path, pathogen_run_case("K2", "2025-01-11", pathogen = "Norovirus"), "2025-01-12")
   con <- episodic_db_connect(path)
@@ -211,7 +211,7 @@ test_that("cases on file under a former name are carried over, streams and all, 
     expect_equal(
       streams$stream_key[i],
       episodic_stream_key(
-        streams$level[i], "Candidozyma auris", streams$care_line[i],
+        streams$level[i], "F_CNDDZ_AURS", streams$care_line[i],
         streams$region_code[i], streams$institution_id[i], streams$ward[i]
       )
     )
@@ -308,6 +308,7 @@ test_that("a rare-trigger case a decision brought in is reported though it is ol
     case_id = 1:2,
     source_key = c("K1", "K2"),
     pathogen = "Measles virus",
+    pathogen_id = "V_MEV",
     institution_id = institution_id,
     sample_date = c("2025-01-02", "2025-01-03"),
     stringsAsFactors = FALSE
@@ -387,4 +388,30 @@ test_that("the run's result carries only the held names it saw first", {
   expect_equal(captured$new_held_names$reported, "Some local bug")
   pathogen_run(path, pathogen_run_case("K3", "2025-01-06", pathogen = "Some local bug"), "2025-01-07")
   expect_equal(nrow(captured$new_held_names), 0)
+})
+
+test_that("every stream a run creates is keyed on its pathogen's id, never on its name", {
+  path <- episodic_test_db_path()
+  pathogen_run(path, rbind(
+    pathogen_run_case("K1", "2025-01-02"),
+    pathogen_run_case("K2", "2025-01-03", pathogen = "MRSA")
+  ), "2025-01-10")
+  con <- episodic_db_connect(path)
+  on.exit(DBI::dbDisconnect(con))
+  streams <- DBI::dbGetQuery(con, "SELECT * FROM episodic_stream")
+  expect_setequal(unique(streams$pathogen_id), c("V_NORO", "G_MRSA"))
+  for (i in seq_len(nrow(streams))) {
+    expect_equal(
+      streams$stream_key[i],
+      episodic_stream_key(
+        streams$level[i], streams$pathogen_id[i], streams$care_line[i],
+        streams$region_code[i], streams$institution_id[i], streams$ward[i]
+      )
+    )
+  }
+})
+
+test_that("a stream key needs a pathogen id", {
+  expect_error(episodic_stream_key("pathogen_region", NA), "pathogen id")
+  expect_error(episodic_stream_key("pathogen_region", ""), "pathogen id")
 })

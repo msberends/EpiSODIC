@@ -375,7 +375,8 @@ test_that("trend row counts are read for every stream at once", {
       institution_id = NA,
       ward = NA,
       denominator = "none",
-      observed_date = "2025-01-01"
+      observed_date = "2025-01-01",
+      pathogen_id = test_pathogen_id("P")
     )
   }, integer(1))
   for (w in 1:4) {
@@ -510,7 +511,8 @@ test_that("a MEM fit is reused only for an identical input, and any changed inpu
     institution_id = NA,
     ward = NA,
     denominator = "none",
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("P")
   )
   config <- episodic_config_resolve(NA)
   historical <- episodic_mem_seasonal_matrix(throughput_seasonal_cases(5), 30L)$matrix[, 1:4]
@@ -579,7 +581,8 @@ test_that("a cached MEM fit that cannot be read back is fitted again and replace
     institution_id = NA,
     ward = NA,
     denominator = "none",
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("P")
   )
   config <- episodic_config_resolve(NA)
   historical <- episodic_mem_seasonal_matrix(throughput_seasonal_cases(8), 30L)$matrix[, 1:4]
@@ -697,7 +700,8 @@ throughput_clusters <- function(con, n) {
     institution_id = NA,
     ward = NA,
     denominator = "none",
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("P")
   )
   vapply(seq_len(n), function(k) {
     episodic_db_cluster_insert(

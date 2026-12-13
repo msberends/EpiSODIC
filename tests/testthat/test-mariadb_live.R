@@ -461,7 +461,8 @@ test_that("a scoring closure that queries mid-reconciliation does not kill the s
     institution_id = institution_id,
     ward = "B4",
     denominator = "patient_days",
-    observed_date = "2025-01-15"
+    observed_date = "2025-01-15",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "host", "account")
   cases <- data.frame(

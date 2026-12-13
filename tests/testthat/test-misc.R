@@ -99,7 +99,8 @@ test_that("episodic_triangle_completeness() derives the completion curve from ca
     stream_key = episodic_stream_key("pathogen_region", "Human bocavirus"),
     level = "pathogen_region",
     pathogen = "Human bocavirus",
-    observed_date = "2025-01-05"
+    observed_date = "2025-01-05",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
 
   # Two runs a day apart. The first sees two of the three cases for
@@ -145,7 +146,8 @@ test_that("episodic_triangle_completeness() ignores runs that never committed", 
     stream_key = episodic_stream_key("pathogen_region", "Human bocavirus"),
     level = "pathogen_region",
     pathogen = "Human bocavirus",
-    observed_date = "2025-01-05"
+    observed_date = "2025-01-05",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
   # A failed run rolled its body back, so it never made anything visible;
   # counting it would invent a lag at which nothing had been reported.
@@ -419,7 +421,8 @@ test_that("episodic_triangle_completeness() counts a lag at which nothing had ar
     stream_key = episodic_stream_key("pathogen_region", "Human bocavirus"),
     level = "pathogen_region",
     pathogen = "Human bocavirus",
-    observed_date = "2025-01-10"
+    observed_date = "2025-01-10",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
 
   runs <- vapply(

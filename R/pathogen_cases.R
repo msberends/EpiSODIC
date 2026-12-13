@@ -541,8 +541,8 @@ episodic_pathogen_relabel <- function(con, names) {
     occupied <- any(others$pathogen_id == new_id | others$pathogen == new_name) ||
       nrow(episodic_db_get_query(
         con,
-        "SELECT stream_id FROM episodic_stream WHERE pathogen = ? LIMIT 1",
-        params = list(new_name)
+        "SELECT stream_id FROM episodic_stream WHERE pathogen_id = ? LIMIT 1",
+        params = list(new_id)
       )) > 0
     if (occupied) {
       merges <- c(merges, new_id)
@@ -564,13 +564,13 @@ episodic_pathogen_relabel <- function(con, names) {
     streams <- episodic_db_get_query(
       con,
       "SELECT stream_id, level, care_line, region_code, institution_id, ward
-         FROM episodic_stream WHERE pathogen = ?",
-      params = list(old_name)
+         FROM episodic_stream WHERE pathogen_id = ?",
+      params = list(old_id)
     )
     for (j in seq_len(nrow(streams))) {
       key <- episodic_stream_key(
         level = streams$level[j],
-        pathogen = new_name,
+        pathogen_id = new_id,
         care_line = streams$care_line[j],
         region_code = streams$region_code[j],
         institution_id = streams$institution_id[j],
@@ -578,8 +578,9 @@ episodic_pathogen_relabel <- function(con, names) {
       )
       episodic_db_execute(
         con,
-        "UPDATE episodic_stream SET pathogen = ?, stream_key = ? WHERE stream_id = ?",
-        params = list(new_name, key, streams$stream_id[j])
+        "UPDATE episodic_stream SET pathogen = ?, pathogen_id = ?, stream_key = ?
+          WHERE stream_id = ?",
+        params = list(new_name, new_id, key, streams$stream_id[j])
       )
     }
     episodic_db_execute(

@@ -481,6 +481,7 @@ test_that("episodic_lattice_enumerate() creates distinct streams per level", {
   institution_id <- episodic_test_institution(con, "hosp")
   cases <- data.frame(
     pathogen = "Human bocavirus",
+    pathogen_id = "V_HBOV",
     sample_date = "2025-01-01",
     care_line = "second",
     institution_id = institution_id,
@@ -516,6 +517,7 @@ test_that("two groups whose fields concatenate to the same string stay two strea
 
   cases <- data.frame(
     pathogen = c("Flu A", "Flu A1"),
+    pathogen_id = c("T_Flu_A", "T_Flu_A1"),
     .region_code = c("12", "2"),
     sample_date = "2025-01-01",
     stringsAsFactors = FALSE

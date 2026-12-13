@@ -98,7 +98,8 @@ test_that("a new SQLite database accepts the three declaration verdicts", {
     level = "pathogen_region",
     pathogen = "Human bocavirus",
     region_code = "TEST",
-    observed_date = "2025-01-14"
+    observed_date = "2025-01-14",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
   cluster_id <- episodic_db_cluster_insert(
     con,
@@ -179,7 +180,8 @@ test_that("an assessment is recorded on a new database", {
     level = "pathogen_ward",
     pathogen = "Norovirus",
     ward = "w1",
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   cluster_id <- episodic_db_cluster_insert(
     con,
@@ -216,7 +218,8 @@ test_that("a p-value outside [0, 1] is refused by the schema", {
     region_code = "R1",
     institution_id = NA,
     ward = NA,
-    observed_date = "2026-01-05"
+    observed_date = "2026-01-05",
+    pathogen_id = test_pathogen_id("X")
   )
   expect_error(DBI::dbExecute(
     con,
@@ -239,7 +242,8 @@ test_that("the detector columns admit every detector and refuse an unknown one",
     region_code = "R1",
     institution_id = NA,
     ward = NA,
-    observed_date = "2026-01-05"
+    observed_date = "2026-01-05",
+    pathogen_id = test_pathogen_id("X")
   )
   for (detector in c("farrington", "same_place", "rare_trigger", "mem", "cusum")) {
     expect_no_error(DBI::dbExecute(

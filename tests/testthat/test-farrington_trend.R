@@ -91,7 +91,8 @@ test_that("episodic_db_stream_trend_upsert() and episodic_db_stream_trend() roun
     stream_key = episodic_stream_key("pathogen_region", "Human bocavirus"),
     level = "pathogen_region",
     pathogen = "Human bocavirus",
-    observed_date = "2025-01-06"
+    observed_date = "2025-01-06",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
   episodic_db_stream_trend_upsert(
     con,

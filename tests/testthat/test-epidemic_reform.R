@@ -64,7 +64,8 @@ epidemic_setup <- function() {
       region_code = region_code,
       institution_id = institution_id,
       ward = ward,
-      observed_date = "2026-01-15"
+      observed_date = "2026-01-15",
+      pathogen_id = test_pathogen_id("RSV")
     )
   }
 
@@ -1269,7 +1270,8 @@ test_that("suppression fires across the outbreak/epidemic scale boundary", {
     level = "pathogen_area",
     pathogen = "RSV",
     region_code = "GEBIED-97",
-    observed_date = "2026-01-15"
+    observed_date = "2026-01-15",
+    pathogen_id = test_pathogen_id("RSV")
   )
   province_stream_id <- episodic_db_stream_upsert(
     con,
@@ -1281,7 +1283,8 @@ test_that("suppression fires across the outbreak/epidemic scale boundary", {
     level = "pathogen_province",
     pathogen = "RSV",
     region_code = "GR",
-    observed_date = "2026-01-15"
+    observed_date = "2026-01-15",
+    pathogen_id = test_pathogen_id("RSV")
   )
 
   province_cluster_id <- episodic_db_cluster_insert(

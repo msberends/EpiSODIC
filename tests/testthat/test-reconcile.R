@@ -51,7 +51,8 @@ reconcile_setup <- function() {
     level = "pathogen_institution",
     pathogen = "Human bocavirus",
     institution_id = institution_id,
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Human bocavirus")
   )
 
   list(con = con, institution_id = institution_id, stream_id = stream_id)
@@ -1150,7 +1151,8 @@ test_that("a cluster's recounted n_cases respects the stream's ward, not just it
     care_line = "second",
     institution_id = institution_id,
     ward = "B4",
-    observed_date = "2025-01-05"
+    observed_date = "2025-01-05",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "h", "a", run_date = "2025-01-10")
   # Three on the stream's own ward, seven elsewhere in the same hospital,

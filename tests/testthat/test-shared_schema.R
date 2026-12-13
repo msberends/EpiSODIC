@@ -93,7 +93,8 @@ test_that("a cluster inserted without saying it was backfilled reads as not back
     level = "pathogen_region",
     pathogen = "Norovirus",
     region_code = "R",
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "host", "account")
   cluster_id <- episodic_db_cluster_insert(

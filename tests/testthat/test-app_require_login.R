@@ -75,7 +75,8 @@ require_login_db <- function(pathogen = "Norovirus") {
     level = "pathogen_institution",
     pathogen = pathogen,
     institution_id = institution_id,
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id(pathogen)
   )
   run_id <- episodic_db_run_start(con, "h", "a")
   cluster_id <- episodic_db_cluster_insert(

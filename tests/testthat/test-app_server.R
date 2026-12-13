@@ -99,7 +99,8 @@ test_that("the report-render button actually surfaces a clear error via output$r
     level = "pathogen_institution",
     pathogen = "Norovirus",
     institution_id = institution_id,
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "h", "a")
   cluster_id <- episodic_db_cluster_insert(
@@ -164,7 +165,8 @@ test_that("closing a cluster actually updates the rail and the Archief screen wi
     level = "pathogen_institution",
     pathogen = "Norovirus",
     institution_id = institution_id,
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "h", "a")
   cluster_id <- episodic_db_cluster_insert(
@@ -253,7 +255,8 @@ test_that("bulk_assess_submit applies one classification to several clusters in 
         level = "pathogen_institution",
         pathogen = pathogen,
         institution_id = institution_id,
-        observed_date = "2025-01-01"
+        observed_date = "2025-01-01",
+        pathogen_id = test_pathogen_id(pathogen)
       )
       episodic_db_cluster_insert(
         con,
@@ -342,7 +345,8 @@ test_that("bulk_assess_submit records an event even without a rationale", {
     level = "pathogen_institution",
     pathogen = "Norovirus",
     institution_id = institution_id,
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "h", "a")
   cluster_id <- episodic_db_cluster_insert(
@@ -421,7 +425,8 @@ test_that("assess_submit is a no-op for a signed-in viewer, even bypassing the c
     level = "pathogen_institution",
     pathogen = "Norovirus",
     institution_id = institution_id,
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "h", "a")
   cluster_id <- episodic_db_cluster_insert(
@@ -523,7 +528,8 @@ test_that("the rail's open-by-number box opens a real cluster and answers a numb
     level = "pathogen_institution",
     pathogen = "Norovirus",
     institution_id = institution_id,
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "h", "a")
   cluster_id <- episodic_db_cluster_insert(
@@ -610,7 +616,8 @@ test_that("input$open_cluster jumps to the Clusters screen on that very cluster"
     level = "pathogen_region",
     pathogen = "Norovirus",
     region_code = "R",
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "h", "a")
   first <- episodic_db_cluster_insert(
@@ -690,7 +697,8 @@ test_that("a deep link to a closed cluster is not redirected to the top of the r
     level = "pathogen_region",
     pathogen = "Norovirus",
     region_code = "R",
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "h", "a")
   open_one <- episodic_db_cluster_insert(
@@ -754,7 +762,8 @@ test_that("episodic_app_cluster_viewable() accepts closed clusters but not merge
     level = "pathogen_region",
     pathogen = "Norovirus",
     region_code = "R",
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "h", "a")
   survivor <- episodic_db_cluster_insert(
@@ -811,7 +820,8 @@ test_that("the navigation highlight follows a deep link, not just its own clicks
     level = "pathogen_region",
     pathogen = "Norovirus",
     region_code = "R",
-    observed_date = "2025-01-01"
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
   )
   run_id <- episodic_db_run_start(con, "h", "a")
   cluster_id <- episodic_db_cluster_insert(
@@ -940,7 +950,8 @@ test_that("opening an object from the other scale moves the screen as well as th
       level = level,
       pathogen = "RSV",
       region_code = region_code,
-      observed_date = "2026-01-15"
+      observed_date = "2026-01-15",
+      pathogen_id = test_pathogen_id("RSV")
     )
   }
   outbreak_id <- episodic_db_cluster_insert(
@@ -1029,7 +1040,8 @@ test_that("an epidemiologist can record an assessment and a note against an epid
       level = "pathogen_region",
       pathogen = "RSV",
       region_code = "NORTH",
-      observed_date = "2026-01-15"
+      observed_date = "2026-01-15",
+      pathogen_id = test_pathogen_id("RSV")
     ),
     first_day = "2026-01-01",
     last_day = "2026-02-15",

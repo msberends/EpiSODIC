@@ -40,9 +40,13 @@ what a hand-added cluster most needs. Recorded as the author of the
 seed note when \code{note} is supplied.
 }}
 
-\item{pathogen}{Raw pathogen string, exactly as it would appear in
-\code{episodic_case$pathogen} - used verbatim, not matched against any
-fixed list.}
+\item{pathogen}{The pathogen, by any name that resolves to it exactly
+as a case's name would (\code{vignette("pathogen-names")}): a name in
+\code{AMR::microorganisms}, a name or alias in the pathogen catalogue, a
+pathogen added with \code{\link[=episodic_pathogen_add]{episodic_pathogen_add()}}, or a name an admin
+decided on. The cluster is filed under its formal name. A name that
+does not resolve is an error, since the cluster could not be placed
+in any stream.}
 
 \item{level}{One of the five lattice levels: \code{"pathogen_ward"},
 \code{"pathogen_institution"}, \code{"pathogen_area"}, \code{"pathogen_province"},

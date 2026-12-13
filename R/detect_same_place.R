@@ -207,6 +207,8 @@ episodic_same_place_scan <- function(cases,
   for (g in groups) {
     grp <- cases[g, ]
     pathogen <- grp$pathogen[1]
+    episodic_cases_require_pathogen_id(grp, "episodic_detect_same_place()")
+    pathogen_id <- grp$pathogen_id[1]
     rule <- episodic_same_place_rule(config, pathogen)
     dates <- sort(as.Date(grp$sample_date))
 
@@ -251,7 +253,7 @@ episodic_same_place_scan <- function(cases,
 
     stream_key <- episodic_stream_key(
       level = stream_level,
-      pathogen = pathogen,
+      pathogen_id = pathogen_id,
       care_line = care_line,
       region_code = NA,
       institution_id = institution_id,
@@ -267,7 +269,8 @@ episodic_same_place_scan <- function(cases,
       institution_id = institution_id,
       ward = if (stream_level == "pathogen_ward") ward else NA,
       denominator = "none",
-      observed_date = as.character(max(dates))
+      observed_date = as.character(max(dates)),
+      pathogen_id = pathogen_id
     )
 
     for (w in windows) {

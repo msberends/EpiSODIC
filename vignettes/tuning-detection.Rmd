@@ -370,7 +370,7 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;expected:<br>&nbsp;&nbsp;&nbsp;&nbsp;baseline_days</code> | 365 | Period over which the place's share is measured |
 | <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;expected:<br>&nbsp;&nbsp;&nbsp;&nbsp;guard_days</code> | 28 | Days between the end of that period and the window, so a rising outbreak does not raise its own expectation |
 | <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;expected:<br>&nbsp;&nbsp;&nbsp;&nbsp;alpha</code> | 0.001 | A window needs more cases than the upper `1 - alpha` Poisson quantile of the expectation |
-| <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;overrides:<br>&nbsp;&nbsp;&nbsp;&nbsp;&lt;pathogen&gt;</code> | (per pathogen) | `{n_cases, k_days}` per raw pathogen string                     |
+| <code style="white-space: nowrap;">same_place:<br>&nbsp;&nbsp;overrides:<br>&nbsp;&nbsp;&nbsp;&nbsp;&lt;pathogen&gt;</code> | (per pathogen) | `{n_cases, k_days}` per pathogen, by any name that resolves to it |
 
 ### Farrington detector
 
@@ -428,7 +428,7 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | Key                          | Default     | Effect                                                          |
 | ---------------------------- | ----------: | --------------------------------------------------------------- |
 | <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;enabled</code>       | `TRUE`      | Master switch                                                   |
-| <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;pathogens</code>     | (4 shipped) | Curated list of raw pathogen strings; a single case fires       |
+| <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;pathogens</code>     | (4 shipped) | Curated list of pathogens, by any name that resolves to each; a single case fires |
 | <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;min_cases</code>     | 1           | Cases in the window to fire                                     |
 | <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;lookback_days</code> | 90          | How far back a run reports hits; `~` unbounds (not recommended) |
 

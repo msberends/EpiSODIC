@@ -21,6 +21,7 @@ rare_case <- function(source_key, sample_date, pathogen, institution_id = 1L) {
   data.frame(
     source_key = source_key,
     pathogen = pathogen,
+    pathogen_id = test_pathogen_id(pathogen),
     institution_id = institution_id,
     sample_date = sample_date,
     stringsAsFactors = FALSE
