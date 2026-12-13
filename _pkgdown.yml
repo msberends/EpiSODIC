@@ -48,6 +48,7 @@ articles:
   - tuning-detection
   - notifications
   - scheduled-reports
+  - pathogen-names
   - import-export
   - plugins
 
@@ -91,6 +92,15 @@ reference:
   - episodic_synthetic_denominators
   - episodic_synthetic_institution_activity
   - episodic_synthetic_ground_truth
+
+- title: Decide what pathogen names mean
+  desc: >
+    Review the pathogen names in your case data that do not match a known
+    pathogen exactly, decide what each one is, and add pathogens of your
+    own - headless, or from the dashboard's Pathogen names screen.
+  contents:
+  - episodic_pathogen_names
+  - episodic_pathogen_catalogue_table
 
 - title: Measure how well detection works
   desc: >

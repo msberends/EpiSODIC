@@ -29,6 +29,7 @@ EpiSODIC is designed to run at any laboratory, in any country, against any set o
 case data (data frame)
   -> episodic_run_cron()          # scheduled detection run
     -> fetch registered import sources (a failing source marks the run partial)
+    -> resolve pathogen names (own small transaction; uncertain names held)
     -> validate + deduplicate (own cases and imported ones together)
     -> detect (5 detectors, per stream)
     -> reconcile (match detections to persistent outbreaks/epidemics)
@@ -81,7 +82,11 @@ Single schema in `inst/sql/schema.sql` (SQLite dialect), adapted at load time fo
 
 The schema is versioned (`episodic_schema_version` in `R/schema_migrate.R`), from a baseline (`episodic_schema_baseline`, currently 19). A database below the baseline, or with no version, was written by a pre-release EpiSODIC: connecting, `episodic_db_migrate()` and `episodic_run_cron()` all refuse it with `episodic_db_schema_prerelease_message()`, and it is recreated with `episodic_db_create()`. `episodic_run_cron()` auto-migrates a database between the baseline and the current version via `episodic_run_cron_connect()` unless `database.auto_migrate` is `false`. Until the first release, a schema change may instead be made in place with the baseline reset (version numbers are never reused). From the first release onwards the baseline is frozen: any change to `inst/sql/schema.sql` means bumping the version constant and adding a matching entry to `episodic_db_migrations()`, a function `(con, dialect)` that is idempotent, runs inside a transaction, and never drops or rewrites data. Never remove an old migration.
 
-Write ownership is strict: cron-owned tables are written only by `episodic_run_cron()`, app-owned tables only by the Shiny app (append-only, event-sourced). Three deliberate exceptions: `episodic_add_manual_cluster()` writes to cron-owned tables for `origin = 'manual'` clusters, `episodic_add_user()` writes to `episodic_app_user`, and `episodic_export_event` is written by the export itself, whichever process runs it (`episodic_cases_export()` from a script, the cron's scheduled exports, the dashboard's download button), insert-only, through `episodic_db_export_record()`. `episodic_plugin_run_event` is the same kind of exception: written by whichever process ran the plugin (a dossier button, the cron's hook, `episodic_plugin_run()`), insert-only, through `episodic_db_plugin_run_record()`. `episodic_instance` belongs to the database: written once by `episodic_db_create()`, never by either process.
+Write ownership is strict: cron-owned tables are written only by `episodic_run_cron()`, app-owned tables only by the Shiny app (append-only, event-sourced). Three deliberate exceptions: `episodic_add_manual_cluster()` writes to cron-owned tables for `origin = 'manual'` clusters, `episodic_add_user()` writes to `episodic_app_user`, and `episodic_export_event` is written by the export itself, whichever process runs it (`episodic_cases_export()` from a script, the cron's scheduled exports, the dashboard's download button), insert-only, through `episodic_db_export_record()`. `episodic_plugin_run_event` is the same kind of exception: written by whichever process ran the plugin (a dossier button, the cron's hook, `episodic_plugin_run()`), insert-only, through `episodic_db_plugin_run_record()`. So are `episodic_pathogen_decision_event` and `episodic_pathogen_custom`: app-owned, written also by `episodic_pathogen_decide()` and `episodic_pathogen_add()` from the console, insert-only, admins only. `episodic_instance` belongs to the database: written once by `episodic_db_create()`, never by either process.
+
+### Pathogen names
+
+`R/pathogen_*.R`, `R/app_pathogen_names.R`; see `vignette("pathogen-names")`. Every case's pathogen name is resolved by `episodic_pathogen_resolve()` before detection, in its own transaction ahead of the run's: an admin's decision, then a literal match (letter case, spaces, hyphens and underscores aside) against an admin's own pathogen (`L_<id>`), the catalogue in `inst/pathogens/` (built by `data-raw/pathogen_catalogue.R`), or `AMR::microorganisms` (synonyms counted under the accepted name). Never an approximate match: anything else is held in `episodic_case_held` until an admin decides, and its suggestion is advice only. Cases store the formal name in `pathogen`, the id in `pathogen_id`, the delivered name in `pathogen_reported`. Stream keys hash the formal name, one-to-one with the id. A case a decision brings in reaches detection through `decided` (`episodic_detector_cases_decided()`), which lifts the lookback for its window only. Configuration names must resolve, or the run stops.
 
 ### Import and export between instances
 
@@ -94,6 +99,8 @@ Write ownership is strict: cron-owned tables are written only by `episodic_run_c
 ### Configuration
 
 YAML-based with recursive merge. `inst/config/episodic_default_config.yaml` ships defaults; an operator's config (`EPISODIC_CONFIG`) overlays key-by-key. The resolved config is hashed (SHA-1 over canonical JSON) and stored per run. `episodic_config_unhashed_sections` (`notifications`, `access`, `report`, `database`, `export`, `plugins`) are stripped before hashing.
+
+`run.command` (unhashed section `run`) names the command the Pathogen names screen's button starts; unset, there is no button.
 
 The operator's configuration file is the only record of an instance's settings. When the dashboard changes one (notification settings, enabled plugins), it writes that file through `episodic_config_set()`, which replaces one key on the text, keeps every other line and comment, proves the edit by reading it back and validating it, and writes atomically under a lock. Never add a database overlay for settings.
 

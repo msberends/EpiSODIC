@@ -1,6 +1,29 @@
 # EpiSODIC 0.29.0
 
+## New
+
+- Every pathogen name in the case data is resolved to one pathogen before detection; only a literal match is taken in on its own (issue #99)
+- A name resolves literally against `AMR::microorganisms` (former names included), EpiSODIC's own catalogue, a pathogen an admin added, or an admin's decision
+- Cases of any other name are held, counted by no detector, until an admin decides what the name is, and the run is partial meanwhile
+- EpiSODIC's own catalogue of viruses (ICTV VMR MSL41, NCBI taxonomy) and of resistance and pathotype groups (MRSA, VRE, CPE, ESBL, STEC and others), with aliases in five languages
+- `episodic_pathogen_names()`, `episodic_pathogen_decide()` and `episodic_pathogen_add()` list names, record an admin's decision, and add a pathogen of an instance's own (`L_1`)
+- `episodic_pathogen_catalogue_table()` returns the shipped catalogue
+- The dashboard's Instance screen gains Pathogen names, where an admin assigns, excludes or reviews each held name and adds pathogens, and a banner on every screen says when names wait
+- `run.command` names the command the Pathogen names screen's button runs to start a detection run
+- The `pathogen_names` notification trigger tells of a newly held name once, urgently when it may be a rare pathogen
+- A case an admin's decision brings into a run is reported, and its weeks tested, however long ago it was sampled
+- A renamed species carries its cases and streams to its current name; a merge of two species that both have cases is flagged, not merged
+- `vignette("pathogen-names")` describes how names are resolved and decided
+- `episodic_detection_run` records `n_cases_held`, `n_cases_released`, `n_cases_excluded` and `n_denominators_skipped`
+
 ## Changed
+
+- Cases are stored and counted under their pathogen's formal name (`Influenza A virus`, `Methicillin-resistant Staphylococcus aureus`), with its id in `pathogen_id` and the delivered name in `pathogen_reported`
+- The first run against a database is refused while any pathogen name is held
+- Pathogen names in the configuration (pathogen configuration file, `rare_trigger.pathogens`, `same_place.overrides`) must resolve, or the run stops
+- The rare-trigger list matches a pathogen by any name that resolves to it, no longer by a case-insensitive comparison of names
+- Denominator rows whose pathogen name does not resolve are skipped and counted, and the run is partial
+- `episodic_check_cases()` advises on pathogen names that would be held, with a suggestion, in place of its advice on spelling variants
 
 - The database schema starts again at version 19, the baseline from which every later schema change is migrated
 - A database from before schema version 19, or with no schema version, is refused as pre-release by `episodic_db_connect()`, `episodic_db_migrate()` and `episodic_run_cron()`, and must be recreated with `episodic_db_create()`
