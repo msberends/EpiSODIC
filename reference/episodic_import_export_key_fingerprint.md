@@ -34,6 +34,6 @@ A 64-character hexadecimal string.
 dir <- tempfile()
 keys <- episodic_import_export_keygen(dir)
 episodic_import_export_key_fingerprint(keys$signing_public)
-#> [1] "085a2a8e8b5af599fc28bfc657ba7ceaebd1e243a8d6945a7dca760c1758b7e7"
+#> [1] "3c64d6d10233868c0229e7c92bb4ff6921b609c1a68f35213071fef1e1bd5781"
 unlink(dir, recursive = TRUE)
 ```

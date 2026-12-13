@@ -67,7 +67,8 @@
 </ul></div>
 <div class="section level3">
 <h3 id="changed-0-29-0">Changed<a class="anchor" aria-label="anchor" href="#changed-0-29-0"></a></h3>
-<ul><li><p>Streams are keyed on the pathogen’s id (<code>episodic_stream.pathogen_id</code>), no longer on its name</p></li>
+<ul><li><p>EpiSODIC requires <code>AMR</code> 3.1.0 or later, the first release that records the morphology the Pathogen names screen shows</p></li>
+<li><p>Streams are keyed on the pathogen’s id (<code>episodic_stream.pathogen_id</code>), no longer on its name</p></li>
 <li><p><code><a href="../reference/episodic_add_manual_cluster.html">episodic_add_manual_cluster()</a></code> resolves its pathogen like a case’s name, files the cluster under the formal name, and refuses a name that does not resolve</p></li>
 <li><p>Cases are stored and counted under their pathogen’s formal name (<code>Influenza A virus</code>, <code>Methicillin-resistant Staphylococcus aureus</code>), with its id in <code>pathogen_id</code> and the delivered name in <code>pathogen_reported</code></p></li>
 <li><p>The first run against a database is refused while any pathogen name is held</p></li>

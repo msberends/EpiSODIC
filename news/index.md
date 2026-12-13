@@ -62,6 +62,9 @@
 
 ### Changed
 
+- EpiSODIC requires `AMR` 3.1.0 or later, the first release that records
+  the morphology the Pathogen names screen shows
+
 - Streams are keyed on the pathogen’s id
   (`episodic_stream.pathogen_id`), no longer on its name
 
