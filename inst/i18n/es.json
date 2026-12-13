@@ -697,6 +697,7 @@
   "pathogen.custom_apply": "Aplicar intervalo",
   "pathogen.custom_label": "O un intervalo de fechas exacto",
   "pathogen.empty": "Todavía no se han cargado casos, así que no hay nada que describir.",
+  "pathogen.formerly": "antes {name}",
   "pathogen.intensity.baseline": "Por debajo del umbral",
   "pathogen.intensity.high": "Alta",
   "pathogen.intensity.low": "Baja",

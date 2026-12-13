@@ -697,6 +697,7 @@
   "pathogen.custom_apply": "应用范围",
   "pathogen.custom_label": "或指定确切日期范围",
   "pathogen.empty": "尚未导入病例数据，因此无内容可描述。",
+  "pathogen.formerly": "曾用名 {name}",
   "pathogen.intensity.baseline": "低于阈值",
   "pathogen.intensity.high": "高",
   "pathogen.intensity.low": "低",

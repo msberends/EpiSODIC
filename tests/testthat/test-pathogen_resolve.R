@@ -208,3 +208,25 @@ test_that("a virus genus is italicised as a taxon, and a virus name is not", {
     c("<i>Norovirus</i>", "Influenza A virus", "<i>Escherichia coli</i>")
   )
 })
+
+test_that("a former name is the latest synonym older than the accepted name, never a later one folded into it", {
+  former <- episodic_pathogen_former_name(c(
+    "Mycoplasmoides pneumoniae", # Mycoplasma pneumoniae, 1963, before 2018
+    "Clostridioides difficile",
+    "Staphylococcus aureus", # S. roterodami (2021) is later, not a former name
+    "Norovirus", # catalogue: no former name
+    NA
+  ))
+  expect_identical(former, c(
+    "Mycoplasma pneumoniae", "Clostridium difficile", NA, NA, NA
+  ))
+})
+
+test_that("the former-name line is shown only for a pathogen that has one, in the reader's language", {
+  line <- episodic_ui_pathogen_formerly("Mycoplasmoides pneumoniae", lang = "nl")
+  html <- as.character(line)
+  expect_match(html, "voorheen <i>Mycoplasma pneumoniae</i>", fixed = TRUE)
+  expect_match(html, "episodic-dossier-formerly", fixed = TRUE)
+  expect_null(episodic_ui_pathogen_formerly("Staphylococcus aureus", lang = "en"))
+  expect_null(episodic_ui_pathogen_formerly("Influenza A virus", lang = "en"))
+})

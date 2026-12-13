@@ -72,7 +72,7 @@ A "stream" is a unique surveillance unit: a (pathogen, level, location) tuple. L
 
 A configurable boundary (`scale.epidemic_levels`) splits the lattice: streams at or above the boundary produce **epidemics**, those below produce **outbreaks**. Suppression is continuous across the scale boundary. Outbreaks are linked to concurrent epidemics via `episodic_cluster_link`, defined on pathogen, time overlap and geographic nesting, never on case-set containment.
 
-Stream keys are SHA-1 hashes computed in `R/lattice_stream_key.R`.
+Stream keys are SHA-1 hashes computed in `R/lattice_stream_key.R`, over the pathogen's id (`pathogen_id`), never its name.
 
 The geography a run uses is resolved once from that run's own config and passed down. Nothing is hardcoded to one country: L5 and L3 come from `config$geography`; L4 is an operator-supplied postcode-to-province CSV (`EPISODIC_PC_PROVINCE_MAP`); `EPISODIC_GEO_DATA` has no default.
 
@@ -86,7 +86,7 @@ Write ownership is strict: cron-owned tables are written only by `episodic_run_c
 
 ### Pathogen names
 
-`R/pathogen_*.R`, `R/app_pathogen_names.R`; see `vignette("pathogen-names")`. Every case's pathogen name is resolved by `episodic_pathogen_resolve()` before detection, in its own transaction ahead of the run's: an admin's decision, then a literal match (letter case, spaces, hyphens and underscores aside) against an admin's own pathogen (`L_<id>`), the catalogue in `inst/pathogens/` (built by `data-raw/pathogen_catalogue.R`), or `AMR::microorganisms` (synonyms counted under the accepted name). Never an approximate match: anything else is held in `episodic_case_held` until an admin decides, and its suggestion is advice only. Cases store the formal name in `pathogen`, the id in `pathogen_id`, the delivered name in `pathogen_reported`. Stream keys hash the formal name, one-to-one with the id. A case a decision brings in reaches detection through `decided` (`episodic_detector_cases_decided()`), which lifts the lookback for its window only. Configuration names must resolve, or the run stops.
+`R/pathogen_*.R`, `R/app_pathogen_names.R`; see `vignette("pathogen-names")`. Every case's pathogen name is resolved by `episodic_pathogen_resolve()` before detection, in its own transaction ahead of the run's: an admin's decision, then a literal match (letter case, spaces, hyphens and underscores aside) against an admin's own pathogen (`L_<id>`), the catalogue in `inst/pathogens/` (built by `data-raw/pathogen_catalogue.R`), or `AMR::microorganisms` (synonyms counted under the accepted name). Never an approximate match: anything else is held in `episodic_case_held` until an admin decides, and its suggestion is advice only. Cases store the formal name in `pathogen`, the id in `pathogen_id`, the delivered name in `pathogen_reported`. Streams carry `pathogen_id` and are keyed on it; a taxonomic rename gives a new id, and `episodic_pathogen_relabel()` updates the stream row in place (same `stream_id`, clusters and history) with its key recomputed. A renamed species' former name is shown under its name in the dossier header and on the Pathogen names screen (`episodic_pathogen_former_name()`, from `AMR::mo_synonyms()`). A case a decision brings in reaches detection through `decided` (`episodic_detector_cases_decided()`), which lifts the lookback for its window only. Configuration names must resolve, or the run stops.
 
 ### Import and export between instances
 

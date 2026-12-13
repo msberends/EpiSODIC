@@ -697,6 +697,7 @@
   "pathogen.custom_apply": "تطبيق المدى",
   "pathogen.custom_label": "أو مدى زمني محدد بدقة",
   "pathogen.empty": "لم تُستورد بعدُ أي بيانات حالات، فليس هناك ما يُوصف.",
+  "pathogen.formerly": "سابقًا {name}",
   "pathogen.intensity.baseline": "دون العتبة",
   "pathogen.intensity.high": "مرتفعة",
   "pathogen.intensity.low": "منخفضة",

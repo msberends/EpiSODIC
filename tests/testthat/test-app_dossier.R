@@ -776,3 +776,23 @@ test_that("the notes panel namespaces its elements", {
   # One input for both panels: the write is about a cluster.
   expect_true(grepl("note_save_submit", prefixed, fixed = TRUE))
 })
+
+test_that("the dossier header names a renamed pathogen's former name, and nothing for one never renamed", {
+  obj <- list(
+    id = 42L,
+    pathogen = "Clostridioides difficile",
+    level = "pathogen_ward",
+    care_line = "second",
+    place = "Hospital A - B4",
+    origin = "detected",
+    changed_since_assessment = FALSE,
+    first_day = "2025-01-10",
+    last_day = "2025-01-13",
+    detectors = "same_place"
+  )
+  html <- as.character(episodic_ui_dossier_header(obj, "new", lang = "en"))
+  expect_match(html, "formerly <i>Clostridium difficile</i>", fixed = TRUE)
+  obj$pathogen <- "Norovirus"
+  html <- as.character(episodic_ui_dossier_header(obj, "new", lang = "en"))
+  expect_false(grepl("episodic-dossier-formerly", html, fixed = TRUE))
+})

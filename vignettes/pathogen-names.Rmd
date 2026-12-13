@@ -86,7 +86,7 @@ A pathogen of your own exists only in your instance. An exported case carries it
 
 ## Renamed species
 
-Taxonomy changes: *Candida auris* is now *Candidozyma auris*. AMR keeps every former name as a synonym of the current one, so a case reported under the former name is counted under the current one, with the name the laboratory delivered kept beside it. When an AMR update renames a species that already has cases, the next run moves its cases and streams to the new name.
+Taxonomy changes: *Candida auris* is now *Candidozyma auris*. AMR keeps every former name as a synonym of the current one, so a case reported under the former name is counted under the current one, with the name the laboratory delivered kept beside it. When an AMR update renames a species that already has cases, the next run moves its cases and streams to the new name and id. Each stream keeps its history, clusters and assessments; only its key is recomputed, since streams are keyed on the pathogen's id. The dossier header and the Pathogen names screen show the name it had before, such as *formerly Clostridium difficile* under *Clostridioides difficile*: the latest synonym in AMR that is older than the current name. A synonym described after the current name, a species later folded into it, is never shown as a former name.
 
 When two species that both have cases are merged into one, EpiSODIC does not merge their counts on its own: the history of each would change in a way no earlier assessment saw. The name is flagged on the Pathogen names screen, and every run is `partial` and logs the merge until an admin decides.
 

@@ -1158,3 +1158,34 @@ episodic_ui_pager <- function(input_id,
     )
   )
 }
+
+#' The line naming a pathogen's former name, if it has one
+#'
+#' Shown under a pathogen's formal name where an epidemiologist reads it
+#' first (the dossier header, the Pathogen names screen), so that a
+#' renamed species is recognised under the name colleagues and older
+#' reports still use. The former name is from
+#' `episodic_pathogen_former_name()`.
+#'
+#' @param pathogen One formal pathogen name.
+#' @param lang Language.
+#' @param class The line's CSS class.
+#' @return A `div` tag, or `NULL` when the pathogen has no former name.
+#' @keywords internal
+#' @noRd
+episodic_ui_pathogen_formerly <- function(pathogen,
+                                          lang = episodic_lang(),
+                                          class = "episodic-dossier-formerly") {
+  former <- episodic_pathogen_former_name(pathogen)
+  if (length(former) != 1 || is.na(former)) {
+    return(NULL)
+  }
+  shiny::tags$div(
+    class = class,
+    shiny::HTML(episodic_tr(
+      "pathogen.formerly",
+      name = episodic_ui_italicise_taxon(former),
+      lang = lang
+    ))
+  )
+}

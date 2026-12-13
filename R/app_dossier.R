@@ -210,6 +210,7 @@ episodic_ui_dossier_header <- function(obj,
       # are related is asked rather than missed.
       episodic_ui_concurrent_chips(concurrent, lang = lang)
     ),
+    episodic_ui_pathogen_formerly(obj$pathogen, lang = lang),
     shiny::tags$div(
       class = "episodic-dossier-meta",
       style = "display:flex;gap:8px;flex-wrap:wrap;",

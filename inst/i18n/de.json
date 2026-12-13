@@ -697,6 +697,7 @@
   "pathogen.custom_apply": "Bereich anwenden",
   "pathogen.custom_label": "Oder ein genauer Datumsbereich",
   "pathogen.empty": "Es wurden noch keine Falldaten eingelesen, es gibt also nichts zu beschreiben.",
+  "pathogen.formerly": "früher {name}",
   "pathogen.intensity.baseline": "Unter der Schwelle",
   "pathogen.intensity.high": "Hoch",
   "pathogen.intensity.low": "Niedrig",

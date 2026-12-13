@@ -270,6 +270,7 @@ episodic_ui_pathogen_names_table <- function(names, held, lang = Sys.getenv("EPI
             } else {
               shiny::tagList(
                 shiny::HTML(episodic_ui_italicise_taxon(row$pathogen)),
+                episodic_ui_pathogen_formerly(row$pathogen, lang = lang, class = "episodic-form-hint"),
                 shiny::tags$div(class = "episodic-form-hint", shiny::tags$code(row$pathogen_id))
               )
             }

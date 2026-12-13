@@ -697,6 +697,7 @@
   "pathogen.custom_apply": "Apply range",
   "pathogen.custom_label": "Or an exact date range",
   "pathogen.empty": "No case data has been loaded yet, so there is nothing to describe.",
+  "pathogen.formerly": "formerly {name}",
   "pathogen.intensity.baseline": "Below threshold",
   "pathogen.intensity.high": "High",
   "pathogen.intensity.low": "Low",

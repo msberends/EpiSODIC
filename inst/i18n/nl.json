@@ -697,6 +697,7 @@
   "pathogen.custom_apply": "Reeks toepassen",
   "pathogen.custom_label": "Of een exacte datumreeks",
   "pathogen.empty": "Er zijn nog geen casussen ingelezen, dus er valt nog niets te beschrijven.",
+  "pathogen.formerly": "voorheen {name}",
   "pathogen.intensity.baseline": "Onder de drempel",
   "pathogen.intensity.high": "Hoog",
   "pathogen.intensity.low": "Laag",

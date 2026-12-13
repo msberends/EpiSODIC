@@ -697,6 +697,7 @@
   "pathogen.custom_apply": "Appliquer la plage",
   "pathogen.custom_label": "Ou une plage de dates précise",
   "pathogen.empty": "Aucune donnée de cas n'a encore été chargée, il n'y a donc rien à décrire.",
+  "pathogen.formerly": "anciennement {name}",
   "pathogen.intensity.baseline": "Sous le seuil",
   "pathogen.intensity.high": "Élevée",
   "pathogen.intensity.low": "Faible",

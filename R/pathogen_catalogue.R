@@ -114,6 +114,60 @@ episodic_pathogen_amr_keys <- function() {
   keys
 }
 
+#' The name a pathogen had before its most recent rename
+#'
+#' For a pathogen counted under a name in `AMR::microorganisms`, the
+#' synonym `AMR::mo_synonyms()` lists whose reference year is the latest
+#' that is still earlier than the accepted name's own: *Mycoplasma
+#' pneumoniae* (1963) for *Mycoplasmoides pneumoniae* (2018). A synonym
+#' described after the accepted name (*Staphylococcus roterodami*, 2021,
+#' for *Staphylococcus aureus*, 1884) is a later name folded into it, not
+#' a name the pathogen once had, and is never shown. A pathogen from the
+#' catalogue or one an admin added has no former name here, nor does one
+#' whose synonyms or references carry no year.
+#'
+#' @param pathogen Formal pathogen names, as stored in `episodic_case`.
+#' @return A character vector as long as `pathogen`: the former name, or
+#'   `NA`.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_former_name <- function(pathogen) {
+  version <- as.character(utils::packageVersion("AMR"))
+  if (!identical(episodic_pathogen_cache$former_version, version)) {
+    episodic_pathogen_cache$former <- new.env(parent = emptyenv())
+    episodic_pathogen_cache$former_version <- version
+  }
+  cache <- episodic_pathogen_cache$former
+  year <- function(ref) {
+    y <- regmatches(ref, regexpr("[0-9]{4}", ref))
+    if (length(y) == 0) NA_integer_ else as.integer(y)
+  }
+  vapply(pathogen, function(name) {
+    if (is.na(name)) {
+      return(NA_character_)
+    }
+    if (!is.null(cache[[name]])) {
+      return(cache[[name]])
+    }
+    mo <- AMR::microorganisms
+    at <- which(mo$fullname == name & mo$status == "accepted")
+    former <- NA_character_
+    if (length(at) == 1) {
+      accepted_year <- year(mo$ref[at])
+      synonyms <- AMR::mo_synonyms(as.character(mo$mo[at]), keep_synonyms = TRUE)
+      if (!is.na(accepted_year) && length(synonyms) > 0) {
+        years <- vapply(names(synonyms), year, integer(1))
+        earlier <- which(!is.na(years) & years < accepted_year & synonyms != name)
+        if (length(earlier) > 0) {
+          former <- unname(synonyms[earlier[which.max(years[earlier])]])
+        }
+      }
+    }
+    cache[[name]] <- former
+    former
+  }, character(1), USE.NAMES = FALSE)
+}
+
 #' The pathogens an admin added to this instance
 #'
 #' @param con A [DBI::DBIConnection-class], or `NULL` for none.

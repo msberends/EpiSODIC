@@ -697,6 +697,7 @@
   "pathogen.custom_apply": "सीमा लागू करें",
   "pathogen.custom_label": "या एक निश्चित तिथि-सीमा",
   "pathogen.empty": "अभी तक कोई केस डेटा नहीं लिया गया है, इसलिए बताने को कुछ नहीं है।",
+  "pathogen.formerly": "पूर्व नाम {name}",
   "pathogen.intensity.baseline": "सीमा से नीचे",
   "pathogen.intensity.high": "उच्च",
   "pathogen.intensity.low": "कम",

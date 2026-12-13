@@ -535,6 +535,12 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* A renamed pathogen's former name, under the title. */
+.episodic-dossier-formerly {
+  font-size: 0.962rem;
+  color: var(--episodic-muted);
+  margin-top: 2px;
+}
 .episodic-dossier-meta {
   font-size: 0.962rem;
   color: var(--episodic-muted);

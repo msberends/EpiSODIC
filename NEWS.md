@@ -15,9 +15,12 @@
 - A renamed species carries its cases and streams to its current name; a merge of two species that both have cases is flagged, not merged
 - `vignette("pathogen-names")` describes how names are resolved and decided
 - `episodic_detection_run` records `n_cases_held`, `n_cases_released`, `n_cases_excluded` and `n_denominators_skipped`
+- A renamed pathogen's former name is shown under its name in the dossier header and on the Pathogen names screen
 
 ## Changed
 
+- Streams are keyed on the pathogen's id (`episodic_stream.pathogen_id`), no longer on its name
+- `episodic_add_manual_cluster()` resolves its pathogen like a case's name, files the cluster under the formal name, and refuses a name that does not resolve
 - Cases are stored and counted under their pathogen's formal name (`Influenza A virus`, `Methicillin-resistant Staphylococcus aureus`), with its id in `pathogen_id` and the delivered name in `pathogen_reported`
 - The first run against a database is refused while any pathogen name is held
 - Pathogen names in the configuration (pathogen configuration file, `rare_trigger.pathogens`, `same_place.overrides`) must resolve, or the run stops
