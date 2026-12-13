@@ -1427,6 +1427,16 @@ dl.episodic-settings dd { margin: 0; }
   border-bottom: 1px dotted var(--episodic-warning);
 }
 
+/* A term whose meaning is one click away: the dotted underline and help
+   cursor of .episodic-id-unlinked, in the text's own colour, linking to
+   where the term is defined. */
+.episodic-term-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: help;
+  border-bottom: 1px dotted currentColor;
+}
+
 /* Settings screen: notification channel cards, read-only detection config
    grid, and the user-management table. */
 
@@ -2352,6 +2362,37 @@ dl.episodic-settings dd { margin: 0; }
 }
 .episodic-pathogen-choice {
   min-inline-size: 16em;
+}
+/* The pathogen boxes' own list: opens on the whole list, narrows as one
+   types (see episodic_ui_pathogen_names_bind_script()). */
+.episodic-combo {
+  position: relative;
+  display: inline-block;
+}
+.episodic-combo-list {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 100%;
+  z-index: 20;
+  min-inline-size: 100%;
+  max-block-size: 16em;
+  overflow-y: auto;
+  margin: 2px 0 0;
+  padding: 2px 0;
+  list-style: none;
+  background: var(--episodic-surface);
+  border: 1px solid var(--episodic-border);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.episodic-combo-list li {
+  padding: 4px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.episodic-combo-list li:hover,
+.episodic-combo-list li[aria-selected="true"] {
+  background: var(--episodic-border);
 }
 .episodic-pathogen-urgent {
   display: inline-block;

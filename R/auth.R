@@ -475,6 +475,120 @@ episodic_user_is_admin <- function(user) {
   !is.null(user) && isTRUE(as.logical(user$is_admin))
 }
 
+#' How long a dropped sign-in can be resumed, in minutes
+#'
+#' `access.resume_minutes`, checked: a value that is not a whole number
+#' of minutes above 0 stops the dashboard, rather than being read as some
+#' other window than the one written.
+#'
+#' @param config A resolved configuration, or `NULL` to resolve one here.
+#' @return A single integer, or `NULL` when resumption is switched off.
+#' @keywords internal
+#' @noRd
+episodic_auth_resume_minutes <- function(config = NULL) {
+  config <- config %||% episodic_config_resolve()
+  minutes <- config$access$resume_minutes
+  if (is.null(minutes)) {
+    return(NULL)
+  }
+  if (!is.numeric(minutes) || length(minutes) != 1 || is.na(minutes) ||
+    minutes <= 0 || minutes != round(minutes)) {
+    stop(
+      "access.resume_minutes in the configuration must be a whole number ",
+      "of minutes above 0, or ~.",
+      call. = FALSE
+    )
+  }
+  as.integer(minutes)
+}
+
+#' The stored form of a resume token
+#'
+#' @param token The token, 64 lowercase hexadecimal characters.
+#' @return Its SHA-256 hash, as 64 hexadecimal characters.
+#' @keywords internal
+#' @noRd
+episodic_auth_resume_hash <- function(token) {
+  digest::digest(token, algo = "sha256", serialize = FALSE)
+}
+
+#' Record one event of a resume token
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param token_hash From `episodic_auth_resume_hash()`.
+#' @param user_id The account the token signs in.
+#' @param kind `"issued"`, `"resumed"`, `"seen"` or `"revoked"`.
+#' @return Invisibly, the new event's id.
+#' @keywords internal
+#' @noRd
+episodic_auth_resume_record <- function(con, token_hash, user_id, kind) {
+  episodic_db_execute(
+    con,
+    "INSERT INTO episodic_app_resume_event (token_hash, user_id, kind, created_at)
+     VALUES (?, ?, ?, ?)",
+    params = list(token_hash, as.integer(user_id), kind, episodic_now())
+  )
+  invisible(episodic_db_last_insert_id(con))
+}
+
+#' Issue a resume token for a signed-in account
+#'
+#' 32 bytes from a cryptographic random source; only the hash is stored.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param user_id The account.
+#' @return The token, for the browser to hold.
+#' @keywords internal
+#' @noRd
+episodic_auth_resume_issue <- function(con, user_id) {
+  token <- tolower(sodium::bin2hex(sodium::random(32L)))
+  episodic_auth_resume_record(con, episodic_auth_resume_hash(token), user_id, "issued")
+  token
+}
+
+#' Take over a sign-in with a resume token
+#'
+#' Refuses, by returning `NULL`, a token that is malformed, unknown,
+#' revoked, older than `minutes` since it was last in use, or whose
+#' account is no longer active or still has to change its password. A
+#' refusal is not a failed sign-in: the reader is simply asked to sign
+#' in, as on any new visit.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param token What the browser offered.
+#' @param minutes From `episodic_auth_resume_minutes()`; `NULL` refuses
+#'   every token.
+#' @param now The time to judge against.
+#' @return The account row, as `episodic_auth_refresh_user()` returns it,
+#'   or `NULL`.
+#' @keywords internal
+#' @noRd
+episodic_auth_resume <- function(con, token, minutes, now = Sys.time()) {
+  if (is.null(minutes) || !is.character(token) || length(token) != 1 ||
+    is.na(token) || !grepl("^[0-9a-f]{64}$", token)) {
+    return(NULL)
+  }
+  hash <- episodic_auth_resume_hash(token)
+  events <- episodic_db_get_query(
+    con,
+    "SELECT user_id, kind, created_at FROM episodic_app_resume_event WHERE token_hash = ?",
+    params = list(hash)
+  )
+  if (nrow(events) == 0 || any(events$kind == "revoked") || length(unique(events$user_id)) != 1) {
+    return(NULL)
+  }
+  last <- max(as.POSIXct(events$created_at, format = "%Y-%m-%dT%H:%M:%OSZ", tz = "UTC"))
+  if (is.na(last) || difftime(now, last, units = "mins") > minutes) {
+    return(NULL)
+  }
+  user <- episodic_auth_refresh_user(con, list(user_id = events$user_id[1]))
+  if (is.null(user) || isTRUE(episodic_auth_must_change(con, user))) {
+    return(NULL)
+  }
+  episodic_auth_resume_record(con, hash, user$user_id, "resumed")
+  user
+}
+
 #' Whether this instance closes the app to anonymous visitors
 #'
 #' `access.require_login` in the resolved configuration, read defensively

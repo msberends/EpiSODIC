@@ -96,6 +96,17 @@ episodic_add_user(
 
 `episodic_add_user()` takes `db_path` (defaulting to `EPISODIC_DB`, see [**Environment variables**](https://msberends.github.io/EpiSODIC/articles/environment-variables.html)), not an open connection - it opens and closes its own via `episodic_db_open()`, so adding an account is one call at the console. The account is created with `must_change = TRUE`, so its first real sign-in forces the holder to set their own password before continuing. Pass `is_admin = TRUE` to give the new account Settings-screen access as well - you need at least one such account to manage anything from the dashboard itself; every account after that can be added either way.
 
+### Staying signed in when the connection drops
+
+A browser closes the dashboard's connection when its tab goes to the background, Safari within seconds. The page reconnects by itself as soon as it is shown again, and is redrawn where it was. A signed-in reader stays signed in across that reconnect: at sign-in the browser receives a token, held in that tab's session storage only, which the reconnected page offers in place of the password. The database stores only a hash of each token, in `episodic_app_resume_event`. A token is refused once its tab signed out, once the account is deactivated or has to change its password, and once it has gone unused for longer than `access.resume_minutes` (120 by default) since its connection dropped:
+
+```yaml
+access:
+  resume_minutes: 30
+```
+
+Set it to `~` to ask for the password again after every reconnect. Closing the tab ends the token with it.
+
 ### Watching sign-ins
 
 Both outcomes are recorded. A successful sign-in becomes a `login` event on the account; a refused one is written to `episodic_app_login_failure` with the username as typed and which of three reasons it was - no account with that username, wrong password, or account deactivated. The sign-in screen itself still says none of that to whoever is typing: unknown username and wrong password are one generic refusal to them, so that a stranger cannot use the login form to find out which usernames exist. The distinction is for the operator, in the record, afterwards.

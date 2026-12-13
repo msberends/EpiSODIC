@@ -285,6 +285,11 @@ run:
 # Access.
 access:
   require_login: false
+  # A browser drops the dashboard's connection when its tab goes to the
+  # background; the page reconnects by itself. Within this many minutes
+  # of the connection dropping, a signed-in reader is still signed in
+  # after it reconnects; later, they sign in again. ~ always asks again.
+  resume_minutes: 120
 
 # Database. auto_migrate: whether a scheduled run brings the database up to
 # the installed package's schema on its own. Set to false where schema

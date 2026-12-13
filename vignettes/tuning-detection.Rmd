@@ -601,6 +601,7 @@ Which plugins may run, and what each was granted. Plugins act on what a run has 
 | Key                    | Default | Effect                                                    |
 | ---------------------- | ------- | --------------------------------------------------------- |
 | <code style="white-space: nowrap;">access:<br>&nbsp;&nbsp;require_login</code> | `FALSE` | Whether the dashboard requires a sign-in to read anything |
+| <code style="white-space: nowrap;">access:<br>&nbsp;&nbsp;resume_minutes</code> | `120` | How long after its connection drops a signed-in page stays signed in when it reconnects; `~` for never |
 
 ### Database
 

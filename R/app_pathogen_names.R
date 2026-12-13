@@ -166,7 +166,8 @@ episodic_ui_pathogen_names_screen <- function(data,
                                               run_command = NULL,
                                               run_active = FALSE,
                                               lang = Sys.getenv("EPISODIC_LANGUAGE"),
-                                              message = NULL) {
+                                              message = NULL,
+                                              page = 1L) {
   names <- data$names
   waiting <- names[names$status == "held" & !names$pending, , drop = FALSE]
   shiny::tags$div(
@@ -202,10 +203,41 @@ episodic_ui_pathogen_names_screen <- function(data,
       if (nrow(names) == 0) {
         shiny::tags$p(class = "episodic-panel-empty", episodic_tr("pathogen_names.all.empty", lang = lang))
       } else {
-        episodic_ui_pathogen_names_table(names, held = FALSE, lang = lang)
+        episodic_ui_pathogen_names_all(names, page = page, lang = lang)
       }
     ),
     shiny::tags$script(shiny::HTML(episodic_ui_pathogen_names_bind_script()))
+  )
+}
+
+#' How many names one page of All names shows
+#' @keywords internal
+#' @noRd
+episodic_pathogen_names_page_size <- 100L
+
+#' Every name, alphabetically, one page at a time
+#'
+#' A laboratory delivers hundreds of names over the years; alphabetical
+#' order is how an admin looks one up, and a page of them is what a
+#' browser draws without stalling.
+#'
+#' @param names Rows of `episodic_app_pathogen_names()$names`.
+#' @param page The page wanted, from 1; held to the pages there are.
+#' @param lang Session language.
+#' @return A `shiny::tagList` of the pager and the table.
+#' @keywords internal
+#' @noRd
+episodic_ui_pathogen_names_all <- function(names, page = 1L, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  names <- names[order(tolower(names$reported), names$reported, method = "radix"), , drop = FALSE]
+  n_pages <- as.integer(ceiling(nrow(names) / episodic_pathogen_names_page_size))
+  page <- min(max(1L, as.integer(page)), n_pages)
+  rows <- seq.int(
+    (page - 1L) * episodic_pathogen_names_page_size + 1L,
+    min(page * episodic_pathogen_names_page_size, nrow(names))
+  )
+  shiny::tagList(
+    episodic_ui_pager("pathogen_names_page_select", page = page, n_pages = n_pages, lang = lang),
+    episodic_ui_pathogen_names_table(names[rows, , drop = FALSE], held = FALSE, lang = lang)
   )
 }
 
@@ -284,13 +316,21 @@ episodic_ui_pathogen_names_table <- function(names, held, lang = Sys.getenv("EPI
               shiny::tagList(
                 shiny::HTML(episodic_ui_italicise_taxon(row$suggestion)),
                 if (!is.na(row$suggestion_score)) {
+                  # The score is the AMR package's, and "AMR" alone reads as
+                  # antimicrobial resistance: the label names no package, and
+                  # links to the function that computed it.
                   shiny::tags$div(
                     class = "episodic-form-hint",
-                    episodic_tr(
-                      "pathogen_names.score",
-                      score = episodic_format_number(row$suggestion_score, digits = 2, fixed = TRUE, lang = lang),
-                      lang = lang
-                    )
+                    shiny::tags$a(
+                      class = "episodic-term-link",
+                      href = "https://amr-for-r.org/reference/as.mo.html",
+                      target = "_blank",
+                      rel = "noopener noreferrer",
+                      title = episodic_tr("pathogen_names.score_help", lang = lang),
+                      episodic_tr("pathogen_names.score", lang = lang)
+                    ),
+                    " ",
+                    episodic_format_number(row$suggestion_score, digits = 2, fixed = TRUE, lang = lang)
                   )
                 }
               )
@@ -469,6 +509,64 @@ episodic_ui_pathogen_names_bind_script <- function() {
         }, {priority: 'event'});
       });
     });
+    // Every pathogen box opens on the whole list and narrows it as one
+    // types: a datalist shows nothing until typing in some browsers, and
+    // a box that looks empty hides that there is a list at all.
+    var source = document.getElementById('episodic-pathogen-choices');
+    var choices = source ? Array.prototype.map.call(source.options, function(o){ return o.value; }) : [];
+    document.querySelectorAll('input.episodic-pathogen-input').forEach(function(box, n){
+      box.removeAttribute('list');
+      box.setAttribute('role', 'combobox');
+      box.setAttribute('aria-autocomplete', 'list');
+      box.setAttribute('aria-expanded', 'false');
+      box.setAttribute('autocomplete', 'off');
+      var wrap = document.createElement('span');
+      wrap.className = 'episodic-combo';
+      box.parentNode.insertBefore(wrap, box);
+      wrap.appendChild(box);
+      var list = document.createElement('ul');
+      list.className = 'episodic-combo-list';
+      list.id = 'episodic-combo-' + n;
+      list.setAttribute('role', 'listbox');
+      list.hidden = true;
+      wrap.appendChild(list);
+      box.setAttribute('aria-controls', list.id);
+      var active = -1;
+      var mark = function(i){
+        var items = list.children;
+        if (active >= 0 && items[active]) items[active].removeAttribute('aria-selected');
+        active = i;
+        if (active >= 0 && items[active]) {
+          items[active].setAttribute('aria-selected', 'true');
+          items[active].scrollIntoView({block: 'nearest'});
+        }
+      };
+      var close = function(){ list.hidden = true; box.setAttribute('aria-expanded', 'false'); active = -1; };
+      var open = function(all){
+        var q = all ? '' : box.value.trim().toLowerCase();
+        list.textContent = '';
+        choices.filter(function(c){ return c.toLowerCase().indexOf(q) !== -1; }).slice(0, 300).forEach(function(c){
+          var li = document.createElement('li');
+          li.setAttribute('role', 'option');
+          li.textContent = c;
+          li.addEventListener('mousedown', function(e){ e.preventDefault(); box.value = c; close(); });
+          list.appendChild(li);
+        });
+        active = -1;
+        list.hidden = list.children.length === 0;
+        box.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
+      };
+      box.addEventListener('focus', function(){ open(true); });
+      box.addEventListener('input', function(){ open(false); });
+      box.addEventListener('blur', close);
+      box.addEventListener('keydown', function(e){
+        var count = list.children.length;
+        if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) open(false); mark(Math.min(active + 1, list.children.length - 1)); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); mark(Math.max(active - 1, 0)); }
+        else if (e.key === 'Enter' && !list.hidden && active >= 0 && count) { e.preventDefault(); box.value = list.children[active].textContent; close(); }
+        else if (e.key === 'Escape') { close(); }
+      });
+    });
     document.querySelectorAll('.episodic-pathogen-run').forEach(function(el){
       el.addEventListener('click', function(){
         el.disabled = true;
@@ -544,6 +642,10 @@ episodic_app_server_pathogen_names <- function(input,
                                                access_granted) {
   notice <- shiny::reactiveVal(NULL)
   version <- shiny::reactiveVal(0)
+  page <- shiny::reactiveVal(1L)
+  shiny::observeEvent(input$pathogen_names_page_select, {
+    page(as.integer(input$pathogen_names_page_select))
+  })
   run_process <- shiny::reactiveVal(NULL)
   touch <- function() version(version() + 1)
   say <- function(type, key, ...) {
@@ -603,7 +705,8 @@ episodic_app_server_pathogen_names <- function(input,
       run_command = data$command,
       run_active = run_active(),
       lang = lang,
-      message = notice()
+      message = notice(),
+      page = page()
     )
   })
 

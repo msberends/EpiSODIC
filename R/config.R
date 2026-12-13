@@ -254,7 +254,8 @@ episodic_config_nullable_keys <- c(
   "rare_trigger.lookback_days",
   "forecast.nowcast.delay_window_days",
   "export.fields",
-  "stale_data.max_days_without_new_cases"
+  "stale_data.max_days_without_new_cases",
+  "access.resume_minutes"
 )
 
 #' Refuse an instance configuration that cannot mean what it says

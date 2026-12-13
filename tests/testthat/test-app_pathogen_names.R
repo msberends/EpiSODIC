@@ -164,3 +164,40 @@ test_that("the run button starts the configured command in a process of its own,
   expect_equal(process$get_exit_status(), 0L)
   expect_equal(readLines(log), "started")
 })
+
+test_that("All names lists every name alphabetically, one page at a time", {
+  n <- episodic_pathogen_names_page_size + 5L
+  names <- data.frame(
+    name_key = sprintf("k%03d", seq_len(n)),
+    reported = c("zeta", "Alpha", "beta", sprintf("name %03d", seq_len(n - 3L))),
+    status = "resolved", method = "amr", pathogen_id = "B_ESCHR_COLI",
+    pathogen = "Escherichia coli", suggestion_id = NA_character_, suggestion = NA_character_,
+    suggestion_score = NA_real_, urgent = FALSE, n_held = 0L, flag = NA_character_,
+    decision = NA_character_, decided_id = NA_character_, decided_by = NA_character_,
+    decided_at = NA_character_, note = NA_character_, pending = FALSE,
+    stringsAsFactors = FALSE
+  )
+  first <- as.character(episodic_ui_pathogen_names_all(names, page = 1L, lang = "en"))
+  expect_match(first, "pathogen_names_page_select", fixed = TRUE)
+  expect_lt(regexpr("Alpha", first), regexpr("beta", first))
+  expect_false(grepl("zeta", first, fixed = TRUE))
+  last <- as.character(episodic_ui_pathogen_names_all(names, page = 99L, lang = "en"))
+  expect_match(last, "zeta", fixed = TRUE)
+  expect_match(last, "Page 2 of 2", fixed = TRUE)
+})
+
+test_that("a suggestion's score names no package and links to the function that computed it", {
+  names <- data.frame(
+    name_key = "s aureus mrsa", reported = "S. aureus MRSA", status = "held",
+    method = "uncertain", pathogen_id = NA_character_, pathogen = NA_character_,
+    suggestion_id = "B_STPHY_AURS", suggestion = "Staphylococcus aureus",
+    suggestion_score = 0.82, urgent = FALSE, n_held = 3L, flag = NA_character_,
+    decision = NA_character_, decided_id = NA_character_, decided_by = NA_character_,
+    decided_at = NA_character_, note = NA_character_, pending = FALSE,
+    stringsAsFactors = FALSE
+  )
+  html <- as.character(episodic_ui_pathogen_names_table(names, held = TRUE, lang = "en"))
+  expect_match(html, "https://amr-for-r.org/reference/as.mo.html", fixed = TRUE)
+  expect_match(html, ">Match score</a>\\s+0.82")
+  expect_false(grepl("AMR match score", html, fixed = TRUE))
+})

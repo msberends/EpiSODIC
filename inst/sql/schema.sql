@@ -1021,6 +1021,28 @@ CREATE TABLE episodic_app_login_failure (
 CREATE INDEX idx_episodic_app_login_failure_at ON episodic_app_login_failure(attempted_at);
 
 -- ---------------------------------------------------------------------
+-- 5.11b Sign-in resumption (app, append-only)
+--
+-- A browser drops the dashboard's connection when its tab goes to the
+-- background, and the page reconnects as a new session. A token issued
+-- at sign-in and held in that tab's sessionStorage lets the new session
+-- take over the sign-in instead of asking for the password again. Only
+-- the SHA-256 hash of the token is stored. A token holds while it is not
+-- revoked (sign-out) and its latest 'issued', 'resumed' or 'seen' event
+-- is within access.resume_minutes; 'seen' is recorded when a session
+-- holding it ends, so the window runs from when the connection dropped.
+-- ---------------------------------------------------------------------
+CREATE TABLE episodic_app_resume_event (
+  event_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+  token_hash  TEXT NOT NULL CHECK (length(token_hash) = 64),
+  user_id     INTEGER NOT NULL REFERENCES episodic_app_user(user_id),
+  kind        TEXT NOT NULL CHECK (kind IN ('issued', 'resumed', 'seen', 'revoked')),
+  created_at  TEXT NOT NULL
+);
+
+CREATE INDEX idx_episodic_app_resume_event_token ON episodic_app_resume_event(token_hash);
+
+-- ---------------------------------------------------------------------
 -- 5.11a Instance identity (created by episodic_db_create(), never
 -- written afterwards)
 --

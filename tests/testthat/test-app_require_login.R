@@ -427,3 +427,97 @@ test_that("the Settings screen reports which way access is set, and does not fil
   expect_false(grepl("Require login", detection, fixed = TRUE))
   expect_true(grepl("Reconciliation", detection, fixed = TRUE))
 })
+
+test_that("a resume token signs in its account within the window, and never after sign-out, expiry or deactivation", {
+  skip_if_not_installed("sodium")
+  env <- require_login_db()
+  on.exit(unlink(env$db_path), add = TRUE)
+  con <- episodic_db_connect(env$db_path)
+  on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
+  user_id <- DBI::dbGetQuery(con, "SELECT user_id FROM episodic_app_user WHERE username = 'jdoe'")$user_id
+
+  token <- episodic_auth_resume_issue(con, user_id)
+  expect_match(token, "^[0-9a-f]{64}$")
+  stored <- DBI::dbGetQuery(con, "SELECT token_hash FROM episodic_app_resume_event")$token_hash
+  expect_false(token %in% stored)
+  expect_equal(stored, episodic_auth_resume_hash(token))
+
+  expect_equal(episodic_auth_resume(con, token, 120L)$user_id, user_id)
+  expect_null(episodic_auth_resume(con, token, NULL))
+  expect_null(episodic_auth_resume(con, token, 120L, now = Sys.time() + 121 * 60))
+  expect_null(episodic_auth_resume(con, strrep("0", 64), 120L))
+  expect_null(episodic_auth_resume(con, "not a token", 120L))
+
+  # The window runs from the token's latest use, not from its issue.
+  episodic_auth_resume_record(con, episodic_auth_resume_hash(token), user_id, "seen")
+  expect_equal(episodic_auth_resume(con, token, 120L, now = Sys.time() + 100 * 60)$user_id, user_id)
+
+  episodic_auth_resume_record(con, episodic_auth_resume_hash(token), user_id, "revoked")
+  expect_null(episodic_auth_resume(con, token, 120L))
+
+  second <- episodic_auth_resume_issue(con, user_id)
+  episodic_db_app_user_event_insert(con, user_id, "active_change", actor_user_id = user_id, new_is_active = 0L)
+  expect_null(episodic_auth_resume(con, second, 120L))
+})
+
+test_that("a reconnected page offering its token is signed in again, and a signed-out one is not", {
+  skip_if_not_installed("sodium")
+  env <- require_login_db()
+  on.exit(unlink(env$db_path), add = TRUE)
+  con <- episodic_db_connect(env$db_path)
+  user_id <- DBI::dbGetQuery(con, "SELECT user_id FROM episodic_app_user WHERE username = 'jdoe'")$user_id
+  token <- episodic_auth_resume_issue(con, user_id)
+  revoked <- episodic_auth_resume_issue(con, user_id)
+  episodic_auth_resume_record(con, episodic_auth_resume_hash(revoked), user_id, "revoked")
+  DBI::dbDisconnect(con)
+
+  with_require_login(TRUE, {
+    server <- episodic_app_server_factory(env$db_path, lang = "en")
+    shiny::testServer(server, {
+      session$setInputs(auth_resume_token = revoked)
+      session$flushReact()
+      expect_false(grepl(env$pathogen, paste(output$rail_pane, collapse = "\n"), fixed = TRUE))
+      session$setInputs(auth_resume_token = token)
+      session$flushReact()
+      expect_true(grepl(env$pathogen, paste(output$rail_pane, collapse = "\n"), fixed = TRUE))
+    })
+  })
+  con <- episodic_db_connect(env$db_path)
+  on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
+  kinds <- DBI::dbGetQuery(
+    con,
+    "SELECT kind FROM episodic_app_resume_event WHERE token_hash = ? ORDER BY event_id",
+    params = list(episodic_auth_resume_hash(token))
+  )$kind
+  # Resumed, then seen when the session ended.
+  expect_equal(kinds, c("issued", "resumed", "seen"))
+})
+
+test_that("signing in issues a resume token, and signing out revokes it", {
+  skip_if_not_installed("sodium")
+  env <- require_login_db()
+  on.exit(unlink(env$db_path), add = TRUE)
+  with_require_login(TRUE, {
+    server <- episodic_app_server_factory(env$db_path, lang = "en")
+    shiny::testServer(server, {
+      session$setInputs(auth_username_val = "jdoe", auth_password_val = "initial123")
+      session$setInputs(auth_login_submit = 1)
+      session$flushReact()
+      session$setInputs(auth_signout = 1)
+      session$flushReact()
+    })
+  })
+  con <- episodic_db_connect(env$db_path)
+  on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
+  expect_equal(
+    DBI::dbGetQuery(con, "SELECT kind FROM episodic_app_resume_event ORDER BY event_id")$kind,
+    c("issued", "revoked")
+  )
+})
+
+test_that("access.resume_minutes must be a whole number of minutes, or ~", {
+  expect_identical(episodic_auth_resume_minutes(list(access = list(resume_minutes = 90))), 90L)
+  expect_null(episodic_auth_resume_minutes(list(access = list(resume_minutes = NULL))))
+  expect_error(episodic_auth_resume_minutes(list(access = list(resume_minutes = 0))), "resume_minutes")
+  expect_error(episodic_auth_resume_minutes(list(access = list(resume_minutes = 1.5))), "resume_minutes")
+})

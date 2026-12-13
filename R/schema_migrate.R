@@ -1792,6 +1792,9 @@ episodic_db_schema_statements <- function(dialect) {
       ),
       episodic_app_login_failure = c(
         "  attempted_at TEXT NOT NULL," = "  attempted_at VARCHAR(30) NOT NULL,"
+      ),
+      episodic_app_resume_event = c(
+        "  token_hash  TEXT NOT NULL CHECK (length(token_hash) = 64)," = "  token_hash  VARCHAR(64) NOT NULL CHECK (length(token_hash) = 64),"
       )
     )
     for (table in names(text_to_varchar)) {

@@ -497,12 +497,34 @@
     window.Shiny.addCustomMessageHandler("episodic_access", function (msg) {
       setAccess(msg.access);
     });
+    /* A sign-in this tab can resume after its connection drops: held in
+       sessionStorage, so it never outlives the tab and no other tab or
+       site sees it, and offered to every new connection, the reconnect
+       after a background tab included. */
+    window.Shiny.addCustomMessageHandler("episodic_resume", function (msg) {
+      try {
+        if (msg.token) {
+          window.sessionStorage.setItem("episodic_resume", msg.token);
+        } else {
+          window.sessionStorage.removeItem("episodic_resume");
+        }
+      } catch (e) { /* storage off: the reader signs in again */ }
+    });
     /* The rail's rows are replaced whenever its list changes; the
        selection they mark is not. Through jQuery rather than
        addEventListener, and named explicitly rather than through the `$`
        alias: Shiny raises shiny:value with jQuery's own trigger(), which
        a native listener never sees. */
     if (window.jQuery) {
+      window.jQuery(document).on("shiny:connected", function () {
+        var token = null;
+        try {
+          token = window.sessionStorage.getItem("episodic_resume");
+        } catch (e) { /* storage off */ }
+        if (token) {
+          window.Shiny.setInputValue("auth_resume_token", token, {priority: "event"});
+        }
+      });
       window.jQuery(document).on("shiny:value", function (ev) {
         if (ev.name === "rail_pane") {
           remarkRail();
