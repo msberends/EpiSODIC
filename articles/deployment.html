@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.28.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.29.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -246,6 +246,25 @@ from the dashboard itself; every account after that can be added either
 way.</p>
 </div>
 <div class="section level3">
+<h3 id="staying-signed-in-when-the-connection-drops">Staying signed in when the connection drops<a class="anchor" aria-label="anchor" href="#staying-signed-in-when-the-connection-drops"></a>
+</h3>
+<p>A browser closes the dashboard’s connection when its tab goes to the
+background, Safari within seconds. The page reconnects by itself as soon
+as it is shown again, and is redrawn where it was. A signed-in reader
+stays signed in across that reconnect: at sign-in the browser receives a
+token, held in that tab’s session storage only, which the reconnected
+page offers in place of the password. The database stores only a hash of
+each token, in <code>episodic_app_resume_event</code>. A token is
+refused once its tab signed out, once the account is deactivated or has
+to change its password, and once it has gone unused for longer than
+<code>access.resume_minutes</code> (120 by default) since its connection
+dropped:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">access</span><span class="kw">:</span></span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="at">  </span><span class="fu">resume_minutes</span><span class="kw">:</span><span class="at"> </span><span class="dv">30</span></span></code></pre></div>
+<p>Set it to <code>~</code> to ask for the password again after every
+reconnect. Closing the tab ends the token with it.</p>
+</div>
+<div class="section level3">
 <h3 id="watching-sign-ins">Watching sign-ins<a class="anchor" aria-label="anchor" href="#watching-sign-ins"></a>
 </h3>
 <p>Both outcomes are recorded. A successful sign-in becomes a
@@ -295,7 +314,7 @@ Requires the <code>RMariaDB</code> package. This is the option for a
 deployment that already runs a database server and would rather point
 EpiSODIC at it than manage a SQLite file on disk.</li>
 </ul>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>EPISODIC_DB <span class="op">=</span> <span class="fu"><a href="../reference/episodic_db_dsn_mariadb.html">episodic_db_dsn_mariadb</a></span><span class="op">(</span></span>
 <span>  host <span class="op">=</span> <span class="st">"db.internal"</span>, dbname <span class="op">=</span> <span class="st">"episodic"</span>,</span>
 <span>  user <span class="op">=</span> <span class="st">"episodic_app"</span>, password <span class="op">=</span> <span class="st">"s3cr3t!"</span></span>
@@ -336,21 +355,13 @@ and <code><a href="../reference/episodic_db_truncate.html">episodic_db_truncate(
 tables and cannot touch a co-tenant’s.</p>
 </div>
 <div class="section level3">
-<h3 id="if-you-already-have-a-mariadb-or-mysql-database">If you already have a MariaDB or MySQL database<a class="anchor" aria-label="anchor" href="#if-you-already-have-a-mariadb-or-mysql-database"></a>
+<h3 id="checking-the-foreign-keys">Checking the foreign keys<a class="anchor" aria-label="anchor" href="#checking-the-foreign-keys"></a>
 </h3>
-<p><strong>One created by EpiSODIC 0.15.x or earlier has no foreign
-keys.</strong> They were declared in the schema and the server discarded
-them without saying so, so such a database has been accepting rows that
-reference nothing. There is no migration that adds them, because a
-constraint cannot be added to a table that already violates it: recreate
-the database with <code>episodic_db_create(overwrite = TRUE)</code> and
-load your case data again. SQLite databases are unaffected and always
-had them.</p>
 <p>To check what your server actually created:</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode sql"><code class="sourceCode sql"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="kw">SELECT</span> <span class="fu">COUNT</span>(<span class="op">*</span>) <span class="kw">FROM</span> information_schema.REFERENTIAL_CONSTRAINTS</span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a> <span class="kw">WHERE</span> CONSTRAINT_SCHEMA <span class="op">=</span> <span class="kw">DATABASE</span>()</span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>   <span class="kw">AND</span> TABLE_NAME <span class="kw">LIKE</span> <span class="st">'episodic\_%'</span>;</span></code></pre></div>
-<p>Anything other than 66 means the schema and the server disagree, and
+<div class="sourceCode" id="cb7"><pre class="sourceCode sql"><code class="sourceCode sql"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="kw">SELECT</span> <span class="fu">COUNT</span>(<span class="op">*</span>) <span class="kw">FROM</span> information_schema.REFERENTIAL_CONSTRAINTS</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a> <span class="kw">WHERE</span> CONSTRAINT_SCHEMA <span class="op">=</span> <span class="kw">DATABASE</span>()</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>   <span class="kw">AND</span> TABLE_NAME <span class="kw">LIKE</span> <span class="st">'episodic\_%'</span>;</span></code></pre></div>
+<p>Anything other than 71 means the schema and the server disagree, and
 the suite’s own live tests check that same number against a live server
 on every run.</p>
 </div>
@@ -363,21 +374,38 @@ with. When an upgraded package meets a database whose schema is behind
 it, the next <code><a href="../reference/episodic_run_cron.html">episodic_run_cron()</a></code> brings the database
 forward itself, before it does anything else, and says so in its
 log:</p>
-<pre><code>Database migrated from schema version 8 to schema version 9</code></pre>
+<pre><code>Database migrated from schema version 19 to schema version 20</code></pre>
 <p>So upgrading an instance is upgrading the package:
 <code><a href="https://rdrr.io/r/utils/update.packages.html" class="external-link">update.packages()</a></code>, a rebuilt container image, or a
 colleague’s <code><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages()</a></code>, and the next scheduled run
 does the rest. Nothing has to be remembered on the day, which matters
 most for the instance nobody looks after closely.</p>
 <div class="section level3">
+<h3 id="databases-from-before-schema-version-19">Databases from before schema version 19<a class="anchor" aria-label="anchor" href="#databases-from-before-schema-version-19"></a>
+</h3>
+<p>Schema version 19 is where the migration path begins. A database from
+before it was written by a pre-release EpiSODIC, whether it carries an
+older schema version or none at all, and is not brought forward:
+connecting to it, <code><a href="../reference/episodic_db_migrate.html">episodic_db_migrate()</a></code> and
+<code><a href="../reference/episodic_run_cron.html">episodic_run_cron()</a></code> all refuse it, say why, and change
+nothing. Recreate it, and let the first run rebuild the surveillance
+history:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/episodic_db_create.html">episodic_db_create</a></span><span class="op">(</span><span class="va">db_path</span>, overwrite <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/episodic_run_cron.html">episodic_run_cron</a></span><span class="op">(</span>cases <span class="op">=</span> <span class="va">your_cases</span>, db_path <span class="op">=</span> <span class="va">db_path</span><span class="op">)</span></span></code></pre></div>
+<p>The first run against a new database backfills the whole case history
+it is given. Assessments, declarations and dashboard accounts held in
+the old database are not carried over.</p>
+</div>
+<div class="section level3">
 <h3 id="what-a-migration-does-and-does-not-do">What a migration does, and does not do<a class="anchor" aria-label="anchor" href="#what-a-migration-does-and-does-not-do"></a>
 </h3>
+<p>From schema version 19 onwards, every change to the schema comes with
+a migration that brings an existing database to it.</p>
 <ul>
 <li>
 <strong>It never deletes data.</strong> Migrations add tables, add
-columns and backfill values, and never rewrite anything. A column is
-dropped only when EpiSODIC no longer uses it and it holds no value on
-any row; a column holding data is kept, and the log says so. Your
+columns and backfill values, and never rewrite anything. Your
 surveillance history, your assessments and your audit trail are carried
 forward untouched.</li>
 <li>
@@ -400,14 +428,9 @@ MariaDB schema, can meet the same out-of-date database at once. One of
 them migrates, the other waits, finds the work done, and carries
 on.</li>
 <li>
-<strong>Old databases are adopted.</strong> A database built by
-EpiSODIC 0.12.x or earlier carries no version at all, since the version
-table postdates it. It is adopted at version 1 and brought forward from
-there.</li>
-<li>
 <strong>Skipped versions are fine.</strong> An instance that skips
-versions (0.19 straight to 0.25) is brought through every step in
-between, in order.</li>
+package versions is brought through every schema step in between, in
+order.</li>
 </ul>
 </div>
 <div class="section level3">
@@ -418,8 +441,8 @@ schema: the account EpiSODIC connects with may read and write rows but
 not <code>CREATE</code> or <code>ALTER</code>, and schema changes go
 through a DBA and change control. For such an instance, turn the
 automatic migration off in your <code>EPISODIC_CONFIG</code> YAML:</p>
-<div class="sourceCode" id="cb8"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">database</span><span class="kw">:</span></span>
-<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="at">  </span><span class="fu">auto_migrate</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">database</span><span class="kw">:</span></span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="at">  </span><span class="fu">auto_migrate</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span></code></pre></div>
 <p>A run that then meets a database behind the package does not start.
 The refusal is:</p>
 <ul>
@@ -434,7 +457,7 @@ reading a schema it does not know.</p>
 <p>Whoever holds the privileges then runs, from an account that has
 <code>CREATE</code>, <code>ALTER</code>, <code>INDEX</code> and
 <code>REFERENCES</code> on the database:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/episodic_db_migrate.html">episodic_db_migrate</a></span><span class="op">(</span><span class="op">)</span>   <span class="co"># or episodic_db_migrate(db_path)</span></span></code></pre></div>
 <p>If <code>auto_migrate</code> is left on and the account lacks those
 privileges, the run fails the same way, and the message says which
@@ -460,7 +483,7 @@ migration, or your own MariaDB/MySQL backup.</p>
 <div class="section level2">
 <h2 id="running-the-app">Running the app<a class="anchor" aria-label="anchor" href="#running-the-app"></a>
 </h2>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>EPISODIC_DB <span class="op">=</span> <span class="st">"/path/to/episodic.sqlite"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/episodic_run_app.html">episodic_run_app</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="../reference/episodic_run_app.html">episodic_run_app()</a></code>’s <code>db_path</code> argument

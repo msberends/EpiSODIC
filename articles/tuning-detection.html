@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.28.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.29.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -747,7 +747,8 @@ Poisson quantile of the expectation</td>
 <td><code style="white-space: nowrap;">same_place:<br>  overrides:<br>    &lt;pathogen&gt;</code></td>
 <td align="right">(per pathogen)</td>
 <td>
-<code>{n_cases, k_days}</code> per raw pathogen string</td>
+<code>{n_cases, k_days}</code> per pathogen, by any name that
+resolves to it</td>
 </tr>
 </tbody>
 </table>
@@ -1032,7 +1033,8 @@ week that does not, the statistic restarts from zero</td>
 <tr class="even">
 <td><code style="white-space: nowrap;">rare_trigger:<br>  pathogens</code></td>
 <td align="right">(4 shipped)</td>
-<td>Curated list of raw pathogen strings; a single case fires</td>
+<td>Curated list of pathogens, by any name that resolves to each; a
+single case fires</td>
 </tr>
 <tr class="odd">
 <td><code style="white-space: nowrap;">rare_trigger:<br>  min_cases</code></td>
@@ -1762,11 +1764,19 @@ plugin not listed does not run</td>
 <th>Default</th>
 <th>Effect</th>
 </tr></thead>
-<tbody><tr class="odd">
+<tbody>
+<tr class="odd">
 <td><code style="white-space: nowrap;">access:<br>  require_login</code></td>
 <td><code>FALSE</code></td>
 <td>Whether the dashboard requires a sign-in to read anything</td>
-</tr></tbody>
+</tr>
+<tr class="even">
+<td><code style="white-space: nowrap;">access:<br>  resume_minutes</code></td>
+<td><code>120</code></td>
+<td>How long after its connection drops a signed-in page stays signed in
+when it reconnects; <code>~</code> for never</td>
+</tr>
+</tbody>
 </table>
 </div>
 <div class="section level3">

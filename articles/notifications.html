@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.28.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.29.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -427,6 +427,16 @@ it would not open (see “Upgrading EpiSODIC” in
 <td>Must be explicitly set to <code>true</code>
 </td>
 </tr>
+<tr class="even">
+<td><code>pathogen_names</code></td>
+<td>The run held a pathogen name it had not seen before, because the
+name does not resolve to a known pathogen (see
+<code><a href="../articles/pathogen-names.html">vignette("pathogen-names")</a></code>); urgent when the name may be a
+pathogen on the rare-trigger list. Sent once per name, not every run
+while it waits</td>
+<td>Must be explicitly set to <code>true</code>
+</td>
+</tr>
 </tbody>
 </table>
 <div class="sourceCode" id="cb13"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="fu">notifications</span><span class="kw">:</span></span>
@@ -434,7 +444,8 @@ it would not open (see “Upgrading EpiSODIC” in
 <span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a><span class="at">  </span><span class="fu">triggers</span><span class="kw">:</span></span>
 <span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a><span class="at">    </span><span class="fu">new_clusters</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
 <span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="at">    </span><span class="fu">run_failure</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="at">    </span><span class="fu">stale_data</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="at">    </span><span class="fu">stale_data</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a><span class="at">    </span><span class="fu">pathogen_names</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
 <p>When more than one trigger fires on the same run, each sends a
 notification of its own.</p>
 <div class="section level3">
@@ -486,46 +497,47 @@ channel shown. Copy only what you need.</p>
 <span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a><span class="at">    </span><span class="fu">new_clusters</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
 <span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a><span class="at">    </span><span class="fu">run_failure</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
 <span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a><span class="at">    </span><span class="fu">stale_data</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a><span class="at">  </span><span class="fu">channels</span><span class="kw">:</span></span>
-<span id="cb16-9"><a href="#cb16-9" tabindex="-1"></a><span class="at">    </span><span class="fu">ntfy</span><span class="kw">:</span></span>
-<span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb16-11"><a href="#cb16-11" tabindex="-1"></a><span class="at">      </span><span class="fu">server</span><span class="kw">:</span><span class="at"> </span><span class="st">"https://ntfy.example.org"</span></span>
-<span id="cb16-12"><a href="#cb16-12" tabindex="-1"></a><span class="at">      </span><span class="fu">topic</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic-alerts"</span></span>
-<span id="cb16-13"><a href="#cb16-13" tabindex="-1"></a><span class="at">      </span><span class="fu">priority</span><span class="kw">:</span><span class="at"> </span><span class="dv">4</span></span>
-<span id="cb16-14"><a href="#cb16-14" tabindex="-1"></a><span class="at">      </span><span class="fu">auth</span><span class="kw">:</span></span>
-<span id="cb16-15"><a href="#cb16-15" tabindex="-1"></a><span class="at">        </span><span class="fu">username</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic"</span></span>
-<span id="cb16-16"><a href="#cb16-16" tabindex="-1"></a><span class="at">        </span><span class="fu">password</span><span class="kw">:</span><span class="at"> </span><span class="st">"s3cr3t"</span></span>
-<span id="cb16-17"><a href="#cb16-17" tabindex="-1"></a><span class="at">    </span><span class="fu">smtp</span><span class="kw">:</span></span>
-<span id="cb16-18"><a href="#cb16-18" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
-<span id="cb16-19"><a href="#cb16-19" tabindex="-1"></a><span class="at">      </span><span class="fu">host</span><span class="kw">:</span><span class="at"> </span><span class="st">"smtp.gmail.com"</span></span>
-<span id="cb16-20"><a href="#cb16-20" tabindex="-1"></a><span class="at">      </span><span class="fu">port</span><span class="kw">:</span><span class="at"> </span><span class="dv">587</span></span>
-<span id="cb16-21"><a href="#cb16-21" tabindex="-1"></a><span class="at">      </span><span class="fu">tls</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb16-22"><a href="#cb16-22" tabindex="-1"></a><span class="at">      </span><span class="fu">username</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic.alerts@gmail.com"</span></span>
-<span id="cb16-23"><a href="#cb16-23" tabindex="-1"></a><span class="at">      </span><span class="fu">password</span><span class="kw">:</span><span class="at"> </span><span class="st">"xxxx xxxx xxxx xxxx"</span></span>
-<span id="cb16-24"><a href="#cb16-24" tabindex="-1"></a><span class="at">      </span><span class="fu">from</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic.alerts@gmail.com"</span></span>
-<span id="cb16-25"><a href="#cb16-25" tabindex="-1"></a><span class="at">      </span><span class="fu">to</span><span class="kw">:</span></span>
-<span id="cb16-26"><a href="#cb16-26" tabindex="-1"></a><span class="at">        </span><span class="kw">-</span><span class="at"> </span><span class="st">"team-lead@example.org"</span></span>
-<span id="cb16-27"><a href="#cb16-27" tabindex="-1"></a><span class="at">        </span><span class="kw">-</span><span class="at"> </span><span class="st">"oncall@example.org"</span></span>
-<span id="cb16-28"><a href="#cb16-28" tabindex="-1"></a><span class="at">    </span><span class="fu">sendmail</span><span class="kw">:</span></span>
-<span id="cb16-29"><a href="#cb16-29" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
-<span id="cb16-30"><a href="#cb16-30" tabindex="-1"></a><span class="at">      </span><span class="fu">binary</span><span class="kw">:</span><span class="at"> </span><span class="st">"/usr/sbin/sendmail"</span></span>
-<span id="cb16-31"><a href="#cb16-31" tabindex="-1"></a><span class="at">      </span><span class="fu">from</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic@example.org"</span></span>
-<span id="cb16-32"><a href="#cb16-32" tabindex="-1"></a><span class="at">      </span><span class="fu">to</span><span class="kw">:</span></span>
-<span id="cb16-33"><a href="#cb16-33" tabindex="-1"></a><span class="at">        </span><span class="kw">-</span><span class="at"> </span><span class="st">"epi-team@example.org"</span></span>
-<span id="cb16-34"><a href="#cb16-34" tabindex="-1"></a><span class="at">    </span><span class="fu">microsoft365</span><span class="kw">:</span></span>
-<span id="cb16-35"><a href="#cb16-35" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
-<span id="cb16-36"><a href="#cb16-36" tabindex="-1"></a><span class="at">      </span><span class="fu">tenant_id</span><span class="kw">:</span><span class="at"> </span><span class="st">"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"</span></span>
-<span id="cb16-37"><a href="#cb16-37" tabindex="-1"></a><span class="at">      </span><span class="fu">client_id</span><span class="kw">:</span><span class="at"> </span><span class="st">"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"</span></span>
-<span id="cb16-38"><a href="#cb16-38" tabindex="-1"></a><span class="at">      </span><span class="fu">client_secret</span><span class="kw">:</span><span class="at"> </span><span class="st">"your-client-secret-value"</span></span>
-<span id="cb16-39"><a href="#cb16-39" tabindex="-1"></a><span class="at">      </span><span class="fu">from</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic@example.org"</span></span>
-<span id="cb16-40"><a href="#cb16-40" tabindex="-1"></a><span class="at">      </span><span class="fu">to</span><span class="kw">:</span></span>
-<span id="cb16-41"><a href="#cb16-41" tabindex="-1"></a><span class="at">        </span><span class="kw">-</span><span class="at"> </span><span class="st">"team-lead@example.org"</span></span>
-<span id="cb16-42"><a href="#cb16-42" tabindex="-1"></a><span class="at">    </span><span class="fu">teams</span><span class="kw">:</span></span>
-<span id="cb16-43"><a href="#cb16-43" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
-<span id="cb16-44"><a href="#cb16-44" tabindex="-1"></a><span class="at">      </span><span class="fu">webhook_url</span><span class="kw">:</span><span class="at"> </span><span class="st">"https://default32d178cfed3488384266e0286e48b.2c.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/29/workflows/dc666faf7e22497f9854bce58e0e09d8/triggers/manual/paths/invoke?api-version=1&amp;sp=%2Ftriggers%2Fmanual%2Frun&amp;sv=1.0&amp;sig=..."</span></span>
-<span id="cb16-45"><a href="#cb16-45" tabindex="-1"></a><span class="at">    </span><span class="fu">slack</span><span class="kw">:</span></span>
-<span id="cb16-46"><a href="#cb16-46" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
-<span id="cb16-47"><a href="#cb16-47" tabindex="-1"></a><span class="at">      </span><span class="fu">webhook_url</span><span class="kw">:</span><span class="at"> </span><span class="st">"https://hooks.slack.com/services/&lt;workspace-id&gt;/&lt;bot-id&gt;/&lt;token&gt;"</span></span></code></pre></div>
+<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a><span class="at">    </span><span class="fu">pathogen_names</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb16-9"><a href="#cb16-9" tabindex="-1"></a><span class="at">  </span><span class="fu">channels</span><span class="kw">:</span></span>
+<span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a><span class="at">    </span><span class="fu">ntfy</span><span class="kw">:</span></span>
+<span id="cb16-11"><a href="#cb16-11" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb16-12"><a href="#cb16-12" tabindex="-1"></a><span class="at">      </span><span class="fu">server</span><span class="kw">:</span><span class="at"> </span><span class="st">"https://ntfy.example.org"</span></span>
+<span id="cb16-13"><a href="#cb16-13" tabindex="-1"></a><span class="at">      </span><span class="fu">topic</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic-alerts"</span></span>
+<span id="cb16-14"><a href="#cb16-14" tabindex="-1"></a><span class="at">      </span><span class="fu">priority</span><span class="kw">:</span><span class="at"> </span><span class="dv">4</span></span>
+<span id="cb16-15"><a href="#cb16-15" tabindex="-1"></a><span class="at">      </span><span class="fu">auth</span><span class="kw">:</span></span>
+<span id="cb16-16"><a href="#cb16-16" tabindex="-1"></a><span class="at">        </span><span class="fu">username</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic"</span></span>
+<span id="cb16-17"><a href="#cb16-17" tabindex="-1"></a><span class="at">        </span><span class="fu">password</span><span class="kw">:</span><span class="at"> </span><span class="st">"s3cr3t"</span></span>
+<span id="cb16-18"><a href="#cb16-18" tabindex="-1"></a><span class="at">    </span><span class="fu">smtp</span><span class="kw">:</span></span>
+<span id="cb16-19"><a href="#cb16-19" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
+<span id="cb16-20"><a href="#cb16-20" tabindex="-1"></a><span class="at">      </span><span class="fu">host</span><span class="kw">:</span><span class="at"> </span><span class="st">"smtp.gmail.com"</span></span>
+<span id="cb16-21"><a href="#cb16-21" tabindex="-1"></a><span class="at">      </span><span class="fu">port</span><span class="kw">:</span><span class="at"> </span><span class="dv">587</span></span>
+<span id="cb16-22"><a href="#cb16-22" tabindex="-1"></a><span class="at">      </span><span class="fu">tls</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb16-23"><a href="#cb16-23" tabindex="-1"></a><span class="at">      </span><span class="fu">username</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic.alerts@gmail.com"</span></span>
+<span id="cb16-24"><a href="#cb16-24" tabindex="-1"></a><span class="at">      </span><span class="fu">password</span><span class="kw">:</span><span class="at"> </span><span class="st">"xxxx xxxx xxxx xxxx"</span></span>
+<span id="cb16-25"><a href="#cb16-25" tabindex="-1"></a><span class="at">      </span><span class="fu">from</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic.alerts@gmail.com"</span></span>
+<span id="cb16-26"><a href="#cb16-26" tabindex="-1"></a><span class="at">      </span><span class="fu">to</span><span class="kw">:</span></span>
+<span id="cb16-27"><a href="#cb16-27" tabindex="-1"></a><span class="at">        </span><span class="kw">-</span><span class="at"> </span><span class="st">"team-lead@example.org"</span></span>
+<span id="cb16-28"><a href="#cb16-28" tabindex="-1"></a><span class="at">        </span><span class="kw">-</span><span class="at"> </span><span class="st">"oncall@example.org"</span></span>
+<span id="cb16-29"><a href="#cb16-29" tabindex="-1"></a><span class="at">    </span><span class="fu">sendmail</span><span class="kw">:</span></span>
+<span id="cb16-30"><a href="#cb16-30" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
+<span id="cb16-31"><a href="#cb16-31" tabindex="-1"></a><span class="at">      </span><span class="fu">binary</span><span class="kw">:</span><span class="at"> </span><span class="st">"/usr/sbin/sendmail"</span></span>
+<span id="cb16-32"><a href="#cb16-32" tabindex="-1"></a><span class="at">      </span><span class="fu">from</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic@example.org"</span></span>
+<span id="cb16-33"><a href="#cb16-33" tabindex="-1"></a><span class="at">      </span><span class="fu">to</span><span class="kw">:</span></span>
+<span id="cb16-34"><a href="#cb16-34" tabindex="-1"></a><span class="at">        </span><span class="kw">-</span><span class="at"> </span><span class="st">"epi-team@example.org"</span></span>
+<span id="cb16-35"><a href="#cb16-35" tabindex="-1"></a><span class="at">    </span><span class="fu">microsoft365</span><span class="kw">:</span></span>
+<span id="cb16-36"><a href="#cb16-36" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
+<span id="cb16-37"><a href="#cb16-37" tabindex="-1"></a><span class="at">      </span><span class="fu">tenant_id</span><span class="kw">:</span><span class="at"> </span><span class="st">"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"</span></span>
+<span id="cb16-38"><a href="#cb16-38" tabindex="-1"></a><span class="at">      </span><span class="fu">client_id</span><span class="kw">:</span><span class="at"> </span><span class="st">"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"</span></span>
+<span id="cb16-39"><a href="#cb16-39" tabindex="-1"></a><span class="at">      </span><span class="fu">client_secret</span><span class="kw">:</span><span class="at"> </span><span class="st">"your-client-secret-value"</span></span>
+<span id="cb16-40"><a href="#cb16-40" tabindex="-1"></a><span class="at">      </span><span class="fu">from</span><span class="kw">:</span><span class="at"> </span><span class="st">"episodic@example.org"</span></span>
+<span id="cb16-41"><a href="#cb16-41" tabindex="-1"></a><span class="at">      </span><span class="fu">to</span><span class="kw">:</span></span>
+<span id="cb16-42"><a href="#cb16-42" tabindex="-1"></a><span class="at">        </span><span class="kw">-</span><span class="at"> </span><span class="st">"team-lead@example.org"</span></span>
+<span id="cb16-43"><a href="#cb16-43" tabindex="-1"></a><span class="at">    </span><span class="fu">teams</span><span class="kw">:</span></span>
+<span id="cb16-44"><a href="#cb16-44" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
+<span id="cb16-45"><a href="#cb16-45" tabindex="-1"></a><span class="at">      </span><span class="fu">webhook_url</span><span class="kw">:</span><span class="at"> </span><span class="st">"https://default32d178cfed3488384266e0286e48b.2c.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/29/workflows/dc666faf7e22497f9854bce58e0e09d8/triggers/manual/paths/invoke?api-version=1&amp;sp=%2Ftriggers%2Fmanual%2Frun&amp;sv=1.0&amp;sig=..."</span></span>
+<span id="cb16-46"><a href="#cb16-46" tabindex="-1"></a><span class="at">    </span><span class="fu">slack</span><span class="kw">:</span></span>
+<span id="cb16-47"><a href="#cb16-47" tabindex="-1"></a><span class="at">      </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
+<span id="cb16-48"><a href="#cb16-48" tabindex="-1"></a><span class="at">      </span><span class="fu">webhook_url</span><span class="kw">:</span><span class="at"> </span><span class="st">"https://hooks.slack.com/services/&lt;workspace-id&gt;/&lt;bot-id&gt;/&lt;token&gt;"</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="testing-your-setup">Testing your setup<a class="anchor" aria-label="anchor" href="#testing-your-setup"></a>

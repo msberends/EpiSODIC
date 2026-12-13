@@ -17,7 +17,7 @@ episodic_validate_detection(), so the two sit in one table."><meta property="og:
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.28.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.29.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -316,53 +316,53 @@ series or pathogens watched - and not EpiSODIC's stream count, so read
 <span class="r-out co"><span class="r-pr">#&gt;</span> 10 sensitivity              design_channel</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 11 sensitivity              design_channel</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 12 sensitivity              design_channel</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 52 sensitivity              reconciliation</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 53 sensitivity detector_level_unreconciled</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                                                  group n_seeds    median</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1                                        all outbreaks       1 0.3333333</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2                           all outbreaks, recall only       1 0.3333333</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3               all outbreaks except functional checks       1 0.4000000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4                                                  LTC       1        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5                                                 PROP       1        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6                                                   PS       1        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7                                                 RARE       1        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8                                                 WARD       1        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9                                                 WAVE       1        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10                                          farrington       1        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 11                                        rare_trigger       1        NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 12                                          same_place       1 0.5000000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 52 without reconciliation: at least one true raw alarm       1 0.5000000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 53                                   same_place: place       1 0.5000000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>          q25       q75 numerator denominator  estimate     ci_low   ci_high</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  0.3333333 0.3333333         2           6 0.3333333 0.04327187 0.7772219</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  0.3333333 0.3333333         2           6 0.3333333 0.04327187 0.7772219</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3  0.4000000 0.4000000         2           5 0.4000000 0.05274495 0.8533672</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4         NA        NA         1           1 1.0000000 0.02500000 1.0000000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5         NA        NA         0           1 0.0000000 0.00000000 0.9750000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6         NA        NA         1           1 1.0000000 0.02500000 1.0000000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7         NA        NA         0           1 0.0000000 0.00000000 0.9750000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8         NA        NA         0           1 0.0000000 0.00000000 0.9750000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9         NA        NA         0           1 0.0000000 0.00000000 0.9750000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10        NA        NA         0           1 0.0000000 0.00000000 0.9750000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 11        NA        NA         0           1 0.0000000 0.00000000 0.9750000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 12 0.5000000 0.5000000         2           4 0.5000000 0.06758599 0.9324140</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 52 0.5000000 0.5000000         3           6 0.5000000 0.11811725 0.8818828</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 53 0.5000000 0.5000000         3           6 0.5000000 0.11811725 0.8818828</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           interval       unit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3  clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4  clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5  clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6  clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7  clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8  clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9  clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10 clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 11 clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 12 clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 52 clopper-pearson proportion</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 53 clopper-pearson proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 53 sensitivity              reconciliation</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 54 sensitivity detector_level_unreconciled</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                                                  group n_seeds median  q25  q75</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1                                        all outbreaks       1   0.50 0.50 0.50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2                           all outbreaks, recall only       1   0.50 0.50 0.50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3               all outbreaks except functional checks       1   0.60 0.60 0.60</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4                                                  LTC       1     NA   NA   NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5                                                 PROP       1     NA   NA   NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6                                                   PS       1     NA   NA   NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7                                                 RARE       1     NA   NA   NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8                                                 WARD       1     NA   NA   NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9                                                 WAVE       1     NA   NA   NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10                                          farrington       1     NA   NA   NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11                                        rare_trigger       1     NA   NA   NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12                                          same_place       1   0.75 0.75 0.75</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 53 without reconciliation: at least one true raw alarm       1   0.50 0.50 0.50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 54                                   same_place: place       1   0.50 0.50 0.50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    numerator denominator estimate    ci_low   ci_high        interval</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1          3           6     0.50 0.1181172 0.8818828 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2          3           6     0.50 0.1181172 0.8818828 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3          3           5     0.60 0.1466328 0.9472550 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4          1           1     1.00 0.0250000 1.0000000 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5          1           1     1.00 0.0250000 1.0000000 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6          1           1     1.00 0.0250000 1.0000000 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7          0           1     0.00 0.0000000 0.9750000 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8          0           1     0.00 0.0000000 0.9750000 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9          0           1     0.00 0.0000000 0.9750000 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10         0           1     0.00 0.0000000 0.9750000 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11         0           1     0.00 0.0000000 0.9750000 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12         3           4     0.75 0.1941204 0.9936905 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 53         3           6     0.50 0.1181172 0.8818828 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 54         3           6     0.50 0.1181172 0.8818828 clopper-pearson</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>          unit</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4  proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6  proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7  proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8  proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9  proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10 proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11 proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12 proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 53 proportion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 54 proportion</span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

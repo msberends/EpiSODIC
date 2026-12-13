@@ -25,9 +25,12 @@ episodic_db_connect(path, check_schema_version = TRUE)
 - check_schema_version:
 
   Whether to refuse a database whose schema version is not the one this
-  build of EpiSODIC expects, with an error naming
+  build of EpiSODIC expects, with an error naming the fix:
   [`episodic_db_migrate()`](https://msberends.github.io/EpiSODIC/reference/episodic_db_migrate.md)
-  as the fix. `TRUE` (the default) everywhere except inside
+  for a database behind it,
+  [`episodic_db_create()`](https://msberends.github.io/EpiSODIC/reference/episodic_db_create.md)
+  for one from a pre-release schema (before schema version 19). `TRUE`
+  (the default) everywhere except inside
   [`episodic_db_migrate()`](https://msberends.github.io/EpiSODIC/reference/episodic_db_migrate.md)
   itself, which by definition has to open a database that is out of
   date.

@@ -64,9 +64,15 @@ schema. One migrates; the other waits for it (up to ten minutes on
 MariaDB/MySQL, five seconds per step on SQLite), finds the work done,
 and carries on.
 
-A database created by EpiSODIC 0.12.x or earlier carries no version at
-all, since the version table postdates it. Such a database is adopted at
-version 1 (which is the shape it already has) rather than refused.
+A database from before schema version 19 was written by a pre-release
+EpiSODIC and cannot be brought forward: it is refused, with an error
+saying so, whether it carries an older version or none at all. Recreate
+it with
+[`episodic_db_create()`](https://msberends.github.io/EpiSODIC/reference/episodic_db_create.md)
+(`overwrite = TRUE`) and run
+[`episodic_run_cron()`](https://msberends.github.io/EpiSODIC/reference/episodic_run_cron.md),
+whose first run backfills the case history. Assessments, declarations
+and dashboard accounts in the old database are not carried over.
 
 ## Examples
 
@@ -77,7 +83,7 @@ DBI::dbDisconnect(con)
 
 # already current: reports so and changes nothing
 episodic_db_migrate(db_path)
-#> Database is at schema version 18.
+#> Database is at schema version 19.
 
 file.remove(db_path)
 #> [1] TRUE

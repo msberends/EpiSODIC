@@ -38,10 +38,13 @@ safe to pass to
 
 ## Details
 
-`episodic_ui_italicise_taxon()` italicises pathogen names that `AMR`
-recognises as a taxonomic binomial (e.g. *Escherichia coli*), following
-standard microbiological convention. Names it does not recognise (e.g.
-"Influenza A", a virus type rather than a species) are left as-is.
+`episodic_ui_italicise_taxon()` italicises pathogen names that are a
+formal taxon name: a name in
+[`AMR::microorganisms`](https://amr-for-r.org/reference/microorganisms.html)
+(e.g. *Escherichia coli*), or a virus genus in EpiSODIC's catalogue
+(e.g. *Norovirus*), following microbiological and ICTV convention. A
+virus name (e.g. "Influenza A virus") is not a taxon name and is left as
+it is.
 
 `episodic_ui_code_join()` renders a vector of detector names (e.g.
 `"farrington"`, `"same_place"`) as inline `<code>`, joined into one
@@ -50,8 +53,9 @@ string - useful when listing which detectors flagged a cluster.
 ## Examples
 
 ``` r
-episodic_ui_italicise_taxon(c("Escherichia coli", "Influenza A"))
-#> [1] "<i>Escherichia coli</i>" "Influenza A"            
+episodic_ui_italicise_taxon(c("Escherichia coli", "Norovirus", "Influenza A virus"))
+#> [1] "<i>Escherichia coli</i>" "<i>Norovirus</i>"       
+#> [3] "Influenza A virus"      
 episodic_ui_code_join(c("farrington", "same_place"))
 #> [1] "<code>farrington</code>, <code>same_place</code>"
 ```

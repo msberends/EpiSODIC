@@ -29,7 +29,7 @@ cluster only closes when an epidemiologist records that verdict."><meta property
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.28.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.29.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -115,9 +115,13 @@ seed note when <code>note</code> is supplied.</p></li>
 
 
 <dt id="arg-pathogen">pathogen<a class="anchor" aria-label="anchor" href="#arg-pathogen"></a></dt>
-<dd><p>Raw pathogen string, exactly as it would appear in
-<code>episodic_case$pathogen</code> - used verbatim, not matched against any
-fixed list.</p></dd>
+<dd><p>The pathogen, by any name that resolves to it exactly
+as a case's name would (<code><a href="../articles/pathogen-names.html">vignette("pathogen-names")</a></code>): a name in
+<code><a href="https://amr-for-r.org/reference/microorganisms.html" class="external-link">AMR::microorganisms</a></code>, a name or alias in the pathogen catalogue, a
+pathogen added with <code><a href="episodic_pathogen_names.html">episodic_pathogen_add()</a></code>, or a name an admin
+decided on. The cluster is filed under its formal name. A name that
+does not resolve is an error, since the cluster could not be placed
+in any stream.</p></dd>
 
 
 <dt id="arg-level">level<a class="anchor" aria-label="anchor" href="#arg-level"></a></dt>

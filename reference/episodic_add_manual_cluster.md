@@ -60,9 +60,16 @@ episodic_add_manual_cluster(
 
 - pathogen:
 
-  Raw pathogen string, exactly as it would appear in
-  `episodic_case$pathogen` - used verbatim, not matched against any
-  fixed list.
+  The pathogen, by any name that resolves to it exactly as a case's name
+  would
+  ([`vignette("pathogen-names")`](https://msberends.github.io/EpiSODIC/articles/pathogen-names.md)):
+  a name in
+  [`AMR::microorganisms`](https://amr-for-r.org/reference/microorganisms.html),
+  a name or alias in the pathogen catalogue, a pathogen added with
+  [`episodic_pathogen_add()`](https://msberends.github.io/EpiSODIC/reference/episodic_pathogen_names.md),
+  or a name an admin decided on. The cluster is filed under its formal
+  name. A name that does not resolve is an error, since the cluster
+  could not be placed in any stream.
 
 - level:
 

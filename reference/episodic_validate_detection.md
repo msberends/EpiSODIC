@@ -352,7 +352,7 @@ result$summary[result$summary$metric == "sensitivity", ]
 #> 11                                        rare_trigger       1        NA
 #> 12                                          same_place       1 1.0000000
 #> 63 without reconciliation: at least one true raw alarm       1 1.0000000
-#> 64                              cusum: pathogen_region       1 0.1666667
+#> 64                              cusum: pathogen_region       1 0.3333333
 #> 66                  rare_trigger: pathogen_institution       1 0.1666667
 #> 68                    same_place: pathogen_institution       1 0.3333333
 #> 70                           same_place: pathogen_ward       1 0.3333333
@@ -370,7 +370,7 @@ result$summary[result$summary$metric == "sensitivity", ]
 #> 11        NA        NA         1           1 1.0000000 0.025000000 1.0000000
 #> 12 1.0000000 1.0000000         4           4 1.0000000 0.397635364 1.0000000
 #> 63 1.0000000 1.0000000         6           6 1.0000000 0.540741874 1.0000000
-#> 64 0.1666667 0.1666667         1           6 0.1666667 0.004210745 0.6412346
+#> 64 0.3333333 0.3333333         2           6 0.3333333 0.043271868 0.7772219
 #> 66 0.1666667 0.1666667         1           6 0.1666667 0.004210745 0.6412346
 #> 68 0.3333333 0.3333333         2           6 0.3333333 0.043271868 0.7772219
 #> 70 0.3333333 0.3333333         2           6 0.3333333 0.043271868 0.7772219

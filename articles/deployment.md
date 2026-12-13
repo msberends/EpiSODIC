@@ -197,6 +197,27 @@ give the new account Settings-screen access as well - you need at least
 one such account to manage anything from the dashboard itself; every
 account after that can be added either way.
 
+### Staying signed in when the connection drops
+
+A browser closes the dashboard’s connection when its tab goes to the
+background, Safari within seconds. The page reconnects by itself as soon
+as it is shown again, and is redrawn where it was. A signed-in reader
+stays signed in across that reconnect: at sign-in the browser receives a
+token, held in that tab’s session storage only, which the reconnected
+page offers in place of the password. The database stores only a hash of
+each token, in `episodic_app_resume_event`. A token is refused once its
+tab signed out, once the account is deactivated or has to change its
+password, and once it has gone unused for longer than
+`access.resume_minutes` (120 by default) since its connection dropped:
+
+``` yaml
+access:
+  resume_minutes: 30
+```
+
+Set it to `~` to ask for the password again after every reconnect.
+Closing the tab ends the token with it.
+
 ### Watching sign-ins
 
 Both outcomes are recorded. A successful sign-in becomes a `login` event
@@ -287,15 +308,7 @@ enumerates tables - creating the schema, `overwrite = TRUE`, and
 [`episodic_db_truncate()`](https://msberends.github.io/EpiSODIC/reference/episodic_db_truncate.md) -
 is scoped to EpiSODIC’s own tables and cannot touch a co-tenant’s.
 
-### If you already have a MariaDB or MySQL database
-
-**One created by EpiSODIC 0.15.x or earlier has no foreign keys.** They
-were declared in the schema and the server discarded them without saying
-so, so such a database has been accepting rows that reference nothing.
-There is no migration that adds them, because a constraint cannot be
-added to a table that already violates it: recreate the database with
-`episodic_db_create(overwrite = TRUE)` and load your case data again.
-SQLite databases are unaffected and always had them.
+### Checking the foreign keys
 
 To check what your server actually created:
 
@@ -305,7 +318,7 @@ SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
    AND TABLE_NAME LIKE 'episodic\_%';
 ```
 
-Anything other than 66 means the schema and the server disagree, and the
+Anything other than 71 means the schema and the server disagree, and the
 suite’s own live tests check that same number against a live server on
 every run.
 
@@ -318,7 +331,7 @@ it, the next
 brings the database forward itself, before it does anything else, and
 says so in its log:
 
-    Database migrated from schema version 8 to schema version 9
+    Database migrated from schema version 19 to schema version 20
 
 So upgrading an instance is upgrading the package:
 [`update.packages()`](https://rdrr.io/r/utils/update.packages.html), a
@@ -328,12 +341,35 @@ and the next scheduled run does the rest. Nothing has to be remembered
 on the day, which matters most for the instance nobody looks after
 closely.
 
+### Databases from before schema version 19
+
+Schema version 19 is where the migration path begins. A database from
+before it was written by a pre-release EpiSODIC, whether it carries an
+older schema version or none at all, and is not brought forward:
+connecting to it,
+[`episodic_db_migrate()`](https://msberends.github.io/EpiSODIC/reference/episodic_db_migrate.md)
+and
+[`episodic_run_cron()`](https://msberends.github.io/EpiSODIC/reference/episodic_run_cron.md)
+all refuse it, say why, and change nothing. Recreate it, and let the
+first run rebuild the surveillance history:
+
+``` r
+
+episodic_db_create(db_path, overwrite = TRUE)
+episodic_run_cron(cases = your_cases, db_path = db_path)
+```
+
+The first run against a new database backfills the whole case history it
+is given. Assessments, declarations and dashboard accounts held in the
+old database are not carried over.
+
 ### What a migration does, and does not do
 
+From schema version 19 onwards, every change to the schema comes with a
+migration that brings an existing database to it.
+
 - **It never deletes data.** Migrations add tables, add columns and
-  backfill values, and never rewrite anything. A column is dropped only
-  when EpiSODIC no longer uses it and it holds no value on any row; a
-  column holding data is kept, and the log says so. Your surveillance
+  backfill values, and never rewrite anything. Your surveillance
   history, your assessments and your audit trail are carried forward
   untouched.
 - **It runs before the run.** Each step is a transaction of its own,
@@ -350,11 +386,8 @@ closely.
   or two servers sharing one MariaDB schema, can meet the same
   out-of-date database at once. One of them migrates, the other waits,
   finds the work done, and carries on.
-- **Old databases are adopted.** A database built by EpiSODIC 0.12.x or
-  earlier carries no version at all, since the version table postdates
-  it. It is adopted at version 1 and brought forward from there.
-- **Skipped versions are fine.** An instance that skips versions (0.19
-  straight to 0.25) is brought through every step in between, in order.
+- **Skipped versions are fine.** An instance that skips package versions
+  is brought through every schema step in between, in order.
 
 ### When the schema is not the application’s to change
 

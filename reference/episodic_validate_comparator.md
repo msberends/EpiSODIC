@@ -272,52 +272,52 @@ naive$summary[naive$summary$metric == "sensitivity", ]
 #> 10 sensitivity              design_channel
 #> 11 sensitivity              design_channel
 #> 12 sensitivity              design_channel
-#> 52 sensitivity              reconciliation
-#> 53 sensitivity detector_level_unreconciled
-#>                                                  group n_seeds    median
-#> 1                                        all outbreaks       1 0.3333333
-#> 2                           all outbreaks, recall only       1 0.3333333
-#> 3               all outbreaks except functional checks       1 0.4000000
-#> 4                                                  LTC       1        NA
-#> 5                                                 PROP       1        NA
-#> 6                                                   PS       1        NA
-#> 7                                                 RARE       1        NA
-#> 8                                                 WARD       1        NA
-#> 9                                                 WAVE       1        NA
-#> 10                                          farrington       1        NA
-#> 11                                        rare_trigger       1        NA
-#> 12                                          same_place       1 0.5000000
-#> 52 without reconciliation: at least one true raw alarm       1 0.5000000
-#> 53                                   same_place: place       1 0.5000000
-#>          q25       q75 numerator denominator  estimate     ci_low   ci_high
-#> 1  0.3333333 0.3333333         2           6 0.3333333 0.04327187 0.7772219
-#> 2  0.3333333 0.3333333         2           6 0.3333333 0.04327187 0.7772219
-#> 3  0.4000000 0.4000000         2           5 0.4000000 0.05274495 0.8533672
-#> 4         NA        NA         1           1 1.0000000 0.02500000 1.0000000
-#> 5         NA        NA         0           1 0.0000000 0.00000000 0.9750000
-#> 6         NA        NA         1           1 1.0000000 0.02500000 1.0000000
-#> 7         NA        NA         0           1 0.0000000 0.00000000 0.9750000
-#> 8         NA        NA         0           1 0.0000000 0.00000000 0.9750000
-#> 9         NA        NA         0           1 0.0000000 0.00000000 0.9750000
-#> 10        NA        NA         0           1 0.0000000 0.00000000 0.9750000
-#> 11        NA        NA         0           1 0.0000000 0.00000000 0.9750000
-#> 12 0.5000000 0.5000000         2           4 0.5000000 0.06758599 0.9324140
-#> 52 0.5000000 0.5000000         3           6 0.5000000 0.11811725 0.8818828
-#> 53 0.5000000 0.5000000         3           6 0.5000000 0.11811725 0.8818828
-#>           interval       unit
-#> 1  clopper-pearson proportion
-#> 2  clopper-pearson proportion
-#> 3  clopper-pearson proportion
-#> 4  clopper-pearson proportion
-#> 5  clopper-pearson proportion
-#> 6  clopper-pearson proportion
-#> 7  clopper-pearson proportion
-#> 8  clopper-pearson proportion
-#> 9  clopper-pearson proportion
-#> 10 clopper-pearson proportion
-#> 11 clopper-pearson proportion
-#> 12 clopper-pearson proportion
-#> 52 clopper-pearson proportion
-#> 53 clopper-pearson proportion
+#> 53 sensitivity              reconciliation
+#> 54 sensitivity detector_level_unreconciled
+#>                                                  group n_seeds median  q25  q75
+#> 1                                        all outbreaks       1   0.50 0.50 0.50
+#> 2                           all outbreaks, recall only       1   0.50 0.50 0.50
+#> 3               all outbreaks except functional checks       1   0.60 0.60 0.60
+#> 4                                                  LTC       1     NA   NA   NA
+#> 5                                                 PROP       1     NA   NA   NA
+#> 6                                                   PS       1     NA   NA   NA
+#> 7                                                 RARE       1     NA   NA   NA
+#> 8                                                 WARD       1     NA   NA   NA
+#> 9                                                 WAVE       1     NA   NA   NA
+#> 10                                          farrington       1     NA   NA   NA
+#> 11                                        rare_trigger       1     NA   NA   NA
+#> 12                                          same_place       1   0.75 0.75 0.75
+#> 53 without reconciliation: at least one true raw alarm       1   0.50 0.50 0.50
+#> 54                                   same_place: place       1   0.50 0.50 0.50
+#>    numerator denominator estimate    ci_low   ci_high        interval
+#> 1          3           6     0.50 0.1181172 0.8818828 clopper-pearson
+#> 2          3           6     0.50 0.1181172 0.8818828 clopper-pearson
+#> 3          3           5     0.60 0.1466328 0.9472550 clopper-pearson
+#> 4          1           1     1.00 0.0250000 1.0000000 clopper-pearson
+#> 5          1           1     1.00 0.0250000 1.0000000 clopper-pearson
+#> 6          1           1     1.00 0.0250000 1.0000000 clopper-pearson
+#> 7          0           1     0.00 0.0000000 0.9750000 clopper-pearson
+#> 8          0           1     0.00 0.0000000 0.9750000 clopper-pearson
+#> 9          0           1     0.00 0.0000000 0.9750000 clopper-pearson
+#> 10         0           1     0.00 0.0000000 0.9750000 clopper-pearson
+#> 11         0           1     0.00 0.0000000 0.9750000 clopper-pearson
+#> 12         3           4     0.75 0.1941204 0.9936905 clopper-pearson
+#> 53         3           6     0.50 0.1181172 0.8818828 clopper-pearson
+#> 54         3           6     0.50 0.1181172 0.8818828 clopper-pearson
+#>          unit
+#> 1  proportion
+#> 2  proportion
+#> 3  proportion
+#> 4  proportion
+#> 5  proportion
+#> 6  proportion
+#> 7  proportion
+#> 8  proportion
+#> 9  proportion
+#> 10 proportion
+#> 11 proportion
+#> 12 proportion
+#> 53 proportion
+#> 54 proportion
 # }
 ```

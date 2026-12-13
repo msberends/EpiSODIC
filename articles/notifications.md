@@ -318,6 +318,7 @@ Three triggers are available, each independently toggleable:
 | `new_clusters` | The cron run created at least one new cluster | Must be explicitly set to `true` |
 | `run_failure` | The cron run’s status is `"failed"`, including a run that stopped before it began: case data that failed its checks, or a database it would not open (see “Upgrading EpiSODIC” in [`vignette("deployment")`](https://msberends.github.io/EpiSODIC/articles/deployment.md)) | Must be explicitly set to `true` |
 | `stale_data` | No new case of this instance’s own has arrived for more than `stale_data.max_days_without_new_cases` days (see below) | Must be explicitly set to `true` |
+| `pathogen_names` | The run held a pathogen name it had not seen before, because the name does not resolve to a known pathogen (see [`vignette("pathogen-names")`](https://msberends.github.io/EpiSODIC/articles/pathogen-names.md)); urgent when the name may be a pathogen on the rare-trigger list. Sent once per name, not every run while it waits | Must be explicitly set to `true` |
 
 ``` yaml
 notifications:
@@ -326,6 +327,7 @@ notifications:
     new_clusters: true
     run_failure: true
     stale_data: true
+    pathogen_names: true
 ```
 
 When more than one trigger fires on the same run, each sends a
@@ -386,6 +388,7 @@ notifications:
     new_clusters: true
     run_failure: true
     stale_data: true
+    pathogen_names: true
   channels:
     ntfy:
       enabled: true

@@ -13,7 +13,7 @@ Remember to disconnect with DBI::dbDisconnect() when you are done."><meta proper
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.28.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.29.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -64,7 +64,9 @@ database.</p></dd>
 <dt id="arg-check-schema-version">check_schema_version<a class="anchor" aria-label="anchor" href="#arg-check-schema-version"></a></dt>
 <dd><p>Whether to refuse a database whose schema
 version is not the one this build of EpiSODIC expects, with an
-error naming <code><a href="episodic_db_migrate.html">episodic_db_migrate()</a></code> as the fix. <code>TRUE</code> (the
+error naming the fix: <code><a href="episodic_db_migrate.html">episodic_db_migrate()</a></code> for a database behind
+it, <code><a href="episodic_db_create.html">episodic_db_create()</a></code> for one from a pre-release schema (before
+schema version 19). <code>TRUE</code> (the
 default) everywhere except inside <code><a href="episodic_db_migrate.html">episodic_db_migrate()</a></code> itself,
 which by definition has to open a database that is out of date.</p></dd>
 

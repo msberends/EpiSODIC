@@ -15,7 +15,7 @@ first, so the result is safe to pass on to shiny::HTML()."><meta property="og:im
 
     <a class="navbar-brand me-2" href="../index.html">EpiSODIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.28.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.29.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,10 +79,11 @@ string), safe to pass to <code><a href="https://rstudio.github.io/htmltools/refe
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p><code>episodic_ui_italicise_taxon()</code> italicises pathogen names that <code>AMR</code>
-recognises as a taxonomic binomial (e.g. <em>Escherichia coli</em>), following
-standard microbiological convention. Names it does not recognise (e.g.
-"Influenza A", a virus type rather than a species) are left as-is.</p>
+    <p><code>episodic_ui_italicise_taxon()</code> italicises pathogen names that are a
+formal taxon name: a name in <code><a href="https://amr-for-r.org/reference/microorganisms.html" class="external-link">AMR::microorganisms</a></code> (e.g. <em>Escherichia
+coli</em>), or a virus genus in EpiSODIC's catalogue (e.g. <em>Norovirus</em>),
+following microbiological and ICTV convention. A virus name (e.g.
+"Influenza A virus") is not a taxon name and is left as it is.</p>
 <p><code>episodic_ui_code_join()</code> renders a vector of detector names (e.g.
 <code>"farrington"</code>, <code>"same_place"</code>) as inline <code>&lt;code&gt;</code>, joined into one
 string - useful when listing which detectors flagged a cluster.</p>
@@ -90,8 +91,9 @@ string - useful when listing which detectors flagged a cluster.</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="fu">episodic_ui_italicise_taxon</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Escherichia coli"</span>, <span class="st">"Influenza A"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "&lt;i&gt;Escherichia coli&lt;/i&gt;" "Influenza A"            </span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="fu">episodic_ui_italicise_taxon</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Escherichia coli"</span>, <span class="st">"Norovirus"</span>, <span class="st">"Influenza A virus"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "&lt;i&gt;Escherichia coli&lt;/i&gt;" "&lt;i&gt;Norovirus&lt;/i&gt;"       </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [3] "Influenza A virus"      </span>
 <span class="r-in"><span><span class="fu">episodic_ui_code_join</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"farrington"</span>, <span class="st">"same_place"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "&lt;code&gt;farrington&lt;/code&gt;, &lt;code&gt;same_place&lt;/code&gt;"</span>
 </code></pre></div>

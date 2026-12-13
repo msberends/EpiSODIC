@@ -43,6 +43,19 @@ requirements before you run anything.
 - [`episodic_synthetic_ground_truth()`](https://msberends.github.io/EpiSODIC/reference/episodic_synthetic_ground_truth.md)
   : Read Back What Was Injected Into Synthetic Data
 
+## Decide what pathogen names mean
+
+Review the pathogen names in your case data that do not match a known
+pathogen exactly, decide what each one is, and add pathogens of your
+own - headless, or from the dashboard’s Pathogen names screen.
+
+- [`episodic_pathogen_names()`](https://msberends.github.io/EpiSODIC/reference/episodic_pathogen_names.md)
+  [`episodic_pathogen_decide()`](https://msberends.github.io/EpiSODIC/reference/episodic_pathogen_names.md)
+  [`episodic_pathogen_add()`](https://msberends.github.io/EpiSODIC/reference/episodic_pathogen_names.md)
+  : Pathogen names: what each is counted under, and deciding on them
+- [`episodic_pathogen_catalogue_table()`](https://msberends.github.io/EpiSODIC/reference/episodic_pathogen_catalogue_table.md)
+  : EpiSODIC's catalogue of pathogens beside AMR
+
 ## Measure how well detection works
 
 Replay generated history through the detectors week by week and compare

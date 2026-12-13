@@ -19,6 +19,8 @@ Tune detection behaviour and set up notifications.
 - [Notifications](https://msberends.github.io/EpiSODIC/articles/notifications.md):
 - [Scheduled
   reports](https://msberends.github.io/EpiSODIC/articles/scheduled-reports.md):
+- [Pathogen
+  names](https://msberends.github.io/EpiSODIC/articles/pathogen-names.md):
 - [Importing and exporting data between
   instances](https://msberends.github.io/EpiSODIC/articles/import-export.md):
 - [Plugins](https://msberends.github.io/EpiSODIC/articles/plugins.md):
