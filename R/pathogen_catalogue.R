@@ -168,13 +168,6 @@ episodic_pathogen_former_name <- function(pathogen) {
   }, character(1), USE.NAMES = FALSE)
 }
 
-#' The morphologies `AMR::microorganisms` records
-#'
-#' A morphology outside this list is shown as AMR words it, untranslated.
-#' @keywords internal
-#' @noRd
-episodic_pathogen_morphologies <- c("cocci", "coccobacilli", "filamentous", "rods", "spirilla")
-
 #' What the AMR package records about a pathogen
 #'
 #' Read from `AMR::microorganisms` on every call and never stored, so that
@@ -184,15 +177,16 @@ episodic_pathogen_morphologies <- c("cocci", "coccobacilli", "filamentous", "rod
 #' which would guess at one.
 #'
 #' @param pathogen_id Pathogen ids, as stored in `episodic_case`.
+#' @param lang Session language.
 #' @return A data frame with one row per id: `pathogen_id`, `genus`,
-#'   `family`, `gramstain` (`"positive"`, `"negative"` or `NA`),
-#'   `morphology` (as AMR records it, `NA` when it records none),
-#'   `morphology_presumed` (whether AMR marks it "likely": inferred, not
-#'   described) and `snomed` (a list of SNOMED CT concept ids, empty when
-#'   AMR lists none). Anything AMR does not record is `NA`.
+#'   `family`, `gramstain` (AMR's phrase of Gram stain and morphology,
+#'   translated), `morphology` (translated; only where AMR records a
+#'   morphology but no Gram stain) and `snomed` (a list of SNOMED CT concept
+#'   ids, empty when AMR lists none). Anything AMR does not record is `NA`.
 #' @keywords internal
 #' @noRd
-episodic_pathogen_properties <- function(pathogen_id) {
+episodic_pathogen_properties <- function(pathogen_id,
+                                         lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   pathogen_id <- as.character(pathogen_id)
   n <- length(pathogen_id)
   out <- data.frame(
@@ -201,7 +195,6 @@ episodic_pathogen_properties <- function(pathogen_id) {
     family = rep(NA_character_, n),
     gramstain = rep(NA_character_, n),
     morphology = rep(NA_character_, n),
-    morphology_presumed = rep(FALSE, n),
     stringsAsFactors = FALSE
   )
   out$snomed <- rep(list(character(0)), n)
@@ -222,23 +215,25 @@ episodic_pathogen_properties <- function(pathogen_id) {
   }
   out$genus[found] <- text(mo$genus[rows])
   out$family[found] <- text(mo$family[rows])
-  # AMR derives the Gram stain from the taxonomy rather than storing it.
-  # The codes passed are AMR's own, so as.mo() inside it matches exactly;
-  # synonyms are kept so that the record described is the one stored.
-  gram <- AMR::mo_gramstain(
-    as.character(mo$mo[rows]),
-    language = NULL,
+  # AMR's own codes, so as.mo() inside these matches exactly; synonyms are
+  # kept so that the record described is the one stored. AMR translates by
+  # language alone, without a region.
+  codes <- as.character(mo$mo[rows])
+  language <- sub("[-_].*$", "", episodic_lang(lang))
+  out$gramstain[found] <- AMR::mo_gramstain(
+    codes,
+    add_morphology = TRUE,
+    language = language,
     keep_synonyms = TRUE
   )
-  out$gramstain[found] <- ifelse(
-    gram %in% "Gram-positive", "positive",
-    ifelse(gram %in% "Gram-negative", "negative", NA_character_)
-  )
-  morphology <- text(mo$morphology[rows])
-  presumed <- !is.na(morphology) & startsWith(morphology, "likely ")
-  morphology[presumed] <- sub("^likely ", "", morphology[presumed])
-  out$morphology[found] <- morphology
-  out$morphology_presumed[found] <- presumed
+  without <- is.na(out$gramstain[found])
+  if (any(without)) {
+    out$morphology[found[without]] <- AMR::mo_morphology(
+      codes[without],
+      language = language,
+      keep_synonyms = TRUE
+    )
+  }
   out$snomed[found] <- lapply(mo$snomed[rows], function(codes) {
     codes <- as.character(codes)
     unique(codes[!is.na(codes) & nzchar(codes)])

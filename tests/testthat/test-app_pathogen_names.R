@@ -203,34 +203,44 @@ test_that("a suggestion's score names no package and links to the function that 
 })
 
 test_that("an AMR code is described from AMR::microorganisms, exactly as AMR records it", {
-  props <- episodic_pathogen_properties(c("B_STPHY_AURS", "B_ESCHR_COLI"))
+  ids <- c("B_STPHY_AURS", "B_ESCHR_COLI")
+  props <- episodic_pathogen_properties(ids, lang = "en")
   mo <- AMR::microorganisms
-  at <- match(c("B_STPHY_AURS", "B_ESCHR_COLI"), as.character(mo$mo))
+  at <- match(ids, as.character(mo$mo))
   expect_equal(props$genus, mo$genus[at])
   expect_equal(props$family, mo$family[at])
-  expect_equal(props$gramstain, c("positive", "negative"))
-  expect_equal(props$morphology, mo$morphology[at])
-  expect_false(any(props$morphology_presumed))
+  expect_equal(props$gramstain, c("Gram-positive cocci", "Gram-negative rods"))
+  expect_true(all(is.na(props$morphology)))
   expect_setequal(props$snomed[[1]], as.character(mo$snomed[[at[1]]]))
 })
 
-test_that("a morphology AMR marks as likely is reported as presumed, without the word", {
+test_that("the Gram stain phrase is AMR's, in the language of the session without its region", {
+  expect_equal(episodic_pathogen_properties("B_ESCHR_COLI", lang = "fr")$gramstain, "Bacilles \u00e0 Gram n\u00e9gatif")
+  expect_equal(
+    episodic_pathogen_properties("B_ESCHR_COLI", lang = "es-419")$gramstain,
+    episodic_pathogen_properties("B_ESCHR_COLI", lang = "es")$gramstain
+  )
+})
+
+test_that("a morphology without a Gram stain is shown on its own", {
   mo <- AMR::microorganisms
-  likely <- as.character(mo$mo[which(startsWith(mo$morphology, "likely "))[1]])
-  skip_if(is.na(likely), "this AMR records no presumed morphology")
-  props <- episodic_pathogen_properties(likely)
-  expect_true(props$morphology_presumed)
-  expect_false(startsWith(props$morphology, "likely"))
+  archaeon <- as.character(mo$mo[which(mo$domain == "Archaea" & !is.na(mo$morphology) & nzchar(mo$morphology))[1]])
+  skip_if(is.na(archaeon), "this AMR records no morphology outside the bacteria")
+  props <- episodic_pathogen_properties(archaeon, lang = "en")
+  expect_true(is.na(props$gramstain))
+  expect_false(is.na(props$morphology))
+  html <- as.character(shiny::tagList(episodic_ui_pathogen_properties(props, lang = "en")))
+  expect_match(html, paste0("Morphology:</span>\\s+", props$morphology))
 })
 
 test_that("an id that is not exactly an AMR code is described by nothing, never by a guess", {
-  props <- episodic_pathogen_properties(c("V_FLUAV", "L_1", NA, "Staphylococcus aureus", "b_stphy_aurs"))
+  props <- episodic_pathogen_properties(c("V_FLUAV", "L_1", NA, "Staphylococcus aureus", "b_stphy_aurs"), lang = "en")
   expect_true(all(is.na(props$genus)))
   expect_true(all(is.na(props$family)))
   expect_true(all(is.na(props$gramstain)))
   expect_true(all(is.na(props$morphology)))
   expect_true(all(lengths(props$snomed) == 0))
-  expect_equal(nrow(episodic_pathogen_properties(character(0))), 0L)
+  expect_equal(nrow(episodic_pathogen_properties(character(0), lang = "en")), 0L)
 })
 
 test_that("All names shows what AMR records about each pathogen, and nothing for one AMR does not know", {
@@ -257,31 +267,5 @@ test_that("All names shows what AMR records about each pathogen, and nothing for
   expect_false(grepl("Properties", held, fixed = TRUE))
 
   nl <- as.character(episodic_ui_pathogen_names_table(names[1, ], held = FALSE, lang = "nl"))
-  expect_match(nl, ">Grampositieve kokken</div>", fixed = TRUE)
-})
-
-test_that("the Gram stain and the morphology are one phrase, in each language's own order", {
-  props <- function(gramstain, morphology, presumed = FALSE) {
-    data.frame(
-      pathogen_id = "B_X", genus = NA_character_, family = NA_character_,
-      gramstain = gramstain, morphology = morphology, morphology_presumed = presumed,
-      stringsAsFactors = FALSE
-    )
-  }
-  render <- function(p, lang) {
-    p$snomed <- list(character(0))
-    as.character(shiny::tagList(episodic_ui_pathogen_properties(p, lang = lang)))
-  }
-  expect_match(render(props("negative", "rods"), "en"), ">Gram-negative rods</div>", fixed = TRUE)
-  expect_match(render(props("negative", "rods"), "fr"), ">Bacilles à Gram négatif</div>", fixed = TRUE)
-  expect_match(render(props("negative", "rods"), "es"), ">Bacilos gramnegativos</div>", fixed = TRUE)
-  expect_match(render(props("negative", "rods"), "zh"), ">革兰阴性杆菌</div>", fixed = TRUE)
-  expect_match(
-    render(props("negative", "spirilla", presumed = TRUE), "en"),
-    ">Gram-negative spirilla (shape presumed)</div>",
-    fixed = TRUE
-  )
-  expect_match(render(props("positive", NA_character_), "en"), ">Gram-positive</div>", fixed = TRUE)
-  expect_match(render(props(NA_character_, "rods"), "en"), "Morphology:</span>\\s+rods")
-  expect_null(episodic_ui_pathogen_properties(transform(props(NA_character_, NA_character_), snomed = I(list(character(0)))), lang = "en"))
+  expect_match(nl, ">Gram-positieve kokken</div>", fixed = TRUE)
 })

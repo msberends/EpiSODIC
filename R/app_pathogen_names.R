@@ -252,7 +252,7 @@ episodic_ui_pathogen_names_all <- function(names, page = 1L, lang = Sys.getenv("
 #' @noRd
 episodic_ui_pathogen_names_table <- function(names, held, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   num <- function(x) episodic_format_number(x, lang = lang)
-  properties <- if (held) NULL else episodic_pathogen_properties(names$pathogen_id)
+  properties <- if (held) NULL else episodic_pathogen_properties(names$pathogen_id, lang = lang)
   shiny::tags$table(
     class = "episodic-table episodic-pathogen-names",
     shiny::tags$thead(shiny::tags$tr(
@@ -405,43 +405,14 @@ episodic_ui_pathogen_properties <- function(properties, lang = Sys.getenv("EPISO
   taxon <- function(name) {
     if (is.na(name)) NULL else shiny::HTML(episodic_ui_italicise_taxon(name))
   }
-  # The Gram stain and the morphology are one phrase ("Gram-negative
-  # rods"), translated whole: word order and the adjective's form differ
-  # between languages ("bacilles à Gram négatif", "gramnegatieve staven").
-  morphology <- properties$morphology
-  if (!is.na(morphology) && morphology %in% episodic_pathogen_morphologies) {
-    morphology <- episodic_tr(paste0("pathogen.morphology.", morphology), lang = lang)
-  }
-  gram <- properties$gramstain
-  shape <- if (!is.na(gram) && !is.na(morphology)) {
-    episodic_tr(paste0("pathogen.gramstain.", gram, "_morphology"), morphology = morphology, lang = lang)
-  } else if (!is.na(gram)) {
-    episodic_tr(paste0("pathogen.gramstain.", gram), lang = lang)
-  } else {
-    NA_character_
-  }
-  if (!is.na(shape)) {
-    shape <- paste0(toupper(substr(shape, 1, 1)), substr(shape, 2, nchar(shape)))
-  }
-  presumed <- function(text) {
-    if (isTRUE(properties$morphology_presumed)) {
-      episodic_tr("pathogen.morphology_presumed", text = text, lang = lang)
-    } else {
-      text
-    }
-  }
   snomed <- properties$snomed[[1]]
   lines <- list(
     if (!is.na(properties$genus)) line("pathogen.property.genus", taxon(properties$genus)),
     if (!is.na(properties$family)) line("pathogen.property.family", taxon(properties$family)),
-    if (!is.na(shape)) {
-      shiny::tags$div(
-        class = "episodic-pathogen-property",
-        if (is.na(morphology)) shape else presumed(shape)
-      )
-    } else if (!is.na(morphology)) {
-      line("pathogen.property.morphology", presumed(morphology))
+    if (!is.na(properties$gramstain)) {
+      shiny::tags$div(class = "episodic-pathogen-property", properties$gramstain)
     },
+    if (!is.na(properties$morphology)) line("pathogen.property.morphology", properties$morphology),
     if (length(snomed) == 1) {
       line("pathogen.property.snomed", shiny::tags$code(snomed))
     } else if (length(snomed) > 1) {
