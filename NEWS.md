@@ -26,6 +26,7 @@
 
 ## Changed
 
+- EpiSODIC requires `AMR` 3.1.0 or later, the first release that records the morphology the Pathogen names screen shows
 - Streams are keyed on the pathogen's id (`episodic_stream.pathogen_id`), no longer on its name
 - `episodic_add_manual_cluster()` resolves its pathogen like a case's name, files the cluster under the formal name, and refuses a name that does not resolve
 - Cases are stored and counted under their pathogen's formal name (`Influenza A virus`, `Methicillin-resistant Staphylococcus aureus`), with its id in `pathogen_id` and the delivered name in `pathogen_reported`
