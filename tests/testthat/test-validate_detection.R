@@ -430,3 +430,14 @@ test_that("registering pathogen copies leaves no database connection open", {
   expect_length(ids, nrow(episodic_synthetic_pathogen_profiles()))
   expect_false(DBI::dbIsValid(created))
 })
+
+test_that("a pathogen copy does not count towards its original", {
+  path <- tempfile(fileext = ".sqlite")
+  on.exit(unlink(path))
+  ids <- episodic_validation_register_copies(path, 3)
+  con <- episodic_db_connect(path)
+  on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
+  added <- DBI::dbGetQuery(con, "SELECT name, parent_id FROM episodic_pathogen_custom")
+  expect_equal(nrow(added), length(ids))
+  expect_true(all(is.na(added$parent_id)))
+})

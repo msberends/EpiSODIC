@@ -23,6 +23,7 @@
 - A cluster whose cases have no postcode, or that was recorded without its cases, is no longer ranked lower for it: a concentration or growth that was not measured drops out of the priority score instead of counting as zero
 - The maintainer's email address in the package description is corrected
 - `episodic_validate_detection()` closes every database connection it opens when `pathogen_copies` is above 1
+- `episodic_validate_detection()` watches every pathogen copy as a pathogen of its own when `pathogen_copies` is above 1; since 0.29.0 the copies' cases also counted towards their original
 
 # EpiSODIC 0.29.0
 
