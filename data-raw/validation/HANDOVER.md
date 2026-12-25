@@ -587,11 +587,30 @@ is not rerun yet. When it is, its rules are to be fixed before it starts.
 The maintainer has decided to run the study on 0.30.0 at once, without a
 comparison with 0.28.0 on development seeds first.
 
-- `run_study.R`, `table_results.R` and `strategies.R` are those of 0.28.0, unchanged: the same 34 study seeds, generated outbreaks, comparators, matching rules, robustness scenarios and main analysis (outbreaks of 3 or more cases; every outbreak as supplement).
+- `table_results.R` and `strategies.R` are those of 0.28.0, unchanged, and `run_study.R` differs in its seeds only: the same generator, comparators, matching rules, robustness scenarios and main analysis (outbreaks of 3 or more cases; every outbreak as supplement).
+- The histories are new: study seeds 35 to 68 (robustness 35 to 44, sweeps and alarm burden 35 to 39), against all seven comparators. Seeds 1 to 34 were those of 0.26.0 to 0.28.0, and 1001 to 1068 are development seeds.
 - F2 is the overall measure, with F1 and F0.5 beside it.
 - The outbreaks come from `episodic_synthetic_cases()`, as in 0.28.0, not from `episodic_simulate_cases()`.
 - The result stands whatever it is. If it is worse than that of 0.28.0, it is reported as such, and nothing is tuned on the study seeds.
-- It runs on another machine than 0.28.0 did (Apple M4, R 4.6.2 on both). Histories of 0.28.0 are replayed there first, with the code of tag `v0.28.0`, to confirm that the machine gives the published results.
+- It runs on another machine than 0.28.0 did (Apple M4, R 4.6.2 on both). Histories of 0.28.0 are replayed there first, with the code of tag `v0.28.0`, to confirm that the machine gives the published results. Done for seeds 1 to 4, for EpiSODIC and the space-time scan: identical.
+
+**A first run on the seeds of 0.28.0, stopped.** The run was first started
+on seeds 1 to 34. That was a mistake against the study's standing rule, a
+new study on newly generated outbreaks after every change, and it was
+stopped after 243 of 1,442 replicates, before any comparator had run. The
+seeds above were fixed after its main scenario had been read, so its
+result is given here and stands beside that of the new histories. On the
+same 185 outbreaks of 3 or more cases:
+
+| | 0.28.0 | 0.30.0 |
+|---|---|---|
+| Outbreaks found | 164 | 164, the same ones |
+| Outbreaks of 5 or more cases found, of 150 | 142 | 142 |
+| False alarms in 884 runs | 35 | 39 |
+| F2, F1, F0.5 | 0.874, 0.855, 0.837 | 0.870, 0.846, 0.824 |
+| False alarms without the Farrington detector | 31 | 31 |
+
+The four extra false alarms therefore come from the Farrington detector.
 
 ---
 

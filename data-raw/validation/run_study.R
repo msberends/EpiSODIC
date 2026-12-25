@@ -78,12 +78,15 @@ study <- list(
   # is an anecdote. Thirty-four seeds of six generated outbreaks each is
   # 204 seeded outbreaks, so a pooled proportion moves in steps of 0.49
   # percentage points and can carry one decimal; 33 seeds (198) cannot.
-  seeds = if (quick) 1:2 else 1:34,
+  # A version is measured on histories no earlier version was measured or
+  # developed on: after a change to detection, move every seed range below
+  # to unused seeds (HANDOVER.md, section 0.8, lists those used).
+  seeds = if (quick) 1:2 else 35:68,
   # The robustness scenarios (other baselines, the second region, the
   # seeding densities) are compared with the main scenario on these same
   # seeds, paired: one seed gives the same generated outbreaks whatever
   # the baseline. Their purpose is a contrast, not a headline.
-  secondary_seeds = if (quick) 1 else 1:10,
+  secondary_seeds = if (quick) 1 else 35:44,
   # Outbreaks drawn per history from the generative model. Predictive
   # value depends on this and is reported beside it; sensitivity and
   # false alarms per stream-week do not.
@@ -98,11 +101,11 @@ study <- list(
   # Fewer seeds for the sweeps: they multiply the number of replays by
   # the number of operating points, and their purpose is the shape of a
   # curve rather than a precise point on it.
-  sweep_seeds = if (quick) 1 else 1:5,
+  sweep_seeds = if (quick) 1 else 35:39,
   # The alarm-burden scenarios: how false alarms grow with the number of
   # pathogens watched, and with a nightly schedule retesting a week as
   # its late results arrive. Both on histories with nothing seeded.
-  burden_seeds = if (quick) 1 else 1:5,
+  burden_seeds = if (quick) 1 else 35:39,
   pathogen_copies = if (quick) c(1, 2) else c(1, 2, 4, 8),
   # Mean days from sampling to a result in the extract. An assumption,
   # not a measurement: two to three days is typical of culture, less of
