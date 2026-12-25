@@ -300,6 +300,17 @@ episodic_pathogen_literal <- function(con = NULL) {
   catalogue <- episodic_pathogen_catalogue()
   custom <- episodic_pathogen_custom(con)
   amr <- episodic_pathogen_amr_keys()
+  # Every run asks several times, and only an admin's own pathogens can
+  # differ between two calls of one session.
+  made_from <- list(
+    amr = as.character(utils::packageVersion("AMR")),
+    name = custom$name,
+    pathogen_id = custom$pathogen_id
+  )
+  cached <- episodic_pathogen_cache$literal
+  if (!is.null(cached) && identical(cached$made_from, made_from)) {
+    return(cached$literal)
+  }
   out <- rbind(
     data.frame(
       key = episodic_pathogen_key(custom$name),
@@ -320,7 +331,9 @@ episodic_pathogen_literal <- function(con = NULL) {
       stringsAsFactors = FALSE
     )
   )
-  out[!duplicated(out$key), , drop = FALSE]
+  out <- out[!duplicated(out$key), , drop = FALSE]
+  episodic_pathogen_cache$literal <- list(made_from = made_from, literal = out)
+  out
 }
 
 #' The pathogen an id is counted under, and its formal name

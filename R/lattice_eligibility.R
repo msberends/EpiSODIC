@@ -43,7 +43,7 @@
 episodic_eligibility_gate <- function(cases_for_stream, as_of, config) {
   gate <- config$eligibility
 
-  dates <- as.Date(cases_for_stream$sample_date)
+  dates <- episodic_as_date(cases_for_stream$sample_date)
   baseline_start <- as.Date(as_of) - gate$min_baseline_weeks * 7
 
   if (length(dates) == 0 || min(dates) > baseline_start) {
@@ -51,19 +51,19 @@ episodic_eligibility_gate <- function(cases_for_stream, as_of, config) {
   }
 
   weeks <- seq(baseline_start, as.Date(as_of), by = "week")
-  week_bin <- cut(
-    dates[dates >= baseline_start & dates <= as.Date(as_of)],
-    breaks = weeks,
-    right = FALSE
+  # Whole weeks only: a date on or after the last break is in a week that
+  # is not complete, and one before the first is not in the baseline.
+  weekly_counts <- tabulate(
+    findInterval(as.numeric(dates), as.numeric(weeks)),
+    nbins = length(weeks) - 1L
   )
-  weekly_counts <- table(week_bin)
 
   if (length(weekly_counts) == 0) {
     return(FALSE)
   }
 
-  median_weekly <- stats::median(as.numeric(weekly_counts))
-  nonzero_share <- mean(as.numeric(weekly_counts) > 0)
+  median_weekly <- stats::median(weekly_counts)
+  nonzero_share <- mean(weekly_counts > 0)
 
   median_weekly >= gate$min_median_weekly_count &&
     nonzero_share >= gate$min_nonzero_week_share

@@ -106,7 +106,7 @@ episodic_detect_farrington <- function(cases_for_stream,
   if (!episodic_detector_enabled(config, "farrington")) {
     return(empty)
   }
-  dates <- as.Date(cases_for_stream$sample_date)
+  dates <- episodic_as_date(cases_for_stream$sample_date)
   if (length(dates) == 0) {
     return(empty)
   }
@@ -262,7 +262,7 @@ episodic_farrington_trend <- function(cases_for_stream,
     stringsAsFactors = FALSE
   )
 
-  dates <- as.Date(cases_for_stream$sample_date)
+  dates <- episodic_as_date(cases_for_stream$sample_date)
   if (length(dates) == 0) {
     return(empty)
   }

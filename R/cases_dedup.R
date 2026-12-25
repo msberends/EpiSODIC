@@ -73,11 +73,30 @@ episodic_cases_deduplicate <- function(cases,
   ]
   cases$.episode_days[is.na(cases$.episode_days)] <- 30
 
-  cases$.sample_date <- as.Date(cases$sample_date)
+  cases$.sample_date <- episodic_as_date(cases$sample_date)
   group_key <- episodic_case_group_key(cases$patient_key, cases$pathogen)
-  groups <- split(seq_len(nrow(cases)), group_key)
-
   keep <- logical(nrow(cases))
+
+  # Nearly every patient has one positive of a pathogen, and an operator
+  # who sends the whole history sends it again on every run. Two outcomes
+  # need no episode to be worked out: an only positive with nothing on
+  # file opens an episode, and one of the day already on file is that
+  # episode. Everything else goes through `get_episode()`.
+  member_of <- match(group_key, unique(group_key))
+  n_in_group <- tabulate(member_of)[member_of]
+  on_file <- if (is.null(existing)) {
+    rep(NA_character_, nrow(cases))
+  } else {
+    unname(existing[group_key])
+  }
+  only <- n_in_group == 1 & !is.na(cases$.sample_date) & cases$.episode_days > 0
+  opens <- only & is.na(on_file)
+  known <- only & !is.na(on_file)
+  known[known] <- episodic_as_date(on_file[known]) == cases$.sample_date[known]
+  keep[opens] <- TRUE
+
+  rest <- which(!opens & !known)
+  groups <- split(rest, group_key[rest])
   for (idx in groups) {
     ord <- idx[order(cases$.sample_date[idx])]
     dates <- cases$.sample_date[ord]

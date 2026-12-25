@@ -53,3 +53,22 @@ doc_system_file <- function(path) {
   url_remote <- paste0(url, "/blob/main/", path)
   return(paste0("[`", path, "`](", url_remote, ")"))
 }
+
+#' `as.Date()`, parsing every distinct value once
+#'
+#' Dates come out of the database as text, and a stream's thousands of
+#' cases fall on a few hundred days. The result is `as.Date(x)` in every
+#' case: the order of first occurrence is kept, so the element
+#' `as.Date()` takes its format from is the same one.
+#'
+#' @param x Anything `as.Date()` takes.
+#' @return A `Date` vector as long as `x`.
+#' @keywords internal
+#' @noRd
+episodic_as_date <- function(x) {
+  if (!is.character(x) || !is.null(attributes(x))) {
+    return(as.Date(x))
+  }
+  distinct <- unique(x)
+  as.Date(distinct)[match(x, distinct)]
+}

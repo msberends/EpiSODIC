@@ -194,7 +194,7 @@ episodic_same_place_scan <- function(cases,
   expectation <- episodic_same_place_expectation_settings(config)
   if (!is.null(expectation)) {
     # Every case of the run, at any place, for the cases elsewhere.
-    all_days <- as.numeric(as.Date(catchment$sample_date))
+    all_days <- as.numeric(episodic_as_date(catchment$sample_date))
     expectation$data_start <- min(all_days)
     expectation$pathogen_days <- lapply(
       split(all_days, catchment$pathogen),
@@ -210,7 +210,7 @@ episodic_same_place_scan <- function(cases,
     episodic_cases_require_pathogen_id(grp, "episodic_detect_same_place()")
     pathogen_id <- grp$pathogen_id[1]
     rule <- episodic_same_place_rule(config, pathogen)
-    dates <- sort(as.Date(grp$sample_date))
+    dates <- sort(episodic_as_date(grp$sample_date))
 
     expected <- NULL
     required <- rule$n
