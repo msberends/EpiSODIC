@@ -247,5 +247,10 @@ test_that("EpiSODIC runs on simulated cases", {
   con <- episodic_db_connect(path)
   on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
   expect_equal(episodic_db_latest_run(con)$status, "success")
-  expect_equal(DBI::dbGetQuery(con, "SELECT COUNT(DISTINCT lab_number) n FROM episodic_case")$n, 200)
+  # What it leaves out are repeat positives, which it counts once per
+  # patient episode, and nothing else.
+  stored <- DBI::dbGetQuery(con, "SELECT source_key FROM episodic_case")$source_key
+  left_out <- !cases$source_key %in% stored
+  expect_true(all(duplicated(cases$patient_key)[left_out]))
+  expect_lt(mean(left_out), 0.15)
 })

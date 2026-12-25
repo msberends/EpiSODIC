@@ -116,3 +116,13 @@ drop-one detector ablation. None of it fitted in three figures.
 
 From 0.28.0 the main analysis is over outbreaks of 3 or more cases;
 outbreaks of 2 cases are in the supplementary versions.
+
+## Results of the outbreak generator
+
+[`generator_results.md`](generator_results.md) sets what
+`episodic_simulate_outbreaks()` returns against what outbreak
+surveillance reports. `generator_results.R` writes its numbers
+(`generator_results_0.30.0.csv`, `generator_comparison_0.30.0.csv`,
+`generator_season_0.30.0.csv`) and `figure_generator_0.30.0.png`. Here
+the version is that of the package that generated the outbreaks; no
+validation study is involved. Not in the abstract.

@@ -1,0 +1,17 @@
+"generator","pathogen","n","november_to_april","june_to_september"
+"episodic_simulate_outbreaks()","MRSA",4000,48.8,34.2
+"episodic_simulate_outbreaks()","Clostridioides difficile",4000,47.8,35.4
+"episodic_simulate_outbreaks()","Norovirus",6000,66.3,19.7
+"episodic_simulate_outbreaks()","Influenza A",4000,93.4,3.4
+"episodic_simulate_outbreaks()","RSV",4000,86.7,5
+"episodic_simulate_outbreaks()","Salmonella",2000,41.8,41.6
+"episodic_simulate_outbreaks()","Campylobacter",2000,36.9,44.4
+"episodic_simulate_outbreaks()","Giardia lamblia",2000,47.4,35.4
+"validation study","MRSA",145,49.7,33.1
+"validation study","Clostridioides difficile",142,50,35.9
+"validation study","Norovirus",209,43.5,35.9
+"validation study","Influenza A",145,49.7,36.6
+"validation study","RSV",136,46.3,36.8
+"validation study","Salmonella",75,52,29.3
+"validation study","Campylobacter",79,55.7,26.6
+"validation study","Giardia lamblia",69,39.1,40.6
