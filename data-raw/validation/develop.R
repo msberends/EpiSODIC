@@ -116,6 +116,7 @@ variants <- list(
   season_very_high = list(config = list(mem = list(in_season_expectation = "very_high"))),
   sp_share = list(config = list(same_place = list(expected = list(method = "catchment_share")))),
   sp_share_001 = list(config = list(same_place = list(expected = list(method = "catchment_share", alpha = 0.001)))),
+  farrington_alpha_0375 = list(config = list(farrington = list(alpha = 0.0375))),
   farrington_alpha_025 = list(config = list(farrington = list(alpha = 0.025))),
   farrington_alpha_010 = list(config = list(farrington = list(alpha = 0.01))),
   without_farrington = list(detectors = setdiff(episodic_validation_detectors(), "farrington")),

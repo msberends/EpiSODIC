@@ -637,6 +637,13 @@ maintainer's decision. Outbreaks of 3 or more cases, visible clusters. A
 candidate must at least match the reference on F2, F1, F0.5 and the share
 found of outbreaks of 5 or more cases; of those that do, the highest F2 is
 taken, and it must hold again on seeds 1035 to 1068.
+`farrington_alpha_0375` was added at the maintainer's suggestion while the
+replays ran, before any result was read.
+
+**Turnaround of the study.** Decided on 25 December 2026, in this order:
+
+1. Done: the main scenario and the comparators run first, so the main result can be read before the supporting scenarios finish.
+2. After the Farrington settings are settled: stop every weekly run of a replay from re-reading, de-duplicating and name-checking the cases it has already seen, about a third of a replay's time. It touches the code of real runs, so its output must be identical before and after.
 
 ---
 
