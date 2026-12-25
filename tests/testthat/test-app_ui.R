@@ -774,6 +774,11 @@ test_that("chart builders produce ggplot objects for typical and edge-case input
     positivity = c(0.1, 0.25, 0.25, 0.27)
   )
   expect_s3_class(episodic_ui_denominator_chart(series), "ggplot")
+
+  # A week without an expectation is a gap in the line, not a warning.
+  trend$expected[2] <- NA
+  trend$upperbound[2] <- NA
+  expect_no_warning(ggplot2::ggplotGrob(episodic_ui_trend_chart(trend)))
 })
 
 test_that("episodic_ui_nav_links() renders four links and no highlight of its own", {

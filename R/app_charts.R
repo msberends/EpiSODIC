@@ -586,7 +586,9 @@ episodic_chart_nowcast_layers <- function(curve, x) {
 #' @rdname episodic_charts
 #' @param trend A data frame with one row per week: `week_start` (`Date`),
 #'   `n_cases` (observed count), `expected` (the Farrington baseline), and
-#'   `upperbound` (the alarm threshold, shown as a shaded band).
+#'   `upperbound` (the alarm threshold, shown as a shaded band). A week
+#'   the baseline could not judge has `NA` for the last two, and is drawn
+#'   as a gap in both.
 #' @examples
 #' trend <- data.frame(
 #'   week_start = seq(as.Date("2025-01-06"), by = "week", length.out = 8),
@@ -610,12 +612,14 @@ episodic_ui_trend_chart <- function(trend,
     ggplot2::geom_ribbon(
       ggplot2::aes(ymin = 0, ymax = .data$upperbound),
       fill = accent,
-      alpha = 0.2
+      alpha = 0.2,
+      na.rm = TRUE
     ) +
     ggplot2::geom_line(
       ggplot2::aes(y = .data$expected, colour = "exp"),
       linewidth = 0.6,
-      linetype = "dashed"
+      linetype = "dashed",
+      na.rm = TRUE
     ) +
     ggplot2::geom_line(
       ggplot2::aes(y = .data$n_cases, colour = "obs"),

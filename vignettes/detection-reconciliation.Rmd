@@ -70,7 +70,7 @@ Each level is a strict partition of the one above it - a ward sits inside exactl
   with no configuration. MEM runs at province (L4) and region (L5) by
   default, configurable via `mem.levels`.
 
-A stream's own history feeds back into its baseline: a period an epidemiologist confirmed as a real epidemic is excluded from what `farringtonFlexible()` sees on subsequent runs for that stream, so last winter's outbreak does not silently raise this winter's threshold.
+A stream's own history feeds back into its baseline: a period an epidemiologist confirmed as a real epidemic is left out of the baseline Farrington and CUSUM fit for that stream on subsequent runs, so last winter's outbreak does not silently raise this winter's threshold. Its weeks are missing from the baseline, not weeks without cases: counted as zero, they would lower what is expected of the next season instead. The weeks being tested keep their real counts, so an epidemic that is confirmed and still going on is still detected. Where the confirmed periods leave too little to compare a week with, the run says that Farrington did not judge it.
 
 ## Denominators and testing intensity
 

@@ -55,11 +55,17 @@
 #' @param fit The function that fits the tested weeks,
 #'   `episodic_farrington_fit_weeks()` or one returning exactly what it
 #'   would (`episodic_farrington_fit_memo()`).
+#' @param excluded_windows The periods the baseline leaves out, from
+#'   `episodic_baseline_excluded_windows()`, or `NULL` for none. A week
+#'   inside one is missing from the baseline, never a week of zero cases
+#'   (`episodic_baseline_excluded_weeks()`).
 #' @return A data frame of detection records, one per alarmed week among
 #'   the trailing `n_weeks`. How many weeks were tested, and at which
 #'   level, is attached as an attribute (`episodic_farrington_tested()`
 #'   reads it): the weeks that did not alarm leave no record of their
-#'   own, and a run cannot state its false-alarm rate without them.
+#'   own, and a run cannot state its false-alarm rate without them. So is
+#'   how many weeks could not be judged because the excluded periods left
+#'   too little baseline (`episodic_farrington_unjudged()`).
 #' @references
 #' Farrington CP, Andrews NJ, Beale AD, Catchpole MA (1996). "A Statistical
 #' Algorithm for the Early Detection of Outbreaks of Infectious Disease."
@@ -84,7 +90,8 @@ episodic_detect_farrington <- function(cases_for_stream,
                                        run_date = Sys.Date(),
                                        population = NULL,
                                        n_weeks = 1L,
-                                       fit = episodic_farrington_fit_weeks) {
+                                       fit = episodic_farrington_fit_weeks,
+                                       excluded_windows = NULL) {
   empty <- episodic_detection_none()
 
   if (!episodic_detector_enabled(config, "farrington")) {
@@ -97,6 +104,10 @@ episodic_detect_farrington <- function(cases_for_stream,
 
   fc <- config$farrington
   weekly <- episodic_weekly_bins(dates, run_date)
+  weekly$excluded <- episodic_baseline_excluded_weeks(
+    weekly$week_start,
+    excluded_windows
+  )
 
   # Not enough baseline to fit against. Reported, not swallowed: an empty
   # result is indistinguishable from "looked and found nothing", so a
@@ -127,10 +138,11 @@ episodic_detect_farrington <- function(cases_for_stream,
     return(empty)
   }
   tested <- c(n_tests = sum(!is.na(result$alarm)), alpha = fc$alpha)
+  unjudged <- if (any(weekly$excluded)) sum(is.na(result$alarm)) else 0L
 
   alarmed <- which(result$alarm)
   if (length(alarmed) == 0) {
-    return(episodic_farrington_tested_note(empty, tested))
+    return(episodic_farrington_tested_note(empty, tested, unjudged))
   }
 
   week_start <- weekly$week_start[range_idx][alarmed]
@@ -146,7 +158,7 @@ episodic_detect_farrington <- function(cases_for_stream,
     alpha = fc$alpha,
     params = list(b = fc$b, w = fc$w, alpha = fc$alpha)
   )
-  episodic_farrington_tested_note(records, tested)
+  episodic_farrington_tested_note(records, tested, unjudged)
 }
 
 #' Attach to a Farrington result how many weeks it tested, and at what level
@@ -158,11 +170,27 @@ episodic_detect_farrington <- function(cases_for_stream,
 #'
 #' @param x A detection result.
 #' @param tested `c(n_tests = , alpha = )`.
+#' @param unjudged How many weeks had too little baseline left once the
+#'   excluded periods were taken out.
 #' @keywords internal
 #' @noRd
-episodic_farrington_tested_note <- function(x, tested) {
+episodic_farrington_tested_note <- function(x, tested, unjudged = 0L) {
   attr(x, "episodic_farrington_tested") <- tested
+  attr(x, "episodic_farrington_unjudged") <- as.integer(unjudged)
   x
+}
+
+#' How many weeks Farrington could not judge for want of baseline
+#'
+#' Not the same as a stream too young to fit
+#' (`episodic_farrington_shortfall()`): this one has the history, but the
+#' confirmed epidemics in it cover every week of the season the model
+#' would compare with. Zero for a result that carries no such count.
+#' @keywords internal
+#' @noRd
+episodic_farrington_unjudged <- function(x) {
+  n <- attr(x, "episodic_farrington_unjudged", exact = TRUE)
+  if (is.null(n)) 0L else n
 }
 
 #' What `episodic_farrington_tested_note()` recorded, or `NULL`
@@ -202,6 +230,8 @@ episodic_farrington_tested <- function(x) {
 #'   panel's own display window.
 #' @param population See `episodic_detect_farrington()`.
 #' @param fit See `episodic_detect_farrington()`.
+#' @param excluded_windows See `episodic_detect_farrington()`. The weekly
+#'   counts recorded are the real ones, inside a window or not.
 #' @return A data frame with `week_start`, `n_cases`, `expected`,
 #'   `upperbound`, `p_value` (zero rows if ineligible).
 #' @keywords internal
@@ -212,7 +242,8 @@ episodic_farrington_trend <- function(cases_for_stream,
                                       n_weeks_existing = 0L,
                                       max_backfill_weeks = 156L,
                                       population = NULL,
-                                      fit = episodic_farrington_fit_weeks) {
+                                      fit = episodic_farrington_fit_weeks,
+                                      excluded_windows = NULL) {
   empty <- data.frame(
     week_start = as.Date(character(0)),
     n_cases = integer(0),
@@ -229,6 +260,10 @@ episodic_farrington_trend <- function(cases_for_stream,
 
   fc <- config$farrington
   weekly <- episodic_weekly_bins(dates, run_date)
+  weekly$excluded <- episodic_baseline_excluded_weeks(
+    weekly$week_start,
+    excluded_windows
+  )
 
   min_weeks_required <- (fc$b + 1) * 52
   if (length(weekly$counts) < min_weeks_required) {
@@ -279,6 +314,10 @@ episodic_farrington_trend <- function(cases_for_stream,
 #' `farringtonFlexible()` computes anyway: it was not the basis of any
 #' decision.
 #'
+#' Where `weekly$excluded` marks weeks to leave out of the baseline, each
+#' week is fitted on a series of its own
+#' (`episodic_farrington_fit_excluding()`).
+#'
 #' @inheritParams episodic_farrington_fit
 #' @return `NULL` when the model cannot be fitted, otherwise a data frame
 #'   with one row per element of `range_idx`, in its order: `range_idx`,
@@ -291,6 +330,15 @@ episodic_farrington_fit_weeks <- function(weekly,
                                           range_idx,
                                           fc,
                                           population = NULL) {
+  if (any(weekly$excluded)) {
+    return(do.call(rbind, lapply(
+      range_idx,
+      episodic_farrington_fit_excluding,
+      weekly = weekly,
+      fc = fc,
+      population = population
+    )))
+  }
   result <- episodic_farrington_fit(
     weekly,
     range_idx = range_idx,
@@ -312,6 +360,53 @@ episodic_farrington_fit_weeks <- function(weekly,
     p_value = p_value,
     stringsAsFactors = FALSE
   )
+}
+
+#' Fit one week with the excluded weeks missing from its baseline
+#'
+#' `farringtonFlexible()` leaves a missing count out of the reference
+#' data it fits. Only weeks that can be reference data are made missing:
+#' the week tested and the `pastWeeksNotIncluded` weeks before it are not,
+#' so they keep their real counts, and so do the weeks `limit54` counts
+#' recent cases over, whatever `pastWeeksNotIncluded` is set to. Which
+#' weeks those are depends on the week tested, hence one series per week.
+#'
+#' @param k The position in `weekly$counts` of the week to test.
+#' @inheritParams episodic_farrington_fit
+#' @return One row of `episodic_farrington_fit_weeks()`'s result. Where
+#'   the weeks left cannot carry the model - every reference week of the
+#'   season excluded, say - the week keeps its count and has `NA` for
+#'   everything the model would have said.
+#' @keywords internal
+#' @noRd
+episodic_farrington_fit_excluding <- function(k,
+                                              weekly,
+                                              fc,
+                                              population = NULL) {
+  recent <- max(fc$pastWeeksNotIncluded, unlist(fc$limit54)[2] - 1)
+  missing <- weekly$excluded & seq_along(weekly$counts) < k - recent
+  series <- list(
+    week_start = weekly$week_start,
+    counts = replace(weekly$counts, missing, NA_integer_)
+  )
+  row <- episodic_farrington_fit_weeks(
+    series,
+    range_idx = k,
+    fc = fc,
+    population = population
+  )
+  if (is.null(row)) {
+    row <- data.frame(
+      range_idx = as.integer(k),
+      observed = as.integer(weekly$counts[k]),
+      expected = NA_real_,
+      upperbound = NA_real_,
+      alarm = NA,
+      p_value = NA_real_,
+      stringsAsFactors = FALSE
+    )
+  }
+  row
 }
 
 #' One stream's Farrington fit, shared by the detector and the trend cache
@@ -545,9 +640,7 @@ episodic_weekly_bins <- function(dates, run_date) {
   dates <- as.Date(dates)
   dates <- dates[!is.na(dates)]
   # `min()` of nothing is `Inf` with a warning, and `Inf` is not a date a
-  # sequence can start at. Reachable whenever every one of a stream's
-  # cases falls inside a confirmed-epidemic window that baseline
-  # exclusion removes.
+  # sequence can start at.
   if (length(dates) == 0) {
     return(list(week_start = as.Date(character(0)), counts = integer(0)))
   }

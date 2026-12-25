@@ -92,6 +92,9 @@
 #'   rest of the catchment, from `episodic_cusum_rest()` on the same
 #'   `run_date`, or `NULL` for no space adjustment (the region itself,
 #'   or `cusum.space_adjust` off).
+#' @param excluded_windows The periods the baseline leaves out, as for
+#'   `episodic_detect_farrington()`. The weeks being summed keep their
+#'   real counts.
 #' @return A data frame of detection records, one per alarmed week among
 #'   the trailing `n_weeks`.
 #' @references
@@ -108,7 +111,8 @@ episodic_detect_cusum <- function(cases_for_stream,
                                   config,
                                   run_date = Sys.Date(),
                                   n_weeks = 1L,
-                                  reference = NULL) {
+                                  reference = NULL,
+                                  excluded_windows = NULL) {
   empty <- episodic_detection_none()
   if (!episodic_detector_enabled(config, "cusum")) {
     return(empty)
@@ -119,12 +123,21 @@ episodic_detect_cusum <- function(cases_for_stream,
   }
   cc <- config$cusum
   weekly <- episodic_weekly_bins(dates, run_date)
+  weekly$excluded <- episodic_baseline_excluded_weeks(
+    weekly$week_start,
+    excluded_windows
+  )
   floor <- if (is.null(reference)) {
     NULL
   } else {
     episodic_cusum_space_expected(weekly, reference, cc)
   }
-  fit <- episodic_cusum_fit(weekly$counts, cc, floor = floor)
+  fit <- episodic_cusum_fit(
+    weekly$counts,
+    cc,
+    floor = floor,
+    excluded = weekly$excluded
+  )
   if (is.null(fit)) {
     return(empty)
   }
@@ -171,6 +184,8 @@ episodic_detect_cusum <- function(cases_for_stream,
 #' @param floor `NULL`, or one expectation per element of `counts` from
 #'   the rest of the catchment (`episodic_cusum_space_expected()`); each
 #'   summed week's expectation is the larger of the two.
+#' @param excluded `NULL`, or one logical per element of `counts`: the
+#'   weeks the baseline leaves out (`episodic_baseline_excluded_weeks()`).
 #' @return `NULL` when the history is too short to estimate a baseline
 #'   from, otherwise a list: `index` (positions in `counts` of the summed
 #'   weeks), `observed`, `expected`, `statistic`, `alarm`, `start` (for
@@ -180,14 +195,23 @@ episodic_detect_cusum <- function(cases_for_stream,
 #'   rest of the catchment).
 #' @keywords internal
 #' @noRd
-episodic_cusum_fit <- function(counts, cc, floor = NULL) {
+episodic_cusum_fit <- function(counts, cc, floor = NULL, excluded = NULL) {
   n <- length(counts)
   window <- as.integer(cc$window_weeks)
   n_baseline <- n - window
   if (n_baseline < cc$min_history_weeks) {
     return(NULL)
   }
-  baseline <- episodic_cusum_baseline(counts[seq_len(n_baseline)], window, cc)
+  history <- counts[seq_len(n_baseline)]
+  if (!is.null(excluded)) {
+    history[excluded[seq_len(n_baseline)]] <- NA
+  }
+  # What an estimate rests on is the weeks the baseline has, not the span
+  # they lie in.
+  if (sum(!is.na(history)) < cc$min_history_weeks) {
+    return(NULL)
+  }
+  baseline <- episodic_cusum_baseline(history, window, cc)
   index <- n_baseline + seq_len(window)
   observed <- counts[index]
   expected <- baseline$expected
@@ -254,7 +278,10 @@ episodic_cusum_fit <- function(counts, cc, floor = NULL) {
 #' expects a small number rather than exactly none. That is a choice,
 #' and it is recorded with every detection (`baseline = "mean"`).
 #'
-#' @param history The baseline weeks' counts, oldest first.
+#' @param history The baseline weeks' counts, oldest first, `NA` for a
+#'   week left out of the baseline. The model is fitted on the others, at
+#'   their own place in time; how many years there are to estimate a
+#'   season and a trend from is the span they lie in.
 #' @param horizon How many weeks after the baseline to predict.
 #' @param cc The `cusum` configuration section.
 #' @return A list: `expected` (`horizon` values), `dispersion` (at least
@@ -263,9 +290,12 @@ episodic_cusum_fit <- function(counts, cc, floor = NULL) {
 #' @noRd
 episodic_cusum_baseline <- function(history, horizon, cc) {
   n <- length(history)
+  at <- which(!is.na(history))
+  history <- history[at]
+  n_weeks <- length(at)
   constant <- function() {
     list(
-      expected = rep((sum(history) + 0.5) / n, horizon),
+      expected = rep((sum(history) + 0.5) / n_weeks, horizon),
       dispersion = 1,
       model = "mean"
     )
@@ -283,7 +313,7 @@ episodic_cusum_baseline <- function(history, horizon, cc) {
       formula <- paste0(formula, " + s", k, " + c", k)
     }
   }
-  past <- terms[seq_len(n), , drop = FALSE]
+  past <- terms[at, , drop = FALSE]
   past$y <- history
   future <- terms[n + seq_len(horizon), , drop = FALSE]
 
@@ -300,9 +330,9 @@ episodic_cusum_baseline <- function(history, horizon, cc) {
   # and the detection says which one it rests on.
   fit <- tryCatch(
     {
-      model <- fit_once(formula, rep(1, n))
+      model <- fit_once(formula, rep(1, n_weeks))
       if (n >= 156) {
-        trended <- fit_once(paste(formula, "+ t"), rep(1, n))
+        trended <- fit_once(paste(formula, "+ t"), rep(1, n_weeks))
         p_trend <- stats::coef(summary(trended))["t", 4]
         reach <- stats::predict(trended, newdata = future, type = "response")
         if (is.finite(p_trend) && p_trend < 0.05 && max(reach) <= max(history)) {
@@ -312,10 +342,10 @@ episodic_cusum_baseline <- function(history, horizon, cc) {
       }
       mu <- stats::fitted(model)
       anscombe <- 1.5 * (history^(2 / 3) - mu^(2 / 3)) / mu^(1 / 6)
-      phi <- max(1, sum(stats::residuals(model, type = "pearson")^2) / max(1, n - length(stats::coef(model))))
+      phi <- max(1, sum(stats::residuals(model, type = "pearson")^2) / max(1, n_weeks - length(stats::coef(model))))
       anscombe <- anscombe / sqrt(phi)
       weights <- ifelse(anscombe > cc$reweight_threshold, anscombe^-2, 1)
-      weights <- weights * n / sum(weights)
+      weights <- weights * n_weeks / sum(weights)
       model <- fit_once(formula, weights)
       if (!model$converged) {
         stop("not converged")
@@ -333,7 +363,7 @@ episodic_cusum_baseline <- function(history, horizon, cc) {
     return(constant())
   }
   pearson <- stats::residuals(fit, type = "pearson")
-  dispersion <- max(1, sum(pearson^2) / max(1, n - length(stats::coef(fit))))
+  dispersion <- max(1, sum(pearson^2) / max(1, n_weeks - length(stats::coef(fit))))
   list(expected = expected, dispersion = dispersion, model = "regression")
 }
 
@@ -341,9 +371,9 @@ episodic_cusum_baseline <- function(history, horizon, cc) {
 #'
 #' @param catchment `episodic_weekly_bins()` of the pathogen's cases
 #'   across the whole catchment.
-#' @param own_dates The stream's own sample dates, all of them: cases
-#'   baseline exclusion leaves out of the stream's own series are still
-#'   the stream's, and not the rest's.
+#' @param own_dates The stream's own sample dates, all of them: those
+#'   in weeks its baseline leaves out are still the stream's, and not the
+#'   rest's.
 #' @param run_date The run date both are binned on.
 #' @return Weekly bins of the rest, on the catchment's weeks.
 #' @keywords internal
@@ -384,7 +414,12 @@ episodic_cusum_rest <- function(catchment, own_dates, run_date) {
 #' space-time permutation scan does, rather than relying on a fitted
 #' seasonal curve per institution.
 #'
-#' @param weekly The stream's `episodic_weekly_bins()`.
+#' A week the stream's baseline leaves out is left out of both sides of
+#' the share: the rest's cases of that week, set against none of the
+#' stream's, would make the stream's share smaller than it is.
+#'
+#' @param weekly The stream's `episodic_weekly_bins()`, with `excluded`
+#'   where weeks are left out of its baseline.
 #' @param rest `episodic_cusum_rest()`, on the same run date.
 #' @param cc The `cusum` configuration section.
 #' @return One expectation per week of `weekly`, `NA` outside the summed
@@ -407,6 +442,9 @@ episodic_cusum_space_expected <- function(weekly, rest, cc) {
   }
   window <- min(cc$window_weeks, n)
   history <- seq_len(n - window)
+  if (!is.null(weekly$excluded)) {
+    history <- history[!weekly$excluded[history]]
+  }
   summed <- (n - window + 1L):n
   share <- (sum(weekly$counts[history]) + 0.5) / (sum(rest$counts[at[history]]) + 0.5)
   out[summed] <- share * rest$counts[at[summed]]

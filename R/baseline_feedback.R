@@ -88,26 +88,35 @@ episodic_baseline_excluded_windows_many <- function(con, stream_ids) {
   })
 }
 
-#' Remove cases falling inside any excluded window
+#' Which weeks a confirmed epidemic takes out of a baseline
 #'
-#' @param cases_for_stream A data frame with `sample_date`.
-#' @param excluded_windows `episodic_baseline_excluded_windows()`'s output.
-#' @return `cases_for_stream`, minus any row whose `sample_date` falls
-#'   within `[first_day, last_day]` of any excluded window. Unchanged if
-#'   `excluded_windows` has zero rows.
+#' A week is excluded when any day of it falls inside an excluded window.
+#' It is then a week the baseline knows nothing about, not a week without
+#' cases: the detectors leave it out of what they fit, where taking its
+#' cases away and keeping the week would tell them that nothing at all
+#' happened at the height of a season, and so lower what they expect of
+#' the next one. A week only partly inside a window is left out whole,
+#' because the days outside it are a partial count and not a small one.
+#'
+#' Only the baseline is affected. A week being tested keeps its real
+#' count, whatever window it falls in: an epidemic that has been confirmed
+#' and is still going on is still detected, and stays the same cluster.
+#'
+#' @param week_start The `Date` vector of `episodic_weekly_bins()`.
+#' @param excluded_windows `episodic_baseline_excluded_windows()`'s
+#'   output, or `NULL` for none.
+#' @return A logical vector, one per element of `week_start`.
 #' @keywords internal
 #' @noRd
-episodic_baseline_exclude_cases <- function(cases_for_stream,
-                                            excluded_windows) {
-  if (nrow(excluded_windows) == 0 || nrow(cases_for_stream) == 0) {
-    return(cases_for_stream)
+episodic_baseline_excluded_weeks <- function(week_start, excluded_windows) {
+  excluded <- rep(FALSE, length(week_start))
+  if (is.null(excluded_windows)) {
+    return(excluded)
   }
-  dates <- as.Date(cases_for_stream$sample_date)
-  excluded <- rep(FALSE, length(dates))
   for (i in seq_len(nrow(excluded_windows))) {
     excluded <- excluded |
-      (dates >= as.Date(excluded_windows$first_day[i]) &
-        dates <= as.Date(excluded_windows$last_day[i]))
+      (week_start <= as.Date(excluded_windows$last_day[i]) &
+        week_start + 6 >= as.Date(excluded_windows$first_day[i]))
   }
-  cases_for_stream[!excluded, , drop = FALSE]
+  excluded
 }

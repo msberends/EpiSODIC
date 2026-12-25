@@ -6,6 +6,9 @@
 
 ## Fixed
 
+- The weeks of a confirmed epidemic are missing from the baseline Farrington and CUSUM fit, instead of counted as weeks without any cases, which lowered what they expected of the next season
+- Weeks under test, and the weekly counts recorded for a stream, keep their real number of cases when they fall inside a confirmed epidemic
+- A run says how many weeks Farrington could not judge because the confirmed epidemics left too little baseline
 - A rare-pathogen case is filed on the same institution stream as every other detector's alarms, instead of on a second stream without a care line, so one event is one dossier
 - An institution that reports under several care lines is always one stream; its care line describes the stream (the one most of its cases came from) and no longer identifies it
 

@@ -1635,34 +1635,28 @@ episodic_run_cron_body <- function(con,
         episodic_eligibility_gate(stream_cases, run_date, config)
     })
     episodic_trace_debug(debug, "debug:   eligibility gate: ", eligible)
+    # Periods a human confirmed as an epidemic, left out of the baseline
+    # Farrington and CUSUM fit so that last winter does not raise what is
+    # expected of this one. same_place and rare_trigger fit no baseline.
+    excluded_windows <- excluded_by_stream[[as.character(stream$stream_id)]]
     if (eligible) {
       n_eligible_streams <- n_eligible_streams + 1L
       stage$start("farrington")
-      # A period this stream's own history shows was a confirmed
-      # epidemic must not silently raise next winter's baseline.
-      # Excluded from the cases fed to Farrington only
-      # (same_place/rare_trigger detect on raw counts and do not baseline
-      # at all, so they are unaffected).
-      farrington_cases <- episodic_baseline_exclude_cases(
-        stream_cases,
-        excluded_by_stream[[as.character(stream$stream_id)]]
-      )
+      # Patient-day normalisation at L2. Both
+      # calls below build identical weekly bins from the same
+      # (stream_cases, run_date), so one population vector serves both.
+      weekly_weeks <- episodic_weekly_bins(
+        as.Date(stream_cases$sample_date),
+        run_date
+      )$week_start
       episodic_trace_debug(
         debug,
         "debug:   ",
-        nrow(farrington_cases),
+        sum(episodic_baseline_excluded_weeks(weekly_weeks, excluded_windows)),
         " of ",
-        nrow(stream_cases),
-        " case(s) kept after baseline exclusion"
+        length(weekly_weeks),
+        " week(s) left out of the baseline as a confirmed epidemic"
       )
-
-      # Patient-day normalisation at L2. Both
-      # calls below build identical weekly bins from the same
-      # (farrington_cases, run_date), so one population vector serves both.
-      weekly_weeks <- episodic_weekly_bins(
-        as.Date(farrington_cases$sample_date),
-        run_date
-      )$week_start
       population <- if (
         identical(stream$level, "pathogen_institution") &&
           !is.na(stream$institution_id)
@@ -1686,19 +1680,29 @@ episodic_run_cron_body <- function(con,
       # would fit.
       farrington_fit <- episodic_farrington_fit_memo()
       farrington <- episodic_detect_farrington(
-        farrington_cases,
+        stream_cases,
         stream$stream_id,
         config,
         run_date,
         population = population,
         n_weeks = stream_weeks,
-        fit = farrington_fit
+        fit = farrington_fit,
+        excluded_windows = excluded_windows
       )
       tested <- episodic_farrington_tested(farrington)
       if (!is.null(tested)) {
         farrington_n_tests <- farrington_n_tests + as.integer(tested[["n_tests"]])
         farrington_expected_false <- farrington_expected_false +
           tested[["n_tests"]] * tested[["alpha"]]
+      }
+      unjudged <- episodic_farrington_unjudged(farrington)
+      if (unjudged > 0L) {
+        episodic_trace(
+          "Farrington: stream ", episodic_stream_label(stream), ", ", unjudged,
+          " week(s) not judged: the confirmed epidemics left out of its ",
+          "baseline leave too little to compare them with",
+          severity = "warn"
+        )
       }
       shortfall <- episodic_farrington_shortfall(farrington)
       if (!is.null(shortfall)) {
@@ -1726,12 +1730,13 @@ episodic_run_cron_body <- function(con,
         unname(n_existing_trend)
       }
       trend <- episodic_farrington_trend(
-        farrington_cases,
+        stream_cases,
         config,
         run_date,
         n_weeks_existing = n_existing_trend,
         population = population,
-        fit = farrington_fit
+        fit = farrington_fit,
+        excluded_windows = excluded_windows
       )
       episodic_trace_debug(
         debug,
@@ -1768,10 +1773,7 @@ episodic_run_cron_body <- function(con,
         stream_detections <- rbind(
           stream_detections,
           episodic_detect_cusum(
-            episodic_baseline_exclude_cases(
-              stream_cases,
-              excluded_by_stream[[as.character(stream$stream_id)]]
-            ),
+            stream_cases,
             stream$stream_id,
             config,
             run_date,
@@ -1785,7 +1787,8 @@ episodic_run_cron_body <- function(con,
                 stream_cases$sample_date,
                 run_date
               )
-            }
+            },
+            excluded_windows = excluded_windows
           )
         )
       })
