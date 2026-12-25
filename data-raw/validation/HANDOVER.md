@@ -619,6 +619,25 @@ The four extra false alarms therefore come from the Farrington detector,
 and from its settings: with the settings of 0.28.0 put back, the code of
 0.30.0 gives the clusters of 0.28.0 in all four histories concerned.
 
+**Farrington settings, screened on weekly counts** (seeds 1001 to 1034,
+region level, 26 weeks per pathogen and history, no outbreaks: 7,072
+weeks; intervals bootstrapped over histories).
+
+- Improved against regular, 2 reference years: +14 alarm weeks (95% interval -5 to 34) with 4 years of history and -10 (-30 to 11) with 7. No systematic difference.
+- Within the improved method the seasonal term adds alarms (+52, 35 to 69) and the negative binomial threshold removes them (-41, -53 to -29).
+- More reference years do not help: against 2 years, 5 give -1 (-25 to 24) and 3 give +57 (25 to 90), the latter unexplained.
+- The significance level does: 0.025 instead of 0.05 removes 95 of 202 alarm weeks (75 to 116, 5 reference years).
+
+**Farrington settings, full replays: rules, written before they run.**
+EpiSODIC alone, seeds 1001 to 1034, 4 years of history: `farrington_original`
+(the settings of 0.28.0, the reference), `shipped`, `farrington_alpha_025`,
+`farrington_alpha_010`, `farr_needs_cusum` and, for information only,
+`without_farrington`. Improved Farrington stays the method, by the
+maintainer's decision. Outbreaks of 3 or more cases, visible clusters. A
+candidate must at least match the reference on F2, F1, F0.5 and the share
+found of outbreaks of 5 or more cases; of those that do, the highest F2 is
+taken, and it must hold again on seeds 1035 to 1068.
+
 ---
 
 ## 1. The question, and why the obvious answer is circular
