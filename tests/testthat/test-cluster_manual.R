@@ -352,11 +352,11 @@ test_that("a manual cluster and a detected one with the same evidence score the 
     excess = NA,
     ratio = NA,
     severity_weight = if (is.null(severity)) 1 else severity,
-    growth_slope = 0,
+    growth_slope = NA,
     detector_agreement = 1L,
     n_detectors = episodic_n_detectors,
     density_ratio = NA,
-    spatial_concentration = 0,
+    spatial_concentration = NA,
     weights = episodic_config_resolve(NA)$priority_score$weights
   )
   expect_equal(manual$priority_score[1], expected)

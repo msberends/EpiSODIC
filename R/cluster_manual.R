@@ -234,21 +234,13 @@ episodic_add_one_manual_cluster <- function(con, spec, i, user_id, weights, conf
   score <- if (!is.na(spec$priority_score[i])) {
     spec$priority_score[i]
   } else {
-    growth_slope <- if (!is.null(cases_i)) {
-      episodic_growth_slope(cases_i, spec$last_day[i])
-    } else {
-      0
-    }
-    spatial_concentration <- if (!is.null(cases_i)) {
-      episodic_spatial_concentration(cases_i)
-    } else {
-      0
-    }
+    # Without its cases, neither the growth nor the concentration of a
+    # manual cluster is known, and both components drop out.
     episodic_priority_score(
       excess = spec$excess[i],
       ratio = spec$ratio[i],
       severity_weight = severity_weight,
-      growth_slope = growth_slope,
+      growth_slope = episodic_growth_slope(cases_i, spec$last_day[i]),
       detector_agreement = spec$detector_agreement[i],
       # The same scale the cron scores on, not 1 - see
       # `episodic_n_detectors`. Scored out of 1, every manual cluster
@@ -257,7 +249,7 @@ episodic_add_one_manual_cluster <- function(con, spec, i, user_id, weights, conf
       # "sorts comparably" in any sense a board would recognise.
       n_detectors = episodic_n_detectors,
       density_ratio = NA,
-      spatial_concentration = spatial_concentration,
+      spatial_concentration = episodic_spatial_concentration(cases_i),
       weights = weights
     )
   }
