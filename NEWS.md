@@ -1,5 +1,12 @@
 # EpiSODIC 0.30.0
 
+## New
+
+- `episodic_simulate_cases()` returns one data frame of laboratory cases with a known number of outbreaks among them, and names the outbreak of each case, for testing detection methods, training models and teaching
+- `episodic_simulate_outbreaks()` returns the outbreaks alone, one row each
+- `episodic_simulation_parameters()` gives the size and duration of outbreaks by setting and pathogen, with the source of each figure and whether it is reported, derived or assumed; a changed table can be passed back
+- `vignette("outbreak-simulation")` describes the generator, and where it agrees with sources it does not draw from and where it does not
+
 ## Changed
 
 - The Farrington detector runs with the settings of the improved method by default (Noufaily and colleagues, 2013); the original method's remain available through `farrington.noPeriods`, `farrington.thresholdMethod` and `farrington.pThresholdTrend`

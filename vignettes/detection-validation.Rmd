@@ -79,6 +79,8 @@ No source found gives the number of wards or institutions per outbreak, or the s
 
 Two elements are not taken from these sources. Size (2 to 60 cases) and duration (3 to 84 days) are drawn log-uniformly so that they run below and well past every detector's threshold, not to match a reported distribution, and the sources show where they differ. Outbreaks of 2 cases are 9.3% of the outbreaks in the 0.28.0 study, against 1.6% (23 of 1,430) of published hospital outbreaks (Hurford 2015), which is why the study's main analysis is over outbreaks of 3 or more cases; national registries report smaller outbreaks than published series do, for *S. aureus* a median of 3 patients in Dutch hospitals (Woudt 2023) against 15 in published outbreaks. Published healthcare-associated bacterial outbreaks last months (median 153 days, recorded to the month; Hurford 2015), longer than the generator draws, while norovirus outbreaks last a median 6 days on English hospital wards and 10 in US long-term care (Harris 2014; Calderwood 2022).
 
+To simulate outbreaks sized as surveillance reports them, for other purposes than this study, see `vignette("outbreak-simulation")`.
+
 What was extracted from each source, and what was not, is recorded source by source in [`data-raw/validation/outbreak_realism_literature.md`](https://github.com/msberends/EpiSODIC/blob/main/data-raw/validation/outbreak_realism_literature.md).
 
 ### References

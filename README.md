@@ -10,14 +10,15 @@ This page is for reviewers and anyone who wants to check the work: how the repos
 
 | Path | Holds |
 |---|---|
-| `R/` | The package source. Detectors: `detect_farrington.R`, `detect_same_place.R`, `detect_rare_trigger.R`, `detect_mem.R`, `detect_cusum.R`. The geographic lattice (`lattice_*.R`), reconciliation and suppression, the database layer (`db_*.R`), the dashboard (`app_*.R`), reports, notifications, import and export, plugins. The synthetic data generator is `cases_synthetic.R`; the validation replay is `validate_detection.R`, the comparators `validate_comparator.R` |
+| `R/` | The package source. Detectors: `detect_farrington.R`, `detect_same_place.R`, `detect_rare_trigger.R`, `detect_mem.R`, `detect_cusum.R`. The geographic lattice (`lattice_*.R`), reconciliation and suppression, the database layer (`db_*.R`), the dashboard (`app_*.R`), reports, notifications, import and export, plugins. The generator of the validation study is `cases_synthetic.R`, the one for general use `simulate_outbreaks.R`; the validation replay is `validate_detection.R`, the comparators `validate_comparator.R` |
 | `inst/config/` | The shipped configuration, pathogen configuration and colour palette |
 | `inst/sql/` | The database schema |
 | `inst/app/`, `inst/i18n/`, `inst/mail/`, `inst/report/` | The dashboard's assets, its languages, email and outbreak report templates |
 | `tests/testthat/` | The test suite; `test-cases_synthetic_design.R` checks the generator's documented properties |
 | `vignettes/` | The documentation published on the website; `detection-validation.Rmd` describes the validation |
 | `data-raw/validation/` | The detection validation study (below) |
-| `data-raw/abstract_escmid_2027/` | The study's figures, the chance reference, and the strategies compared (`strategies.R`) |
+| `data-raw/outbreak_parameters.R` | The size and duration of outbreaks by setting and pathogen, derived from their sources |
+| `data-raw/abstract_escmid_2027/` | The study's figures, the chance reference, the strategies compared (`strategies.R`), and the results of the outbreak generator (`generator_results.md`) |
 | `data-raw/literature/` | Openly licensed source data cited by the study, with the scripts that summarise it |
 | `data-raw/verification/` | Checks the package cannot make of itself in the test suite |
 
@@ -46,6 +47,16 @@ The main analysis is over outbreaks of 3 or more cases; every script takes a min
 The study measures detection on synthetic case histories with outbreaks of known size, place and time, drawn by `episodic_synthetic_cases()` (`R/cases_synthetic.R`). Its generative model encodes no detector's trigger condition, and it is literature-informed: where an outbreak happens and how far it spreads, over wards, institutions and municipalities, follows 20 published sources on how outbreaks are reported to spread, so that every element can be traced to its evidence and the generator can serve other validation studies as well: national registries and surveillance systems of hospital, long-term care and food-related outbreaks, a database of 1,430 published hospital outbreaks, genomic surveillance within single hospitals and across regions, and case definitions for community clusters. A healthcare-associated outbreak stays at one institution, begins on one ward and spans more as it grows, and reaches another institution only by patient transfer; a community outbreak is a point source in one area, or dispersed over the region as clusters found by typing are. No source gives the rates of that spread as a distribution, so those rates are modelling choices, stated as such. Size and duration are drawn to run past every detector's threshold, not from a reported distribution, and where they differ from the sources is reported.
 
 Every parameter is documented with the model itself (`episodic_synthetic_generated_outbreaks()` in `R/cases_synthetic.R`). Each element of the model against its sources is in [What the generated outbreaks are based on](https://msberends.github.io/EpiSODIC/articles/detection-validation.html#what-the-generated-outbreaks-are-based-on); what was extracted from each source, and what was not, in `data-raw/validation/outbreak_realism_literature.md`. One seed always gives the same history.
+
+### Simulating outbreaks for other purposes
+
+`episodic_simulate_cases()` and `episodic_simulate_outbreaks()` (`R/simulate_outbreaks.R`) return simulated cases, or outbreaks, as one data frame. They share the model of spread above, but size, duration and season follow each pathogen and setting. The study does not use them.
+
+```r
+cases <- episodic_simulate_cases(n_rows = 2000, n_outbreaks = 10, seed = 1)
+```
+
+[Simulating outbreaks](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html) describes them, and [`generator_results.md`](data-raw/abstract_escmid_2027/generator_results.md) sets what they return against outbreak surveillance.
 
 ### References for the outbreak generator
 

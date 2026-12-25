@@ -1,0 +1,133 @@
+---
+title: "Simulating outbreaks"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Simulating outbreaks}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+Laboratory data with known outbreaks in them hardly exist. Real data contain outbreaks nobody recognised, and cannot be shared. EpiSODIC therefore comes with a generator that anyone can use, with or without the rest of the package: one call returns one data frame of laboratory-confirmed cases, and says of each case which outbreak it belongs to.
+
+```{r}
+library(EpiSODIC)
+
+cases <- episodic_simulate_cases(
+  n_rows = 2000, n_outbreaks = 10,
+  start_date = as.Date("2024-01-01"), end_date = as.Date("2025-12-31"),
+  seed = 1
+)
+```
+
+Every row is a case: sample and receipt date, pathogen, institution, ward, specialism, postcode, sex, age, and `outbreak_id`, which is `NA` for a case of the endemic background. `n_rows` sets how busy the laboratory is, not how long the period is.
+
+When only the outbreaks matter, `episodic_simulate_outbreaks()` returns one row for each:
+
+```{r}
+outbreaks <- episodic_simulate_outbreaks(
+  n_outbreaks = 100,
+  start_date = as.Date("2024-01-01"), end_date = as.Date("2025-12-31"),
+  seed = 1
+)
+head(outbreaks[c("outbreak_id", "pathogen", "setting", "first_day", "duration_days", "n_patients")], 4)
+#>  outbreak_id        pathogen   setting  first_day duration_days n_patients
+#>        OB001     Influenza A       ltc 2024-04-21             5          8
+#>        OB002       Norovirus  hospital 2024-03-03             7          6
+#>        OB003 Giardia lamblia community 2025-01-18             7          3
+#>        OB004       Norovirus       ltc 2025-01-05            22         15
+```
+
+## What it can be used for
+
+**Testing a detection method.** The method sees the cases, `outbreak_id` is the answer. This is a rule of three cases of one pathogen at one place within seven days:
+
+```{r}
+place <- paste(cases$pathogen, cases$institution_key, cases$ward)
+day <- as.integer(cases$sample_date)
+alarm <- ave(day, place, FUN = function(d) findInterval(d, d) - findInterval(d - 7, d)) >= 3
+
+# Outbreaks with an alarm, of the 10
+length(unique(na.omit(cases$outbreak_id[alarm])))
+#> [1] 9
+
+# Alarms on a case that belongs to no outbreak
+sum(alarm & is.na(cases$outbreak_id))
+#> [1] 1
+```
+
+Ten outbreaks are too few to judge a method by; repeat it over many seeds. A background without outbreaks (`n_outbreaks = 0`) measures false alarms alone. To compare EpiSODIC with other methods under fixed rules, use `episodic_validate_detection()`, which has a generator of its own (see [below](#two-generators)).
+
+**Running EpiSODIC on it.** Remove the answer first; EpiSODIC refuses a column it does not know.
+
+```{r}
+input <- cases
+input$outbreak_id <- NULL
+episodic_run_cron(cases = input, db_path = "simulated.sqlite", run_date = as.Date("2025-12-31"))
+```
+
+Two years is enough to see it work, but not for every detector: with the shipped settings Farrington needs three years of history before the weeks it tests, and has nothing to fit on less. Simulate four years or more, with `n_rows` raised to match, before drawing any conclusion about detection.
+
+**Training or evaluating a model**, where labelled outbreaks are needed in numbers; **sample size and power**, since the size and duration of outbreaks can be set; **teaching**; and **sharing an example** without any patient data.
+
+## Choosing what is simulated
+
+```{r}
+# Norovirus in long-term care only
+episodic_simulate_outbreaks(pathogens = "Norovirus", settings = "ltc")
+
+# The size and duration of every kind of outbreak, with its source
+parameters <- episodic_simulation_parameters()
+
+# MRSA outbreaks in hospitals as large as published ones (Hurford 2015)
+mrsa <- parameters$setting == "hospital" & parameters$pathogen == "MRSA"
+parameters[mrsa, c("size_q25", "size_median", "size_q75")] <- c(8, 15, 38)
+parameters[mrsa, "size_max"] <- NA
+episodic_simulate_cases(n_rows = 5000, parameters = parameters)
+```
+
+### Patients are not confirmed cases
+
+The sources count patients, and a laboratory confirms fewer. In norovirus outbreaks in England and Wales a median of 21 people were affected and 2 confirmed (Lopman 2003); in English care homes with an outbreak of RSV, 112 of 350 residents with a respiratory infection were confirmed cases (McGeoch 2026). By default every patient has a row, so outbreaks are more visible than in a laboratory that confirms fewer. `confirmed` sets the share, for all pathogens or for each:
+
+```{r}
+episodic_simulate_cases(confirmed = c(Norovirus = 0.2, RSV = 0.3))
+```
+
+What that share should be depends on how a laboratory's clients test. Set it before judging a method on norovirus or respiratory outbreaks.
+
+## What the outbreaks are based on
+
+| Element | How it is drawn | Basis |
+|---|---|---|
+| Size | Lognormal per setting and pathogen, at least 2 patients, at most the largest reported | Quartiles from outbreak surveillance; see `episodic_simulation_parameters()` |
+| Duration | Lognormal per setting and pathogen; for MRSA it grows with size | As above |
+| Onset | A day drawn from the pathogen's own season | The endemic season of the synthetic region, which was not fitted to data |
+| Epidemic curve | First and last case on the first and last day, the others over the days between by a beta distribution of random shape | Modelling choice |
+| Spread | One ward or municipality first, more as the outbreak grows, another institution by patient transfer | [Published outbreak reports](detection-validation.html#what-the-generated-outbreaks-are-based-on); the rates are modelling choices |
+| Setting | Hospital, long-term care and community 4 : 3 : 3 | Modelling choice |
+| Pathogen | Equally likely within a setting | Modelling choice |
+
+Of the 28 figures for size and duration, 11 are reported by their source as a median and quartiles, 12 are derived from what the source does give, such as a mean or a range, and 5 are assumed, because no source was found: both figures for *C. difficile* in long-term care, and the duration of MRSA outbreaks in long-term care and of *Campylobacter* and *Giardia* outbreaks. The table marks each one.
+
+Where sources differ, surveillance goes before published outbreaks, because the first takes in outbreaks as they are notified and the second as they are written up. The difference is large: *S. aureus* outbreaks in hospitals have a median of 3 patients in the Dutch registry (Woudt 2023) and 15 in published outbreaks (Hurford 2015).
+
+## How well it matches
+
+Over 28,000 simulated outbreaks, 2,000 for each combination of setting and pathogen, every median of size and duration lies within 15% of the figure it was drawn from. That shows the generator does what it says, not that the outbreaks are realistic.
+
+Sources that were not used say more. Simulated and reported agree on norovirus in long-term care (median 24 patients against 23, and 10 days against 9; Lopman 2003) and influenza in long-term care (mean 14.7 patients against 14.2; Paphitis 2021). They do not agree on norovirus in hospitals (median 9 patients against 17; Lopman 2003) and *Salmonella* (6 against 14; Marus 2019), and 66% of norovirus outbreaks begin in November to April, against 82% in the United States (Wikswo 2022): the simulated season is too flat. The full comparison is in [`generator_results.md`](https://github.com/msberends/EpiSODIC/blob/main/data-raw/abstract_escmid_2027/generator_results.md).
+
+## Two generators
+
+`episodic_synthetic_cases()` is the generator of the demo and of the [validation study](detection-validation.html). It draws the size and duration of an outbreak evenly over a wide range, from 2 to 60 cases and 3 to 84 days, whatever the pathogen, so that sensitivity can be measured along that range. The functions described here draw outbreaks as surveillance reports them. Both spread an outbreak over wards, institutions and municipalities by the same model, and neither knows the trigger of any detector. The results of the validation study were all measured with the first.
+
+## References
+
+The sources of size and duration are listed at `?episodic_simulation_parameters`, those of spread in `vignette("detection-validation")`. Also cited here:
+
+- Lopman BA, Adak GK, Reacher MH, Brown DWG. Two epidemiologic patterns of norovirus outbreaks: surveillance in England and Wales, 1992-2000. *Emerg Infect Dis* 2003;9(1):71-7. [doi:10.3201/eid0901.020175](https://doi.org/10.3201/eid0901.020175)
+- McGeoch L, Stoker K, Rome M, et al. What is the burden of respiratory syncytial virus outbreaks in care homes? An enhanced surveillance study in England, winter 2024/25. *Epidemiol Infect* 2026;154:e99. [doi:10.1017/S0950268826101770](https://doi.org/10.1017/S0950268826101770)

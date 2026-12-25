@@ -260,7 +260,9 @@
 #' @return A data frame satisfying [episodic_check_cases()], carrying the
 #'   ground truth of what was injected as an attribute - see
 #'   [episodic_synthetic_ground_truth()].
-#' @seealso [episodic_synthetic_ground_truth()] for what was injected,
+#' @seealso [episodic_simulate_cases()] for cases with outbreaks as
+#'   surveillance reports them, in one data frame,
+#'   [episodic_synthetic_ground_truth()] for what was injected,
 #'   [episodic_check_cases()] to see what the requirements make of it,
 #'   and [episodic_synthetic_cases_calibration()] for many more clusters
 #'   than a demo wants, to tune a configuration against.

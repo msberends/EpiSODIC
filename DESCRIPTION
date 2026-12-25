@@ -21,8 +21,9 @@ Description: An automated surveillance system for infectious disease
     and infection prevention nurses. Applies evidence-based statistical
     methods such as Improved Farrington (2013)
     <doi:10.1002/sim.5595> and 'EpiEstim' (Cori et al. 2013)
-    <doi:10.1093/aje/kwt133>. Ships with a synthetic demo data set
-    requiring no external data or infrastructure.
+    <doi:10.1093/aje/kwt133>. Includes a generator of laboratory cases with
+    known outbreaks, sized after published outbreak surveillance, to test
+    detection methods without patient data.
 License: GPL-2
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

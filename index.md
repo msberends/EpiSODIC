@@ -129,6 +129,17 @@ EpiSODIC::episodic_demo()
 
 This creates a temporary database, runs one detection cycle, provisions a demo epidemiologist account (printed to the console), and opens the app. Pass `launch = FALSE` to skip opening the app and just get a populated database path back, e.g. for scripting.
 
+## Simulate outbreaks
+
+EpiSODIC's outbreak generator can be used on its own. One call returns a data frame of laboratory cases in which every outbreak is known, sized, spread and timed after published outbreak surveillance, to test a detection method, train a model or teach with, without any patient data:
+
+```r
+cases <- EpiSODIC::episodic_simulate_cases(n_rows = 2000, n_outbreaks = 10)
+outbreaks <- EpiSODIC::episodic_simulate_outbreaks(n_outbreaks = 100)
+```
+
+[Simulating outbreaks](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html) describes what they are based on, and what is assumed.
+
 ## What has and has not been measured
 
 - **Detection performance** has been measured on synthetic data with known, generated outbreaks: outbreaks found, precision, timeliness and false alarms, with a negative control and established comparators including the Improved Farrington method and the space-time scan statistic. The latest study's numbers, and the rules behind them, are in [Measuring detection against known truth](https://msberends.github.io/EpiSODIC/articles/detection-validation.html). It has not yet been evaluated retrospectively against documented outbreaks in real laboratory data.
@@ -148,6 +159,7 @@ Everything past "what is this and how do I try it" lives in the package's vignet
 | [Environment variables](https://msberends.github.io/EpiSODIC/articles/environment-variables.html) | The full `EPISODIC_*` reference table. |
 | [Detection and reconciliation](https://msberends.github.io/EpiSODIC/articles/detection-reconciliation.html) | How a laboratory result becomes a dossier: the five detectors, denominators, reconciliation, and suppression. |
 | [Measuring detection against known truth](https://msberends.github.io/EpiSODIC/articles/detection-validation.html) | How detection is validated against synthetic outbreaks, and what that does not measure. |
+| [Simulating outbreaks](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html) | Laboratory cases with known outbreaks as one data frame, for testing methods, training models and teaching. |
 | [FAQ](https://msberends.github.io/EpiSODIC/articles/faq.html) | Answers to the questions that come up most often when getting started. |
 
 Building the package locally (or browsing offline) works the same way: `vignette(package = "EpiSODIC")` lists all of them, and `vignette("data-format", package = "EpiSODIC")` (etc.) opens one.

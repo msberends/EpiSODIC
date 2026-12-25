@@ -288,6 +288,8 @@ outbreaks in 2012-2021. Antimicrob Resist Infect Control 2023;12:143.
 \doi{10.1186/s13756-023-01350-9}
 }
 \seealso{
+\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}} for cases with outbreaks as
+surveillance reports them, in one data frame,
 \code{\link[=episodic_synthetic_ground_truth]{episodic_synthetic_ground_truth()}} for what was injected,
 \code{\link[=episodic_check_cases]{episodic_check_cases()}} to see what the requirements make of it,
 and \code{\link[=episodic_synthetic_cases_calibration]{episodic_synthetic_cases_calibration()}} for many more clusters
