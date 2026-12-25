@@ -20,7 +20,7 @@
 # The development harness: where changes to detection are tried, on
 # seeds the study never uses.
 #
-# run_study.R measures on seeds 1 to 34. Tuning detection against those
+# run_study.R measures on seeds up to 1000. Tuning detection against its
 # seeds until the result improves would fit the method to the benchmark,
 # and the study would then measure the tuning rather than the method. So
 # every candidate change is tried here, on development seeds from 1001

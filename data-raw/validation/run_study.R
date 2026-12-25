@@ -69,6 +69,13 @@ quick <- tolower(Sys.getenv("EPISODIC_VALIDATION_QUICK")) %in% c("true", "1", "y
 # disagreement.
 fresh <- tolower(Sys.getenv("EPISODIC_VALIDATION_FRESH")) %in% c("true", "1", "yes")
 
+# The study's histories are new to the version it measures. After any
+# change to detection, move `first_seed` past every seed in
+# study_seeds.csv: the study then runs on newly generated outbreaks, for
+# EpiSODIC and every comparator. The check below the study's settings
+# refuses anything else.
+first_seed <- 35L
+
 study <- list(
   # Pinned, not Sys.Date(): the generator anchors its seasons and its
   # outbreaks to the end of the window, so a study run on a different day
@@ -78,15 +85,12 @@ study <- list(
   # is an anecdote. Thirty-four seeds of six generated outbreaks each is
   # 204 seeded outbreaks, so a pooled proportion moves in steps of 0.49
   # percentage points and can carry one decimal; 33 seeds (198) cannot.
-  # A version is measured on histories no earlier version was measured or
-  # developed on: after a change to detection, move every seed range below
-  # to unused seeds (HANDOVER.md, section 0.8, lists those used).
-  seeds = if (quick) 1:2 else 35:68,
+  seeds = if (quick) 1:2 else first_seed + 0:33,
   # The robustness scenarios (other baselines, the second region, the
   # seeding densities) are compared with the main scenario on these same
   # seeds, paired: one seed gives the same generated outbreaks whatever
   # the baseline. Their purpose is a contrast, not a headline.
-  secondary_seeds = if (quick) 1 else 35:44,
+  secondary_seeds = if (quick) 1 else first_seed + 0:9,
   # Outbreaks drawn per history from the generative model. Predictive
   # value depends on this and is reported beside it; sensitivity and
   # false alarms per stream-week do not.
@@ -101,11 +105,11 @@ study <- list(
   # Fewer seeds for the sweeps: they multiply the number of replays by
   # the number of operating points, and their purpose is the shape of a
   # curve rather than a precise point on it.
-  sweep_seeds = if (quick) 1 else 35:39,
+  sweep_seeds = if (quick) 1 else first_seed + 0:4,
   # The alarm-burden scenarios: how false alarms grow with the number of
   # pathogens watched, and with a nightly schedule retesting a week as
   # its late results arrive. Both on histories with nothing seeded.
-  burden_seeds = if (quick) 1 else 35:39,
+  burden_seeds = if (quick) 1 else first_seed + 0:4,
   pathogen_copies = if (quick) c(1, 2) else c(1, 2, 4, 8),
   # Mean days from sampling to a result in the extract. An assumption,
   # not a measurement: two to three days is typical of culture, less of
@@ -131,6 +135,60 @@ say <- function(...) {
     ..., "\n",
     sep = ""
   )
+}
+
+# --------------------------------------------------------------------
+# Never the same histories for two versions
+#
+# study_seeds.csv holds every range of seeds a study was started on, with
+# a digest of the code and shipped configuration it measured. Seeds are
+# spent when a study starts on them, not when it ends: a run that was
+# stopped has been seen. A range spent on other code is refused; the same
+# code may resume or repeat its own. Rows are only ever added. For the
+# versions up to 0.28.0 `started` is the day the results were committed.
+# --------------------------------------------------------------------
+study_code <- local({
+  # The digest develop.R names its cache by, so a study can be traced to
+  # the development round that settled its configuration.
+  files <- sort(c(
+    list.files("R", pattern = "[.]R$", full.names = TRUE),
+    list.files(file.path("inst", c("config", "sql")), full.names = TRUE)
+  ))
+  listing <- tempfile()
+  on.exit(unlink(listing))
+  writeLines(unname(tools::md5sum(files)), listing)
+  substr(unname(tools::md5sum(listing)), 1, 10)
+})
+if (!quick) {
+  seeds_file <- file.path("data-raw", "validation", "study_seeds.csv")
+  spent <- utils::read.csv(seeds_file, stringsAsFactors = FALSE)
+  range_now <- range(study$seeds)
+  if (range_now[2] > 1000) {
+    stop("Study seeds end at 1000: seeds from 1001 upwards are for development.", call. = FALSE)
+  }
+  overlap <- spent$first_seed <= range_now[2] & spent$last_seed >= range_now[1]
+  other <- overlap & spent$code != study_code
+  if (any(other)) {
+    stop(
+      "Seeds ", range_now[1], " to ", range_now[2], " were used for ",
+      paste(unique(spent$version[other]), collapse = ", "), ", and the code has changed since. ",
+      "A changed version is studied on new histories: set `first_seed` to ",
+      max(spent$last_seed) + 1L, " or higher.",
+      call. = FALSE
+    )
+  }
+  if (!any(overlap)) {
+    utils::write.table(
+      data.frame(
+        first_seed = range_now[1], last_seed = range_now[2],
+        version = as.character(utils::packageVersion("EpiSODIC")),
+        code = study_code, started = format(Sys.Date())
+      ),
+      seeds_file,
+      sep = ",", row.names = FALSE, col.names = FALSE, append = TRUE
+    )
+    say("seeds ", range_now[1], " to ", range_now[2], " recorded in ", seeds_file, " for code ", study_code)
+  }
 }
 
 # --------------------------------------------------------------------

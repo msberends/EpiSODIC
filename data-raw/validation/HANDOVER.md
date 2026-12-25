@@ -588,20 +588,20 @@ The maintainer has decided to run the study on 0.30.0 at once, without a
 comparison with 0.28.0 on development seeds first.
 
 - `table_results.R` and `strategies.R` are those of 0.28.0, unchanged, and `run_study.R` differs in its seeds only: the same generator, comparators, matching rules, robustness scenarios and main analysis (outbreaks of 3 or more cases; every outbreak as supplement).
-- The histories are new: study seeds 35 to 68 (robustness 35 to 44, sweeps and alarm burden 35 to 39), against all seven comparators. Seeds 1 to 34 were those of 0.26.0 to 0.28.0, and 1001 to 1068 are development seeds.
+- The histories are new: study seeds 35 to 68 (robustness 35 to 44, sweeps and alarm burden 35 to 39), against all seven comparators.
 - F2 is the overall measure, with F1 and F0.5 beside it.
 - The outbreaks come from `episodic_synthetic_cases()`, as in 0.28.0, not from `episodic_simulate_cases()`.
 - The result stands whatever it is. If it is worse than that of 0.28.0, it is reported as such, and nothing is tuned on the study seeds.
 - It runs on another machine than 0.28.0 did (Apple M4, R 4.6.2 on both). Histories of 0.28.0 are replayed there first, with the code of tag `v0.28.0`, to confirm that the machine gives the published results. Done for seeds 1 to 4, for EpiSODIC and the space-time scan: identical.
 
-**Two runs.** The study was first started on seeds 1 to 34, the histories
-of 0.28.0. The study's standing rule is a new study on newly generated
-outbreaks after every change, so the result of 0.30.0 is that of seeds 35
-to 68. The run on seeds 1 to 34 is completed as well, as a paired
-comparison of the two versions. Seeds 35 to 68 were fixed before any of
-them was run, but after the main scenario of seeds 1 to 34 had been read,
-so both are reported. The main scenario of seeds 1 to 34, on the same 185
-outbreaks of 3 or more cases:
+**A run on the seeds of 0.28.0, stopped.** The study was first started on
+seeds 1 to 34, the histories of 0.28.0, against the study's standing rule:
+a new study on newly generated outbreaks after every change. It was
+stopped before any comparator had run. `run_study.R` now refuses seeds
+spent on other code (`study_seeds.csv`). The study of the final 0.30.0
+runs on seeds 35 to 68, of which no result exists yet, once the
+Farrington settings are settled on development seeds. What the stopped run
+gave, on the same 185 outbreaks of 3 or more cases:
 
 | | 0.28.0 | 0.30.0 |
 |---|---|---|
@@ -611,12 +611,13 @@ outbreaks of 3 or more cases:
 | F2, F1, F0.5 | 0.874, 0.855, 0.837 | 0.870, 0.846, 0.824 |
 | False alarms without the Farrington detector | 31 | 31 |
 
-The run on seeds 1 to 34 used commit `22c10070`, in which the pathogen
-copies of the alarm-burden scenarios (`burden_pathogens_x2`, `_x4`, `_x8`)
-also counted towards their originals. Those three scenarios of that run
-are not valid. The run on seeds 35 to 68 has the correction.
+It used commit `22c10070`, in which the pathogen copies of the alarm-burden
+scenarios (`burden_pathogens_x2`, `_x4`, `_x8`) also counted towards their
+originals, so those three scenarios are not valid.
 
-The four extra false alarms therefore come from the Farrington detector.
+The four extra false alarms therefore come from the Farrington detector,
+and from its settings: with the settings of 0.28.0 put back, the code of
+0.30.0 gives the clusters of 0.28.0 in all four histories concerned.
 
 ---
 

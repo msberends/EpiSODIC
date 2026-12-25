@@ -30,6 +30,11 @@ about 0.6 GB, so allow roughly 0.6 GB per worker. The results are
 identical to a sequential run: each replicate seeds itself and touches
 nothing another one uses.
 
+After any change to detection the study runs on newly generated outbreaks,
+from seeds no version was measured or developed on, against all seven
+comparators. `study_seeds.csv` holds the seeds spent, and `run_study.R`
+refuses to start on seeds spent on other code: move its `first_seed`.
+
 The study is 34 seeds of the main design (six generated outbreaks per
 history), its drop-one and comparator scenarios at the same seeds, ten
 seeds of each robustness and density scenario, and the alarm-burden and

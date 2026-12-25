@@ -148,6 +148,10 @@ Email bodies can be operator Quarto templates (`EPISODIC_MAIL_TEMPLATE_NEW_CLUST
 
 Rules: a metric with no denominator is `NA`, never 0; an undetected outbreak is right-censored, never dropped; a threshold sweep re-matches a finished replay (`episodic_validate_rethreshold()`) rather than re-running detection. If a result is unflattering, it is reported.
 
+**After any change to detection, the full study runs again on newly generated outbreaks, from seeds no version was ever measured or developed on, against all seven comparators. No exceptions, also not to compare two versions.** "Any change" is code, configuration or a shipped default. Tuning is done on development seeds only (1001 and up, `data-raw/validation/develop.R`), with EpiSODIC alone; study seeds are 1 to 1000. `run_study.R` enforces this through `data-raw/validation/study_seeds.csv` and refuses seeds already spent on other code: move `first_seed`, never edit or remove a row, never work around the check.
+
+**0.28.0 is the baseline a new version must at least match**, on EpiSODIC's own measures for outbreaks of 3 or more cases: found 88.6% (5 or more cases 94.7%, 3 to 4 cases 63%), precision 83%, 4.0 false alarms per 100 weekly runs, F2 0.874, F1 0.855, F0.5 0.837 (`table_results_0.28.0.*`, `figure2_precision_0.28.0.png`, `figure3_coverage_0.28.0.png`). A version below it goes back to development, or to the maintainer for a decision.
+
 The multi-seed study and operating-point sweep live in `data-raw/validation/run_study.R` (in `.Rbuildignore`): nothing that takes minutes may reach the suite, CI, an example or a vignette.
 
 ## Development
