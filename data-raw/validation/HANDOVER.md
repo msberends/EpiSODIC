@@ -583,6 +583,16 @@ the figures is of 0.28.0, with the original Farrington settings
 (`config_hash` `0e7407be44`). The maintainer has decided that the study
 is not rerun yet. When it is, its rules are to be fixed before it starts.
 
+**The 0.30.0 study: rules, written before it runs (25 December 2026).**
+The maintainer has decided to run the study on 0.30.0 at once, without a
+comparison with 0.28.0 on development seeds first.
+
+- `run_study.R`, `table_results.R` and `strategies.R` are those of 0.28.0, unchanged: the same 34 study seeds, generated outbreaks, comparators, matching rules, robustness scenarios and main analysis (outbreaks of 3 or more cases; every outbreak as supplement).
+- F2 is the overall measure, with F1 and F0.5 beside it.
+- The outbreaks come from `episodic_synthetic_cases()`, as in 0.28.0, not from `episodic_simulate_cases()`.
+- The result stands whatever it is. If it is worse than that of 0.28.0, it is reported as such, and nothing is tuned on the study seeds.
+- It runs on another machine than 0.28.0 did (Apple M4, R 4.6.2 on both). Histories of 0.28.0 are replayed there first, with the code of tag `v0.28.0`, to confirm that the machine gives the published results.
+
 ---
 
 ## 1. The question, and why the obvious answer is circular
