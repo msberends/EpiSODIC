@@ -19,7 +19,16 @@
 
 #' Farrington detector
 #'
-#' Wraps `surveillance::farringtonFlexible()` directly.
+#' Wraps `surveillance::farringtonFlexible()` directly, by default with
+#' the settings of the improved method (Noufaily and colleagues, 2013):
+#' ten seasonal periods a year, so that the whole of the reference years
+#' informs the fit and not only the weeks around the same date; a trend
+#' kept whatever its significance; a negative binomial threshold; and
+#' past outbreaks down-weighted beyond an Anscombe residual of 2.58. One
+#' setting is chosen for this package: two reference years, because a
+#' stream needs `(b + 1) * 52` weeks before it can be tested at all. The
+#' settings of the original method (Farrington and colleagues, 1996) can
+#' be configured instead.
 #'
 #' Case dates are aggregated into weekly bins (Monday-starting), which is
 #' standard practice for Farrington-style surveillance; `frequency = 52` is

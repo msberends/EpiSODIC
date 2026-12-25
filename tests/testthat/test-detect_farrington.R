@@ -277,6 +277,18 @@ test_that("a Farrington result says how many weeks it tested and at which level,
   expect_null(episodic_farrington_tested(short))
 })
 
+test_that("the shipped Farrington settings are those of the improved method", {
+  fc <- episodic_config_resolve(NA)$farrington
+  expect_equal(fc$noPeriods, 10)
+  expect_identical(fc$thresholdMethod, "nbPlugin")
+  expect_equal(fc$pThresholdTrend, 1)
+  expect_equal(fc$weightsThreshold, 2.58)
+  expect_equal(fc$pastWeeksNotIncluded, 26)
+  expect_equal(fc$w, 3)
+  expect_true(fc$reweight)
+  expect_true(fc$trend)
+})
+
 test_that("the improved Farrington settings reach farringtonFlexible(), and an unknown threshold method is refused", {
   set.seed(3)
   counts <- stats::rpois(52 * 4, 6)

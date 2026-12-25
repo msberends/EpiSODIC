@@ -105,6 +105,12 @@ variants <- list(
   farrington_improved = list(config = list(farrington = list(
     noPeriods = 10, thresholdMethod = "nbPlugin", pThresholdTrend = 1
   ))),
+  # From 0.30.0 on `shipped` is the improved Farrington method, so
+  # `farrington_improved` is the same configuration as `shipped`, and
+  # this is what it replaced.
+  farrington_original = list(config = list(farrington = list(
+    noPeriods = 1, thresholdMethod = "delta", pThresholdTrend = 0.05
+  ))),
   season_medium = list(config = list(mem = list(in_season_expectation = "medium"))),
   season_high = list(config = list(mem = list(in_season_expectation = "high"))),
   season_very_high = list(config = list(mem = list(in_season_expectation = "very_high"))),

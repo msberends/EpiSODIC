@@ -236,7 +236,8 @@ step-1 variant, because the MEM fix changes `shipped` too.
 1034, 204 outbreaks).** By the rules fixed beforehand (at least as many
 found as `shipped`, at most 0.01 of per-outbreak visible PPV lost), no
 variant qualifies, and the shipped configuration stays: original
-Farrington, `mem.in_season_expectation: none`.
+Farrington, `mem.in_season_expectation: none`. (The Farrington settings
+were changed in 0.30.0 by decision, against this outcome: section 0.8.)
 
 | Variant | Found | Per-outbreak PPV, visible | Visible false alarms | Influenza A and RSV found (of 49) | Verdict |
 |---|---|---|---|---|---|
@@ -547,6 +548,40 @@ smoke run of the study (`EPISODIC_VALIDATION_QUICK`), the full study
 (fresh, 15 workers), the chance reference (50 draws), then
 `headline.R`, `table_results.R` and every figure. Each step stops the
 chain on failure; statuses in `logs/run_0280.log`.
+
+### 0.8 The 0.30.0 round: Improved Farrington becomes the default (25 December 2026)
+
+**The decision, and what it overrides.** From 0.30.0 the shipped
+Farrington detector runs with the settings of the improved method
+(`noPeriods: 10`, `thresholdMethod: nbPlugin`, `pThresholdTrend: 1`).
+This is the maintainer's decision, not an outcome of the study. The
+package's `DESCRIPTION`, website and `CLAUDE.md` already named the
+improved method as EpiSODIC's, while the configuration ran the original
+one. The decision overrides the outcome of step 1 (section 0.6), by whose
+rule the improved settings failed: one more outbreak found (131 against
+130 of 204), but 0.014 of per-outbreak visible PPV lost where 0.01 was
+allowed, and 52 visible false alarms against 48. That comparison stands
+as reported.
+
+**What stays different from the comparator.** `b: 2`, where the
+comparator uses 3 reference years: EpiSODIC needs `(b + 1) * 52` weeks,
+and four generated years with warm-up do not hold more.
+
+**Three defects fixed in the same version,** all of which can move
+detection results:
+
+- A confirmed epidemic was zero cases in the Farrington and CUSUM
+  baselines, and is now missing from them. The replay confirms no
+  epidemic, so the study cannot show the effect.
+- The rare-pathogen trigger opened a stream of its own beside the
+  institution's, because the care line was part of the stream key.
+- A cluster without postcodes was ranked as if it were not concentrated
+  at all. This changes the order of the board, not what is on it.
+
+**Not rerun.** Every number in `results/`, the vignette, the website and
+the figures is of 0.28.0, with the original Farrington settings
+(`config_hash` `0e7407be44`). The maintainer has decided that the study
+is not rerun yet. When it is, its rules are to be fixed before it starts.
 
 ---
 

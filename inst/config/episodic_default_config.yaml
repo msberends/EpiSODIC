@@ -80,12 +80,12 @@ farrington:
   limit54: [5, 4]
   alpha: 0.05
   max_weeks_tested: 8
-  # 1 and "delta" are the original method (Farrington and colleagues,
-  # 1996); 10 and "nbPlugin", with pThresholdTrend 1, the improved one
-  # (Noufaily and colleagues, 2013).
-  noPeriods: 1
-  thresholdMethod: delta
-  pThresholdTrend: 0.05
+  # 10 and "nbPlugin", with pThresholdTrend 1, are the improved method
+  # (Noufaily and colleagues, 2013); 1 and "delta", with pThresholdTrend
+  # 0.05, the original one (Farrington and colleagues, 1996).
+  noPeriods: 10
+  thresholdMethod: nbPlugin
+  pThresholdTrend: 1
   # At these levels a Farrington alarm stands only where CUSUM alarms on
   # the same stream over the same weeks in the same run. Each level must
   # be one CUSUM runs at. Empty: every Farrington alarm stands.

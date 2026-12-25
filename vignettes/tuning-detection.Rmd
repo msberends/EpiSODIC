@@ -387,9 +387,9 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;limit54</code>              | [5, 4]  | Low-count safeguard                                                                 |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;alpha</code>                | 0.05    | Significance level; lower = wider bound = fewer alarms                              |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;max_weeks_tested</code>     | 8       | Cap on trailing weeks tested per run                                                |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;noPeriods</code>            | 1       | Seasonal periods per year; 1 is the original method, 10 the improved one (Noufaily and colleagues, 2013) |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;thresholdMethod</code>      | delta   | `delta` (original, normal approximation) or `nbPlugin` (improved, negative binomial) |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;pThresholdTrend</code>      | 0.05    | Significance a trend needs to be kept; 1 keeps it always, as the improved method does |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;noPeriods</code>            | 10      | Seasonal periods per year; 10 is the improved method (Noufaily and colleagues, 2013), 1 the original one |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;thresholdMethod</code>      | nbPlugin | `nbPlugin` (improved, negative binomial) or `delta` (original, normal approximation) |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;pThresholdTrend</code>      | 1       | Significance a trend needs to be kept; 1 keeps it whatever its significance, as the improved method does, 0.05 is the original method |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;require_cusum_levels</code> | `[]` | Levels at which a Farrington alarm stands only where CUSUM alarms on the same stream over the same weeks; each must be a CUSUM level. Fewer false alarms at the price of the outbreaks only Farrington sees |
 
 ### MEM detector

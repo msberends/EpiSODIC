@@ -2,6 +2,8 @@
 
 ## Changed
 
+- The Farrington detector runs with the settings of the improved method by default (Noufaily and colleagues, 2013); the original method's remain available through `farrington.noPeriods`, `farrington.thresholdMethod` and `farrington.pThresholdTrend`
+- The published validation results are those of version 0.28.0, with the original Farrington settings; the study has not been repeated on this version yet
 - The database schema starts again at version 20, as the stream keys on file change; a database from before it is refused as pre-release and must be recreated with `episodic_db_create()`
 
 ## Fixed

@@ -179,7 +179,8 @@ test_that("a week under test keeps its count when it lies in a confirmed epidemi
   expect_identical(as.integer(farrington$n_cases), rep(90L, 3))
   # Nothing in its baseline is excluded, so it is judged as without one.
   plain <- episodic_detect_farrington(
-    season$cases, 1L, config, season$run_date, n_weeks = 3L
+    season$cases, 1L, config, season$run_date,
+    n_weeks = 3L
   )
   expect_equal(farrington$expected, plain$expected)
   expect_equal(farrington$upperbound, plain$upperbound)
@@ -215,7 +216,8 @@ test_that("a week whose whole season is excluded is not judged, and the run is t
   expect_true(is.na(trend$upperbound))
 
   judged <- episodic_detect_farrington(
-    season$cases, 1L, config, season$run_date, n_weeks = 2L
+    season$cases, 1L, config, season$run_date,
+    n_weeks = 2L
   )
   expect_identical(episodic_farrington_unjudged(judged), 0L)
 })
