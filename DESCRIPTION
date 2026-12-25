@@ -9,7 +9,7 @@ Authors@R: c(
            family = "Berends",
            role = c("aut", "cre"),
            comment = c(ORCID = "0000-0001-7620-1800"),
-           email = "m.berends@umcg.nl"),
+           email = "m.s.berends@umcg.nl"),
     person(given = c("T.", "Maarten"),
            family = "Homburg",
            comment = c(ORCID = "0000-0002-3295-4656"),

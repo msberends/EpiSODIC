@@ -14,6 +14,7 @@
 - A rare-pathogen case is filed on the same institution stream as every other detector's alarms, instead of on a second stream without a care line, so one event is one dossier
 - An institution that reports under several care lines is always one stream; its care line describes the stream (the one most of its cases came from) and no longer identifies it
 - A cluster whose cases have no postcode, or that was recorded without its cases, is no longer ranked lower for it: a concentration or growth that was not measured drops out of the priority score instead of counting as zero
+- The maintainer's email address in the package description is corrected
 
 # EpiSODIC 0.29.0
 
