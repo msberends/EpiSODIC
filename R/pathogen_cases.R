@@ -563,7 +563,7 @@ episodic_pathogen_relabel <- function(con, names) {
     )
     streams <- episodic_db_get_query(
       con,
-      "SELECT stream_id, level, care_line, region_code, institution_id, ward
+      "SELECT stream_id, level, region_code, institution_id, ward
          FROM episodic_stream WHERE pathogen_id = ?",
       params = list(old_id)
     )
@@ -571,7 +571,6 @@ episodic_pathogen_relabel <- function(con, names) {
       key <- episodic_stream_key(
         level = streams$level[j],
         pathogen_id = new_id,
-        care_line = streams$care_line[j],
         region_code = streams$region_code[j],
         institution_id = streams$institution_id[j],
         ward = streams$ward[j]

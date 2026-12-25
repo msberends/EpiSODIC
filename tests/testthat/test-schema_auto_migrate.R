@@ -539,7 +539,7 @@ test_that("a detector CHECK is widened to the schema file's list, keeping every 
   on.exit(DBI::dbDisconnect(con))
   stream_id <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_region", "X", NA, "R1", NA, NA),
+    stream_key = episodic_stream_key("pathogen_region", "X", "R1", NA, NA),
     level = "pathogen_region",
     pathogen = "X",
     care_line = NA,

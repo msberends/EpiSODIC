@@ -68,12 +68,14 @@
 #'   per-cluster case-level detail) is supplied for that cluster, in
 #'   which case it defaults to that detail's own length; required
 #'   otherwise, since there is then nothing else to derive it from.
-#' @param care_line,region_code,institution_id,ward The remaining
+#' @param region_code,institution_id,ward The remaining
 #'   `episodic_stream` identity fields, exactly as
 #'   `episodic_stream_key()` expects them. `institution_id` must already
 #'   exist in `episodic_institution` (e.g. resolved earlier via
 #'   `episodic_institutions_resolve()`) - this function does not create
 #'   institutions.
+#' @param care_line The care line a stream opened for this cluster is
+#'   described by. A stream that already has a known care line keeps it.
 #' @param expected,excess,ratio Optional pass-through metrics, for
 #'   external algorithms that do produce a baseline comparison. `NA`
 #'   (the default) when the source has no such concept - exactly as for
@@ -204,7 +206,6 @@ episodic_add_one_manual_cluster <- function(con, spec, i, user_id, weights, conf
   stream_key <- episodic_stream_key(
     level = spec$level[i],
     pathogen_id = spec$pathogen_id[i],
-    care_line = spec$care_line[i],
     region_code = spec$region_code[i],
     institution_id = spec$institution_id[i],
     ward = spec$ward[i]

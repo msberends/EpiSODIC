@@ -792,7 +792,7 @@ test_that("levels no fixed pair connects are weighed by the cases they share", {
   con <- env$con
   area_stream <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_area", "Human bocavirus", NA, "AREA-97", NA, NA),
+    stream_key = episodic_stream_key("pathogen_area", "Human bocavirus", "AREA-97", NA, NA),
     level = "pathogen_area",
     pathogen = "Human bocavirus",
     care_line = NA,
@@ -864,7 +864,7 @@ test_that("a diffuse regional rise leaves an institution outbreak it holds stand
   con <- env$con
   region_stream <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_region", "Human bocavirus", NA, "REGION", NA, NA),
+    stream_key = episodic_stream_key("pathogen_region", "Human bocavirus", "REGION", NA, NA),
     level = "pathogen_region",
     pathogen = "Human bocavirus",
     care_line = NA,

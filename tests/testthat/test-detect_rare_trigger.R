@@ -102,3 +102,29 @@ test_that("an empty cases data frame produces no detections", {
   )
   expect_equal(nrow(result), 0)
 })
+
+test_that("a rare case is filed on the stream every other detector watches at that institution", {
+  con <- episodic_test_db()
+  on.exit(DBI::dbDisconnect(con))
+  id <- rare_add_institution(con)
+  cases <- rare_case("K1", "2025-01-01", "Neisseria meningitidis", id)
+  cases$care_line <- "second"
+  cases$ward <- NA_character_
+  cases$pc <- NA_character_
+  config <- episodic_test_config()
+
+  episodic_lattice_enumerate(con, cases, episodic_db_institutions(con), config)
+  streams <- episodic_db_streams(con, active_only = FALSE)
+  watched <- streams$stream_id[streams$level == "pathogen_institution"]
+  expect_length(watched, 1L)
+
+  result <- episodic_detect_rare_trigger(
+    con,
+    cases,
+    config,
+    run_date = as.Date("2025-01-01")
+  )
+  expect_identical(as.integer(result$stream_id), as.integer(watched))
+  after <- episodic_db_streams(con, active_only = FALSE)
+  expect_identical(nrow(after), nrow(streams))
+})

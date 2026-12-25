@@ -429,7 +429,7 @@ test_that("a manual cluster is filed under its pathogen's formal name and id, an
   expect_equal(stream$pathogen_id, "G_MRSA")
   expect_equal(
     stream$stream_key,
-    episodic_stream_key("pathogen_area", "G_MRSA", NA, "GR", NA, NA)
+    episodic_stream_key("pathogen_area", "G_MRSA", "GR", NA, NA)
   )
   expect_error(add("Some local bug"), "do not resolve")
   expect_equal(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM episodic_stream")$n, 1)

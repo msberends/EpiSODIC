@@ -168,10 +168,18 @@ episodic_db_stream_upsert <- function(con,
   if (!is.null(existing)) {
     first_seen <- min(existing$first_seen, observed_date)
     last_seen <- max(existing$last_seen, observed_date)
-    params <- list(first_seen, last_seen, stream_key)
+    # A stream opened before any of its cases had a known care line takes
+    # the first known one it is given. One that has a care line keeps it:
+    # a caller holding a few of the stream's cases, or a manual cluster,
+    # does not redescribe the whole stream.
+    if (existing$care_line %in% c(NA, "unknown") && !is.na(care_line)) {
+      existing$care_line <- care_line
+    }
+    params <- list(first_seen, last_seen, existing$care_line, stream_key)
     episodic_db_execute(
       con,
-      "UPDATE episodic_stream SET first_seen = ?, last_seen = ? WHERE stream_key = ?",
+      "UPDATE episodic_stream SET first_seen = ?, last_seen = ?, care_line = ?
+        WHERE stream_key = ?",
       params = params
     )
     return(existing$stream_id)

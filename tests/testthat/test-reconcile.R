@@ -1142,7 +1142,6 @@ test_that("a cluster's recounted n_cases respects the stream's ward, not just it
     stream_key = episodic_stream_key(
       "pathogen_ward",
       "Norovirus",
-      care_line = "second",
       institution_id = institution_id,
       ward = "B4"
     ),

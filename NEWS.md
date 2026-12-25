@@ -1,3 +1,14 @@
+# EpiSODIC 0.30.0
+
+## Changed
+
+- The database schema starts again at version 20, as the stream keys on file change; a database from before it is refused as pre-release and must be recreated with `episodic_db_create()`
+
+## Fixed
+
+- A rare-pathogen case is filed on the same institution stream as every other detector's alarms, instead of on a second stream without a care line, so one event is one dossier
+- An institution that reports under several care lines is always one stream; its care line describes the stream (the one most of its cases came from) and no longer identifies it
+
 # EpiSODIC 0.29.0
 
 ## New

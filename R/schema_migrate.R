@@ -352,13 +352,14 @@ episodic_db_apply_schema <- function(con, dialect) {
 
 #' The schema version this build of EpiSODIC expects
 #'
-#' Bumped by one whenever `inst/sql/schema.sql` changes shape in a way an
-#' existing database has to be brought along for, with a matching entry
-#' added to `episodic_db_migrations()`. Never bumped for a comment, and
-#' never reused.
+#' Bumped by one whenever `inst/sql/schema.sql` changes shape, or what a
+#' stored key is computed from changes, in a way an existing database has
+#' to be brought along for, with a matching entry added to
+#' `episodic_db_migrations()`. Never bumped for a comment, and never
+#' reused.
 #' @keywords internal
 #' @noRd
-episodic_schema_version <- 19L
+episodic_schema_version <- 20L
 
 #' The lowest schema version a database can be brought forward from
 #'
@@ -369,7 +370,7 @@ episodic_schema_version <- 19L
 #' `episodic_schema_version` is reached through `episodic_db_migrations()`.
 #' @keywords internal
 #' @noRd
-episodic_schema_baseline <- 19L
+episodic_schema_baseline <- 20L
 
 #' Record that a schema version has been applied
 #' @keywords internal
@@ -788,7 +789,7 @@ episodic_db_schema_statements_for <- function(dialect, table) {
 #' minutes on MariaDB/MySQL, five seconds per step on SQLite), finds the
 #' work done, and carries on.
 #'
-#' A database from before schema version 19 was written by a pre-release
+#' A database from before schema version 20 was written by a pre-release
 #' EpiSODIC and cannot be brought forward: it is refused, with an error
 #' saying so, whether it carries an older version or none at all.
 #' Recreate it with [episodic_db_create()] (`overwrite = TRUE`) and run
@@ -1401,7 +1402,7 @@ episodic_db_truncate <- function(path) {
 #'   version is not the one this build of EpiSODIC expects, with an
 #'   error naming the fix: [episodic_db_migrate()] for a database behind
 #'   it, [episodic_db_create()] for one from a pre-release schema (before
-#'   schema version 19). `TRUE` (the
+#'   schema version 20). `TRUE` (the
 #'   default) everywhere except inside `episodic_db_migrate()` itself,
 #'   which by definition has to open a database that is out of date.
 #' @return An open [DBI::DBIConnection-class].
