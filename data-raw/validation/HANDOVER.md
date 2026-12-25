@@ -594,13 +594,14 @@ comparison with 0.28.0 on development seeds first.
 - The result stands whatever it is. If it is worse than that of 0.28.0, it is reported as such, and nothing is tuned on the study seeds.
 - It runs on another machine than 0.28.0 did (Apple M4, R 4.6.2 on both). Histories of 0.28.0 are replayed there first, with the code of tag `v0.28.0`, to confirm that the machine gives the published results. Done for seeds 1 to 4, for EpiSODIC and the space-time scan: identical.
 
-**A first run on the seeds of 0.28.0, stopped.** The run was first started
-on seeds 1 to 34. That was a mistake against the study's standing rule, a
-new study on newly generated outbreaks after every change, and it was
-stopped after 243 of 1,442 replicates, before any comparator had run. The
-seeds above were fixed after its main scenario had been read, so its
-result is given here and stands beside that of the new histories. On the
-same 185 outbreaks of 3 or more cases:
+**Two runs.** The study was first started on seeds 1 to 34, the histories
+of 0.28.0. The study's standing rule is a new study on newly generated
+outbreaks after every change, so the result of 0.30.0 is that of seeds 35
+to 68. The run on seeds 1 to 34 is completed as well, as a paired
+comparison of the two versions. Seeds 35 to 68 were fixed before any of
+them was run, but after the main scenario of seeds 1 to 34 had been read,
+so both are reported. The main scenario of seeds 1 to 34, on the same 185
+outbreaks of 3 or more cases:
 
 | | 0.28.0 | 0.30.0 |
 |---|---|---|
@@ -609,6 +610,11 @@ same 185 outbreaks of 3 or more cases:
 | False alarms in 884 runs | 35 | 39 |
 | F2, F1, F0.5 | 0.874, 0.855, 0.837 | 0.870, 0.846, 0.824 |
 | False alarms without the Farrington detector | 31 | 31 |
+
+The run on seeds 1 to 34 used commit `22c10070`, in which the pathogen
+copies of the alarm-burden scenarios (`burden_pathogens_x2`, `_x4`, `_x8`)
+also counted towards their originals. Those three scenarios of that run
+are not valid. The run on seeds 35 to 68 has the correction.
 
 The four extra false alarms therefore come from the Farrington detector.
 
