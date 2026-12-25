@@ -526,7 +526,7 @@ units <- Filter(
   units
 )
 
-# Longest first, so the slowest replicates do not start last and hold
+# Longest first within each part, so the slowest replicates do not start last and hold
 # the study open with every other worker idle. Relative cost only, from
 # a timed run: a replicate costs about its number of pathogen copies
 # times its number of runs, and a comparator, which replays no detection
@@ -543,7 +543,17 @@ unit_cost <- function(u) {
   interval <- if (is.null(spec$args$run_interval_days)) 7 else spec$args$run_interval_days
   copies * 7 / interval
 }
-units <- units[order(-vapply(units, unit_cost, numeric(1)))]
+# The headline first: EpiSODIC's main scenario and the comparators on the
+# same outbreaks are what a version is judged on, and everything else
+# explains them. Their replicates can be read from the cache while the
+# rest still runs.
+is_headline <- function(u) {
+  u$name == "main" || (startsWith(u$name, "comparator_") && !endsWith(u$name, "_control"))
+}
+units <- units[order(
+  !vapply(units, is_headline, logical(1)),
+  -vapply(units, unit_cost, numeric(1))
+)]
 unit_paths <- vapply(units, function(u) unit_path(u$name, u$seed), character(1))
 say(length(units), " replicate(s) to run, over ", length(pending), " scenario(s)")
 
