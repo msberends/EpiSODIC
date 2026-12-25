@@ -481,8 +481,7 @@ episodic_validation_km_from <- function(outbreaks) {
 #' @keywords internal
 #' @noRd
 episodic_validation_register_copies <- function(db_path, copies) {
-  episodic_db_create(db_path)
-  con <- episodic_db_connect(db_path)
+  con <- episodic_db_create(db_path)
   on.exit(DBI::dbDisconnect(con), add = TRUE)
   originals <- episodic_synthetic_pathogen_profiles()$pathogen
   user_id <- episodic_db_app_user_insert(

@@ -22,6 +22,7 @@
 - An institution that reports under several care lines is always one stream; its care line describes the stream (the one most of its cases came from) and no longer identifies it
 - A cluster whose cases have no postcode, or that was recorded without its cases, is no longer ranked lower for it: a concentration or growth that was not measured drops out of the priority score instead of counting as zero
 - The maintainer's email address in the package description is corrected
+- `episodic_validate_detection()` closes every database connection it opens when `pathogen_copies` is above 1
 
 # EpiSODIC 0.29.0
 

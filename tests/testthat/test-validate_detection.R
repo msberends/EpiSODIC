@@ -416,3 +416,17 @@ test_that("the warm-up runs are weekly and end a week before the window", {
   )
   expect_length(episodic_validation_warmup_dates(evaluation, 0), 0)
 })
+
+test_that("registering pathogen copies leaves no database connection open", {
+  path <- tempfile(fileext = ".sqlite")
+  on.exit(unlink(path))
+  create <- episodic_db_create
+  created <- NULL
+  local_mocked_bindings(episodic_db_create = function(...) {
+    created <<- create(...)
+    invisible(created)
+  })
+  ids <- episodic_validation_register_copies(path, 2)
+  expect_length(ids, nrow(episodic_synthetic_pathogen_profiles()))
+  expect_false(DBI::dbIsValid(created))
+})
