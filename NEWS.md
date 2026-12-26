@@ -6,6 +6,12 @@
 - `episodic_simulate_outbreaks()` returns the outbreaks alone, one row each
 - `episodic_simulation_parameters()` gives the size and duration of outbreaks by setting and pathogen, with the source of each figure and whether it is reported, derived or assumed; a changed table can be passed back
 - `vignette("outbreak-simulation")` describes the generator, and where it agrees with sources it does not draw from and where it does not
+- The case data can carry an optional `marker` column (`NDM`, `ESBL`, `mecA`): with its species it adds the case to CPE, ESBL, MRSA, VRE, STEC and the other groups, and an extract without the column works as before
+- A row delivered under a species with its marker in front, such as `NDM-Klebsiella pneumoniae`, is recognised and gives the same result as the `marker` column
+- `episodic_pathogen_marker_table()` returns the markers that are read, the group each adds a case to, their spellings and their sources
+- A marker that is not recognised, or has no meaning for its species, is named by `episodic_check_cases()`, in the run's log and on the Pathogen names screen; the case counts towards its species
+- A species with its marker (`NDM-Klebsiella pneumoniae`, `ESBL-Klebsiella pneumoniae`) can be followed as a pathogen of its own, and put on the rare-trigger list, by naming it in the configuration; none is by default
+- A dossier names what else its cases are counted as, and its line list and related outbreaks show the pathogen and the marker where they differ from the dossier's own
 
 ## Changed
 
@@ -13,13 +19,19 @@
 - The Farrington detector's significance level, `farrington.alpha`, is 0.01 by default instead of 0.05: on generated histories it finds the same outbreaks with fewer false alarms
 - The published validation results are those of this version, measured on newly generated outbreaks: 90.1% of outbreaks found, 81% precision and F2 0.88, no measurable difference from version 0.28.0
 - The validation study compares EpiSODIC with eight methods at 30 settings in all, from lenient to strict, and reports every one; F2 is its main overall measure and F1 stands beside it
-- The database schema starts again at version 20, as the stream keys on file change; a database from before it is refused as pre-release and must be recreated with `episodic_db_create()`
+- The database schema starts again at version 21, as the stream keys on file change and cases carry a marker; a database from before it is refused as pre-release and must be recreated with `episodic_db_create()`
+- One event is one dossier, under its most specific name: a cluster of a broader pathogen (*S. aureus*) is filed behind the more specific one (MRSA) that explains it, and stands beside it only when it rises beyond that event
+- A pathogen with a resistance or toxin marker, or one on the rare-trigger list, is never filed behind a broader pathogen
+- An export file carries the `marker` column by default (`export.fields`) and is of payload version 2; files of version 1 are still read
 
 ## Fixed
 
 - The weeks of a confirmed epidemic are missing from the baseline Farrington and CUSUM fit, instead of counted as weeks without any cases, which lowered what they expected of the next season
 - Weeks under test, and the weekly counts recorded for a stream, keep their real number of cases when they fall inside a confirmed epidemic
 - A run says how many weeks Farrington could not judge because the confirmed epidemics left too little baseline
+- An MRSA outbreak no longer stands on the board twice, as MRSA and as *S. aureus*, when each had other clusters filed behind it, nor only as *S. aureus* when it was spread over several wards
+- A patient delivered in two rows, under a species and under its resistant name, no longer gives two dossiers
+- A pathogen can belong to more than one other pathogen, so a single case of a CPE species raises the rare-pathogen alarm of CPE and counts towards its species as well
 - A rare-pathogen case is filed on the same institution stream as every other detector's alarms, instead of on a second stream without a care line, so one event is one dossier
 - An institution that reports under several care lines is always one stream; its care line describes the stream (the one most of its cases came from) and no longer identifies it
 - A cluster whose cases have no postcode, or that was recorded without its cases, is no longer ranked lower for it: a concentration or growth that was not measured drops out of the priority score instead of counting as zero

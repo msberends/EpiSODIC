@@ -59,6 +59,9 @@ same_place:
     baseline_days: 365
     guard_days: 28
     alpha: 0.001
+  # Per pathogen, by any name that resolves to it. A species with a marker
+  # in front (`NDM-Klebsiella pneumoniae`) is followed as a pathogen of its
+  # own because it is named here.
   overrides:
     Clostridioides difficile: {n_cases: 3, k_days: 14}
     MRSA: {n_cases: 3, k_days: 14}
@@ -152,7 +155,10 @@ mem:
   # it: medium, high or very_high, or none to leave them alarming.
   in_season_expectation: none
 
-# rare_trigger detector.
+# rare_trigger detector. A single case of a listed pathogen is an alarm,
+# whether it was delivered under that name or with a marker that puts it
+# there. A species with a marker in front (`NDM-Klebsiella pneumoniae`) is
+# followed as a pathogen of its own because it is listed.
 rare_trigger:
   enabled: true
   pathogens:

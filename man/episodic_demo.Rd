@@ -138,7 +138,8 @@ episodic_check_cases(cases)
 
 It also reports what is merely worth a look: one pathogen spelled two
 ways (two streams instead of one), no \code{ward} on any hospital row (no
-ward-level detection), a \code{patient_key} that never repeats (no
+ward-level detection), a \code{marker} that cannot be read (the case
+counts towards its species only), a \code{patient_key} that never repeats (no
 deduplication), postcodes the map cannot place, sample dates in the
 future. \code{episodic_check_cases(..., stop_on_problem = TRUE)} runs the same checks but throws an error,
 for use in a script. \code{\link[=episodic_run_cron]{episodic_run_cron()}} runs that before every

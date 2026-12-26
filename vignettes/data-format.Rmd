@@ -31,7 +31,7 @@ A data set is the normal case, and what these arguments are written for. If prod
 
 ## Cases (mandatory)
 
-One row per confirmed-positive laboratory result. This is the complete, allow-listed column set (`episodic_case_columns`); a data set with any column outside this list, or missing one from it, is rejected. Run `episodic_check_cases()` on your extract to check all of this - columns, allowed values, dates, and `source_key` uniqueness - before you schedule anything (see "Check your data first" below). The three fixed value sets are available as `episodic_care_lines`, `episodic_institution_types` and `episodic_sex_codes`, so your transform step can map onto them directly:
+One row per confirmed-positive laboratory result. This is the complete, allow-listed column set (`episodic_case_columns`); a data set with any column outside this list, or missing one from it, is rejected; only `marker` may be left out. Run `episodic_check_cases()` on your extract to check all of this - columns, allowed values, dates, and `source_key` uniqueness - before you schedule anything (see "Check your data first" below). The three fixed value sets are available as `episodic_care_lines`, `episodic_institution_types` and `episodic_sex_codes`, so your transform step can map onto them directly:
 
 | Column                     | Type and allowed values                                                             | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | -------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -40,7 +40,8 @@ One row per confirmed-positive laboratory result. This is the complete, allow-li
 | `patient_key`              | character, required                                                                 | A stable, pseudonymised patient identifier. This is what deduplication and episode grouping key on: without it, EpiSODIC cannot tell that two positives belong to the same patient, and every positive would be treated as its own case. The pseudonym is shown on the line list, same as `lab_number`; do not pass through a real identifier (a national identification number or hospital number) as this column.                                                                    |
 | `sample_date`              | `Date` or `"YYYY-MM-DD"`, required                                                  | The anchor date every detector, trend, and report is built against. If your system falls back to a receipt date when sample date is unfilled, that fallback should already have happened before this row reaches EpiSODIC.                                                                                                                                                                                                                              |
 | `receipt_date`             | `Date` or `"YYYY-MM-DD"`, `NA` allowed                                              | When the result was received. Stored for provenance/audit, kept separate from `sample_date` - EpiSODIC deliberately does not use it to measure reporting delay, since a lab's own receipt-date field can itself silently be a stand-in for a missing sample date; reporting completeness is instead measured empirically, from how a stream's case counts change across successive detection runs.                                                      |
-| `pathogen`                 | character, required, free text                                                      | The pathogen as your lab reports it, as free text. **Not** resolved against any taxonomy, since EpiSODIC has to detect clusters of anything a lab reports. The same underlying positive can appear more than once under different `pathogen` values when that is epidemiologically useful - an ETEC positive reported as both `"Escherichia coli"` and `"ETEC"`, so each is watched on its own. This is your transform step's decision, not EpiSODIC's. |
+| `pathogen`                 | character, required, free text                                                      | The pathogen as your lab reports it. Every name is matched, literally, to one known pathogen before detection, and a name that matches none is held until an admin decides what it is; see `vignette("pathogen-names")`. The same positive can be delivered in more than one row, under the species and under a more specific name; see "Resistance markers" below.                                                                                     |
+| `marker`                   | character, `NA` allowed; the column itself is optional                              | The resistance or toxin marker your lab reports with the positive (`NDM`, `ESBL`, `mecA`), several separated by a semicolon. It adds the group the marker stands for to what the case counts towards; see "Resistance markers" below. Leave the column out if your lab does not report markers.                                                                                                                                                         |
 | `care_line`                | `first`, `second`, `third`, `other`, `unknown` - `NA` allowed                       | Which part of the health system the case came from: `first` is primary care, `second` secondary care, `third` tertiary care. `NA` is read as `unknown` and stored that way - an empty value, an R `NA` and a database `NULL` all mean the same thing here.                                                                                                                                                                                              |
 | `institution_key`          | character, required                                                                 | A stable identifier for the institution, hashed internally so a later rename does not fracture history.                                                                                                                                                                                                                                                                                                                                                 |
 | `institution_display_name` | character, required                                                                 | The human-readable name shown in the interface.                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -84,7 +85,50 @@ Only `lab_number` and `patient_key` need to reach EpiSODIC as their own columns 
 
 Two isolates from *one* culture, reported separately (e.g. two *E. coli* isolates with different antibiograms), collapse to one case if they share `patient_key`, `pathogen` and a `sample_date` within one episode of each other - **by design**. For counting cases and detecting clusters, one patient's one positive culture on one day is one epidemiological event, however many isolates or antibiogram rows your lab reported for it; counting it twice would inflate every downstream signal - the epi curve, the Farrington baseline, the priority score, all of it.
 
-`lab_number` still ties both rows back to the same culture even though only one survives deduplication as "the case" (and is now shown on the line list, so an epidemiologist can look the rest up in the source system if needed). Antibiogram-level detail - which isolate had which resistance pattern - is not itself part of the case data requirements, and is a separate concern from whether EpiSODIC counts one case or two: nothing in the detection or reconciliation algorithms needs it, since they work from case counts, not resistance phenotypes. If per-isolate resistance data ever becomes something the dossier should show (e.g. "this cluster includes an ESBL-positive isolate"), that is a future, separate addition to the schema, not something to force into how cases are counted today.
+`lab_number` still ties both rows back to the same culture even though only one survives deduplication as "the case" (and is now shown on the line list, so an epidemiologist can look the rest up in the source system if needed). Antibiogram-level detail - which isolate had which resistance pattern - is not itself part of the case data requirements, and is a separate concern from whether EpiSODIC counts one case or two: nothing in the detection or reconciliation algorithms needs it, since they work from case counts, not resistance phenotypes. The one exception is a marker that makes the case a case of something else as well, such as a carbapenemase; the next section describes it.
+
+### Resistance markers
+
+Most laboratories report `Klebsiella pneumoniae`, and on another line, often as a comment, that the isolate is NDM-positive. Deliver the species in `pathogen` and what the comment says in `marker`:
+
+| `pathogen`              | `marker`    | The case counts towards                                                         |
+| ----------------------- | ----------- | ------------------------------------------------------------------------------- |
+| *Klebsiella pneumoniae* |             | *Klebsiella pneumoniae*                                                         |
+| *Klebsiella pneumoniae* | `NDM`       | *Klebsiella pneumoniae* and carbapenemase-producing Enterobacterales (CPE)      |
+| *Escherichia coli*      | `ESBL; NDM` | *Escherichia coli*, ESBL-producing Enterobacterales and CPE                     |
+| *Staphylococcus aureus* | `mecA`      | *Staphylococcus aureus* and MRSA                                                |
+
+EpiSODIC reads the marker together with the species, from a table it ships:
+
+| Marker                                      | In                        | Adds the case to                                |
+| ------------------------------------------- | ------------------------- | ----------------------------------------------- |
+| NDM, KPC, VIM, IMP, OXA-48 and alike, `CPE` | Enterobacterales          | Carbapenemase-producing Enterobacterales        |
+| NDM, KPC, VIM, IMP, OXA-48 and alike        | *Pseudomonas aeruginosa*  | Carbapenemase-producing *P. aeruginosa*         |
+| NDM, KPC, VIM, IMP, OXA-48 and alike        | *Acinetobacter baumannii* | Carbapenemase-producing *A. baumannii*          |
+| `ESBL`                                      | Enterobacterales          | ESBL-producing Enterobacterales                 |
+| mecA, mecC, `MRSA`                          | *Staphylococcus aureus*   | MRSA                                            |
+| vanA, vanB, `VRE`                           | *Enterococcus*            | VRE                                             |
+| stx, `STEC`                                 | *Escherichia coli*        | STEC                                            |
+
+`episodic_pathogen_marker_table()` returns this table with the source of each row, and `episodic_pathogen_marker_table(spellings = TRUE)` every spelling that is read. Letter case, spaces and hyphens do not matter, and neither do a variant number (`NDM-1`), `bla` in front (`blaKPC`) or a word such as `positive` behind.
+
+**A marker that cannot be read is never dropped in silence.** One that is not in the table (`OXA-23`), or that has no meaning for the species it came with (`mecA` in *E. coli*), changes nothing: the case counts towards its species alone. `episodic_check_cases()` names it before a run, the run's log names it with its number of cases, and the Pathogen names screen lists it afterwards.
+
+The marker is read when the case first comes in. A row already on file is not read again, so deliver the marker with the species, not in a later extract.
+
+**Copying the row works as well.** If it suits your extract better, deliver the row a second time under a name with the marker in front, with a `source_key` of its own:
+
+```r
+resistant <- cases[which(cases$comment == "NDM-positive"), ]
+resistant$source_key <- paste0(resistant$source_key, "|NDM")
+resistant$pathogen <- paste0("NDM-", resistant$pathogen)
+cases <- rbind(cases, resistant)
+cases$comment <- NULL
+```
+
+The result is the same as with the column. A patient's episode counts once at every pathogen, however many rows report it, and one event is one dossier (see `vignette("detection-reconciliation")`).
+
+NDM-*Klebsiella pneumoniae* is not a pathogen of its own unless you ask for it: its cases are counted under the species and under CPE. To follow it separately, or to raise an alarm on a single case of it, see "Following a species with its marker" in `vignette("pathogen-names")`.
 
 ### Deduplication is EpiSODIC's job, not yours
 
