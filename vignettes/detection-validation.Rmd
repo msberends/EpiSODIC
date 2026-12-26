@@ -230,9 +230,10 @@ sooner <- others[!is.na(others$km_median_delay_days) & others$km_median_delay_da
 farrington_same_level <- others[others$strategy == "Improved Farrington" & others$setting == "significance level 0.01", ]
 and_list <- function(x) if (length(x) < 2) x else paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
 at_once <- utils::read.csv("validation_headline_all_levels.csv", stringsAsFactors = FALSE)
-at_once_most <- at_once[at_once$p_found >= 0.05, ]
+at_once$label <- paste0(at_once$strategy, " at ", at_once$setting)
+at_once_most <- at_once[at_once$found >= ep$found | at_once$p_found >= 0.05, ]
 at_once_most <- at_once_most[order(-at_once_most$found), ]
-at_once_farrington <- at_once[at_once$strategy == "Improved Farrington", ]
+at_once_f2 <- at_once[which.max(at_once$f2), ]
 # The prose below states that EpiSODIC found the most outbreaks, on the
 # strict rule and on recall alone, and led on F2 and F1, and what the
 # settings that lead elsewhere cost. A study in which any of that no
@@ -247,10 +248,11 @@ stopifnot(
   nrow(time_not_significant) > 0, nrow(sooner) > 0,
   sooner$false_alarms > ep$false_alarms,
   nrow(farrington_same_level) == 1,
-  # Over all levels at once, two methods find about as many or more, at
-  # thousands of false alarms, and none leads on F2 or F1.
-  identical(at_once$config_hash[1], ep$config_hash), nrow(at_once_most) == 2,
-  at_once_most$precision < 0.05, at_once_farrington$f2 == max(at_once$f2), ep$f2 > max(at_once$f2), ep$f1 > max(at_once$f1)
+  # Over all levels at once, some settings find about as many or more, at
+  # many times the false alarms, and none leads on F2 or F1.
+  identical(at_once$config_hash[1], ep$config_hash), nrow(at_once_most) > 1,
+  at_once_most$false_alarms > 10 * ep$false_alarms,
+  ep$f2 > max(at_once$f2), ep$f1 > max(at_once$f1)
 )
 years <- ep$runs / 52
 ```
@@ -291,7 +293,7 @@ shown <- data.frame(
 knitr::kable(shown, row.names = FALSE)
 ```
 
-A method watching the region can miss an outbreak that is confined to one institution. The weekly-count methods were also run, at their default setting, on every area, institution and ward, and every alarm they raised at any level was counted. Two of them then find about as many outbreaks as EpiSODIC or more, a difference that is not significant: `r at_once_most$strategy[1]` `r pct1(at_once_most$found_share[1])` and `r at_once_most$strategy[2]` `r pct1(at_once_most$found_share[2])`, with a median of `r and_list(unique(num(at_once_most$km_median_days)))` days from the first case. They pay for it with `r num(at_once_most$false_alarms[1])` and `r num(at_once_most$false_alarms[2])` false alarms over the same `r num(ep$runs)` weekly runs, against EpiSODIC's `r ep$false_alarms`: a precision of `r pct1(at_once_most$precision[1])` and `r pct1(at_once_most$precision[2])`. Improved Farrington has the best balance of the weekly-count methods this way (`r pct1(at_once_farrington$found_share)` found, precision `r pct0(at_once_farrington$precision)`, F2 `r num(at_once_farrington$f2, 2)`). No method exceeds EpiSODIC on F2 or F1 this way either.
+A method watching the region can miss an outbreak that is confined to one institution. The weekly-count methods were therefore also run on every area, institution and ward, and every alarm they raised at any level was counted. Of their `r nrow(at_once)` settings, `r nrow(at_once_most)` then find as many outbreaks as EpiSODIC or more, or a number that does not differ significantly: `r and_list(sprintf("%s (%s)", at_once_most$label, pct1(at_once_most$found_share)))`. They raise `r num(min(at_once_most$false_alarms))` to `r num(max(at_once_most$false_alarms))` false alarms over the same `r num(ep$runs)` weekly runs, against EpiSODIC's `r ep$false_alarms`, and their precision is at most `r pct1(max(at_once_most$precision))`. The best balance of finding outbreaks and precision this way is that of `r at_once_f2$label` (`r pct1(at_once_f2$found_share)` found, precision `r pct0(at_once_f2$precision)`, F2 `r num(at_once_f2$f2, 2)`). No setting exceeds EpiSODIC on F2 or F1 this way either.
 
 Three rules carry these numbers, and each has an alternative reported beside it rather than in its place.
 
