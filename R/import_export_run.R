@@ -113,7 +113,7 @@ episodic_import_export_date_text <- function(x) {
 #' @keywords internal
 #' @noRd
 episodic_import_export_combine <- function(con, cases, entries) {
-  local <- as.data.frame(cases, stringsAsFactors = FALSE)[, episodic_case_columns, drop = FALSE]
+  local <- episodic_cases_complete(cases)
   imported <- Filter(function(e) identical(e$status, "imported"), entries)
   if (length(imported) == 0) {
     return(list(
@@ -159,7 +159,7 @@ episodic_import_export_combine <- function(con, cases, entries) {
         )
       }
     }
-    parts[[length(parts) + 1L]] <- part[, episodic_case_columns, drop = FALSE]
+    parts[[length(parts) + 1L]] <- episodic_cases_complete(part)
     origins[[length(origins) + 1L]] <- rep(sender, nrow(part))
   }
   parts <- lapply(parts, function(p) {

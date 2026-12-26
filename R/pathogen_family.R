@@ -20,30 +20,67 @@
 #'
 #' The links that make a case count towards more than its own pathogen:
 #' the catalogue's `parent` column (Norovirus genogroup II to Norovirus,
-#' MRSA to *Staphylococcus aureus*, CPE to Enterobacterales) and the
-#' parent an admin gave a pathogen of this instance's own. Only these:
-#' a species in AMR does not belong to its genus here, because counting
-#' every *Klebsiella pneumoniae* under *Klebsiella* is a decision about
-#' surveillance, not a fact of taxonomy, and nobody made it.
+#' MRSA to *Staphylococcus aureus*, CPE to Enterobacterales), the parent an
+#' admin gave a pathogen of this instance's own, and, for a species with a
+#' marker, both the species and the group the marker table puts it in
+#' (`episodic_combined_parents()`). Only these: a species in AMR does not
+#' belong to its genus here, because counting every *Klebsiella pneumoniae*
+#' under *Klebsiella* is a decision about surveillance, not a fact of
+#' taxonomy, and nobody made it.
+#'
+#' A pathogen can therefore belong to several others at once, of which
+#' neither belongs to the other: NDM-*Klebsiella pneumoniae* to *Klebsiella
+#' pneumoniae* and to CPE.
 #'
 #' A parent named by an AMR code is followed to the name currently
 #' accepted, as a case's own pathogen is (`episodic_pathogen_canonical()`).
 #'
 #' @param con A [DBI::DBIConnection-class], or `NULL` for the catalogue
 #'   alone.
+#' @param combined Ids of combined pathogens to include, beside those that
+#'   cases on file are counted under and those the instance follows.
 #' @return A data frame with `pathogen_id`, `ancestor_id` and `ancestor`
 #'   (its formal name): one row for every pathogen and every pathogen it
 #'   belongs to, directly or along a chain, nearest first.
 #' @keywords internal
 #' @noRd
-episodic_pathogen_ancestry <- function(con = NULL) {
+episodic_pathogen_ancestry <- function(con = NULL, combined = character(0)) {
   catalogue <- episodic_pathogen_catalogue()$pathogens
   custom <- episodic_pathogen_custom(con)
+  followed <- if (is.null(con)) {
+    character(0)
+  } else {
+    episodic_combined_followed(episodic_db_combined_followed(con))
+  }
+  combined <- unique(c(
+    if (!is.null(con)) episodic_db_combined_on_file(con),
+    followed,
+    combined[episodic_is_combined(combined)],
+    custom$parent_id[episodic_is_combined(custom$parent_id)]
+  ))
+  # Every read of a pathogen's cases asks, and nothing it is made of
+  # changes between most of them.
+  made_from <- list(
+    catalogue = catalogue, custom = custom, combined = sort(combined),
+    followed = sort(followed), amr = as.character(utils::packageVersion("AMR"))
+  )
+  cached <- episodic_pathogen_cache$ancestry
+  if (!is.null(cached) && identical(cached$made_from, made_from)) {
+    return(cached$ancestry)
+  }
+
   links <- data.frame(
     pathogen_id = c(catalogue$id, custom$pathogen_id),
     parent_id = c(catalogue$parent, custom$parent_id),
     stringsAsFactors = FALSE
   )
+  for (id in combined) {
+    parents <- episodic_combined_parents(id, followed = followed, con = con)
+    links <- rbind(links, data.frame(
+      pathogen_id = rep(id, length(parents)), parent_id = parents,
+      stringsAsFactors = FALSE
+    ))
+  }
   links <- links[!is.na(links$parent_id) & nzchar(links$parent_id), , drop = FALSE]
   empty <- data.frame(
     pathogen_id = character(0),
@@ -65,36 +102,30 @@ episodic_pathogen_ancestry <- function(con = NULL) {
     )
   }
   links$parent_id <- parents$pathogen_id[match(links$parent_id, parents$id)]
-  parent_of <- stats::setNames(links$parent_id, links$pathogen_id)
+  parents_of <- split(links$parent_id, factor(links$pathogen_id, unique(links$pathogen_id)))
   names_of <- stats::setNames(parents$pathogen, parents$pathogen_id)
 
-  rows <- lapply(names(parent_of), function(id) {
-    chain <- character(0)
-    at <- id
-    while (!is.na(parent_of[at])) {
-      at <- unname(parent_of[at])
-      if (at == id || at %in% chain) {
+  rows <- lapply(names(parents_of), function(id) {
+    above <- character(0)
+    level <- parents_of[[id]]
+    while (length(level) > 0) {
+      above <- c(above, level)
+      if (id %in% above) {
         stop(
-          "The pathogens ", paste(c(id, chain, at), collapse = " -> "),
+          "The pathogens ", paste(c(id, above), collapse = " -> "),
           " belong to each other in a circle, so no case of them can be ",
           "counted.",
           call. = FALSE
         )
       }
-      chain <- c(chain, at)
+      level <- setdiff(unique(unlist(parents_of[level], use.names = FALSE)), above)
     }
-    data.frame(pathogen_id = rep(id, length(chain)), ancestor_id = chain, stringsAsFactors = FALSE)
+    data.frame(pathogen_id = rep(id, length(above)), ancestor_id = above, stringsAsFactors = FALSE)
   })
   out <- do.call(rbind, rows)
-  missing <- setdiff(out$ancestor_id, names(names_of))
-  if (length(missing) > 0) {
-    names_of <- c(
-      names_of,
-      stats::setNames(episodic_pathogen_canonical(missing, con = con)$pathogen, missing)
-    )
-  }
   out$ancestor <- unname(names_of[out$ancestor_id])
   rownames(out) <- NULL
+  episodic_pathogen_cache$ancestry <- list(made_from = made_from, ancestry = out)
   out
 }
 
@@ -127,21 +158,35 @@ episodic_pathogen_family <- function(pathogen_id, ancestry) {
 #' (fewer days apart than that is one episode, as `AMR::get_episode()`
 #' takes it), earliest first.
 #'
+#' A combined pathogen (NDM-*Klebsiella pneumoniae*) is a pathogen of its
+#' own only on an instance that follows it (`episodic_combined_followed()`).
+#' Its cases always count towards what it belongs to; towards itself they
+#' count when it is followed, and are then taken into episodes like cases
+#' from below, because they are stored at the shortest episode among all
+#' they count towards (`episodic_marker_episode_config()`), not at their
+#' own.
+#'
 #' @param cases Cases, with at least `case_id`, `patient_key`,
 #'   `pathogen`, `pathogen_id` and `sample_date`.
 #' @param ancestry From `episodic_pathogen_ancestry()`.
 #' @param pathogen_config The per-pathogen configuration, with `pathogen`
 #'   and `episode_days`; a pathogen not in it takes 30 days, as
 #'   `episodic_cases_deduplicate()` does.
-#' @return `cases`, followed by one row for each case counted towards a
+#' @param followed The combined pathogens counted as pathogens of their
+#'   own.
+#' @return `cases`, without those of a combined pathogen that is not
+#'   followed, followed by one row for each case counted towards a
 #'   pathogen it belongs to, with `pathogen` and `pathogen_id` that
 #'   pathogen's, and a column `counted_from`: the case's own
 #'   `pathogen_id` on those rows, `NA` on the case's own.
 #' @keywords internal
 #' @noRd
-episodic_cases_attribute <- function(cases, ancestry, pathogen_config) {
+episodic_cases_attribute <- function(cases,
+                                     ancestry,
+                                     pathogen_config,
+                                     followed = episodic_combined_followed(pathogen_config)) {
   cases$counted_from <- rep(NA_character_, nrow(cases))
-  if (nrow(cases) == 0 || nrow(ancestry) == 0) {
+  if (nrow(cases) == 0 || (nrow(ancestry) == 0 && length(followed) == 0)) {
     return(cases)
   }
   needed <- c("case_id", "patient_key", "pathogen", "pathogen_id", "sample_date")
@@ -154,11 +199,24 @@ episodic_cases_attribute <- function(cases, ancestry, pathogen_config) {
       call. = FALSE
     )
   }
-  at <- match(cases$pathogen_id, ancestry$pathogen_id)
-  if (all(is.na(at))) {
-    return(cases)
+  combined <- episodic_is_combined(cases$pathogen_id)
+  if (any(combined)) {
+    # Counted towards itself as towards any other: the row it would keep
+    # as its own is one of the rows its episodes are taken from.
+    itself <- cases[combined & cases$pathogen_id %in% followed, c("pathogen_id", "pathogen")]
+    itself <- itself[!duplicated(itself$pathogen_id), , drop = FALSE]
+    ancestry <- rbind(
+      data.frame(
+        pathogen_id = itself$pathogen_id, ancestor_id = itself$pathogen_id,
+        ancestor = itself$pathogen, stringsAsFactors = FALSE
+      ),
+      ancestry
+    )
   }
   idx <- which(cases$pathogen_id %in% ancestry$pathogen_id)
+  if (length(idx) == 0) {
+    return(cases[!combined, , drop = FALSE])
+  }
   pairs <- merge(
     data.frame(row = idx, pathogen_id = cases$pathogen_id[idx], stringsAsFactors = FALSE),
     ancestry,
@@ -172,6 +230,7 @@ episodic_cases_attribute <- function(cases, ancestry, pathogen_config) {
 
   # The patient's own cases of each pathogen counted towards, beside the
   # ones counted towards it from below.
+  cases <- cases[!combined, , drop = FALSE]
   own <- cases[cases$pathogen_id %in% unique(up$pathogen_id), , drop = FALSE]
   pool <- rbind(own, up)
   days <- pathogen_config$episode_days[match(pool$pathogen, pathogen_config$pathogen)]
@@ -193,6 +252,7 @@ episodic_cases_attribute <- function(cases, ancestry, pathogen_config) {
     }
   }
   counted <- pool[!is_own & keep, , drop = FALSE]
+  counted$counted_from[counted$counted_from == counted$pathogen_id] <- NA_character_
   out <- rbind(cases, counted)
   rownames(out) <- NULL
   out
@@ -240,9 +300,12 @@ episodic_db_cases_of_pathogen <- function(con,
     rownames(x) <- NULL
     x
   }
-  ancestry <- episodic_pathogen_ancestry(con)
+  ancestry <- episodic_pathogen_ancestry(con, combined = pathogen_id)
   family <- episodic_pathogen_family(pathogen_id, ancestry)
-  below <- setdiff(family, pathogen_id)
+  # The episodes of a combined pathogen are taken from its own cases too
+  # (`episodic_cases_attribute()`), so none of them stands by itself.
+  itself <- episodic_is_combined(pathogen_id)
+  below <- if (itself) family else setdiff(family, pathogen_id)
   if (length(below) == 0) {
     return(ordered(own))
   }
@@ -257,6 +320,9 @@ episodic_db_cases_of_pathogen <- function(con,
   if (nrow(candidates) == 0) {
     return(ordered(own))
   }
+  if (itself) {
+    own <- own[0, , drop = FALSE]
+  }
   # Whether a case counted from below is kept depends on every case of
   # that patient in the family, whenever and wherever it was taken.
   history <- episodic_db_get_query_in(
@@ -268,13 +334,44 @@ episodic_db_cases_of_pathogen <- function(con,
   counted <- episodic_cases_attribute(
     history,
     ancestry[ancestry$pathogen_id %in% below & ancestry$ancestor_id == pathogen_id, , drop = FALSE],
-    episodic_db_pathogen_config(con)
+    episodic_db_pathogen_config(con),
+    followed = if (itself) pathogen_id else character(0)
   )
   counted <- counted[
-    !is.na(counted$counted_from) & counted$case_id %in% candidates$case_id, ,
+    counted$pathogen_id == pathogen_id &
+      (itself | !is.na(counted$counted_from)) &
+      counted$case_id %in% candidates$case_id, ,
     drop = FALSE
   ]
   ordered(rbind(own, counted[, names(own), drop = FALSE]))
+}
+
+#' The combined pathogens cases on file are counted under
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @return A character vector of pathogen ids.
+#' @keywords internal
+#' @noRd
+episodic_db_combined_on_file <- function(con) {
+  # A range on the indexed column, which both dialects can seek: only a
+  # combined pathogen's id opens with "M_".
+  ids <- episodic_db_get_query(
+    con,
+    "SELECT DISTINCT pathogen_id FROM episodic_case
+      WHERE pathogen_id >= 'M_' AND pathogen_id < 'N'"
+  )$pathogen_id
+  ids[episodic_is_combined(ids)]
+}
+
+#' The combined pathogens in the stored pathogen configuration
+#' @return A data frame with `combined_id`.
+#' @keywords internal
+#' @noRd
+episodic_db_combined_followed <- function(con) {
+  episodic_db_get_query(
+    con,
+    "SELECT combined_id FROM episodic_pathogen_config WHERE combined_id IS NOT NULL"
+  )
 }
 
 #' The pathogen id of a stream row

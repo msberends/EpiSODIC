@@ -342,7 +342,8 @@ episodic_pathogen_literal <- function(con = NULL) {
 #' former name of a species is counted under the one it has now (an AMR
 #' record and its code never change; a renamed species has a new record,
 #' and the old one is marked a synonym). A catalogue id and an admin's own
-#' pathogen are their own.
+#' pathogen are their own; a combined pathogen follows its species
+#' (`episodic_combined_canonical()`).
 #'
 #' @param ids A character vector of pathogen ids.
 #' @param con A [DBI::DBIConnection-class], or `NULL`; needed for `L_` ids.
@@ -376,7 +377,13 @@ episodic_pathogen_canonical <- function(ids, con = NULL) {
     out$pathogen[local] <- custom$name[at]
   }
 
-  amr <- !hit & !local & !is.na(ids)
+  combined <- episodic_is_combined(ids) & !hit
+  if (any(combined)) {
+    out[combined, c("pathogen_id", "pathogen")] <-
+      episodic_combined_canonical(ids[combined], con = con)
+  }
+
+  amr <- !hit & !local & !combined & !is.na(ids)
   if (any(amr)) {
     mo <- AMR::microorganisms
     known <- ids[amr] %in% as.character(mo$mo)
@@ -396,8 +403,10 @@ episodic_pathogen_canonical <- function(ids, con = NULL) {
 
 #' What the matcher would suggest for a name it will not resolve
 #'
-#' Never applied: a suggestion is shown to an admin, who decides. The
-#' catalogue is asked first, by its names and aliases occurring as whole
+#' Never applied: a suggestion is shown to an admin, who decides. A name
+#' that ends in a marker (`"K. pneumoniae NDM"`) suggests what it would be
+#' read as with the marker in front. Then the
+#' catalogue is asked, by its names and aliases occurring as whole
 #' words inside the name (a laboratory writes `"Mazelenvirus IgM (CLIA)"`,
 #' not `"Mazelenvirus"`), or else opening a word; the longest such name
 #' wins. AMR is asked
@@ -438,8 +447,9 @@ episodic_pathogen_suggest <- function(names, con = NULL) {
   candidates <- candidates[nzchar(candidates$key) & !duplicated(candidates$key), ]
   candidates <- candidates[order(-nchar(candidates$key)), ]
   padded <- paste0(" ", strip(keys), " ")
+  out$suggestion_id <- episodic_combined_suggest(names, con = con)
   for (i in seq_along(keys)) {
-    if (is.na(keys[i])) {
+    if (is.na(keys[i]) || !is.na(out$suggestion_id[i])) {
       next
     }
     found <- which(vapply(
