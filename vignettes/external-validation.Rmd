@@ -99,7 +99,7 @@ ev_replay(data, dir = "validation")
 
 This runs EpiSODIC 65 times, once for every Sunday: 13 weeks to bring the board up to date, then the 52 that count. It reports its progress. If it is interrupted, the same call continues where it stopped, with the same result.
 
-It takes hours when there are many rows. On a laptop that was also doing other work, 400,000 rows took 9 minutes for the first run and 2 minutes for each next one, about two and a half hours in all, and 2 GB of memory. Try it on a small part of the data first, in another folder.
+How long it takes depends on the rows that are used, so on what is left after the selection of step 3 and not on all positives of the laboratory. On a laptop that was also doing other work, 400,000 used rows took 9 minutes for the first run and 2 minutes for each next one, about two and a half hours in all, and 2 GB of memory. Try it on a small part of the data first, in another folder.
 
 The folder then holds the replayed database and `worklist.csv`: every outbreak and epidemic to assess, in random order. It holds patient data, so keep it where your organisation keeps such data.
 
@@ -129,6 +129,7 @@ The password is temporary; the assessor replaces it when signing in for the firs
 | Artefact | The signal comes from testing, registration or screening, not from more infections | No |
 
 - Judge with everything you know now, not with what was known that week: this is about whether it was an outbreak, not about whether you could have seen it.
+- The board stops at 1 November 2026. If the last case of an entry is shortly before that day, look also at the cases that came in since: what was *not yet* an outbreak then may have become one.
 - Use whatever you would use in your work, such as patient records, typing and what infection prevention knows.
 - The text under *Interpretation* on the page is written by EpiSODIC. It may help you to find your way, but the judgement is yours.
 - Judge each entry by itself. If one event appears twice, give both the same classification; the analysis recognises them.
