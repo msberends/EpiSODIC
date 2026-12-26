@@ -94,7 +94,7 @@ git checkout v0.30.0
 
 ### One history of the study
 
-Version 0.30.0 used seeds 35 to 68, six generated outbreaks per history, four years of history before a 26-week evaluation window, and a last weekly run on 28 June 2026 (all recorded in `data-raw/validation/results/study_meta.csv`). From the repository root, the history of any one seed is:
+Version 0.30.0 used seeds 69 to 102, six generated outbreaks per history, four years of history before a 26-week evaluation window, and a last weekly run on 28 June 2026 (all recorded in `data-raw/validation/results/study_meta.csv`). From the repository root, the history of any one seed is:
 
 ```r
 pkgload::load_all()                      # or library(EpiSODIC), installed from the same tag
@@ -104,7 +104,7 @@ first_run <- last_run - 7 * 25           # 26 weekly runs
 cases <- episodic_synthetic_cases(
   start_date = first_run - 4 * 365,      # four years of history
   end_date = last_run,
-  seed = 35,                             # the study used 35 to 68
+  seed = 69,                             # the study used 69 to 102
   outbreaks = FALSE,                     # no hand-written reference outbreaks
   generated_outbreaks = 6,
   generated_window = c(first_run, last_run - 28)
@@ -134,7 +134,7 @@ Rscript data-raw/abstract_escmid_2027/figure_recall.R
 Rscript data-raw/abstract_escmid_2027/figure_board.R
 ```
 
-`EPISODIC_VALIDATION_WORKERS` sets the number of parallel workers; the results do not depend on it. With 8 workers on an Apple M4 the study takes about three hours. It writes the full result of every scenario to `data-raw/validation/results/raw/`, which the table, the figures and the chance reference read. Those files are committed, so the table and figures can be made again without running the study; the whole folder, with each seed's result separately, is also attached to the [GitHub release](https://github.com/msberends/EpiSODIC/releases) of each study version. The table's PNG needs the `webshot2` package and Chrome or Chromium. Version 0.30.0 was run on R 4.6.2.
+`EPISODIC_VALIDATION_WORKERS` sets the number of parallel workers; the results do not depend on it. With 9 workers on an Apple M4 the study takes about four hours. It writes the full result of every scenario to `data-raw/validation/results/raw/`, which the table, the figures and the chance reference read. Those files are committed, so the table and figures can be made again without running the study; the whole folder, with each seed's result separately, is also attached to the [GitHub release](https://github.com/msberends/EpiSODIC/releases) of each study version. The table's PNG needs the `webshot2` package and Chrome or Chromium. Version 0.30.0 was run on R 4.6.2.
 
 ## Licence
 

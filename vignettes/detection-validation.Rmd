@@ -200,8 +200,8 @@ headline <- utils::read.csv("validation_headline.csv", stringsAsFactors = FALSE)
 num <- function(x, digits = 0, fixed = TRUE) {
   EpiSODIC:::episodic_format_number(x, digits = digits, fixed = fixed, lang = "en")
 }
-# Shares out of the 191 outbreaks carry one decimal; precision, whose
-# denominators are below 200, whole percentages.
+# Shares of the outbreaks found carry one decimal; precision, which rests
+# on few signals for the strict settings, whole percentages.
 pct1 <- function(x) paste0(num(100 * x, 1), "%")
 pct0 <- function(x) paste0(num(100 * x), "%")
 p_text <- function(p) ifelse(p < 0.001, "p < 0.001", paste("p =", num(p, 3)))
@@ -226,7 +226,7 @@ most_precise <- others[which.max(others$precision), ]
 fewest_false <- others[which.min(others$false_alarms), ]
 more_precise <- others[others$precision > ep$precision, ]
 time_not_significant <- others[others$p_time >= 0.05, ]
-sooner <- others[!is.na(others$km_median_delay_days) & others$km_median_delay_days < ep$km_median_delay_days, ]
+as_fast <- others[!is.na(others$km_median_delay_days) & others$km_median_delay_days == ep$km_median_delay_days, ]
 farrington_same_level <- others[others$strategy == "Improved Farrington" & others$setting == "significance level 0.01", ]
 and_list <- function(x) if (length(x) < 2) x else paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
 at_once <- utils::read.csv("validation_headline_all_levels.csv", stringsAsFactors = FALSE)
@@ -245,8 +245,9 @@ stopifnot(
   ep$f2 > max(others$f2), ep$f1 > max(others$f1),
   nrow(more_precise) > 1, more_precise$found < ep$found,
   identical(most_precise$scenario, fewest_false$scenario),
-  nrow(time_not_significant) > 0, nrow(sooner) > 0,
-  sooner$false_alarms > ep$false_alarms,
+  nrow(time_not_significant) > 0, nrow(as_fast) > 0,
+  ep$km_median_delay_days <= min(others$km_median_delay_days, na.rm = TRUE),
+  as_fast$false_alarms > ep$false_alarms,
   nrow(farrington_same_level) == 1,
   # Over all levels at once, some settings find about as many or more, at
   # many times the false alarms, and none leads on F2 or F1.
@@ -269,7 +270,7 @@ Two overall measures combine the share found and precision. F2, the main one, we
 
 EpiSODIC does not lead on precision or on false alarms. Of the `r nrow(others)` settings, `r nrow(more_precise)` strict ones are more precise: `r and_list(more_precise$label)`. What they raise is nearly always real (`r most_precise$label` raised `r if (most_precise$false_alarms == 0) "no false alarm at all" else paste(most_precise$false_alarms, "false alarms")`), and they find `r pct1(min(more_precise$found_share))` to `r pct1(max(more_precise$found_share))` of the outbreaks. Precision does not differ significantly from EpiSODIC's for `r and_list(others$label[others$p_precision >= 0.05])`.
 
-On time, the Kaplan-Meier median from the first case to detection is `r num(ep$km_median_delay_days)` days for EpiSODIC. A shorter median, of `r and_list(unique(num(sooner$km_median_delay_days)))` days, is reached by `r and_list(sooner$label)`, with `r and_list(unique(num(sooner$false_alarms / ep$false_alarms)))` times as many false alarms. Within 14 days of the first case EpiSODIC had found `r pct0(ep$found_within_14_days)` of the outbreaks, more than any comparator at any setting in the table (at most `r pct0(max(others$found_within_14_days))`). The time to detection as a whole does not differ significantly from that of `r and_list(sprintf("%s (%s)", time_not_significant$label, p_text(time_not_significant$p_time)))`; from every other it does (log-rank, Holm-adjusted).
+On time, the Kaplan-Meier median from the first case to detection is `r num(ep$km_median_delay_days)` days for EpiSODIC. No setting in the table has a shorter one, and `r nrow(as_fast)` have the same, with `r num(min(as_fast$false_alarms))` to `r num(max(as_fast$false_alarms))` false alarms against EpiSODIC's `r ep$false_alarms`: `r and_list(as_fast$label)`. Within 14 days of the first case EpiSODIC had found `r pct0(ep$found_within_14_days)` of the outbreaks, more than any comparator at any setting in the table (at most `r pct0(max(others$found_within_14_days))`). The time to detection as a whole does not differ significantly from that of `r and_list(sprintf("%s (%s)", time_not_significant$label, p_text(time_not_significant$p_time)))`; from every other it does (log-rank, Holm-adjusted).
 
 ```{r headline-table, echo = FALSE, eval = TRUE}
 shown <- data.frame(
@@ -293,7 +294,7 @@ shown <- data.frame(
 knitr::kable(shown, row.names = FALSE)
 ```
 
-A method watching the region can miss an outbreak that is confined to one institution. The weekly-count methods were therefore also run on every area, institution and ward, and every alarm they raised at any level was counted. Of their `r nrow(at_once)` settings, `r nrow(at_once_most)` then find as many outbreaks as EpiSODIC or more, or a number that does not differ significantly: `r and_list(sprintf("%s (%s)", at_once_most$label, pct1(at_once_most$found_share)))`. They raise `r num(min(at_once_most$false_alarms))` to `r num(max(at_once_most$false_alarms))` false alarms over the same `r num(ep$runs)` weekly runs, against EpiSODIC's `r ep$false_alarms`, and their precision is at most `r pct1(max(at_once_most$precision))`. The best balance of finding outbreaks and precision this way is that of `r at_once_f2$label` (`r pct1(at_once_f2$found_share)` found, precision `r pct0(at_once_f2$precision)`, F2 `r num(at_once_f2$f2, 2)`). No setting exceeds EpiSODIC on F2 or F1 this way either.
+A method watching the region can miss an outbreak that is confined to one institution. The weekly-count methods were therefore also run on every area, institution and ward, and every alarm they raised at any level was counted. Of their `r nrow(at_once)` settings, `r nrow(at_once_most)` then find as many outbreaks as EpiSODIC or more, or a number that does not differ significantly: `r and_list(sprintf("%s (%s)", at_once_most$label, pct1(at_once_most$found_share)))`. They raise `r num(min(at_once_most$false_alarms))` to `r num(max(at_once_most$false_alarms))` false alarms over the same `r num(ep$runs)` weekly runs, against EpiSODIC's `r ep$false_alarms`, and their precision is at most `r pct1(max(at_once_most$precision))`. The best balance of finding outbreaks and precision this way is that of `r at_once_f2$label` (`r pct1(at_once_f2$found_share)` found, precision `r pct0(at_once_f2$precision)`, F2 `r num(at_once_f2$f2, 2)`). No setting exceeds EpiSODIC on F2 or F1 this way either. `r and_list(unique(at_once_most$strategy))` over all levels are also faster: the median from the first case is `r and_list(unique(num(at_once_most$km_median_days)))` days.
 
 Three rules carry these numbers, and each has an alternative reported beside it rather than in its place.
 

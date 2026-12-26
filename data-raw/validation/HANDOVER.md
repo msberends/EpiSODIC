@@ -579,9 +579,11 @@ detection results:
   at all. This changes the order of the board, not what is on it.
 
 **Results.** Every number in `results/`, the vignette and the website is
-of 0.30.0 (`config_hash` `c4e3d9a846`), from the study of 26 December 2026
-on seeds 35 to 68: see "The 0.30.0 study: results" at the end of this
-section. The tables and figures of 0.28.0 stay beside them, by version.
+of 0.30.0 (`config_hash` `c4e3d9a846`), from the second study of
+26 December 2026, on seeds 69 to 102: see "The study of the final code" at
+the end of this section. The first, on seeds 35 to 68, is of earlier code;
+its files are in the git history up to commit `8f48a275`. The tables and
+figures of 0.28.0 stay beside them, by version.
 
 **The 0.30.0 study: rules, written before it runs (25 December 2026).**
 The maintainer has decided to run the study on 0.30.0 at once, without a
@@ -685,7 +687,7 @@ to 0.001 and 0.05 around it.
 The study took 2 hours and 48 minutes with 8 workers, and its main result
 was complete after 55 minutes.
 
-**The 0.30.0 study: results (26 December 2026).** Seeds 35 to 68, commit
+**The first 0.30.0 study: results, replaced by the study of the final code (26 December 2026).** Seeds 35 to 68, commit
 `48da9642`, 191 outbreaks of 3 or more cases, 884 weekly runs. Beside
 0.28.0, which was measured on other histories:
 
@@ -734,7 +736,7 @@ scenarios is identical before and after. `study_meta.csv` keeps the time
 and duration of the study itself, with those of the addition in rows of
 their own.
 
-What the 30 settings show, over 191 outbreaks of 3 or more cases:
+What the 30 settings showed in that first study, over 191 outbreaks of 3 or more cases:
 
 - EpiSODIC still finds the most outbreaks (90.1%), against at most 73.8% (space-time scan at 0.05), p < 0.001 against every setting. The weekly-count methods watch the region here.
 - Over all lattice levels at once, every alarm counted, that no longer holds: Shewhart finds 179 of 191 (93.7%, p = 0.29) with 22,594 false alarms and EARS C2 171 (89.5%, p = 1) with 16,440, both at a precision of about 1% and both significantly faster. Improved Farrington reaches 157 (82.2%) at a precision of 36%, F2 0.655. EpiSODIC keeps the highest F2 and F1. These rows are in `table_results_full_0.30.0.*`, matched again from the stored clusters by `level_results.R`; only the default settings were measured outside the region.
@@ -763,6 +765,53 @@ above, on seeds 35 to 68, are of the code before both and are replaced.
 pathogen name. Clusters carry the formal name since 0.29.0, so it stopped
 on every history. It now resolves the names, and gives the published
 reference of 0.28.0 again to the last digit.
+
+**The study of the final code (26 December 2026).** Seeds 69 to 102, code
+digest `66fe7e9295`, 186 outbreaks of 3 or more cases, 884 weekly runs,
+9 workers. It was interrupted after 116 of its 3,584 replicates and resumed
+from them with the same code; the other 3,468 took 3 hours and 56 minutes,
+which is the `elapsed_minutes` of `study_meta.csv`. Every weekly-count
+comparator now also ran at every setting on every lattice level.
+
+| | 0.28.0 (95% interval) | 0.30.0, first study | 0.30.0, final code (95% interval) |
+|---|---|---|---|
+| Outbreaks found | 88.6% (83.2 to 92.8) | 90.1% | 89.8% (84.5 to 93.7), 167 of 186 |
+| Of 5 or more cases | 94.7% (89.8 to 97.7) | 92.0% | 93.2% (87.9 to 96.7), 138 of 148 |
+| Precision | 82.6% (76.6 to 87.6) | 81.2% | 78.8% (72.8 to 84.0) |
+| False alarms per 100 runs | 4.0 (2.8 to 5.5) | 4.6 | 5.2 (3.8 to 6.9), 46 |
+| F2 | 0.874 (0.841 to 0.905) | 0.881 | 0.874 (0.841 to 0.904) |
+| F1 | 0.855 (0.822 to 0.889) | 0.854 | 0.839 (0.805 to 0.873) |
+
+Every measure lies within the interval of 0.28.0, so 0.30.0 passes. Against
+0.28.0 the difference in F2 is 0.000 (-0.045 to 0.045), in precision -0.038
+(-0.105 to 0.029; p = 0.39) and in false alarms p = 0.27. Precision was
+lower than that of 0.28.0 in both studies of 0.30.0, though neither
+difference is larger than chance explains. Each version was measured on
+histories of its own, so the comparison cannot tell a small loss from
+none.
+
+- EpiSODIC finds the most outbreaks of the 31 rows of the main table, p <= 0.002 against each; the next is the space-time scan at 0.05 (146, 78.5%, precision 24%). It has the highest F2 (0.874, next 0.728 for the scan at 0.01) and F1 (0.839, next 0.738 for the same-place rule of 3 in 14 days).
+- The same five settings as before are more precise, with fewer false alarms. They find 49.5% to 63.4% of the outbreaks.
+- Small outbreaks are its weak side. Of 38 outbreaks of 3 or 4 cases it finds 29, the same-place rule of 3 in 28 days 36 with 63 false alarms, and that of 2 in 14 days all 38 with 517. Of 18 outbreaks of 2 cases it finds 1, the last rule 15. Over all 204 outbreaks it finds 82.4%, no longer significantly more than the space-time scan at 0.05 (76.0%, p = 0.09).
+- No setting in the main table has a shorter median time to detection than its 7 days; seven have the same. Over the whole period the space-time scan at 0.05, 1/52 and 0.01 and the same-place rule of 2 in 14 days do not differ significantly.
+- Over all levels at once Shewhart (89.2% to 92.5%) and EARS C2 (84.4% to 91.9%) find about as many outbreaks and are faster (median 3 days), with 16,906 to 23,027 false alarms and a precision of about 1%. Improved Farrington at 0.001 over all levels is the best of these on F2 (0.707; 69.9% found, precision 74%), and better than over the region alone (0.538).
+- EpiSODIC's own Farrington detector again adds nothing measurable: without it 167 outbreaks are found, with 44 false alarms instead of 46. Without the same-place detector 124 are found, without CUSUM 141 (and 16 false alarms). Without MEM and without the rare-pathogen trigger 167.
+- Baseline and region variants, 10 histories each: precision is lowest in the metropolitan region (67%), with overdispersed counts (70%) and with a rising trend (73%), against 82% on the same seeds of the main design.
+
+**One MRSA outbreak in 25 still stands under two names.** Of the 25 MRSA
+outbreaks reached, 1 stands on the board as MRSA and as *S. aureus*,
+against 16 of 22 before the correction. It is outbreak G006 of seed 73,
+four cases in one nursing home, and a replay of that history shows why.
+The regional CUSUM counted 20 *S. aureus* cases over 13 weeks where 7 were
+expected, a rise of 13 made of cases all over the region. The regional
+cluster holds only the four cases of the nursing home.
+`episodic_suppression_basis()` measures those four against the rise of the
+whole region (31%, where 70% is required), so nothing explains the
+cluster. For the same reason the regional MRSA cluster is not filed behind
+that of the institution. A rise limited to what the cluster itself can
+hold, as `episodic_suppression_still_stands()` already reckons, would
+settle it. That changes what the board shows and so needs a study of its
+own; it is left for the next change to detection.
 
 ---
 

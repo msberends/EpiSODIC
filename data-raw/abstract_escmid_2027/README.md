@@ -118,7 +118,7 @@ From 0.28.0 the main analysis is over outbreaks of 3 or more cases;
 outbreaks of 2 cases are in the supplementary versions.
 
 The same figures exist for 0.30.0 (`*_0.30.0.png`), from the 0.30.0 study
-on seeds 35 to 68, with five differences. F0.5 is no longer drawn: F2 is
+on seeds 69 to 102, with five differences. F0.5 is no longer drawn: F2 is
 the main measure and F1 is reported beside it. Every comparator is
 measured at several settings (`data-raw/validation/comparator_settings.R`),
 each a point in figure 2 and a row in figure 3 and the recall figure.
