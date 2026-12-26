@@ -640,6 +640,26 @@ taken, and it must hold again on seeds 1035 to 1068.
 `farrington_alpha_0375` was added at the maintainer's suggestion while the
 replays ran, before any result was read.
 
+Result on seeds 1001 to 1034, 190 outbreaks of 3 or more cases, 884 runs.
+Every variant finds the same 173 outbreaks (91.1%), 149 of the 154 of 5 or
+more cases and 24 of the 36 of 3 or 4:
+
+| Variant | False alarms | Precision | F2 | F1 | F0.5 |
+|---|---|---|---|---|---|
+| `farrington_original` (0.28.0) | 37 | 82.5% | 0.892 | 0.865 | 0.840 |
+| `shipped` (0.05) | 40 | 81.3% | 0.889 | 0.859 | 0.831 |
+| `farrington_alpha_025` | 37 | 82.5% | 0.892 | 0.865 | 0.840 |
+| `farrington_alpha_010` | 36 | 82.9% | 0.893 | 0.868 | 0.844 |
+| `farr_needs_cusum` | 36 | 82.9% | 0.893 | 0.868 | 0.844 |
+| `without_farrington` | 36 | 82.9% | 0.893 | 0.868 | 0.844 |
+
+The Farrington detector finds no outbreak here that the other detectors
+miss, and makes at most 3 of the 173 detections earlier, by about a week.
+Two candidates tie on F2. The rule did not foresee a tie. It is decided
+for the level of 0.01, before seeds 1035 to 1068 are run: under
+`farr_needs_cusum` Farrington can never raise anything of its own at the
+region, and its clusters and delays are those of `without_farrington`.
+
 **Turnaround of the study.** Decided on 25 December 2026, in this order:
 
 1. Done: the main scenario and the comparators run first, so the main result can be read before the supporting scenarios finish.
