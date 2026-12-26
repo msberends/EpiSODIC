@@ -54,8 +54,38 @@ test_that("a marker is read whatever its letter case and in its common spellings
   )
   # What the table does not hold is not guessed at.
   expect_true(all(is.na(episodic_marker_code(c(
-    "NDM negative", "OXA-23", "OXA-163", "CTX-M-15", "foo", "", NA
+    "NDM negative", "OXA-48 negative", "carbapenemase negative", "TEM-1", "SHV-12", "foo", "", NA
   )))))
+})
+
+test_that("any OXA is a resistance gene, whatever its number", {
+  code <- function(x) episodic_marker_code(x)
+  expect_equal(code(c("OXA-23", "blaOXA-23-like", "oxa 23 type")), rep("OXA23", 3))
+  expect_equal(code(c("OXA-24", "OXA-40", "OXA-24/40")), rep("OXA24", 3))
+  expect_equal(code("OXA-58"), "OXA58")
+  expect_equal(code(c("OXA", "OXA-143", "OXA-163", "OXA-427-like")), rep("OXA", 4))
+  # These two are known, and say nothing about a carbapenemase.
+  expect_equal(code(c("OXA-1", "OXA-30", "OXA-51-like", "OXA-66")), c("OXA1", "OXA1", "OXA51", "OXA51"))
+  for (case in list(c(ec, "OXA-1"), c("B_ACNTB_BMNN", "OXA-51"))) {
+    read <- read_marker(case[1], case[2])
+    expect_equal(read$resolved$pathogen_id, case[1])
+    expect_equal(read$unread$reason, "no_meaning")
+  }
+})
+
+test_that("the bare word carbapenemase is the group of its species", {
+  same <- function(species, marker) {
+    expect_equal(
+      read_marker(species, "carbapenemase positive")$resolved$pathogen_id,
+      read_marker(species, marker)$resolved$pathogen_id
+    )
+  }
+  same(kp, "CPE")
+  same("B_PSDMN_AERG", "CPPA")
+  same("B_ACNTB_BMNN", "CPAB")
+  expect_equal(read_marker(kp, "carbapenemase; CPE")$resolved$pathogen_id, "M_CPE_B_KLBSL_PNMN")
+  expect_equal(read_marker(kp, "carbapenemase; NDM")$resolved$pathogen_id, "M_NDM_B_KLBSL_PNMN")
+  expect_equal(resolved_id("Carbapenemase-producing K. pneumoniae"), "M_CPE_B_KLBSL_PNMN")
 })
 
 test_that("a marker and a species give the group the case counts towards", {
@@ -64,12 +94,16 @@ test_that("a marker and a species give the group the case counts towards", {
     ancestry <- episodic_pathogen_ancestry(NULL, combined = id)
     c(id[!episodic_is_combined(id)], ancestry$ancestor_id[ancestry$pathogen_id == id])
   }
-  for (marker in c("NDM", "KPC", "VIM", "IMP", "OXA-48", "CPE")) {
+  for (marker in c("NDM", "KPC", "VIM", "IMP", "OXA-48", "OXA-23", "OXA-372", "CPE", "carbapenemase")) {
     expect_true(all(c("G_CPE", kp) %in% group_of(kp, marker)), info = marker)
   }
   expect_true("G_CPPA" %in% group_of("B_PSDMN_AERG", "VIM"))
   expect_true("G_CPAB" %in% group_of("B_ACNTB_BMNN", "NDM"))
+  # Laboratories often report the complex rather than the species.
+  expect_true(all(c("G_CPAB", "B_ACNTB_BMNN-C") %in% group_of("B_ACNTB_BMNN-C", "OXA-23")))
+  expect_false("G_CPAB" %in% group_of("B_ACNTB_LWFF", "OXA-23"))
   expect_true(all(c("G_ESBL", ec) %in% group_of(ec, "ESBL")))
+  expect_true(all(c("G_ESBL", ec) %in% group_of(ec, "CTX-M-15")))
   expect_true(all(c("G_MRSA", "B_STPHY_AURS") %in% group_of("B_STPHY_AURS", "mecA")))
   expect_true("G_MRSA" %in% group_of("B_STPHY_AURS", "mecC"))
   expect_true("G_VRE" %in% group_of("B_ENTRC_FACM", "vanA"))
@@ -102,8 +136,11 @@ test_that("an empty marker is no marker", {
 test_that("every rule of the marker table names a group in the catalogue and gives its source", {
   table <- episodic_pathogen_marker_table()
   expect_true(all(nzchar(table$source)))
-  expect_true(all(table$group %in% episodic_pathogen_catalogue_table()$id))
-  expect_false(anyNA(table$group_name))
+  # OXA-1 and OXA-51 are known, and add a case to none.
+  expect_setequal(table$marker[is.na(table$group)], c("OXA1", "OXA51"))
+  grouped <- table[!is.na(table$group), ]
+  expect_true(all(grouped$group %in% episodic_pathogen_catalogue_table()$id))
+  expect_false(anyNA(grouped[, c("group_name", "taxon")]))
   spellings <- episodic_pathogen_marker_table(spellings = TRUE)
   expect_true(all(spellings$marker %in% table$marker))
   # One spelling names one marker.
@@ -173,6 +210,63 @@ test_that("a case counts towards every pathogen it belongs to, along each line",
   expect_false("M_NDM_B_KLBSL_PNMN" %in% counted$pathogen_id)
   followed <- episodic_cases_attribute(cases, ancestry, config, followed = "M_NDM_B_KLBSL_PNMN")
   expect_equal(sum(followed$pathogen_id == "M_NDM_B_KLBSL_PNMN"), 1)
+})
+
+# ---------------------------------------------------------------------
+# Episodes
+# ---------------------------------------------------------------------
+
+test_that("each pathogen takes its own episodes, whichever way the marker came in", {
+  days <- c(0, 40, 100, 170, 190, 200)
+  sent <- list(
+    marker_case("P1", as.Date("2025-01-06") + days, "MRSA"),
+    marker_case("P1", as.Date("2025-01-06") + days, "Staphylococcus aureus", marker = "MRSA"),
+    marker_case("P1", as.Date("2025-01-06") + days, "Staphylococcus aureus", marker = "mecA")
+  )
+  for (cases in sent) {
+    cases$source_key <- paste0("K", seq_along(days))
+    con <- episodic_db_connect(marker_run(cases, "2025-08-04"))
+    on_day <- function(id) {
+      as.numeric(as.Date(episodic_db_cases_of_pathogen(con, id)$sample_date) - as.Date("2025-01-06"))
+    }
+    expect_equal(on_day("G_MRSA"), c(0, 190))
+    expect_equal(on_day("B_STPHY_AURS"), c(0, 40, 100, 170, 200))
+    options <- episodic_app_pathogen_options(con)
+    expect_equal(options$n_cases[options$pathogen == "Methicillin-resistant Staphylococcus aureus"], 2)
+    expect_equal(options$n_cases[options$pathogen == "Staphylococcus aureus"], 5)
+    DBI::dbDisconnect(con)
+  }
+})
+
+test_that("a history sent again week after week stores what one extract does", {
+  config <- data.frame(
+    pathogen = c("Staphylococcus aureus", "Methicillin-resistant Staphylococcus aureus"),
+    episode_days = c(30L, 180L)
+  )
+  ancestry <- episodic_pathogen_ancestry(NULL)
+  set.seed(3)
+  for (i in 1:20) {
+    day <- sort(sample(0:500, 9))
+    cases <- data.frame(
+      case_id = seq_along(day), patient_key = "P", pathogen = config$pathogen[2],
+      pathogen_id = "G_MRSA", sample_date = format(as.Date("2024-01-01") + day)
+    )
+    episodes <- stats::setNames(episodic_pathogen_episodes(cases, ancestry, config), config$pathogen[2])
+    expect_setequal(episodes[[1]], c(30, 180))
+    at_once <- episodic_cases_deduplicate(cases, config, episodes = episodes)
+    stored <- NULL
+    for (until in day) {
+      new <- episodic_cases_deduplicate(cases[day <= until, ], config, episodes = episodes, stored = stored)
+      stored <- rbind(stored, new)
+    }
+    expect_equal(stored$case_id, at_once$case_id)
+    # MRSA's own cases are those its own episode alone would keep.
+    counted <- episodic_cases_attribute(stored, ancestry, config)
+    expect_setequal(
+      counted$case_id[counted$pathogen_id == "G_MRSA"],
+      episodic_cases_deduplicate(cases, config)$case_id
+    )
+  }
 })
 
 # ---------------------------------------------------------------------

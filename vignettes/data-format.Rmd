@@ -104,17 +104,19 @@ EpiSODIC reads the marker together with the species, from a table it ships:
 
 | Marker                                      | In                        | Adds the case to                                |
 | ------------------------------------------- | ------------------------- | ----------------------------------------------- |
-| NDM, KPC, VIM, IMP, OXA-48 and alike, `CPE` | Enterobacterales          | Carbapenemase-producing Enterobacterales        |
-| NDM, KPC, VIM, IMP, OXA-48 and alike        | *Pseudomonas aeruginosa*  | Carbapenemase-producing *P. aeruginosa*         |
-| NDM, KPC, VIM, IMP, OXA-48 and alike        | *Acinetobacter baumannii* | Carbapenemase-producing *A. baumannii*          |
-| `ESBL`                                      | Enterobacterales          | ESBL-producing Enterobacterales                 |
+| NDM, KPC, VIM, IMP, any OXA, `carbapenemase`, `CPE` | Enterobacterales  | Carbapenemase-producing Enterobacterales        |
+| NDM, KPC, VIM, IMP, any OXA, `carbapenemase` | *Pseudomonas aeruginosa* | Carbapenemase-producing *P. aeruginosa*         |
+| NDM, KPC, VIM, IMP, any OXA, `carbapenemase` | *Acinetobacter baumannii*, or its complex | Carbapenemase-producing *A. baumannii* |
+| CTX-M, `ESBL`                               | Enterobacterales          | ESBL-producing Enterobacterales                 |
 | mecA, mecC, `MRSA`                          | *Staphylococcus aureus*   | MRSA                                            |
 | vanA, vanB, `VRE`                           | *Enterococcus*            | VRE                                             |
 | stx, `STEC`                                 | *Escherichia coli*        | STEC                                            |
 
-`episodic_pathogen_marker_table()` returns this table with the source of each row, and `episodic_pathogen_marker_table(spellings = TRUE)` every spelling that is read. Letter case, spaces and hyphens do not matter, and neither do a variant number (`NDM-1`), `bla` in front (`blaKPC`) or a word such as `positive` behind.
+`episodic_pathogen_marker_table()` returns this table with the source of each row, and `episodic_pathogen_marker_table(spellings = TRUE)` every spelling that is read. Letter case, spaces and hyphens do not matter, and neither do a variant number (`NDM-1`, `CTX-M-15`), `bla` in front (`blaKPC`) or a word such as `positive` or `like` behind.
 
-**A marker that cannot be read is never dropped in silence.** One that is not in the table (`OXA-23`), or that has no meaning for the species it came with (`mecA` in *E. coli*), changes nothing: the case counts towards its species alone. `episodic_check_cases()` names it before a run, the run's log names it with its number of cases, and the Pathogen names screen lists it afterwards.
+Any OXA is read as a carbapenemase, whatever its number, with two exceptions that are recognised and add the case to no group. OXA-1 is a penicillinase that is common in ESBL-producing *E. coli*, and OXA-51-like is carried by every *A. baumannii*: counted as carbapenemases, they would raise false CPE and carbapenemase alarms. The OXA-51-like family has many numbers, and EpiSODIC knows the common ones (such as OXA-66 and OXA-69); leave others out of the column. TEM and SHV are not read, since not every one of them is an ESBL: deliver `ESBL` instead.
+
+**A marker that cannot be read is never dropped in silence.** One that is not in the table (`TEM-1`), or that has no meaning for the species it came with (`mecA` in *E. coli*), changes nothing: the case counts towards its species alone. `episodic_check_cases()` names it before a run, the run's log names it with its number of cases, and the Pathogen names screen lists it afterwards.
 
 The marker is read when the case first comes in. A row already on file is not read again, so deliver the marker with the species, not in a later extract.
 
@@ -130,7 +132,7 @@ cases$comment <- NULL
 
 The result is the same as with the column. A patient's episode counts once at every pathogen, however many rows report it, and one event is one dossier (see `vignette("detection-reconciliation")`).
 
-Only a group's own name says less. MRSA, delivered as `MRSA` or as *S. aureus* with the marker `MRSA`, is stored once per MRSA episode (180 days by default), so a repeat positive within it is not a new *S. aureus* case either, although *S. aureus* has a shorter episode (30 days). Deliver the gene (`mecA`), or a row for the species beside it, if every *S. aureus* episode has to count. The same holds for carbapenemase-producing *P. aeruginosa* and *A. baumannii* delivered under the group's name instead of the enzyme's (an episode of a year).
+Each pathogen takes its own episodes, whichever way the marker came in. A patient who is MRSA-positive in January and again in March is one case of MRSA, whose episode is 180 days by default, and two of *S. aureus*, whose episode is 30 days, whether the rows say `MRSA`, `mecA` or both.
 
 NDM-*Klebsiella pneumoniae* is not a pathogen of its own unless you ask for it: its cases are counted under the species and under CPE. To follow it separately, or to raise an alarm on a single case of it, see "Following a species with its marker" in `vignette("pathogen-names")`.
 

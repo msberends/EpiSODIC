@@ -23,9 +23,12 @@
 #' `data-raw/pathogen_markers.R`, read once per session.
 #'
 #' @return A list with `rules` (one row per marker and group: `marker`,
-#'   `label`, `group`, `numbered`, `whole_group`, `source`, and `scope`,
-#'   the taxon the group belongs to), `markers` (one row per marker, in
-#'   the table's order), `spelled` (every spelling read as a marker, as
+#'   `label`, `group` (`NA` for a marker that adds a case to none),
+#'   `taxon` (what a species has to lie within), `numbered`,
+#'   `whole_group`, `source`, and `scope`, the taxon the group's cases
+#'   count towards), `markers` (one row per marker, in
+#'   the table's order), `numbered` (the spellings a variant number may
+#'   follow), `spelled` (every spelling read as a marker, as
 #'   written) and `spellings` (marker codes named by the matching form of
 #'   those, `episodic_marker_key()`).
 #' @keywords internal
@@ -51,6 +54,8 @@ episodic_marker_catalogue <- function() {
   rules <- read("episodic_markers.csv")
   aliases <- read("episodic_marker_aliases.csv")
   catalogue <- episodic_pathogen_catalogue()
+  rules$group[!nzchar(rules$group)] <- NA_character_
+  rules$taxon[!nzchar(rules$taxon)] <- NA_character_
   rules$scope <- catalogue$pathogens$parent[match(rules$group, catalogue$pathogens$id)]
   markers <- rules[!duplicated(rules$marker), c("marker", "label", "numbered", "whole_group")]
   rownames(markers) <- NULL
@@ -75,7 +80,9 @@ episodic_marker_catalogue <- function() {
   rownames(spelled) <- NULL
   keys <- episodic_marker_key(spelled$spelling)
   spellings <- stats::setNames(spelled$marker, keys)[!duplicated(keys)]
+  numbered <- unique(markers$marker[markers$numbered])
   out <- list(
+    numbered = spellings[spellings %in% numbered],
     rules = rules, markers = markers, spelled = spelled, spellings = spellings
   )
   episodic_pathogen_cache$markers <- out
@@ -124,13 +131,16 @@ episodic_marker_code <- function(x) {
   table <- episodic_marker_catalogue()
   keys <- episodic_marker_key(x)
   out <- unname(table$spellings[keys])
+  # OXA-48-like and OXA-23-type are the family of the enzyme named.
+  stem <- sub("(like|type|group)$", "", keys)
+  open <- which(is.na(out) & !is.na(keys))
+  out[open] <- unname(table$spellings[stem[open]])
   open <- which(is.na(out) & !is.na(keys))
   if (length(open) > 0) {
-    # A variant number behind a family of enzymes: NDM-1, KPC-2.
-    numbered <- table$markers[table$markers$numbered, , drop = FALSE]
-    bare <- sub("[0-9]+$", "", keys[open])
-    bare[bare == keys[open]] <- NA_character_
-    out[open] <- numbered$marker[match(bare, episodic_marker_key(numbered$label))]
+    # A variant number behind a family of enzymes: NDM-1, OXA-143.
+    bare <- sub("[0-9]+$", "", stem[open])
+    bare[bare == stem[open]] <- NA_character_
+    out[open] <- unname(table$numbered[bare])
   }
   out
 }
@@ -152,8 +162,8 @@ episodic_marker_split <- function(x) {
 
 #' The taxa a pathogen lies within
 #'
-#' Its own id and, from AMR's taxonomy, those of its species, genus,
-#' family and order; for a pathogen of the catalogue or an admin's own,
+#' Its own id and, from AMR's taxonomy, those of its species, the complex
+#' named after that species, its genus, family and order; for a pathogen of the catalogue or an admin's own,
 #' those of what it belongs to. Asked only to decide whether a marker has
 #' a meaning for a species (is this an Enterobacterales?) and whether two
 #' names can be one organism, never to count a species under its genus.
@@ -188,7 +198,7 @@ episodic_taxon_lineage <- function(pathogen_id, con = NULL) {
   unique(out)
 }
 
-#' The species, genus, family and order an AMR code lies within
+#' The species, complex, genus, family and order an AMR code lies within
 #' @keywords internal
 #' @noRd
 episodic_taxon_lineage_amr <- function(mo_code) {
@@ -208,11 +218,13 @@ episodic_taxon_lineage_amr <- function(mo_code) {
     text <- function(x) if (is.na(x)) "" else as.character(x)
     genus <- text(mo$genus[row])
     species <- text(mo$species[row])
+    binomial <- nzchar(genus) && nzchar(species)
     names <- c(
-      if (nzchar(genus) && nzchar(species)) paste(genus, species),
+      if (binomial) paste(genus, species),
+      if (binomial) paste(genus, species, "complex"),
       genus, text(mo$family[row]), text(mo$order[row])
     )
-    ranks <- c(if (nzchar(genus) && nzchar(species)) "species", "genus", "family", "order")
+    ranks <- c(if (binomial) c("species", "species group"), "genus", "family", "order")
     for (i in which(nzchar(names))) {
       at <- which(mo$fullname == names[i] & mo$status == "accepted" & mo$rank == ranks[i])
       out <- c(out, as.character(mo$mo[at]))
@@ -233,7 +245,7 @@ episodic_taxon_lineage_amr <- function(mo_code) {
 #' @noRd
 episodic_marker_group <- function(codes, taxon, con = NULL) {
   rules <- episodic_marker_catalogue()$rules
-  rules <- rules[rules$scope %in% episodic_taxon_lineage(taxon, con = con), , drop = FALSE]
+  rules <- rules[rules$taxon %in% episodic_taxon_lineage(taxon, con = con), , drop = FALSE]
   rules$group[match(codes, rules$marker)]
 }
 
@@ -304,43 +316,6 @@ episodic_marker_apply <- function(pathogen_id, pathogen, marker, con = NULL) {
   list(resolved = resolved, unread = unread)
 }
 
-#' The episode each pathogen's positives are deduplicated by on arrival
-#'
-#' A case with a marker counts towards several pathogens, each with an
-#' episode length of its own: 30 days for *Klebsiella pneumoniae*, a year
-#' for CPE. A repeat positive is stored when it opens an episode of any of
-#' them, so the shortest applies on arrival; each pathogen's own is applied
-#' when the case is counted towards it (`episodic_cases_attribute()`). That
-#' a patient carried NDM six months ago therefore takes no case away from
-#' the species.
-#'
-#' @param pathogen_config The resolved pathogen configuration.
-#' @param cases Case rows with `pathogen_id` and `pathogen`.
-#' @param con A [DBI::DBIConnection-class], or `NULL`.
-#' @return `pathogen_config`, with a row of `pathogen` and `episode_days`
-#'   for each combined pathogen in `cases`.
-#' @keywords internal
-#' @noRd
-episodic_marker_episode_config <- function(pathogen_config, cases, con = NULL) {
-  combined <- cases[episodic_is_combined(cases$pathogen_id), c("pathogen_id", "pathogen")]
-  combined <- combined[!duplicated(combined$pathogen_id), , drop = FALSE]
-  if (nrow(combined) == 0) {
-    return(pathogen_config)
-  }
-  ancestry <- episodic_pathogen_ancestry(con, combined = combined$pathogen_id)
-  days_of <- function(pathogens) {
-    days <- pathogen_config$episode_days[match(pathogens, pathogen_config$pathogen)]
-    ifelse(is.na(days), 30, days)
-  }
-  days <- vapply(combined$pathogen_id, function(id) {
-    min(days_of(ancestry$ancestor[ancestry$pathogen_id == id]))
-  }, numeric(1))
-  rbind(
-    pathogen_config[!pathogen_config$pathogen %in% combined$pathogen, c("pathogen", "episode_days")],
-    data.frame(pathogen = combined$pathogen, episode_days = unname(days), stringsAsFactors = FALSE)
-  )
-}
-
 #' Which rows carry a marker at all
 #'
 #' @param marker The `marker` column.
@@ -409,14 +384,25 @@ episodic_marker_trace <- function(unread) {
 #' Letter case, spaces, hyphens and other punctuation do not matter; `bla`
 #' in front (`blaNDM`) and a word behind that says the marker was found
 #' (`NDM positive`, `ESBL-producing`) are allowed; and a variant number
-#' behind NDM, KPC, VIM or IMP is read as the enzyme itself.
+#' behind NDM, KPC, VIM, IMP, OXA or CTX-M is read as the enzyme itself, as
+#' is `like` (`OXA-23-like`).
+#'
+#' Any OXA is read as a carbapenemase, except two that say nothing about
+#' one and add the case to no group: OXA-1, a penicillinase found in 149 of
+#' 293 ESBL-producing *Escherichia coli* (Livermore et al. 2019), and
+#' OXA-51-like, which every *Acinetobacter baumannii* has by nature
+#' (Turton et al. 2006). Of the many numbers in the OXA-51-like family the
+#' table knows those that `spellings = TRUE` lists; another one is read as
+#' a carbapenemase, so leave it out of the column. TEM and SHV are not
+#' read: not every one of them is an ESBL.
 #'
 #' @param spellings Whether to return every spelling read as a marker (one
 #'   row each) rather than the markers.
 #' @return A data frame. By default one row per marker and group: `marker`,
 #'   `label`, `group` and `group_name` (the pathogen of
-#'   [episodic_pathogen_catalogue_table()] the case is counted under),
-#'   `taxon` (what the species must lie within) and `source`. With
+#'   [episodic_pathogen_catalogue_table()] the case is counted under, `NA`
+#'   for a marker that is known and adds a case to none), `taxon` (what the
+#'   species must lie within) and `source`. With
 #'   `spellings = TRUE`: `marker` and `spelling`.
 #' @references
 #' EUCAST guidelines for detection of resistance mechanisms and specific
@@ -427,6 +413,24 @@ episodic_marker_trace <- function(unread) {
 #' ascendency of OXA-48-type carbapenemases. Clin Microbiol Rev
 #' 2019;33(1):e00102-19. \doi{10.1128/CMR.00102-19} (abstract: the enzymes
 #' read as OXA-48-like)
+#'
+#' Evans BA, Amyes SGB. OXA \eqn{\beta}-lactamases. Clin Microbiol Rev
+#' 2014;27(2):241-63. \doi{10.1128/CMR.00117-13} (abstract)
+#'
+#' Antunes NT, Lamoureaux TL, Toth M, Stewart NK, Frase H, Vakulenko SB.
+#' Class D \eqn{\beta}-lactamases: are they all carbapenemases? Antimicrob
+#' Agents Chemother 2014;58(4):2119-25. \doi{10.1128/AAC.02522-13}
+#' (abstract)
+#'
+#' Livermore DM, Day M, Cleary P, et al. OXA-1 \eqn{\beta}-lactamase and
+#' non-susceptibility to penicillin/\eqn{\beta}-lactamase inhibitor
+#' combinations among ESBL-producing *Escherichia coli*. J Antimicrob
+#' Chemother 2019;74(2):326-33. \doi{10.1093/jac/dky453} (abstract)
+#'
+#' Turton JF, Woodford N, Glover J, Yarde S, Kaufmann ME, Pitt TL.
+#' Identification of *Acinetobacter baumannii* by detection of the
+#' blaOXA-51-like carbapenemase gene intrinsic to this species. J Clin
+#' Microbiol 2006;44(8):2974-6. \doi{10.1128/JCM.01021-06} (abstract)
 #'
 #' Kaper JB, Nataro JP, Mobley HL. Pathogenic *Escherichia coli*. Nat Rev
 #' Microbiol 2004;2:123-40. \doi{10.1038/nrmicro818} (the catalogue's
@@ -446,7 +450,7 @@ episodic_pathogen_marker_table <- function(spellings = FALSE) {
     label = rules$label,
     group = rules$group,
     group_name = episodic_pathogen_canonical(rules$group)$pathogen,
-    taxon = episodic_pathogen_canonical(rules$scope)$pathogen,
+    taxon = episodic_pathogen_canonical(rules$taxon)$pathogen,
     source = rules$source,
     stringsAsFactors = FALSE
   )

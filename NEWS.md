@@ -7,6 +7,8 @@
 - `episodic_simulation_parameters()` gives the size and duration of outbreaks by setting and pathogen, with the source of each figure and whether it is reported, derived or assumed; a changed table can be passed back
 - `vignette("outbreak-simulation")` describes the generator, and where it agrees with sources it does not draw from and where it does not
 - The case data can carry an optional `marker` column (`NDM`, `ESBL`, `mecA`): with its species it adds the case to CPE, ESBL, MRSA, VRE, STEC and the other groups, and an extract without the column works as before
+- Any OXA is read as a carbapenemase, except OXA-1 and OXA-51-like, which are recognised and add the case to no group; CTX-M is read as an ESBL, and the word `carbapenemase` as CPE or the group of its species
+- *Acinetobacter baumannii* complex with a carbapenemase counts as carbapenemase-producing *A. baumannii*
 - A row delivered under a species with its marker in front, such as `NDM-Klebsiella pneumoniae`, is recognised and gives the same result as the `marker` column
 - `episodic_pathogen_marker_table()` returns the markers that are read, the group each adds a case to, their spellings and their sources
 - A marker that is not recognised, or has no meaning for its species, is named by `episodic_check_cases()`, in the run's log and on the Pathogen names screen; the case counts towards its species
@@ -31,6 +33,7 @@
 - A run says how many weeks Farrington could not judge because the confirmed epidemics left too little baseline
 - An MRSA outbreak no longer stands on the board twice, as MRSA and as *S. aureus*, when each had other clusters filed behind it, nor only as *S. aureus* when it was spread over several wards
 - A patient delivered in two rows, under a species and under its resistant name, no longer gives two dossiers
+- A patient with MRSA who is positive again after the shorter *S. aureus* episode counts as a new *S. aureus* case, while MRSA keeps its own episode; the same holds for VRE, CPE and every other pathogen that belongs to one with a shorter episode
 - A pathogen can belong to more than one other pathogen, so a single case of a CPE species raises the rare-pathogen alarm of CPE and counts towards its species as well
 - A rare-pathogen case is filed on the same institution stream as every other detector's alarms, instead of on a second stream without a care line, so one event is one dossier
 - An institution that reports under several care lines is always one stream; its care line describes the stream (the one most of its cases came from) and no longer identifies it

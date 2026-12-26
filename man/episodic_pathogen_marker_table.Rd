@@ -13,8 +13,9 @@ row each) rather than the markers.}
 \value{
 A data frame. By default one row per marker and group: \code{marker},
 \code{label}, \code{group} and \code{group_name} (the pathogen of
-\code{\link[=episodic_pathogen_catalogue_table]{episodic_pathogen_catalogue_table()}} the case is counted under),
-\code{taxon} (what the species must lie within) and \code{source}. With
+\code{\link[=episodic_pathogen_catalogue_table]{episodic_pathogen_catalogue_table()}} the case is counted under, \code{NA}
+for a marker that is known and adds a case to none), \code{taxon} (what the
+species must lie within) and \code{source}. With
 \code{spellings = TRUE}: \code{marker} and \code{spelling}.
 }
 \description{
@@ -36,7 +37,17 @@ species of its row, is reported by the run and by
 Letter case, spaces, hyphens and other punctuation do not matter; \code{bla}
 in front (\code{blaNDM}) and a word behind that says the marker was found
 (\verb{NDM positive}, \code{ESBL-producing}) are allowed; and a variant number
-behind NDM, KPC, VIM or IMP is read as the enzyme itself.
+behind NDM, KPC, VIM, IMP, OXA or CTX-M is read as the enzyme itself, as
+is \code{like} (\code{OXA-23-like}).
+
+Any OXA is read as a carbapenemase, except two that say nothing about
+one and add the case to no group: OXA-1, a penicillinase found in 149 of
+293 ESBL-producing \emph{Escherichia coli} (Livermore et al. 2019), and
+OXA-51-like, which every \emph{Acinetobacter baumannii} has by nature
+(Turton et al. 2006). Of the many numbers in the OXA-51-like family the
+table knows those that \code{spellings = TRUE} lists; another one is read as
+a carbapenemase, so leave it out of the column. TEM and SHV are not
+read: not every one of them is an ESBL.
 }
 \examples{
 unique(episodic_pathogen_marker_table()[, c("label", "group_name", "taxon")])
@@ -50,6 +61,24 @@ Pitout JDD, Peirano G, Kock MM, Strydom KA, Matsumura Y. The global
 ascendency of OXA-48-type carbapenemases. Clin Microbiol Rev
 2019;33(1):e00102-19. \doi{10.1128/CMR.00102-19} (abstract: the enzymes
 read as OXA-48-like)
+
+Evans BA, Amyes SGB. OXA \eqn{\beta}-lactamases. Clin Microbiol Rev
+2014;27(2):241-63. \doi{10.1128/CMR.00117-13} (abstract)
+
+Antunes NT, Lamoureaux TL, Toth M, Stewart NK, Frase H, Vakulenko SB.
+Class D \eqn{\beta}-lactamases: are they all carbapenemases? Antimicrob
+Agents Chemother 2014;58(4):2119-25. \doi{10.1128/AAC.02522-13}
+(abstract)
+
+Livermore DM, Day M, Cleary P, et al. OXA-1 \eqn{\beta}-lactamase and
+non-susceptibility to penicillin/\eqn{\beta}-lactamase inhibitor
+combinations among ESBL-producing \emph{Escherichia coli}. J Antimicrob
+Chemother 2019;74(2):326-33. \doi{10.1093/jac/dky453} (abstract)
+
+Turton JF, Woodford N, Glover J, Yarde S, Kaufmann ME, Pitt TL.
+Identification of \emph{Acinetobacter baumannii} by detection of the
+blaOXA-51-like carbapenemase gene intrinsic to this species. J Clin
+Microbiol 2006;44(8):2974-6. \doi{10.1128/JCM.01021-06} (abstract)
 
 Kaper JB, Nataro JP, Mobley HL. Pathogenic \emph{Escherichia coli}. Nat Rev
 Microbiol 2004;2:123-40. \doi{10.1038/nrmicro818} (the catalogue's

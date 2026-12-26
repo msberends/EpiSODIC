@@ -184,33 +184,15 @@ episodic_db_last_case_dates <- function(con, patient_keys, pathogens) {
     return(empty)
   }
 
-  # Chunked on patient: an import of years of history names more distinct
-  # patients than either server accepts placeholders in one statement
-  # (32,766 on SQLite, 65,535 on MySQL), and refuses the whole run over
-  # it. Every row of a patient/pathogen group shares its patient key, so
-  # each group falls in exactly one chunk and the chunks' results are
-  # disjoint.
-  pathogens <- unique(pathogens)
-  pathogen_placeholders <- paste(rep("?", length(pathogens)), collapse = ", ")
-  patient_keys <- unique(patient_keys)
-  chunks <- split(
+  res <- episodic_db_case_dates_query(
+    con,
+    "SELECT patient_key, pathogen, MAX(sample_date) AS last_date
+       FROM episodic_case
+      WHERE patient_key IN (%s) AND pathogen IN (%s)
+      GROUP BY patient_key, pathogen",
     patient_keys,
-    ceiling(seq_along(patient_keys) / episodic_db_chunk_size)
+    pathogens
   )
-  res <- do.call(rbind, lapply(unname(chunks), function(chunk) {
-    episodic_db_get_query(
-      con,
-      sprintf(
-        "SELECT patient_key, pathogen, MAX(sample_date) AS last_date
-         FROM episodic_case
-         WHERE patient_key IN (%s) AND pathogen IN (%s)
-         GROUP BY patient_key, pathogen",
-        paste(rep("?", length(chunk)), collapse = ", "),
-        pathogen_placeholders
-      ),
-      params = c(as.list(chunk), as.list(pathogens))
-    )
-  }))
   if (nrow(res) == 0) {
     return(empty)
   }
@@ -222,6 +204,65 @@ episodic_db_last_case_dates <- function(con, patient_keys, pathogens) {
     as.character(res$last_date),
     episodic_case_group_key(res$patient_key, res$pathogen)
   )
+}
+
+#' Every stored date of each patient and pathogen
+#'
+#' For the pathogens whose positives are kept for several episode lengths
+#' (`episodic_cases_open_episode()`), where the last date on file need not
+#' have opened an episode of each.
+#'
+#' @param con,patient_keys,pathogens As for
+#'   `episodic_db_last_case_dates()`.
+#' @return A data frame with `patient_key`, `pathogen` and `sample_date`,
+#'   or `NULL` when there is nothing to look up.
+#' @keywords internal
+#' @noRd
+episodic_db_case_dates <- function(con, patient_keys, pathogens) {
+  if (length(patient_keys) == 0 || length(pathogens) == 0) {
+    return(NULL)
+  }
+  episodic_db_case_dates_query(
+    con,
+    "SELECT DISTINCT patient_key, pathogen, sample_date
+       FROM episodic_case
+      WHERE patient_key IN (%s) AND pathogen IN (%s)",
+    patient_keys,
+    pathogens
+  )
+}
+
+#' Ask for the case dates of many patients at once
+#'
+#' Chunked on patient: an import of years of history names more distinct
+#' patients than either server accepts placeholders in one statement
+#' (32,766 on SQLite, 65,535 on MySQL), and refuses the whole run over
+#' it. Every row of a patient/pathogen group shares its patient key, so
+#' each group falls in exactly one chunk and the chunks' results are
+#' disjoint.
+#'
+#' @param con,patient_keys,pathogens As for
+#'   `episodic_db_last_case_dates()`.
+#' @param sql A statement with `%s` for the patients' placeholders, then
+#'   for the pathogens'.
+#' @return The rows of every chunk together.
+#' @keywords internal
+#' @noRd
+episodic_db_case_dates_query <- function(con, sql, patient_keys, pathogens) {
+  pathogens <- unique(pathogens)
+  patient_keys <- unique(patient_keys)
+  placeholders <- function(x) paste(rep("?", length(x)), collapse = ", ")
+  chunks <- split(
+    patient_keys,
+    ceiling(seq_along(patient_keys) / episodic_db_chunk_size)
+  )
+  do.call(rbind, lapply(unname(chunks), function(chunk) {
+    episodic_db_get_query(
+      con,
+      sprintf(sql, placeholders(chunk), placeholders(pathogens)),
+      params = c(as.list(chunk), as.list(pathogens))
+    )
+  }))
 }
 
 #' @param open_only If `TRUE`, exclude clusters with `merged_into` set.

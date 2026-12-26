@@ -146,10 +146,26 @@ episodic_cases_load <- function(con,
     unique(cases$patient_key),
     unique(cases$pathogen)
   )
+  # A case that counts towards other pathogens too opens an episode of
+  # any of them, each with a length of its own.
+  episodes <- episodic_pathogen_episodes(
+    cases,
+    episodic_pathogen_ancestry(con, combined = unique(cases$pathogen_id)),
+    pathogen_config
+  )
+  episodes <- episodes[lengths(episodes) > 1 | episodic_is_combined(names(episodes))]
+  several <- cases$pathogen_id %in% names(episodes)
+  names(episodes) <- cases$pathogen[match(names(episodes), cases$pathogen_id)]
   deduped <- episodic_cases_deduplicate(
     cases,
-    episodic_marker_episode_config(pathogen_config, cases, con = con),
-    existing = existing
+    pathogen_config,
+    existing = existing,
+    episodes = episodes,
+    stored = episodic_db_case_dates(
+      con,
+      unique(cases$patient_key[several]),
+      unique(cases$pathogen[several])
+    )
   )
 
   institution_lookup <- episodic_institutions_resolve(con, deduped)

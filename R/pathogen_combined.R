@@ -119,6 +119,13 @@ episodic_combined_compose <- function(pathogen_id, codes, con = NULL) {
     return(list(pathogen_id = pathogen_id, no_meaning = no_meaning))
   }
   is_whole <- table$markers$whole_group[match(all, table$markers$marker)]
+  # "carbapenemase" says CPE of a K. pneumoniae and CPAB of an
+  # A. baumannii: a group is named by its own marker, once.
+  all[is_whole] <- whole$marker[match(groups[is_whole], whole$group)]
+  twice <- duplicated(all)
+  all <- all[!twice]
+  groups <- groups[!twice]
+  is_whole <- is_whole[!twice]
   implied <- is_whole & groups %in% groups[!is_whole]
   all <- all[!implied]
   groups <- groups[!implied]

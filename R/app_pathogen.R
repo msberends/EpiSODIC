@@ -73,11 +73,13 @@ episodic_app_pathogen_options <- function(con) {
   }
   out <- out[!episodic_is_combined(out$pathogen_id), names(out) != "pathogen_id", drop = FALSE]
   # A pathogen whose cases come partly or wholly from the pathogens that
-  # belong to it is counted as the run counts it.
+  # belong to it, or whose own are on file for the sake of one it belongs
+  # to, is counted as the run counts it.
   present <- episodic_db_get_query(con, "SELECT DISTINCT pathogen_id FROM episodic_case")$pathogen_id
   ancestry <- episodic_pathogen_ancestry(con)
   above <- unique(c(
     ancestry$ancestor_id[ancestry$pathogen_id %in% present],
+    present[present %in% ancestry$pathogen_id & !episodic_is_combined(present)],
     episodic_combined_followed(episodic_db_combined_followed(con))
   ))
   for (id in above) {
