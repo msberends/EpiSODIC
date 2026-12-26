@@ -11,7 +11,8 @@
 
 - The Farrington detector runs with the settings of the improved method by default (Noufaily and colleagues, 2013); the original method's remain available through `farrington.noPeriods`, `farrington.thresholdMethod` and `farrington.pThresholdTrend`
 - The Farrington detector's significance level, `farrington.alpha`, is 0.01 by default instead of 0.05: on generated histories it finds the same outbreaks with fewer false alarms
-- The published validation results are those of this version, measured on newly generated outbreaks against seven comparators: 90.1% of outbreaks found, 81% precision and F2 0.88, no measurable difference from version 0.28.0
+- The published validation results are those of this version, measured on newly generated outbreaks: 90.1% of outbreaks found, 81% precision and F2 0.88, no measurable difference from version 0.28.0
+- The validation study compares EpiSODIC with eight methods at 30 settings in all, from lenient to strict, and reports every one; F2 is its main overall measure and F1 stands beside it
 - The database schema starts again at version 20, as the stream keys on file change; a database from before it is refused as pre-release and must be recreated with `episodic_db_create()`
 
 ## Fixed

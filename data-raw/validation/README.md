@@ -31,8 +31,8 @@ identical to a sequential run: each replicate seeds itself and touches
 nothing another one uses.
 
 After any change to detection the study runs on newly generated outbreaks,
-from seeds no version was measured or developed on, against all seven
-comparators. `study_seeds.csv` holds the seeds spent, and `run_study.R`
+from seeds no version was measured or developed on, against every
+comparator at every setting in `comparator_settings.R`. `study_seeds.csv` holds the seeds spent, and `run_study.R`
 refuses to start on seeds spent on other code: move its `first_seed`.
 
 The study is 34 seeds of the main design (six generated outbreaks per
@@ -51,12 +51,13 @@ which is what gives each of them the code being measured. A plan that
 starts fresh R sessions would load an installed EpiSODIC instead, and is
 refused.
 
-The naive same-place rule is run at both three-in-seven and
-three-in-fourteen days. Reporting only the tighter setting would make the
-comparator look weak for a reason that has nothing to do with it being
-naive: `same_place` itself is configured for fourteen. The weekly-count
-comparators (Shewhart, EARS C1 to C3, CUSUM) are run at every lattice
-level as well as catchment-wide, and the space-time permutation scan
+Every comparator is run at several settings, from lenient to strict,
+listed with their grounds in `comparator_settings.R`; the results table
+shows all of them, whatever they score. Reporting one setting would make
+a comparator look weak, or strong, for a reason that has nothing to do
+with the method. The weekly-count comparators (Improved Farrington,
+Shewhart, EARS C1 to C3, CUSUM) are also run at every lattice level, each
+at its default setting, and the space-time permutation scan
 needs the `scanstatistics` package from CRAN.
 
 Each replicate is cached under `results/raw/units/<scenario>/` as soon
@@ -104,7 +105,7 @@ cache included, is attached to the GitHub release of each study version.
 | File | One row per |
 |---|---|
 | `summary.csv` | (scenario, metric, group) - the headline numbers |
-| `comparators.csv` | strategy - EpiSODIC and every comparator, side by side |
+| `comparators.csv` | strategy - EpiSODIC and every comparator at every setting and lattice level, side by side |
 | `sensitivity_curves.csv` | (scenario, design axis, bin) - sensitivity along size, duration, spread, excess and setting |
 | `reconciliation_ablation.csv` | metric - alarms per outbreak and false alarms per run, with and without reconciliation |
 | `unreconciled_by_detector_level.csv` | (detector, level) - each detector alone, unreconciled |

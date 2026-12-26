@@ -23,7 +23,7 @@
 # in. data-raw/ is in .Rbuildignore, so the vignette cannot read the
 # results here when the package is built or checked; this script writes
 # the few numbers it quotes to vignettes/validation_headline.csv, one row
-# per strategy fixed in data-raw/abstract_escmid_2027/strategies.R, with
+# per method and setting (comparator_settings.R), with
 # the package version and config_hash of the study that produced them.
 #
 # The numbers are the study's main analysis, over outbreaks of 3 or more
@@ -51,7 +51,6 @@ read_required <- function(file) {
   if (!file.exists(path)) stop("missing results file: ", path, call. = FALSE)
   utils::read.csv(path, stringsAsFactors = FALSE)
 }
-source(file.path("data-raw", "abstract_escmid_2027", "strategies.R"))
 source(file.path("data-raw", "validation", "size_filter.R"))
 summary_df <- read_required("summary.csv")
 outbreaks <- read_required("outbreaks.csv")
@@ -113,10 +112,9 @@ precision_per_cluster <- function(scenario, at_least) {
   kept / (kept + false_alarms)
 }
 
-headline <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
-  scenario <- strategies$scenario[[i]]
+if (anyDuplicated(table$scenario)) stop("table_results_", version, ".csv holds a scenario twice", call. = FALSE)
+headline <- do.call(rbind, lapply(table$scenario, function(scenario) {
   row <- table[table$scenario == scenario, , drop = FALSE]
-  if (nrow(row) != 1) stop("table_results_", version, ".csv holds no single row for ", scenario, call. = FALSE)
 
   # The delays and the precision per cluster are computed here, so they
   # must first reproduce the study's own over every outbreak.
@@ -137,7 +135,9 @@ headline <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
   main_delays <- delays(scenario, min_cases)
   data.frame(
     scenario = scenario,
-    strategy = strategies$label[[i]],
+    strategy = row$strategy,
+    setting = row$setting,
+    default_setting = row$default_setting,
     watches = row$watches,
     min_cases = min_cases,
     outbreaks = row$outbreaks,
@@ -156,7 +156,6 @@ headline <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
     false_alarms_per_100_runs = row$false_alarms_per_100_runs,
     f2 = row$f2,
     f1 = row$f1,
-    f05 = row$f05,
     # NA where fewer than half the outbreaks were ever found: the
     # censored median is then not reached, which is not a delay.
     km_median_delay_days = row$km_median_days,
@@ -172,7 +171,7 @@ headline <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
     stringsAsFactors = FALSE
   )
 }))
-if (length(unique(headline$outbreaks)) != 1) stop("strategies were not measured on the same outbreaks", call. = FALSE)
+if (length(unique(headline$outbreaks)) != 1) stop("methods were not measured on the same outbreaks", call. = FALSE)
 if (length(unique(headline$package_version)) != 1) stop("the results mix package versions", call. = FALSE)
 utils::write.csv(headline, out_csv, row.names = FALSE)
-message("wrote ", out_csv, " (", nrow(headline), " strategies, package version ", headline$package_version[1], ")")
+message("wrote ", out_csv, " (", nrow(headline), " rows, package version ", headline$package_version[1], ")")

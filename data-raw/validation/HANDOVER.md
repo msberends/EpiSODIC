@@ -697,17 +697,51 @@ was complete after 55 minutes.
 | False alarms per 100 runs | 4.0 (35) | 2.8 to 5.5 | 4.6 (41) | 3.3 to 6.3 |
 | F2 | 0.874 | 0.841 to 0.905 | 0.881 | 0.850 to 0.911 |
 | F1 | 0.855 | 0.822 to 0.889 | 0.854 | 0.828 to 0.879 |
-| F0.5 | 0.837 | 0.796 to 0.880 | 0.828 | 0.799 to 0.859 |
 
 Every measure lies within the interval of 0.28.0, so 0.30.0 passes. No
 difference between the versions is larger than chance explains (F2 +0.008,
 -0.037 to 0.052).
 
-- Against the seven comparators EpiSODIC leads on outbreaks found, on F2 (0.881 against 0.665 for the space-time scan) and on F1 (0.854 against 0.716 for the same-place rule of 3 in 14 days). On F0.5 the same-place rule of 3 in 7 days leads (0.842 against 0.828).
-- Time to detection now differs significantly from every comparator, the space-time scan included, but narrowly there (p = 0.041).
+- Against the seven comparators EpiSODIC leads on outbreaks found, on F2 (0.881 against 0.665 for the space-time scan) and on F1 (0.854 against 0.716 for the same-place rule of 3 in 14 days).
+- Time to detection differs significantly from each of the seven, but narrowly from the space-time scan (p = 0.041, adjusted over seven comparators). Adjusted over all 30 settings it no longer does: see "The comparators at several settings" below.
 - EpiSODIC's own Farrington detector adds nothing measurable: without it the same number of outbreaks is found (172), with the same number of false alarms (41).
 - The Farrington comparator runs at a significance level of 0.05, EpiSODIC's own detector at 0.01. On development seeds 1001 to 1034 the comparator does better at 0.01 (109 of 190 found, 70 false alarms, F2 0.584) than at 0.05 (115 found, 202 false alarms, F2 0.540), against F2 0.893 for EpiSODIC on the same histories. The difference in level does not explain the lead.
 - Region with a rising trend: precision 66%, the lowest of the alternative baselines, as in 0.28.0 (68%). Metropolitan region: 46 of 53 found, against 48 of 53.
+
+**The overall measures: F2 and F1, no longer F0.5 (26 December 2026).**
+Decided by the maintainer. F2 is the main measure, as finding an outbreak
+matters more to infection prevention than avoiding a false alarm. F1 is
+reported beside it, as the customary measure for prediction models. F0.5
+weighs precision above finding outbreaks, which no one would want of
+outbreak detection, and few readers know it, so it is dropped from the
+table, the figures and the texts from 0.30.0 on. It was the one overall
+measure on which EpiSODIC did not lead in this study: the same-place rule
+of 3 cases in 7 days scored 0.842 against 0.828. That rule's lead on
+precision and on false alarms stays in the table and in the text. The
+files of 0.28.0 and earlier are left as they were published.
+
+**The comparators at several settings (26 December 2026).** So that no
+comparison rests on one chosen setting, every comparator is measured at
+several, all of them in the results table, whatever they score. The
+settings and their grounds are in `comparator_settings.R`, committed
+before their results on the study's histories were read. The default
+settings had been read by then, and Improved Farrington at 0.01 had been
+seen on development histories. For 0.30.0 they were added to the finished
+study, on the same histories (seeds 35 to 68): EpiSODIC's code and
+configuration were not touched, so its own results are unchanged. The 21
+added settings took 16 minutes with 7 workers. Every row of the earlier
+scenarios is identical before and after. `study_meta.csv` keeps the time
+and duration of the study itself, with those of the addition in rows of
+their own.
+
+What the 30 settings show, over 191 outbreaks of 3 or more cases:
+
+- EpiSODIC still finds the most outbreaks (90.1%), against at most 73.8% (space-time scan at 0.05), p < 0.001 against every setting.
+- It still has the highest F2 (0.881) and F1 (0.854), but the next is closer than at the defaults: F2 0.692 (space-time scan at 0.01) instead of 0.665, and F1 0.740 (space-time scan at 0.001) instead of 0.716.
+- Five settings are more precise, with fewer false alarms: the same-place rule of 4 in 14 days (100%, none in 884 runs), 3 in 7 (97%) and 3 in 14 (89%), the space-time scan at 0.001 (90%) and Improved Farrington at 0.001 (87%). They find 49.2% to 62.8% of the outbreaks. Of the five, the last three do not differ significantly from EpiSODIC in precision, nor do Improved Farrington at 0.005 and the same-place rule of 3 in 28 days.
+- Time to detection no longer differs significantly from the space-time scan at 1/52 (p = 0.082) and at 0.05 (p = 0.22), since the adjustment is now over 30 comparisons instead of 7. The scan at 0.05 and EARS C1 at 0.05 have a median of 6 days, EpiSODIC 7, at 12 times as many false alarms.
+- Of the 28 outbreaks of 3 or 4 cases EpiSODIC finds 22, the same-place rule of 2 in 14 days 27.
+- Improved Farrington at EpiSODIC's own level of 0.01 scores F2 0.630, against 0.621 at 0.05. The difference in level does not explain the lead.
 
 **Open: one MRSA outbreak shown under two names.** Since 0.29.0 a case of
 MRSA also counts towards *Staphylococcus aureus*, and suppression is to

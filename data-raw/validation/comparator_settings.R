@@ -23,24 +23,23 @@
 # Every method is measured at several settings, so that no comparison
 # rests on the one setting chosen for it, and every setting measured is in
 # the results table. The settings were fixed on the grounds given here,
-# before any result at them was read; none is left out, or added, for what
-# it scores.
+# before a study's result at them was read; none is left out, or added,
+# for what it scores.
 #
 # - The methods that test at a significance level (Improved Farrington,
 #   EARS, the scan) share one series, 0.05, 0.01 and 0.001, next to each
 #   method's own default. Improved Farrington adds 0.005, the 0.995
 #   quantile Noufaily and colleagues (2013) kept for the system of the
-#   Health Protection Agency.
-#   The scan's default of 1/52 is one chance alarm a year per pathogen
+#   Health Protection Agency. The scan's default of 1/52 is one chance alarm a year per pathogen
 #   tested weekly, the recurrence interval used for hospital clusters.
 # - Shewhart: limits of 2, 2.5 and 3 standard deviations.
 # - CUSUM: the `surveillance` package's default design, and the common
 #   textbook design of k = 0.5 with h = 4 or 5.
 # - Same place: hospitals often use 3 cases on one ward in 14 days
 #   (Huang and colleagues, 2010), and 2 in 14 days has been used for MRSA;
-#   around these, a shorter and a longer window and a higher count. Over 28 days, a gap of 28 days without a
-#   case ends an alarm, as a gap shorter than the window would cut the
-#   window short.
+#   around these, a shorter and a longer window and a higher count. Over
+#   28 days, a gap of 28 days without a case ends an alarm, as a gap
+#   shorter than the window would cut the window short.
 #
 # The weekly-count methods watch the whole region at every setting, as
 # they are usually run, and are also run at every other lattice level at
@@ -49,6 +48,7 @@
 # `default` marks the setting each method is run at when none is asked
 # for: its implementation's own, or for the same-place rule the one
 # EpiSODIC's own same-place detector ships with.
+#
 # A scenario keeps its name once a study has measured it.
 comparator_settings <- local({
   row <- function(scenario, method, strategy, setting, default = FALSE, ...) {

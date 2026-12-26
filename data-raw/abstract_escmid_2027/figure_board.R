@@ -31,7 +31,7 @@
 # is rounded: the reader counts what an epidemiologist would have seen.
 # EpiSODIC as its board shows it, after lattice suppression; the
 # comparators raise no lattice, so their board is every cluster.
-# Strategies are those fixed in strategies.R, ordered by F2: the share
+# Each comparator at its best setting on F2 (strategies.R), ordered by F2: the share
 # found and precision (each outbreak counted once), finding weighed
 # twice as heavily, because a missed outbreak costs infection prevention
 # more than a false alarm does.
@@ -63,6 +63,7 @@ out_png <- if (length(args) >= 2) {
   file.path(script_dir, sprintf("figure_board_%s.png", study_version))
 }
 source(file.path(script_dir, "strategies.R"))
+strategies <- figure_strategies(results_dir, study_version)
 summary_df <- read_required("summary.csv")
 
 overall <- function(scenario, metric, group) {
@@ -135,8 +136,7 @@ heads <- data.frame(
   x = centres,
   y = top,
   # Long names break after their comma, so neighbouring headings keep apart.
-  label = sub(", ", ",\n", tally$strategy, fixed = TRUE),
-  face = ifelse(seq_len(nrow(tally)) == 1, "bold", "plain")
+  label = sub(", ", ",\n", tally$strategy, fixed = TRUE)
 )
 feet <- data.frame(
   x = centres,
@@ -169,7 +169,7 @@ figure <- ggplot(cells, aes(x = x, y = y)) +
     angle = 90, colour = style$muted, size = 3.4, vjust = 0, hjust = 1
   ) +
   geom_tile(aes(fill = kind, colour = kind), width = 0.78, height = 0.78, linewidth = 0.35) +
-  geom_text(data = heads, aes(label = label, fontface = face), colour = style$ink, size = 3.1, vjust = 0, lineheight = 0.9) +
+  geom_text(data = heads, aes(label = label), colour = style$ink, size = 3.1, vjust = 0, lineheight = 0.9) +
   geom_text(data = feet, aes(label = label), colour = style$muted, size = 2.7, vjust = 1, lineheight = 0.95) +
   scale_fill_manual(
     labels = c(`Outbreak found` = "Outbreak found", `Outbreak missed` = "Outbreak missed", `False alarm` = "False alarm: no outbreak there"),
@@ -198,10 +198,10 @@ figure <- ggplot(cells, aes(x = x, y = y)) +
       paste0(
         "%d replicates of %d weekly runs. Found: one cluster holds at least half of the outbreak and is itself at least half outbreak. ",
         "Signals real: outbreaks reached over outbreaks reached plus false alarms,\n",
-        "each outbreak counted once. EpiSODIC as its board shows it, after lattice suppression. ",
-        "Order: F2 of the share found and the share of signals real, finding weighed twice as heavily, because a missed outbreak costs\ninfection prevention more than a false alarm: %s."
+        "each outbreak counted once. EpiSODIC as its board shows it, after lattice suppression; each other method at its best setting on F2;\nstricter settings of some raise fewer false alarms and find fewer outbreaks. ",
+        "Order: F2 of the share found and the share of signals real, finding weighed twice as heavily,\nbecause a missed outbreak costs infection prevention more than a false alarm: %s."
       ),
-      seeds, weeks, paste(sprintf("%s %.2f", tally$strategy, tally$f2), collapse = "; ")
+      seeds, weeks, paste(sprintf("%s %.2f", sub(",.*$", "", tally$strategy), tally$f2), collapse = "; ")
     )
   ) +
   theme_void(base_size = 11) +
