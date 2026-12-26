@@ -187,10 +187,11 @@ say <- function(...) {
 }
 
 # Everything a replay reads: the package code, and the shipped
-# configuration and schema it is resolved and built from.
+# configuration, pathogen and marker tables, and schema it is resolved
+# and built from.
 r_files <- sort(c(
   list.files("R", pattern = "[.]R$", full.names = TRUE),
-  list.files(file.path("inst", c("config", "sql")), full.names = TRUE)
+  list.files(file.path("inst", c("config", "pathogens", "sql")), full.names = TRUE)
 ))
 listing <- tempfile()
 writeLines(unname(tools::md5sum(r_files)), listing)

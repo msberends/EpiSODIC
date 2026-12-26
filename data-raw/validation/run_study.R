@@ -161,7 +161,7 @@ study_code <- local({
   # the development round that settled its configuration.
   files <- sort(c(
     list.files("R", pattern = "[.]R$", full.names = TRUE),
-    list.files(file.path("inst", c("config", "sql")), full.names = TRUE)
+    list.files(file.path("inst", c("config", "pathogens", "sql")), full.names = TRUE)
   ))
   listing <- tempfile()
   on.exit(unlink(listing))
