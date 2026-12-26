@@ -14,9 +14,11 @@ This page is for reviewers and anyone who wants to check the work: how the repos
 | `inst/config/` | The shipped configuration, pathogen configuration and colour palette |
 | `inst/sql/` | The database schema |
 | `inst/app/`, `inst/i18n/`, `inst/mail/`, `inst/report/` | The dashboard's assets, its languages, email and outbreak report templates |
+| `inst/validation/` | The scripts and the pathogen list for the external validation at a site; `vignettes/external-validation.Rmd` is the guideline |
 | `tests/testthat/` | The test suite; `test-cases_synthetic_design.R` checks the generator's documented properties |
 | `vignettes/` | The documentation published on the website; `detection-validation.Rmd` describes the validation |
 | `data-raw/validation/` | The detection validation study (below) |
+| `data-raw/external_validation/` | A rehearsal of the external validation with two made-up sites, checked against the known answer |
 | `data-raw/outbreak_parameters.R` | The size and duration of outbreaks by setting and pathogen, derived from their sources |
 | `data-raw/abstract_escmid_2027/` | The study's figures, the chance reference, the strategies compared (`strategies.R`), and the results of the outbreak generator (`generator_results.md`) |
 | `data-raw/literature/` | Openly licensed source data cited by the study, with the scripts that summarise it |

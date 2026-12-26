@@ -167,6 +167,7 @@ Everything past "what is this and how do I try it" lives in the package's vignet
 | [Environment variables](https://msberends.github.io/EpiSODIC/articles/environment-variables.html) | The full `EPISODIC_*` reference table. |
 | [Detection and reconciliation](https://msberends.github.io/EpiSODIC/articles/detection-reconciliation.html) | How a laboratory result becomes a dossier: the five detectors, denominators, reconciliation, and suppression. |
 | [Measuring detection against known truth](https://msberends.github.io/EpiSODIC/articles/detection-validation.html) | How detection is validated against synthetic outbreaks, and what that does not measure. |
+| [Validating EpiSODIC at a site](https://msberends.github.io/EpiSODIC/articles/external-validation.html) | The guideline for a laboratory that validates EpiSODIC on its own data: replaying a past year, assessing what it showed, and filing anonymous results. |
 | [Simulating outbreaks](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html) | Laboratory cases with known outbreaks as one data frame, for testing methods, training models and teaching. |
 | [FAQ](https://msberends.github.io/EpiSODIC/articles/faq.html) | Answers to the questions that come up most often when getting started. |
 

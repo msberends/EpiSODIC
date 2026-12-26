@@ -6,6 +6,7 @@
 - `episodic_simulate_outbreaks()` returns the outbreaks alone, one row each
 - `episodic_simulation_parameters()` gives the size and duration of outbreaks by setting and pathogen, with the source of each figure and whether it is reported, derived or assumed; a changed table can be passed back
 - `vignette("outbreak-simulation")` describes the generator, and where it agrees with sources it does not draw from and where it does not
+- `vignette("external-validation")` is the guideline for a laboratory that validates EpiSODIC on its own data; the scripts in `inst/validation` replay a past year week by week, give each assessor a board of their own, and file and analyse results that hold no dates, places, patients or free text
 - The case data can carry an optional `marker` column (`NDM`, `ESBL`, `mecA`): with its species it adds the case to CPE, ESBL, MRSA, VRE, STEC and the other groups, and an extract without the column works as before
 - Any OXA is read as a carbapenemase, except OXA-1 and OXA-51-like, which are recognised and add the case to no group; CTX-M is read as an ESBL, and the word `carbapenemase` as CPE or the group of its species
 - *Acinetobacter baumannii* complex with a carbapenemase counts as carbapenemase-producing *A. baumannii*

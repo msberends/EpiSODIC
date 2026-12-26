@@ -59,6 +59,7 @@ articles:
   - environment-variables
   - detection-reconciliation
   - detection-validation
+  - external-validation
   - outbreak-simulation
   - faq
 
