@@ -734,18 +734,42 @@ episodic_db_cluster_case_dates_batch <- function(con, cluster_ids) {
   )
 }
 
+#' The cases of a set of clusters, with the patient and pathogen of each
+#'
+#' For the dossier rule between names
+#' (`episodic_suppression_across_names()`), which recognises one event by
+#' its patients.
+#' @param cluster_ids A vector of `cluster_id`s.
+#' @return A data frame with `cluster_id`, `case_id`, `patient_key`,
+#'   `sample_date` and `pathogen_id`, the pathogen the case is on file
+#'   under.
+#' @keywords internal
+#' @noRd
+episodic_db_cluster_case_patients_batch <- function(con, cluster_ids) {
+  episodic_db_get_query_in(
+    con,
+    "SELECT cc.cluster_id, cc.case_id, c.patient_key, c.sample_date, c.pathogen_id
+     FROM episodic_cluster_case cc
+     INNER JOIN episodic_case c ON c.case_id = cc.case_id
+     WHERE cc.cluster_id IN (%s)
+     ORDER BY cc.cluster_id, cc.case_id",
+    as.integer(cluster_ids)
+  )
+}
+
 #' The detections behind a set of clusters, with their windows
 #'
 #' @param cluster_ids A vector of `cluster_id`s.
-#' @return A data frame with `cluster_id`, `run_id`, `first_day`,
-#'   `last_day`, `n_cases`, `expected`, one row per detection linked to
-#'   one of the clusters.
+#' @return A data frame with `cluster_id`, `run_id`, `detector`,
+#'   `first_day`, `last_day`, `n_cases`, `expected`, `upperbound` and
+#'   `params` (JSON), one row per detection linked to one of the clusters.
 #' @keywords internal
 #' @noRd
 episodic_db_cluster_detection_windows <- function(con, cluster_ids) {
   episodic_db_get_query_in(
     con,
-    "SELECT cluster_id, run_id, first_day, last_day, n_cases, expected
+    "SELECT cluster_id, run_id, detector, first_day, last_day, n_cases,
+            expected, upperbound, params
      FROM episodic_detection
      WHERE cluster_id IN (%s)",
     as.integer(cluster_ids)

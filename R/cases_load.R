@@ -50,7 +50,8 @@
 #'   it again would match no institution anywhere.
 #' @param resolved One row per row of `cases`: `pathogen_id` and
 #'   `pathogen` (the formal name), as `episodic_pathogen_cases_prepare()`
-#'   resolves them; `cases$pathogen` is kept as `pathogen_reported`. `NULL`
+#'   resolves them from the name and the `marker` column;
+#'   `cases$pathogen` is kept as `pathogen_reported`. `NULL`
 #'   resolves the names here, and stops on any that does not resolve:
 #'   only a run holds cases (`episodic_case_held`), so only a run may
 #'   take in a name nobody has decided on.
@@ -118,7 +119,12 @@ episodic_cases_load <- function(con,
         call. = FALSE
       )
     }
-    resolved <- names[at, c("pathogen_id", "pathogen")]
+    read <- episodic_marker_apply(
+      names$pathogen_id[at], names$pathogen[at], cases[["marker"]],
+      con = con
+    )
+    episodic_marker_trace(read$unread)
+    resolved <- read$resolved
   }
   if (nrow(resolved) != nrow(cases) ||
     anyNA(resolved$pathogen_id) || anyNA(resolved$pathogen)) {
@@ -131,6 +137,9 @@ episodic_cases_load <- function(con,
   cases$pathogen_reported <- cases$pathogen
   cases$pathogen <- as.character(resolved$pathogen)
   cases$pathogen_id <- as.character(resolved$pathogen_id)
+  if (!"marker" %in% names(cases)) {
+    cases$marker <- rep(NA_character_, nrow(cases))
+  }
 
   existing <- episodic_db_last_case_dates(
     con,
@@ -139,7 +148,7 @@ episodic_cases_load <- function(con,
   )
   deduped <- episodic_cases_deduplicate(
     cases,
-    pathogen_config,
+    episodic_marker_episode_config(pathogen_config, cases, con = con),
     existing = existing
   )
 
@@ -158,6 +167,7 @@ episodic_cases_load <- function(con,
     "pathogen",
     "pathogen_id",
     "pathogen_reported",
+    "marker",
     "care_line",
     "institution_id",
     "ward",

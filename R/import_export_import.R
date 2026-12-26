@@ -327,7 +327,8 @@ episodic_cases_import_bytes <- function(bytes, secret_key, passphrase, trusted, 
   carried <- names(cases)
   omitted <- unlist(manifest$omitted_fields) %||% character(0)
   absent <- setdiff(episodic_case_columns, carried)
-  if (!setequal(absent, omitted)) {
+  undeclared <- episodic_import_export_columns_after(as.integer(manifest$payload_version))
+  if (!setequal(setdiff(absent, undeclared), omitted)) {
     episodic_import_export_fail(
       "bad_payload",
       "This export file's manifest says it left out ",

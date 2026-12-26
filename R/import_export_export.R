@@ -125,6 +125,11 @@ episodic_export_pc_characters <- function(pc_characters, config) {
 #' which those are. The institution columns come from
 #' `episodic_institution`, so `institution_key` is the stored hash.
 #'
+#' `pathogen` is the case's pathogen as its name alone resolves, and
+#' `marker` what came with it: the partner reads the two as this instance
+#' did, and an export that leaves `marker` out says nothing in `pathogen`
+#' about what stood in it.
+#'
 #' @param con A [DBI::DBIConnection-class].
 #' @param from,to `Date`s, inclusive.
 #' @return A data frame with `episodic_case_columns`, ordered by sample
@@ -135,10 +140,11 @@ episodic_db_export_cases <- function(con, from, to) {
   cases <- episodic_db_get_query(
     con,
     "SELECT c.source_key, c.lab_number, c.patient_key, c.sample_date,
-            c.receipt_date, c.pathogen, c.care_line,
+            c.receipt_date, c.pathogen, c.marker, c.care_line,
             i.institution_key, i.display_name AS institution_display_name,
             i.institution_type, i.municipality,
-            c.ward, c.specialism, c.pc, c.sex, c.age
+            c.ward, c.specialism, c.pc, c.sex, c.age,
+            c.pathogen_id, c.pathogen_reported
        FROM episodic_case c
        LEFT JOIN episodic_institution i ON i.institution_id = c.institution_id
       WHERE c.sample_date >= ? AND c.sample_date <= ?
@@ -154,6 +160,19 @@ episodic_db_export_cases <- function(con, from, to) {
       "written.",
       call. = FALSE
     )
+  }
+  marked <- which(!is.na(cases$marker))
+  if (length(marked) > 0) {
+    names <- episodic_pathogen_resolve(unique(cases$pathogen_reported[marked]), con = con)
+    named <- names$pathogen[match(cases$pathogen_reported[marked], names$reported)]
+    # A name decided on since the last run is still on file under what that
+    # run counted it as; its species is then what can be said without the
+    # marker.
+    open <- is.na(named)
+    named[open] <- vapply(cases$pathogen_id[marked][open], function(id) {
+      episodic_pathogen_canonical(episodic_marker_species(id), con = con)$pathogen
+    }, character(1))
+    cases$pathogen[marked] <- named
   }
   cases[, episodic_case_columns, drop = FALSE]
 }

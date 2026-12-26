@@ -55,8 +55,9 @@ stand.}
 \item{Advice}{Things that are \emph{allowed} but rarely intended, and that
 quietly cost you signal: no \code{ward} on any hospital row (so
 ward-level detection has nothing to group on), one pathogen spelled
-two ways (so its cases are split over two streams), a
-\code{patient_key} that is unique per row (so deduplication and episode
+two ways (so its cases are split over two streams), a \code{marker} that
+is not recognised or means nothing for its species (so the case
+counts towards the species alone), a \code{patient_key} that is unique per row (so deduplication and episode
 grouping cannot do anything), postcodes that the geography panel
 cannot place, sample dates in the future. A run proceeds
 regardless; these are for you to judge.}

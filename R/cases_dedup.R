@@ -20,10 +20,10 @@
 #' Deduplicate positives into one case per patient per episode
 #'
 #' One positive per patient per episode, using episode lengths from
-#' `episodic_pathogen_config`, via `AMR::get_episode()` (a hard dependency -
-#' `pathogen` is still an arbitrary lab-provided string, never resolved
-#' against `AMR::as.mo()` or any taxonomy, since a taxonomy cannot
-#' represent everything a lab reports; see `R/cases.R`).
+#' `episodic_pathogen_config`, via `AMR::get_episode()` (a hard dependency).
+#' `pathogen` holds the formal name the delivered name and marker resolved
+#' to (`R/pathogen_cases.R`), so one pathogen delivered under two names is
+#' one pathogen here.
 #' Positives for the same patient and pathogen are sorted by sample date
 #' internally by `get_episode()`, one call per patient/pathogen group so
 #' each group's own `episode_days` window applies independently.

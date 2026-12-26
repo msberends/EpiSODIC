@@ -78,14 +78,14 @@ Both modes sign the file, and an importer refuses it unless your public signing 
 - Only **this instance's own cases**. Cases it imported from a partner are never exported: forwarding one partner's data to another is a matter for a data-sharing agreement, not a side effect of exporting a date range.
 - Cases as the database stores them: **one row per episode**, after the sender's own deduplication. The receiver deduplicates again with its own episode settings, but cannot recover positives the sender had already folded into an episode.
 - The institution as its stored SHA-1 hash, never the raw key.
-- The **required case columns always**, and of the optional ones (`receipt_date`, `care_line`, `municipality`, `ward`, `specialism`, `pc`, `sex`, `age`) only those you choose. A column left out is not in the file at all; the file records which columns were left out, and the receiver gets them as not recorded (`NA`), never as a default value such as `"U"` or `0`.
+- The **required case columns always**, and of the optional ones (`receipt_date`, `marker`, `care_line`, `municipality`, `ward`, `specialism`, `pc`, `sex`, `age`) only those you choose. A column left out is not in the file at all; the file records which columns were left out, and the receiver gets them as not recorded (`NA`), never as a default value such as `"U"` or `0`.
 - Optionally, postcodes cut to their first characters.
 
 The defaults come from the configuration, outside the configuration hash, because they change what leaves the instance and never what a detection run computes:
 
 ```yaml
 export:
-  fields: [receipt_date, care_line, municipality, ward, specialism, pc, sex, age]
+  fields: [receipt_date, marker, care_line, municipality, ward, specialism, pc, sex, age]
   pc_characters: ~
 ```
 
@@ -168,7 +168,7 @@ These are limits of importing and exporting, stated so they are not discovered l
 
 **Institutions are matched by key.** The stored hash of an institution's key is the same at every instance, so two laboratories that use the same key for the same hospital, such as a national registry code, see one hospital. Two that happen to use the same internal code for different institutions would see one as well. Agree on a shared institution coding, or keep the codes apart. An import may add an institution the receiver has never seen, but never renames or retypes one it already knows.
 
-**Pathogen names are used verbatim.** `pathogen` is free text, so `"Norovirus"` at one laboratory and `"norovirus GII"` at another become two separate streams at the receiver. Agree on names with your partners, or map the partner's names in your own extract step before the run. For bacteria and fungi, the AMR package's `AMR::as.mo()` and `AMR::mo_name()` normalise names to one taxonomy; AMR does not cover viruses, so viral pathogen names need an agreed list.
+**Pathogen names are resolved again by the receiver.** A file carries each case's formal pathogen name, and its `marker` as the sender's laboratory delivered it unless the sender leaves that field out. The receiver resolves both like those of its own cases, so two laboratories that write one pathogen differently share its streams. A name the receiver does not know, such as a pathogen the sender added itself, is held until the receiver's admin decides what it is; see `vignette("pathogen-names")`.
 
 **Imports are append-only.** A case is never updated once it is on file. If the sender later corrects a case, the receiver keeps the version it first imported; if the sender retracts one, it remains at the receiver. Re-exporting a range does not replace what an earlier file delivered.
 
@@ -200,11 +200,11 @@ An export file is a versioned envelope around a plain, documented payload. The p
 
 Nothing else is in plaintext. The sender, the range, the row counts and the schema version are all inside the encrypted payload.
 
-**Payload, version 1.** A zlib stream (`memCompress(type = "gzip")`) of one UTF-8 JSON document:
+**Payload, version 2.** A zlib stream (`memCompress(type = "gzip")`) of one UTF-8 JSON document:
 
 | Field | Content |
 |---|---|
-| `payload_format`, `payload_version` | `"episodic-cases-payload"`, `1` |
+| `payload_format`, `payload_version` | `"episodic-cases-payload"`, `2`; version 2 added the `marker` field, and a file of version 1 is still read |
 | `sender_instance_id` | The sender's instance identifier |
 | `episodic_version`, `schema_version` | The sender's EpiSODIC version and database schema version |
 | `from`, `to`, `created_at` | The sample-date range and when the file was written |

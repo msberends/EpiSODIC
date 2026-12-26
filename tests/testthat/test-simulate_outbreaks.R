@@ -34,7 +34,10 @@ simulate_outbreaks <- function(...) {
 test_that("a simulation has the rows, outbreaks and columns asked for", {
   cases <- simulate()
   expect_equal(nrow(cases), 600)
-  expect_setequal(names(cases), c(episodic_case_columns, "outbreak_id"))
+  expect_setequal(
+    names(cases),
+    c(setdiff(episodic_case_columns, episodic_case_columns_optional), "outbreak_id")
+  )
   expect_equal(sort(unique(stats::na.omit(cases$outbreak_id))), sprintf("OB%03d", 1:6))
   expect_s3_class(cases$sample_date, "Date")
   expect_false(is.unsorted(cases$sample_date))

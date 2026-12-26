@@ -129,14 +129,19 @@ episodic_ui_pathogen_banner <- function(pending,
 #'
 #' @param con A [DBI::DBIConnection-class].
 #' @return A list with `names` (`episodic_pathogen_names_read()`, with
-#'   `pending`), `choices` (the names offered while typing: the catalogue,
-#'   this instance's own pathogens and every suggestion), `custom` and
-#'   `run` (the latest run row, or `NULL`).
+#'   `pending` and, for a combined pathogen, `counted_as`), `choices` (the names offered while typing: the catalogue,
+#'   this instance's own pathogens and every suggestion), `custom`,
+#'   `markers` (`episodic_app_pathogen_markers()`) and `run` (the latest
+#'   run row, or `NULL`).
 #' @keywords internal
 #' @noRd
 episodic_app_pathogen_names <- function(con) {
   names <- episodic_pathogen_names_read(con)
   names$pending <- episodic_pathogen_decision_pending(names)
+  # A marker in front of a species is counted as more than its own name.
+  names$counted_as <- rep(list(character(0)), nrow(names))
+  combined <- episodic_is_combined(names$pathogen_id)
+  names$counted_as[combined] <- episodic_pathogen_counted_as(con, names$pathogen_id[combined])
   catalogue <- episodic_pathogen_catalogue()$pathogens
   custom <- episodic_pathogen_custom(con)
   list(
@@ -148,8 +153,45 @@ episodic_app_pathogen_names <- function(con) {
       stats::na.omit(names$pathogen)
     ))),
     custom = custom,
+    markers = episodic_app_pathogen_markers(con),
     run = episodic_db_latest_run(con)
   )
+}
+
+#' The markers delivered with the cases on file, and what they led to
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @return A data frame, one row per value of the marker column and
+#'   pathogen on file: `marker` as delivered, `pathogen`, `n_cases`,
+#'   `counted_as` (a list, `episodic_pathogen_counted_as()`), and `unknown` and `no_meaning`, the parts of the value that
+#'   could not be read (joined by `"; "`, `NA` for none). Values with such a
+#'   part come first, then by number of cases.
+#' @keywords internal
+#' @noRd
+episodic_app_pathogen_markers <- function(con) {
+  rows <- episodic_db_get_query(
+    con,
+    "SELECT marker, pathogen_id, pathogen, COUNT(*) AS n_cases
+       FROM episodic_case
+      WHERE marker IS NOT NULL
+      GROUP BY marker, pathogen_id, pathogen"
+  )
+  rows$counted_as <- episodic_pathogen_counted_as(con, rows$pathogen_id)
+  rows$unknown <- rep(NA_character_, nrow(rows))
+  rows$no_meaning <- rep(NA_character_, nrow(rows))
+  for (i in seq_len(nrow(rows))) {
+    unread <- episodic_marker_apply(
+      rows$pathogen_id[i], rows$pathogen[i], rows$marker[i],
+      con = con
+    )$unread
+    for (reason in intersect(c("unknown", "no_meaning"), unread$reason)) {
+      rows[[reason]][i] <- paste(unread$marker[unread$reason == reason], collapse = "; ")
+    }
+  }
+  read <- is.na(rows$unknown) & is.na(rows$no_meaning)
+  rows <- rows[order(read, -rows$n_cases, tolower(rows$marker), rows$pathogen), , drop = FALSE]
+  rownames(rows) <- NULL
+  rows
 }
 
 #' The Pathogen names screen
@@ -197,6 +239,7 @@ episodic_ui_pathogen_names_screen <- function(data,
     ),
     episodic_ui_pathogen_names_run_panel(data, run_command, run_active, lang = lang),
     episodic_ui_pathogen_names_add_panel(data, lang = lang),
+    episodic_ui_pathogen_markers_panel(data$markers, lang = lang),
     episodic_ui_panel(
       episodic_tr("pathogen_names.all.title", lang = lang),
       note = episodic_tr("pathogen_names.all.note", lang = lang),
@@ -207,6 +250,62 @@ episodic_ui_pathogen_names_screen <- function(data,
       }
     ),
     shiny::tags$script(shiny::HTML(episodic_ui_pathogen_names_bind_script()))
+  )
+}
+
+#' The markers the data delivered, on the Pathogen names screen
+#'
+#' Where a marker that could not be read is seen after the run that said
+#' so: its cases count towards their species alone.
+#'
+#' @param markers From `episodic_app_pathogen_markers()`.
+#' @param lang Session language.
+#' @return A panel.
+#' @keywords internal
+#' @noRd
+episodic_ui_pathogen_markers_panel <- function(markers, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  unread <- function(key, parts) {
+    if (is.na(parts)) {
+      return(NULL)
+    }
+    shiny::tags$div(
+      class = "episodic-form-error",
+      episodic_tr(key, markers = parts, lang = lang)
+    )
+  }
+  episodic_ui_panel(
+    episodic_tr("pathogen_names.markers.title", lang = lang),
+    note = episodic_tr("pathogen_names.markers.note", lang = lang),
+    if (nrow(markers) == 0) {
+      shiny::tags$p(
+        class = "episodic-panel-empty",
+        episodic_tr("pathogen_names.markers.empty", lang = lang)
+      )
+    } else {
+      shiny::tags$table(
+        class = "episodic-table",
+        shiny::tags$thead(shiny::tags$tr(
+          shiny::tags$th(episodic_tr("pathogen_names.markers.col.marker", lang = lang)),
+          shiny::tags$th(episodic_tr("pathogen_names.col.counted_under", lang = lang)),
+          shiny::tags$th(episodic_tr("pathogen_names.markers.col.cases", lang = lang))
+        )),
+        shiny::tags$tbody(lapply(seq_len(nrow(markers)), function(i) {
+          row <- markers[i, , drop = FALSE]
+          shiny::tags$tr(
+            shiny::tags$td(
+              shiny::tags$code(row$marker),
+              unread("pathogen_names.markers.unknown", row$unknown),
+              unread("pathogen_names.markers.no_meaning", row$no_meaning)
+            ),
+            shiny::tags$td(shiny::HTML(paste(
+              episodic_ui_italicise_taxon(row$counted_as[[1]]),
+              collapse = ", "
+            ))),
+            shiny::tags$td(episodic_format_number(row$n_cases, lang = lang))
+          )
+        }))
+      )
+    }
   )
 }
 
@@ -307,6 +406,10 @@ episodic_ui_pathogen_names_table <- function(names, held, lang = Sys.getenv("EPI
               shiny::tagList(
                 shiny::HTML(episodic_ui_italicise_taxon(row$pathogen)),
                 episodic_ui_pathogen_formerly(row$pathogen, lang = lang, class = "episodic-form-hint"),
+                episodic_ui_also_counted(
+                  setdiff(row$counted_as[[1]], row$pathogen),
+                  lang = lang, class = "episodic-form-hint"
+                ),
                 shiny::tags$div(class = "episodic-form-hint", shiny::tags$code(row$pathogen_id))
               )
             }

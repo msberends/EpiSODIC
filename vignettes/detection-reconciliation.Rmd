@@ -163,6 +163,31 @@ Without suppression, one real outbreak would appear as five separate signals, on
 
 Suppression is continuous across the outbreak/epidemic scale boundary. The `pathogen_area` (outbreak) to `pathogen_province` (epidemic) pair crosses it, so an area-level outbreak can suppress or be suppressed by a province-level epidemic. The geographic levels group on the *patient's* postcode, so a hospital's cases sit in no single area; and letting a diffuse regional signal suppress a ward outbreak built into it would hide the more actionable of the two behind the vaguer one.
 
+### One event under several names
+
+A case can count towards more than one pathogen: MRSA and *Staphylococcus aureus*, NDM in *Klebsiella pneumoniae* towards that species and towards carbapenemase-producing Enterobacterales (see `vignette("pathogen-names")`). One event then raises clusters of each. After the levels of every pathogen are settled, the names are weighed against each other:
+
+- One event is one dossier, under its most specific name. A cluster of
+  the broader pathogen is filed behind the more specific one when that
+  explains it: it holds the greater part of the rise, and without its
+  patients none of the broader cluster's own detections would stand (the
+  cases left no longer meet the same-place rule, or no longer exceed the
+  threshold and the minimum size of a statistical detection). The dossier
+  names what else its cases are counted as.
+- A broader pathogen that rises beyond the event keeps a dossier of its
+  own beside it: *S. aureus* rising on a ward where three of the nine
+  cases are MRSA is two findings.
+- A name with a resistance or toxin marker, or a name on the rare-trigger
+  list, is never filed behind a broader one. Any other name, such as a
+  norovirus genogroup, can still be part of a wider rise of the broader
+  pathogen, by the rules above.
+- The same event is recognised by its patients, not by its rows: a
+  laboratory that delivers a species and its resistance as two rows for
+  one patient gets one dossier.
+- Where two markers name the same patients (an outbreak of isolates with
+  both NDM and an ESBL), the name on the rare-trigger list comes first,
+  then the one with the higher severity weight.
+
 That leaves clusters which share cases and both stand: a regional norovirus rise driven by a ward outbreak and a nursing home is one set of cases in three dossiers. Rather than collapse them, the dossier says so, each names the others in its header and lists them under Related clusters. Two views of one rise, and the epidemiologist is told which is which.
 
 ## Derived state, not a stored status

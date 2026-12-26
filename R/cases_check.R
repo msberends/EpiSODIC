@@ -48,8 +48,9 @@
 #'   \item{Advice}{Things that are *allowed* but rarely intended, and that
 #'     quietly cost you signal: no `ward` on any hospital row (so
 #'     ward-level detection has nothing to group on), one pathogen spelled
-#'     two ways (so its cases are split over two streams), a
-#'     `patient_key` that is unique per row (so deduplication and episode
+#'     two ways (so its cases are split over two streams), a `marker` that
+#'     is not recognised or means nothing for its species (so the case
+#'     counts towards the species alone), a `patient_key` that is unique per row (so deduplication and episode
 #'     grouping cannot do anything), postcodes that the geography panel
 #'     cannot place, sample dates in the future. A run proceeds
 #'     regardless; these are for you to judge.}
@@ -148,7 +149,10 @@ episodic_check_cases <- function(cases, stop_on_problem = FALSE) {
 episodic_check_structure <- function(cases) {
   found <- list()
 
-  missing_cols <- setdiff(episodic_case_columns, names(cases))
+  missing_cols <- setdiff(
+    episodic_case_columns,
+    c(names(cases), episodic_case_columns_optional)
+  )
   if (length(missing_cols) > 0) {
     found[[length(found) + 1]] <- episodic_check_finding(
       severity = "problem",
@@ -166,7 +170,9 @@ episodic_check_structure <- function(cases) {
         " in order. A column your laboratory does not record may be ",
         "all-NA, except source_key, lab_number, patient_key, sample_date, ",
         "pathogen, institution_key, institution_display_name and ",
-        "institution_type."
+        "institution_type; only ",
+        paste(episodic_case_columns_optional, collapse = ", "),
+        " may be left out."
       )
     )
   }
@@ -188,7 +194,7 @@ episodic_check_structure <- function(cases) {
       fix = paste0(
         if (nzchar(guesses)) paste0(guesses, " Otherwise drop") else "Drop",
         " the column(s) in your extract step, e.g. ",
-        "cases <- cases[, episodic_case_columns]."
+        "cases <- cases[, intersect(episodic_case_columns, names(cases))]."
       )
     )
   }
@@ -529,6 +535,9 @@ episodic_check_advice <- function(cases) {
   if (has("pathogen")) {
     found <- c(found, episodic_check_pathogen_advice(cases))
   }
+  if (has("pathogen", "marker")) {
+    found <- c(found, episodic_check_marker_advice(cases))
+  }
   if (has("institution_key", "institution_display_name", "institution_type")) {
     found <- c(found, episodic_check_institution_advice(cases))
   }
@@ -687,7 +696,10 @@ episodic_check_pathogen_advice <- function(cases) {
   if (!is.null(configured)) {
     known <- resolved[resolved$status == "resolved", , drop = FALSE]
     configured_names <- episodic_pathogen_resolve(configured)
-    unknown <- known$reported[!known$pathogen_id %in% configured_names$pathogen_id]
+    has_settings <- vapply(known$pathogen_id, function(id) {
+      any(c(id, episodic_combined_parents(id)) %in% configured_names$pathogen_id)
+    }, logical(1))
+    unknown <- known$reported[!has_settings]
     if (length(unknown) > 0) {
       found[[length(found) + 1]] <- episodic_check_finding(
         severity = "advice",
@@ -717,6 +729,88 @@ episodic_check_pathogen_advice <- function(cases) {
   }
 
   found
+}
+
+#' Markers that put no case in a group
+#'
+#' One finding for the spellings the marker table does not know, and one
+#' for those it knows but that mean nothing for the species in their row.
+#' Judged for the rows whose pathogen name resolves without a database;
+#' one that does not is a finding of its own
+#' (`episodic_check_pathogen_advice()`).
+#' @keywords internal
+#' @noRd
+episodic_check_marker_advice <- function(cases) {
+  marker <- episodic_check_chr(cases$marker)
+  given <- which(episodic_marker_given(marker))
+  if (length(given) == 0) {
+    return(list())
+  }
+  pathogens <- episodic_check_chr(cases$pathogen)[given]
+  names <- episodic_pathogen_resolve(unique(pathogens[!is.na(pathogens)]))
+  names <- names[names$status == "resolved", , drop = FALSE]
+  at <- match(pathogens, names$reported)
+  parts <- episodic_marker_split(marker[given])
+  each <- data.frame(
+    row = rep(given, lengths(parts)),
+    at = rep(at, lengths(parts)),
+    marker = as.character(unlist(parts)),
+    stringsAsFactors = FALSE
+  )
+  each$code <- episodic_marker_code(each$marker)
+  finding <- function(rows, issue, message, fix) {
+    if (nrow(rows) == 0) {
+      return(list())
+    }
+    list(episodic_check_finding(
+      severity = "advice",
+      issue = issue,
+      column = "marker",
+      n_rows = length(unique(rows$row)),
+      rows = unique(rows$row),
+      values = unique(rows$value),
+      message = paste0(
+        message, " in ", length(unique(rows$row)), " of ",
+        length(given), " row(s) with a marker."
+      ),
+      fix = fix
+    ))
+  }
+  unknown <- each[is.na(each$code), , drop = FALSE]
+  unknown$value <- unknown$marker
+  read <- each[!is.na(each$code) & !is.na(each$at), , drop = FALSE]
+  pairs <- unique(read[, c("at", "code")])
+  pairs$group <- vapply(seq_len(nrow(pairs)), function(i) {
+    episodic_marker_group(pairs$code[i], names$pathogen_id[pairs$at[i]])
+  }, character(1))
+  group <- pairs$group[match(paste(read$at, read$code), paste(pairs$at, pairs$code))]
+  read <- read[is.na(group), , drop = FALSE]
+  read$value <- sprintf("%s (%s)", read$marker, names$pathogen[read$at])
+  c(
+    finding(
+      unknown,
+      issue = "marker_unrecognised",
+      message = "`marker` holds a value that is not recognised",
+      fix = paste0(
+        "These cases count towards their species only. ",
+        "episodic_pathogen_marker_table() lists the markers that are read, ",
+        "and episodic_pathogen_marker_table(spellings = TRUE) every ",
+        "spelling of them. Separate markers with a semicolon, and leave ",
+        "the column empty where nothing was found."
+      )
+    ),
+    finding(
+      read,
+      issue = "marker_without_meaning",
+      message = "`marker` holds a marker with no meaning for the species",
+      fix = paste0(
+        "These cases count towards their species only: no group in ",
+        "episodic_pathogen_catalogue_table() is defined by this marker in ",
+        "this species. Check that the marker stands on the row of the ",
+        "isolate it was found in."
+      )
+    )
+  )
 }
 
 #' An institution keyed two ways, or a hospital with no wards
@@ -1058,8 +1152,9 @@ episodic_check_required_fix <- function(column) {
       "it is unfilled, apply that fallback in your own extract step."
     ),
     pathogen = paste0(
-      "pathogen is free text, used verbatim - fill it with the name your ",
-      "laboratory reports, spelled the same way on every run."
+      "pathogen is the name your laboratory reports. Fill it on every ",
+      "row; a name EpiSODIC does not know is held until an admin decides ",
+      "what it is."
     ),
     institution_key = paste0(
       "institution_key identifies the reporting institution; it is ",
@@ -1123,6 +1218,15 @@ episodic_check_column_synonyms <- c(
   agent = "pathogen",
   micoorganism = "pathogen",
   verwekker = "pathogen",
+  resistance = "marker",
+  resistancemarker = "marker",
+  resistancegene = "marker",
+  resistancemechanism = "marker",
+  resistentie = "marker",
+  resistentiemechanisme = "marker",
+  brmo = "marker",
+  mdro = "marker",
+  gene = "marker",
   echelon = "care_line",
   lijn = "care_line",
   hospital = "institution_key",

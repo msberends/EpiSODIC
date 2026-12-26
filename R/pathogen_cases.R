@@ -27,9 +27,11 @@ episodic_pathogen_rare_names <- function(config, con = NULL) {
   episodic_pathogen_config_names(
     unlist(config$rare_trigger$pathogens),
     con = con,
-    where = "rare_trigger.pathogens in the configuration"
+    where = episodic_pathogen_rare_where
   )
 }
+
+episodic_pathogen_rare_where <- "rare_trigger.pathogens in the configuration"
 
 #' Hold, drop and resolve the pathogen names of a run's cases
 #'
@@ -49,10 +51,11 @@ episodic_pathogen_rare_names <- function(config, con = NULL) {
 #' @param run_id The current run.
 #' @param config The resolved configuration.
 #' @return A list: `cases` and `origin_instance_id` (the rows to take in
-#'   now), `resolved` (their `pathogen_id` and `pathogen`), `names` (the
-#'   resolution of every known name), `n_held` (rows of this batch set
-#'   aside) and `n_excluded` (rows of this batch dropped as not a
-#'   pathogen).
+#'   now), `resolved` (their `pathogen_id` and `pathogen`, from the name
+#'   and the `marker` column together), `unread` (the markers that could
+#'   not be read, `episodic_marker_apply()`), `names` (the resolution of
+#'   every known name), `n_held` (rows of this batch set aside) and
+#'   `n_excluded` (rows of this batch dropped as not a pathogen).
 #' @keywords internal
 #' @noRd
 episodic_pathogen_cases_prepare <- function(con, cases, origin_instance_id, run_id, config) {
@@ -99,14 +102,17 @@ episodic_pathogen_cases_prepare <- function(con, cases, origin_instance_id, run_
   names <- episodic_pathogen_registry_write(con, names, run_id, seen = unique(at))
 
   take <- status == "resolved"
+  read <- episodic_marker_apply(
+    names$pathogen_id[at[take]],
+    names$pathogen[at[take]],
+    cases[["marker"]][take],
+    con = con
+  )
   list(
     cases = cases[take, , drop = FALSE],
     origin_instance_id = origin_instance_id[take],
-    resolved = data.frame(
-      pathogen_id = names$pathogen_id[at[take]],
-      pathogen = names$pathogen[at[take]],
-      stringsAsFactors = FALSE
-    ),
+    resolved = read$resolved,
+    unread = read$unread,
     names = names,
     n_held = sum(held),
     n_excluded = sum(status == "excluded")
@@ -264,8 +270,8 @@ episodic_pathogen_case_from_json <- function(json) {
 #' @param con A [DBI::DBIConnection-class].
 #' @param names From `episodic_pathogen_cases_prepare()`.
 #' @param delivered The `source_key`s this run's batch takes in.
-#' @return A list: `cases`, `origin_instance_id`, `resolved` (as in
-#'   `episodic_pathogen_cases_prepare()`), `source_keys` (every held row
+#' @return A list: `cases`, `origin_instance_id`, `resolved`, `unread` (as
+#'   in `episodic_pathogen_cases_prepare()`), `source_keys` (every held row
 #'   taken in, whichever copy), `n_released` and `n_excluded`.
 #' @keywords internal
 #' @noRd
@@ -275,6 +281,7 @@ episodic_pathogen_cases_release <- function(con, names, delivered = character(0)
     cases = NULL,
     origin_instance_id = character(0),
     resolved = data.frame(pathogen_id = character(0), pathogen = character(0)),
+    unread = episodic_marker_apply(character(0), character(0), NULL)$unread,
     source_keys = character(0),
     n_released = 0L,
     n_excluded = 0L
@@ -308,14 +315,17 @@ episodic_pathogen_cases_release <- function(con, names, delivered = character(0)
   resolved <- names$status[at] == "resolved"
   cases <- episodic_pathogen_case_from_json(held$case_json)
   take <- resolved & !cases$source_key %in% delivered
+  read <- episodic_marker_apply(
+    names$pathogen_id[at[take]],
+    names$pathogen[at[take]],
+    cases[["marker"]][take],
+    con = con
+  )
   list(
     cases = cases[take, , drop = FALSE],
     origin_instance_id = as.character(held$origin_instance_id[take]),
-    resolved = data.frame(
-      pathogen_id = names$pathogen_id[at[take]],
-      pathogen = names$pathogen[at[take]],
-      stringsAsFactors = FALSE
-    ),
+    resolved = read$resolved,
+    unread = read$unread,
     source_keys = as.character(cases$source_key[resolved]),
     n_released = sum(resolved),
     n_excluded = sum(!resolved)
@@ -356,6 +366,7 @@ episodic_pathogen_cases_bind <- function(a, b) {
 
 #' Say in the run's log what became of the pathogen names
 #'
+#' With it, which markers could not be read (`episodic_marker_trace()`).
 #' A held name is a `warn` line: rows of this instance's data that no
 #' detector sees until an admin decides. An urgent one is `danger`: its
 #' suggestion is a pathogen on the rare-trigger list, where one case can
@@ -377,6 +388,7 @@ episodic_pathogen_trace <- function(pathogens) {
     pathogens$n_held, " held, ",
     pathogens$n_excluded, " dropped"
   )
+  episodic_marker_trace(pathogens$unread)
   if (nrow(held) == 0) {
     return(invisible(NULL))
   }
@@ -445,10 +457,20 @@ episodic_pathogen_first_run_refusal <- function(names, first_run) {
 #' cases carry. Two names for one pathogen in the same place is an error:
 #' the configuration would say two things about it.
 #'
+#' A combined pathogen named in any of the three (`"NDM-Klebsiella
+#' pneumoniae"`) is one this instance follows as a pathogen of its own.
+#' Each gets a row in the pathogen configuration, marked with its id in
+#' `combined_id`. What that row does not say is taken from the group its
+#' first marker puts it in, then from its species, then from the defaults
+#' every pathogen has, and so is its `same_place` rule; being on the
+#' rare-trigger list is not taken over, since that list says itself which
+#' pathogens are on it.
+#'
 #' @param config The resolved configuration.
 #' @param pathogen_config From `episodic_pathogen_config_resolve()`.
 #' @param con A [DBI::DBIConnection-class], or `NULL`.
-#' @return A list with `config` and `pathogen_config`.
+#' @return A list with `config` and `pathogen_config`, the latter with a
+#'   column `combined_id`.
 #' @keywords internal
 #' @noRd
 episodic_pathogen_config_apply <- function(config, pathogen_config, con = NULL) {
@@ -464,24 +486,103 @@ episodic_pathogen_config_apply <- function(config, pathogen_config, con = NULL) 
       )
     }
   }
+  named <- data.frame(pathogen = character(0), pathogen_id = character(0))
   if (!is.null(pathogen_config) && nrow(pathogen_config) > 0) {
     where <- "The pathogen configuration"
-    formal <- episodic_pathogen_config_names(pathogen_config$pathogen, con = con, where = where)
-    twice(pathogen_config$pathogen, formal, where)
-    pathogen_config$pathogen <- formal
+    formal <- episodic_pathogen_resolve_strict(pathogen_config$pathogen, con = con, where = where)
+    twice(pathogen_config$pathogen, formal$pathogen, where)
+    pathogen_config$pathogen <- formal$pathogen
+    named <- rbind(named, formal)
   }
   if (length(config$rare_trigger$pathogens) > 0) {
-    config$rare_trigger$pathogens <- unique(episodic_pathogen_rare_names(config, con = con))
+    formal <- episodic_pathogen_resolve_strict(
+      unlist(config$rare_trigger$pathogens),
+      con = con,
+      where = episodic_pathogen_rare_where
+    )
+    config$rare_trigger$pathogens <- unique(formal$pathogen)
+    named <- rbind(named, formal)
   }
   overrides <- config$same_place$overrides
   if (length(overrides) > 0) {
     where <- "same_place.overrides in the configuration"
-    formal <- episodic_pathogen_config_names(names(overrides), con = con, where = where)
-    twice(names(overrides), formal, where)
-    names(overrides) <- formal
+    formal <- episodic_pathogen_resolve_strict(names(overrides), con = con, where = where)
+    twice(names(overrides), formal$pathogen, where)
+    names(overrides) <- formal$pathogen
     config$same_place$overrides <- overrides
+    named <- rbind(named, formal)
+  }
+  followed <- named[episodic_is_combined(named$pathogen_id) & !duplicated(named$pathogen_id), , drop = FALSE]
+  if (!is.null(pathogen_config)) {
+    pathogen_config$combined_id <- followed$pathogen_id[match(pathogen_config$pathogen, followed$pathogen)]
+  }
+  for (i in seq_len(nrow(followed))) {
+    # Whose settings stand in for the ones not given, first one first.
+    parents <- episodic_combined_parents(followed$pathogen_id[i], con = con)
+    species <- episodic_combined_parse(followed$pathogen_id[i])$taxon
+    from <- episodic_pathogen_canonical(c(setdiff(parents, species), species), con = con)$pathogen
+    if (!is.null(pathogen_config)) {
+      pathogen_config <- episodic_combined_config_row(pathogen_config, followed[i, ], from)
+    }
+    given <- names(config$same_place$overrides)
+    if (!followed$pathogen[i] %in% given && any(from %in% given)) {
+      config$same_place$overrides[[followed$pathogen[i]]] <-
+        config$same_place$overrides[[from[from %in% given][1]]]
+    }
   }
   list(config = config, pathogen_config = pathogen_config)
+}
+
+#' Complete a followed combined pathogen's row of the configuration
+#'
+#' @param pathogen_config The pathogen configuration, with `combined_id`.
+#' @param pathogen One row: `pathogen_id` and `pathogen`.
+#' @param from Formal names whose rows stand in for what is not given,
+#'   first one first.
+#' @return `pathogen_config`, with a complete row for the pathogen.
+#' @keywords internal
+#' @noRd
+episodic_combined_config_row <- function(pathogen_config, pathogen, from) {
+  at <- match(pathogen$pathogen, pathogen_config$pathogen)
+  if (is.na(at)) {
+    at <- nrow(pathogen_config) + 1L
+    pathogen_config[at, ] <- NA
+    pathogen_config$pathogen[at] <- pathogen$pathogen
+    pathogen_config$combined_id[at] <- pathogen$pathogen_id
+    rownames(pathogen_config) <- NULL
+  }
+  # The columns the schema requires a value for, with its own defaults.
+  defaults <- list(
+    episode_days = 30L, case_free_days = 14L, rt_applicable = 0L,
+    mem_mode = "auto", severity_weight = 1
+  )
+  settings <- setdiff(names(pathogen_config), c("pathogen", "combined_id"))
+  # Columns that mean something only together are taken over together.
+  sets <- list(
+    c("end_r", "end_k"),
+    c("si_mean_days", "si_sd_days", "si_dist"),
+    c("incub_min_days", "incub_max_days")
+  )
+  for (source in match(from, pathogen_config$pathogen)) {
+    if (is.na(source)) {
+      next
+    }
+    absent <- settings[is.na(unlist(lapply(settings, function(s) pathogen_config[[s]][at])))]
+    for (set in sets) {
+      if (!all(intersect(set, settings) %in% absent)) {
+        absent <- setdiff(absent, set)
+      }
+    }
+    for (column in absent) {
+      pathogen_config[[column]][at] <- pathogen_config[[column]][source]
+    }
+  }
+  for (column in intersect(names(defaults), settings)) {
+    if (is.na(pathogen_config[[column]][at])) {
+      pathogen_config[[column]][at] <- defaults[[column]]
+    }
+  }
+  pathogen_config
 }
 
 #' Bring the cases on file in line with what their names resolve to now
@@ -499,8 +600,9 @@ episodic_pathogen_config_apply <- function(config, pathogen_config, con = NULL) 
 #'   says so (`danger`), flags the names (`taxonomic_merge`) and finishes
 #'   `partial`.
 #' * **An admin's changed decision.** The cases of a name an admin now
-#'   counts under another pathogen move to it. Clusters keep the cases
-#'   they had; the run says how many.
+#'   counts under another pathogen move to it, each with the marker it was
+#'   delivered with. Clusters keep the cases they had; the run says how
+#'   many.
 #'
 #' @param con A [DBI::DBIConnection-class].
 #' @param names From `episodic_pathogen_cases_prepare()`.
@@ -596,12 +698,17 @@ episodic_pathogen_relabel <- function(con, names) {
 
   by_name <- episodic_db_get_query(
     con,
-    "SELECT pathogen_reported, pathogen_id, COUNT(*) AS n
+    "SELECT pathogen_reported, marker, pathogen_id, COUNT(*) AS n
        FROM episodic_case
-      GROUP BY pathogen_reported, pathogen_id"
+      GROUP BY pathogen_reported, marker, pathogen_id"
   )
   at <- match(episodic_pathogen_key(by_name$pathogen_reported), names$name_key)
   now <- names[at, , drop = FALSE]
+  # A case is counted under its name and its marker together.
+  now[, c("pathogen_id", "pathogen")] <- episodic_marker_apply(
+    now$pathogen_id, now$pathogen, by_name$marker,
+    con = con
+  )$resolved
   stored_canonical <- episodic_pathogen_canonical(by_name$pathogen_id, con = con)$pathogen_id
   # A case whose stored id is merely a former name of what its name
   # resolves to now is the rename above, left unmerged, not a decision.
@@ -609,31 +716,37 @@ episodic_pathogen_relabel <- function(con, names) {
     now$pathogen_id != by_name$pathogen_id &
     (is.na(stored_canonical) | stored_canonical != now$pathogen_id))
   for (i in decided) {
+    marker <- if (is.na(by_name$marker[i])) "" else by_name$marker[i]
     clusters <- episodic_db_get_query(
       con,
       "SELECT COUNT(DISTINCT cc.cluster_id) AS n
          FROM episodic_cluster_case cc
          JOIN episodic_case c ON c.case_id = cc.case_id
-        WHERE c.pathogen_reported = ? AND c.pathogen_id = ?",
-      params = list(by_name$pathogen_reported[i], by_name$pathogen_id[i])
+        WHERE c.pathogen_reported = ? AND c.pathogen_id = ?
+          AND COALESCE(c.marker, '') = ?",
+      params = list(by_name$pathogen_reported[i], by_name$pathogen_id[i], marker)
     )$n
     episodic_db_execute(
       con,
       "UPDATE episodic_case SET pathogen_id = ?, pathogen = ?
-        WHERE pathogen_reported = ? AND pathogen_id = ?",
+        WHERE pathogen_reported = ? AND pathogen_id = ?
+          AND COALESCE(marker, '') = ?",
       params = list(
         now$pathogen_id[i], now$pathogen[i],
-        by_name$pathogen_reported[i], by_name$pathogen_id[i]
+        by_name$pathogen_reported[i], by_name$pathogen_id[i], marker
       )
     )
     decided_keys <- c(decided_keys, episodic_db_get_query(
       con,
-      "SELECT source_key FROM episodic_case WHERE pathogen_reported = ? AND pathogen_id = ?",
-      params = list(by_name$pathogen_reported[i], now$pathogen_id[i])
+      "SELECT source_key FROM episodic_case
+        WHERE pathogen_reported = ? AND pathogen_id = ?
+          AND COALESCE(marker, '') = ?",
+      params = list(by_name$pathogen_reported[i], now$pathogen_id[i], marker)
     )$source_key)
     n_cases <- n_cases + as.integer(by_name$n[i])
     episodic_trace(
       by_name$n[i], " case(s) reported as \"", by_name$pathogen_reported[i],
+      if (nzchar(marker)) paste0("\" with marker \"", marker) else "",
       "\" are now counted under ", now$pathogen[i], " by an admin's decision",
       if (isTRUE(clusters > 0)) {
         paste0("; ", clusters, " cluster(s) holding some of them keep them")
