@@ -130,6 +130,8 @@ cases$comment <- NULL
 
 The result is the same as with the column. A patient's episode counts once at every pathogen, however many rows report it, and one event is one dossier (see `vignette("detection-reconciliation")`).
 
+Only a group's own name says less. MRSA, delivered as `MRSA` or as *S. aureus* with the marker `MRSA`, is stored once per MRSA episode (180 days by default), so a repeat positive within it is not a new *S. aureus* case either, although *S. aureus* has a shorter episode (30 days). Deliver the gene (`mecA`), or a row for the species beside it, if every *S. aureus* episode has to count. The same holds for carbapenemase-producing *P. aeruginosa* and *A. baumannii* delivered under the group's name instead of the enzyme's (an episode of a year).
+
 NDM-*Klebsiella pneumoniae* is not a pathogen of its own unless you ask for it: its cases are counted under the species and under CPE. To follow it separately, or to raise an alarm on a single case of it, see "Following a species with its marker" in `vignette("pathogen-names")`.
 
 ### Deduplication is EpiSODIC's job, not yours
