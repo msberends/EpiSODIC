@@ -22,7 +22,7 @@ Statistical methods for spotting an unusual rise in infections are not new: the 
 - **A system that runs such a method every day in an ordinary laboratory**, signalling at ward level as readily as across a region, recording every assessment, and giving everyone involved a clear picture.
 - **A detector that is better than each of those methods on its own**, finding more outbreaks without burying the people who assess them in false alarms.
 
-**EpiSODIC is both.** In a validation study with known outbreaks, it had a better balance between finding them and raising false alarms than the improved Farrington method, the space-time scan statistic and six other methods, at every setting tested ([How well it detects](#how-well-it-detects)). It carries laboratory-confirmed infections from detection, through reconciliation and assessment with a full audit trail, to an outbreak report, fully automated and on a schedule of your choosing.
+**EpiSODIC is both.** In a validation study with known outbreaks, it clearly outperformed the improved Farrington method, the space-time scan statistic and six other methods as one instrument for a whole region: it found 90% of the outbreaks at about two false alarms a year, a better balance than any of them reached at any setting tested ([How well it detects](#how-well-it-detects)). It carries laboratory-confirmed infections from detection, through reconciliation and assessment with a full audit trail, to an outbreak report, fully automated and on a schedule of your choosing.
 
 ### It Detects
 Combines the Improved Farrington method with rule-based detectors for rare pathogens and the Moving Epidemic Method for seasonal ones such as influenza and RSV, across every ward, institution and region in your data.
