@@ -64,6 +64,12 @@ episodic_db_pathogen_config_load <- function(con, pathogen_config) {
     "severity_weight",
     "source_ref"
   )
+  # Set by episodic_pathogen_config_apply(); a table that has not been
+  # through it follows no combined pathogen.
+  if (!"combined_id" %in% names(pathogen_config)) {
+    pathogen_config$combined_id <- rep(NA_character_, nrow(pathogen_config))
+  }
+  cols <- c(cols, "combined_id")
   missing <- setdiff(cols, names(pathogen_config))
   if (length(missing) > 0) {
     stop(
@@ -80,6 +86,13 @@ episodic_db_pathogen_config_load <- function(con, pathogen_config) {
   # logical.
   values$end_r <- as.numeric(values$end_r)
   values$end_k <- as.numeric(values$end_k)
+  values$combined_id <- as.character(values$combined_id)
+  # A combined pathogen is followed for as long as the configuration names
+  # it, so one it no longer names is taken out rather than left behind.
+  episodic_db_execute(
+    con,
+    "DELETE FROM episodic_pathogen_config WHERE combined_id IS NOT NULL"
+  )
   episodic_db_write_many(
     con,
     table = "episodic_pathogen_config",
@@ -168,10 +181,18 @@ episodic_db_stream_upsert <- function(con,
   if (!is.null(existing)) {
     first_seen <- min(existing$first_seen, observed_date)
     last_seen <- max(existing$last_seen, observed_date)
-    params <- list(first_seen, last_seen, stream_key)
+    # A stream opened before any of its cases had a known care line takes
+    # the first known one it is given. One that has a care line keeps it:
+    # a caller holding a few of the stream's cases, or a manual cluster,
+    # does not redescribe the whole stream.
+    if (existing$care_line %in% c(NA, "unknown") && !is.na(care_line)) {
+      existing$care_line <- care_line
+    }
+    params <- list(first_seen, last_seen, existing$care_line, stream_key)
     episodic_db_execute(
       con,
-      "UPDATE episodic_stream SET first_seen = ?, last_seen = ? WHERE stream_key = ?",
+      "UPDATE episodic_stream SET first_seen = ?, last_seen = ?, care_line = ?
+        WHERE stream_key = ?",
       params = params
     )
     return(existing$stream_id)
@@ -377,6 +398,7 @@ episodic_db_case_insert_new <- function(con, cases, run_id) {
       "pathogen",
       "pathogen_id",
       "pathogen_reported",
+      "marker",
       "care_line",
       "institution_id",
       "ward",
@@ -396,6 +418,11 @@ episodic_db_case_insert_new <- function(con, cases, run_id) {
       pathogen = to_insert$pathogen,
       pathogen_id = to_insert$pathogen_id,
       pathogen_reported = to_insert$pathogen_reported,
+      marker = if ("marker" %in% names(to_insert)) {
+        ifelse(episodic_marker_given(to_insert$marker), as.character(to_insert$marker), NA_character_)
+      } else {
+        rep(NA_character_, n_inserted)
+      },
       care_line = to_insert$care_line,
       institution_id = to_insert$institution_id,
       ward = to_insert$ward,

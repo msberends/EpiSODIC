@@ -366,6 +366,7 @@ episodic_ui_epidemic_header <- function(obj,
       episodic_ui_intensity_chip(level_now, lang = lang)
     ),
     episodic_ui_pathogen_formerly(obj$pathogen, lang = lang),
+    episodic_ui_also_counted(obj$also_counted, lang = lang),
     shiny::tags$div(
       class = "episodic-dossier-meta",
       style = "display:flex;gap:8px;flex-wrap:wrap;",

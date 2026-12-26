@@ -343,6 +343,84 @@ Klebsiella pneumoniae in Michigan. Nat Commun 2026;17:4154.
 doi:10.1038/s41467-026-70839-9; the "64 independent transmissions"
 given here earlier is not confirmed).
 
+## Sizes and durations for `episodic_simulate_outbreaks()` (0.30.0)
+
+Read on 25 December 2026 for `data-raw/outbreak_parameters.R`, which
+derives the table the package ships. The validation study's generator
+uses none of these.
+
+**Paphitis K, Achonu C, Callery S, et al. Can Commun Dis Rep
+2021;47(5/6):269-75. doi:10.14745/ccdr.v47i56a04.** Extracted (full text,
+Tables 1-3). Confirmed respiratory outbreaks in Ontario hospitals and
+long-term care or retirement homes, September 2007 to August 2017: 9,870.
+Two cases within 48 hours with a link, one of them laboratory-confirmed,
+or three without confirmation. Patients and residents only. Duration is
+from first to last onset.
+
+| | Outbreaks | Cases | Attack rate, %, median [IQR] | Days, median [IQR] |
+|---|---|---|---|---|
+| Influenza, hospital | 401 | 2,296 | 16 [10-24] | 5 [3-8] |
+| Influenza, long-term care | 2,900 | 41,125 | 15 [9-24] | 8 [5-12] |
+| RSV, hospital | 70 | 415 | 18 [11-28] | 10 [5-16] |
+| RSV, long-term care | 560 | 7,628 | 17 [11-27] | 11.5 [6-18] |
+
+Cases per outbreak are not reported; the mean follows from the counts.
+
+**Cheng HY, Chen WC, Chou YJ, Huang ASE, Huang WT. Influenza Other Respir
+Viruses 2018;12(2):287-92. doi:10.1111/irv.12536.** Extracted. 102
+influenza outbreaks in long-term care in Taiwan, 2008 to 2014: median 12
+patients (range 3-75), median 8 days (range 0-26).
+
+**Wikswo ME, Roberts V, Marsh Z, et al. Clin Infect Dis
+2022;74(11):1906-13. doi:10.1093/cid/ciab771.** Extracted (Table 3).
+38,395 enteric outbreaks reported in the United States, 2009 to 2019,
+etiology confirmed or suspected, every mode of transmission. Illnesses
+per outbreak, median [IQR]: *Salmonella* 7 [3-17] (2,449 outbreaks),
+*Campylobacter* 4 [2-7] (634), norovirus 22 [11-41] (22,820). Duration is
+not reported. 82% of norovirus outbreaks (18,824) were in November to
+April.
+
+**Marus JR, Magee MJ, Manikonda K, Nichols MC. Zoonoses Public Health
+2019;66(4):370-6. doi:10.1111/zph.12569.** Extracted (Table 2). Foodborne
+*Salmonella* outbreaks with a laboratory-confirmed etiology, United
+States, 2009 to 2014: median 14 [7-30] estimated primary ill (385
+outbreaks), 9 [3-27] days (363). Outbreaks through animal contact lasted
+a median of 99 days.
+
+**Conners EE, Miller AD, Balachandran N, Robinson BM, Benedict KM. MMWR
+2021;70(9):304-7. doi:10.15585/mmwr.mm7009a2.** Extracted. 111 giardiasis
+outbreaks with 760 primary cases, United States, 2012 to 2017. Neither a
+median size nor a duration is reported.
+
+**Lopman BA, Adak GK, Reacher MH, Brown DWG. Emerg Infect Dis
+2003;9(1):71-7. doi:10.3201/eid0901.020175.** Extracted (Tables, text).
+1,877 laboratory-confirmed norovirus outbreaks in England and Wales, 1992
+to 2000: median 21 persons affected (range 2-1,200), of whom a median of
+2 (range 1-36) laboratory-confirmed; median 8 days. Geometric means with
+confidence intervals per setting are pooled for the community. Medians
+for hospitals 17 persons and 8 days, for residential facilities 23 and 9.
+
+**Djuretic T, Wall PG, Brazier JS. J Hosp Infect 1999;41(3):213-8.
+doi:10.1016/s0195-6701(99)90018-x.** Abstract only. 109 hospital outbreaks
+of *C. difficile* in England and Wales with 1,625 people affected, median
+11 days.
+
+**McGeoch L, Stoker K, Rome M, et al. Epidemiol Infect 2026;154:e99.
+doi:10.1017/S0950268826101770.** Partly read. RSV outbreaks in English
+care homes, winter 2024/25: of 350 residents with an acute respiratory
+infection in the homes that completed the questionnaire, 112 (32%) were
+confirmed RSV cases.
+
+**Murti M, Whelan M, Friedman L, et al. Can Commun Dis Rep
+2018;44(9):201-5. doi:10.14745/ccdr.v44i09a03.** Abstract only. 256
+influenza outbreaks with 1,586 patients in Ontario hospitals, 2012 to
+2016. From the same system as Paphitis 2021 and within its period, so no
+independent check on it.
+
+Not found: the size or duration of *C. difficile* outbreaks in long-term
+care, and the duration of *Campylobacter* and *Giardia* outbreaks. The
+table marks these as assumed.
+
 ## Findings so far
 
 1. Hospital and long-term care outbreaks are reported per institution.

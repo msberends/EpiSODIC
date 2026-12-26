@@ -116,3 +116,29 @@ drop-one detector ablation. None of it fitted in three figures.
 
 From 0.28.0 the main analysis is over outbreaks of 3 or more cases;
 outbreaks of 2 cases are in the supplementary versions.
+
+The same figures exist for 0.30.0 (`*_0.30.0.png`), from the 0.30.0 study
+on seeds 35 to 68, with five differences. F0.5 is no longer drawn: F2 is
+the main measure and F1 is reported beside it. Every comparator is
+measured at several settings (`data-raw/validation/comparator_settings.R`),
+each a point in figure 2 and a row in figure 3 and the recall figure.
+Where not every setting can be named (figure 2 and the board figure),
+`strategies.R` takes each comparator's best setting on F2 in the study
+drawn, and figure 2 also names every setting better than EpiSODIC on
+either axis, since the best on F2 leaves out the stricter, more precise
+ones. EpiSODIC differs from the other methods in
+colour only, not in size or weight. The board figure counts the outbreaks
+of 3 or more cases, as the results table does; every outbreak is in
+`figure_board_2plus_0.30.0.png` (`figure_board.R "" "" 2`). `data-raw/validation/results/`
+holds the results of the latest study only; those of 0.28.0 are in tag
+`v0.28.0`.
+
+## Results of the outbreak generator
+
+[`generator_results.md`](generator_results.md) sets what
+`episodic_simulate_outbreaks()` returns against what outbreak
+surveillance reports. `generator_results.R` writes its numbers
+(`generator_results_0.30.0.csv`, `generator_comparison_0.30.0.csv`,
+`generator_season_0.30.0.csv`) and `figure_generator_0.30.0.png`. Here
+the version is that of the package that generated the outbreaks; no
+validation study is involved. Not in the abstract.

@@ -192,7 +192,10 @@ CREATE TABLE episodic_pathogen_config (
   end_k           REAL CHECK (end_k IS NULL OR end_k > 0),
   mem_mode        TEXT NOT NULL DEFAULT 'auto' CHECK (mem_mode IN ('auto', 'yes', 'no')),
   severity_weight REAL NOT NULL DEFAULT 1.00,
-  source_ref      TEXT
+  source_ref      TEXT,
+  -- The id (M_<markers>_<species>) of a combined pathogen this instance
+  -- follows as a pathogen of its own, NULL for every other row.
+  combined_id     TEXT
 );
 
 -- ---------------------------------------------------------------------
@@ -207,13 +210,19 @@ CREATE TABLE episodic_case (
   receipt_date   TEXT,
   pathogen       TEXT NOT NULL,  -- formal name of pathogen_id, written by the run
   -- The pathogen this case is counted under: an AMR::microorganisms code,
-  -- an id from inst/pathogens/episodic_pathogens.csv (V_..., G_...), or
-  -- an admin's own pathogen (L_<custom_id>). Always the currently accepted
-  -- name, so a renamed species carries its history with it.
+  -- an id from inst/pathogens/episodic_pathogens.csv (V_..., G_...), an
+  -- admin's own pathogen (L_<custom_id>), or a species with its markers
+  -- (M_<markers>_<species>), which is counted towards the species and the
+  -- groups those markers put it in. Always the currently accepted name, so
+  -- a renamed species carries its history with it.
   pathogen_id    TEXT NOT NULL,
   -- The name exactly as the laboratory delivered it. Provenance only:
   -- nothing groups or detects on it.
   pathogen_reported TEXT NOT NULL,
+  -- What the laboratory delivered with it in the marker column, as
+  -- delivered, several separated by semicolons; NULL for none. What was
+  -- read from it is in pathogen_id; what could not be read is only here.
+  marker         TEXT,
   care_line      TEXT NOT NULL DEFAULT 'unknown' CHECK (care_line IN ('first', 'second', 'third', 'other', 'unknown')),
   institution_id INTEGER REFERENCES episodic_institution(institution_id),
   ward           TEXT,
@@ -272,7 +281,7 @@ CREATE TABLE episodic_pathogen_name (
   reported         TEXT NOT NULL,  -- one spelling as delivered, for display
   status           TEXT NOT NULL CHECK (status IN ('resolved', 'held', 'excluded')),
   method           TEXT NOT NULL CHECK (method IN (
-                     'decision', 'catalogue', 'amr', 'custom', 'not_pathogen', 'uncertain')),
+                     'decision', 'catalogue', 'amr', 'custom', 'marker', 'not_pathogen', 'uncertain')),
   pathogen_id      TEXT,
   pathogen         TEXT,
   -- What the matcher would suggest for a held name, never applied without

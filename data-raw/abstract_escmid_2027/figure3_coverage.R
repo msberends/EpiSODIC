@@ -5,8 +5,7 @@
 # Panel A: which generated outbreaks each strategy finds, by outbreak
 #          size, from two cases (below every rule's threshold) to sixty.
 # Panel B: the false alarms one weekly run puts in front of an
-#          epidemiologist, beside the outbreaks found and the precision
-#          with each outbreak counted once.
+#          epidemiologist, with the precision, each outbreak counted once.
 #
 # Usage:
 #   Rscript figure3_coverage.R [results_dir] [output_png] [min_cases]
@@ -18,6 +17,9 @@
 # attributed to a smaller outbreak is then neither reached nor false
 # (data-raw/validation/size_filter.R); false alarms do not change. Pass ""
 # to keep a default.
+#
+# Every comparator at every setting, method by method and
+# in both panels alike.
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -48,6 +50,7 @@ out_png <- if (length(args) >= 2 && nzchar(args[[2]])) {
   file.path(script_dir, sprintf("figure3_coverage%s_%s.png", tag, study_version))
 }
 source(file.path(script_dir, "strategies.R"))
+strategies <- every_strategy(file.path(script_dir, "..", "validation", "comparator_settings.R"))
 source(file.path(script_dir, "..", "validation", "size_filter.R"))
 clusters <- read_required("clusters.csv")
 sizes <- study_outbreak_sizes(results_dir)
@@ -159,10 +162,16 @@ workload <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
     stringsAsFactors = FALSE
   )
 }))
-# Ordered by precision, best first, so the panel states which strategy
-# puts the fewest false alarms beside each outbreak it reaches, whichever
-# that is.
-workload$strategy <- factor(workload$strategy, levels = workload$strategy[order(workload$precision)])
+workload$strategy <- factor(workload$strategy, levels = rev(strategies$label))
+
+# The rows of one method stand together, with a gap to the next.
+method_of <- function(strategy) {
+  factor(strategies$method[match(as.character(strategy), strategies$label)], levels = unique(strategies$method))
+}
+coverage$method <- method_of(coverage$strategy)
+workload$method <- method_of(workload$strategy)
+by_method <- facet_grid(rows = vars(method), scales = "free_y", space = "free_y")
+no_strips <- theme(strip.text = element_blank(), panel.spacing.y = unit(5, "pt"))
 
 # The deepest fill is softened until ink reads on it, so every count in
 # panel A is written in the same colour.
@@ -176,14 +185,21 @@ best <- do.call(rbind, lapply(split(coverage, coverage$type, drop = TRUE), funct
 base <- episodic_theme(style) +
   theme(axis.text.y = element_text(size = 9.5, lineheight = 0.95, hjust = 1, colour = style$muted))
 
-emphasise <- function(levels) {
-  ifelse(levels == "EpiSODIC", "bold", "plain")
-}
+# EpiSODIC in the brand colour, alike in every other way.
+blue_text <- episodic_colour_readable(style$primary, style$surface, min_ratio = 4.5)
+# The axis labels are drawn as text, so that one of them can be coloured
+# within a facet.
+row_labels <- data.frame(strategy = factor(strategies$label, levels = rev(strategies$label)), method = method_of(strategies$label))
+row_labels$colour <- ifelse(row_labels$strategy == "EpiSODIC", blue_text, style$muted)
 
 panel_a <- ggplot(coverage, aes(x = type, y = strategy, fill = share)) +
-  geom_tile(colour = style$surface, linewidth = 2) +
-  geom_tile(data = best, fill = NA, colour = style$ink, linewidth = 0.9, width = 0.94, height = 0.86) +
-  geom_text(aes(label = shown), colour = style$ink, size = 3.2, fontface = "bold") +
+  geom_tile(colour = style$surface, linewidth = 1) +
+  geom_tile(data = best, fill = NA, colour = style$ink, linewidth = 0.7, width = 0.95, height = 0.84) +
+  geom_text(aes(label = shown), colour = style$ink, size = 2.7) +
+  geom_text(data = row_labels, aes(x = 0.42, y = strategy, label = strategy, colour = colour), hjust = 1, size = 3, inherit.aes = FALSE) +
+  scale_colour_identity() +
+  coord_cartesian(clip = "off") +
+  by_method +
   scale_fill_gradient(low = style$primary_tint, high = blue, limits = c(0, 1), na.value = style$bg_subtle) +
   scale_x_discrete(position = "top", expand = c(0, 0), drop = FALSE) +
   scale_y_discrete(expand = c(0, 0)) +
@@ -201,43 +217,52 @@ panel_a <- ggplot(coverage, aes(x = type, y = strategy, fill = share)) +
     panel.grid.major = element_blank(),
     axis.ticks = element_blank(),
     axis.text.x.top = element_text(size = 8.2, lineheight = 0.95, vjust = 0),
-    axis.text.y = element_text(face = emphasise(levels(coverage$strategy)))
-  )
+    axis.text.y = element_blank(),
+    plot.margin = margin(5, 5, 5, 175)
+  ) +
+  no_strips
 
 panel_b <- ggplot(workload, aes(x = per_run, y = strategy)) +
-  geom_col(fill = style$muted, width = 0.62) +
+  geom_col(aes(fill = strategy == "EpiSODIC"), width = 0.62) +
+  scale_fill_manual(values = c(`FALSE` = style$muted, `TRUE` = style$primary), guide = "none") +
   geom_text(
     aes(label = sprintf(
-      "%.2f  (%.0f%% precision, %.0f%% of outbreaks found)",
-      per_run, 100 * precision, 100 * found / outbreaks
+      "%.2f  (precision %.0f%%)",
+      per_run, 100 * precision
     )),
-    hjust = -0.06, size = 3.1, colour = style$ink
+    hjust = -0.06, size = 2.7, colour = style$ink
   ) +
-  scale_x_continuous(expand = expansion(mult = c(0, 1.45))) +
+  by_method +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.55))) +
+  # Half a row on either side, as the tiles of panel A take, so that the
+  # rows of both panels are level.
+  scale_y_discrete(expand = expansion(add = 0.5)) +
   labs(
-    title = "False alarms per weekly run, by precision",
+    title = "False alarms per weekly run",
     subtitle = sprintf(
-      "False alarms on the board per run, across %d runs; sorted on precision,\nwhich counts each outbreak once",
+      "False alarms on the board per run, across %d runs, with\nthe precision, which counts each outbreak once",
       runs
     ),
     x = "False alarms per weekly run", y = NULL
   ) +
   base +
   theme(
+    axis.text.y = element_blank(),
     panel.grid.major.y = element_blank(),
     panel.grid.major.x = element_line(colour = style$border, linewidth = 0.3)
-  )
+  ) +
+  no_strips
 
-figure <- (panel_a / panel_b) +
-  plot_layout(heights = c(1.15, 1)) +
+figure <- (panel_a | panel_b) +
+  plot_layout(widths = c(1.25, 1)) +
   plot_annotation(tag_levels = "A")
 
-ragg::agg_png(out_png, width = 1000, height = 1000, units = "px", res = 140, background = style$surface)
+ragg::agg_png(out_png, width = 2400, height = 1900, units = "px", res = 220, background = style$surface)
 print(figure)
 invisible(dev.off())
 
 cat(sprintf(
-  "wrote %s (1000 x 1000 px) from package version %s, %d runs\n",
+  "wrote %s (2400 x 1900 px) from package version %s, %d runs\n",
   out_png, study_version, runs
 ))
 print(coverage[, c("strategy", "type", "shown")], row.names = FALSE)

@@ -20,10 +20,10 @@
 #' Deduplicate positives into one case per patient per episode
 #'
 #' One positive per patient per episode, using episode lengths from
-#' `episodic_pathogen_config`, via `AMR::get_episode()` (a hard dependency -
-#' `pathogen` is still an arbitrary lab-provided string, never resolved
-#' against `AMR::as.mo()` or any taxonomy, since a taxonomy cannot
-#' represent everything a lab reports; see `R/cases.R`).
+#' `episodic_pathogen_config`, via `AMR::get_episode()` (a hard dependency).
+#' `pathogen` holds the formal name the delivered name and marker resolved
+#' to (`R/pathogen_cases.R`), so one pathogen delivered under two names is
+#' one pathogen here.
 #' Positives for the same patient and pathogen are sorted by sample date
 #' internally by `get_episode()`, one call per patient/pathogen group so
 #' each group's own `episode_days` window applies independently.
@@ -48,6 +48,16 @@
 #'   second case. Defaults to `NULL` (nothing known yet), under which
 #'   this behaves exactly as before - every incoming positive is compared
 #'   only against the rest of the current batch.
+#' @param episodes Episode lengths of the pathogens that need more than
+#'   the one in `pathogen_config`: a list of day counts named by pathogen,
+#'   from `episodic_pathogen_episodes()`. A positive of such a pathogen is
+#'   kept when it opens an episode of any of these lengths, so that each
+#'   pathogen it counts towards can take its own episodes from what is on
+#'   file (`episodic_cases_attribute()`): a patient with MRSA in January
+#'   and again in March is one MRSA case and two of *S. aureus*.
+#' @param stored The dates already on file for those pathogens, from
+#'   `episodic_db_case_dates()`: all of them, since the last one need not
+#'   have opened an episode of every length.
 #' @return `cases`, with one row per patient per new episode (the
 #'   earliest `sample_date` in each episode is kept, since sample date is
 #'   the architecture's anchor), excluding any episode `existing` already
@@ -63,9 +73,25 @@
 #' @noRd
 episodic_cases_deduplicate <- function(cases,
                                        pathogen_config,
-                                       existing = NULL) {
+                                       existing = NULL,
+                                       episodes = list(),
+                                       stored = NULL) {
   if (nrow(cases) == 0) {
     return(cases)
+  }
+  several <- cases$pathogen %in% names(episodes)
+  if (any(several)) {
+    keep <- logical(nrow(cases))
+    keep[several] <- episodic_cases_open_episode(
+      cases[several, , drop = FALSE], episodes, stored
+    )
+    # Its own rows, marked so they can be put back in place.
+    rest <- cases[!several, , drop = FALSE]
+    rest$.row <- which(!several)
+    keep[episodic_cases_deduplicate(rest, pathogen_config, existing = existing)$.row] <- TRUE
+    result <- cases[keep, , drop = FALSE]
+    rownames(result) <- NULL
+    return(result)
   }
 
   cases$.episode_days <- pathogen_config$episode_days[
@@ -73,11 +99,30 @@ episodic_cases_deduplicate <- function(cases,
   ]
   cases$.episode_days[is.na(cases$.episode_days)] <- 30
 
-  cases$.sample_date <- as.Date(cases$sample_date)
+  cases$.sample_date <- episodic_as_date(cases$sample_date)
   group_key <- episodic_case_group_key(cases$patient_key, cases$pathogen)
-  groups <- split(seq_len(nrow(cases)), group_key)
-
   keep <- logical(nrow(cases))
+
+  # Nearly every patient has one positive of a pathogen, and an operator
+  # who sends the whole history sends it again on every run. Two outcomes
+  # need no episode to be worked out: an only positive with nothing on
+  # file opens an episode, and one of the day already on file is that
+  # episode. Everything else goes through `get_episode()`.
+  member_of <- match(group_key, unique(group_key))
+  n_in_group <- tabulate(member_of)[member_of]
+  on_file <- if (is.null(existing)) {
+    rep(NA_character_, nrow(cases))
+  } else {
+    unname(existing[group_key])
+  }
+  only <- n_in_group == 1 & !is.na(cases$.sample_date) & cases$.episode_days > 0
+  opens <- only & is.na(on_file)
+  known <- only & !is.na(on_file)
+  known[known] <- episodic_as_date(on_file[known]) == cases$.sample_date[known]
+  keep[opens] <- TRUE
+
+  rest <- which(!opens & !known)
+  groups <- split(rest, group_key[rest])
   for (idx in groups) {
     ord <- idx[order(cases$.sample_date[idx])]
     dates <- cases$.sample_date[ord]
@@ -113,6 +158,46 @@ episodic_cases_deduplicate <- function(cases,
   ]
   rownames(result) <- NULL
   result
+}
+
+#' Which positives open an episode of any of several lengths
+#'
+#' For each length the patient's dates, on file and incoming, are taken
+#' into episodes together; the first incoming positive of an episode that
+#' holds none on file opens it.
+#'
+#' @param cases,episodes,stored As for `episodic_cases_deduplicate()`, with
+#'   only the pathogens in `episodes`.
+#' @return A logical vector, one element per row of `cases`.
+#' @keywords internal
+#' @noRd
+episodic_cases_open_episode <- function(cases, episodes, stored = NULL) {
+  keep <- logical(nrow(cases))
+  date <- episodic_as_date(cases$sample_date)
+  group <- episodic_case_group_key(cases$patient_key, cases$pathogen)
+  on_file <- if (is.null(stored) || nrow(stored) == 0) {
+    list()
+  } else {
+    split(
+      episodic_as_date(stored$sample_date),
+      episodic_case_group_key(stored$patient_key, stored$pathogen)
+    )
+  }
+  for (idx in split(seq_along(group), group)) {
+    idx <- idx[order(date[idx])]
+    known <- on_file[[group[idx[1]]]]
+    dates <- if (is.null(known)) date[idx] else c(known, date[idx])
+    if (length(known) > 0 && all(date[idx] %in% known)) {
+      next
+    }
+    at_file <- seq_along(known)
+    for (days in episodes[[cases$pathogen[idx[1]]]]) {
+      episode <- get_episode(dates, episode_days = days)
+      incoming <- episode[length(known) + seq_along(idx)]
+      keep[idx[!duplicated(incoming) & !incoming %in% episode[at_file]]] <- TRUE
+    }
+  }
+  keep
 }
 
 #' The patient-and-pathogen key deduplication groups on

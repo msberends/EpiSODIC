@@ -303,7 +303,7 @@ episodic_mem_circular_runs <- function(positions, n) {
 #' @keywords internal
 #' @noRd
 episodic_mem_day_counts <- function(cases) {
-  dates <- as.Date(cases$sample_date)
+  dates <- episodic_as_date(cases$sample_date)
   dates <- dates[!is.na(dates)]
   if (length(dates) == 0) {
     return(NULL)
@@ -1094,7 +1094,7 @@ episodic_mem_observed_seasons <- function(seasons, cases, anchor_week) {
   if (length(seasons) == 0) {
     return(seasons)
   }
-  dates <- as.Date(cases$sample_date)
+  dates <- episodic_as_date(cases$sample_date)
   dates <- dates[!is.na(dates)]
   if (length(dates) == 0) {
     return(character(0))
@@ -1290,7 +1290,7 @@ episodic_mem_week_order <- function(anchor_week) {
 #' @keywords internal
 #' @noRd
 episodic_mem_seasonal_matrix <- function(cases, anchor_week) {
-  dates <- as.Date(cases$sample_date)
+  dates <- episodic_as_date(cases$sample_date)
   if (length(dates) == 0) {
     return(NULL)
   }
@@ -1473,7 +1473,7 @@ episodic_epidemic_weeks <- function(cases_for_stream, satellite, run_date) {
     return(empty)
   }
   weeks <- seq(onset, evaluated, by = 7)
-  dates <- as.Date(cases_for_stream$sample_date)
+  dates <- episodic_as_date(cases_for_stream$sample_date)
   dates <- dates[!is.na(dates) & dates >= onset & dates <= evaluated + 6]
   counts <- tabulate(
     as.integer(dates - onset) %/% 7L + 1L,
@@ -1628,7 +1628,7 @@ episodic_epidemic_closure <- function(cases_for_stream,
   week_start <- evaluated$week_start
   week_end <- week_start + 6
 
-  dates <- as.Date(cases_for_stream$sample_date)
+  dates <- episodic_as_date(cases_for_stream$sample_date)
   week_count <- sum(
     dates >= week_start & dates <= week_end,
     na.rm = TRUE

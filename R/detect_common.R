@@ -366,7 +366,7 @@ episodic_trace_case_recency <- function(cases,
   if (is.null(cases) || nrow(cases) == 0 || is.null(cases$sample_date)) {
     return(invisible(NULL))
   }
-  dates <- suppressWarnings(as.Date(cases$sample_date))
+  dates <- suppressWarnings(episodic_as_date(cases$sample_date))
   dates <- dates[!is.na(dates)]
   if (length(dates) == 0) {
     return(invisible(NULL))
@@ -449,6 +449,6 @@ episodic_detector_cases_asof <- function(cases, run_date) {
   if (is.null(cases) || nrow(cases) == 0) {
     return(cases)
   }
-  dates <- suppressWarnings(as.Date(cases$sample_date))
+  dates <- suppressWarnings(episodic_as_date(cases$sample_date))
   cases[which(!is.na(dates) & dates <= as.Date(run_date)), , drop = FALSE]
 }

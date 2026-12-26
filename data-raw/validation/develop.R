@@ -20,7 +20,7 @@
 # The development harness: where changes to detection are tried, on
 # seeds the study never uses.
 #
-# run_study.R measures on seeds 1 to 34. Tuning detection against those
+# run_study.R measures on seeds up to 1000. Tuning detection against its
 # seeds until the result improves would fit the method to the benchmark,
 # and the study would then measure the tuning rather than the method. So
 # every candidate change is tried here, on development seeds from 1001
@@ -105,11 +105,21 @@ variants <- list(
   farrington_improved = list(config = list(farrington = list(
     noPeriods = 10, thresholdMethod = "nbPlugin", pThresholdTrend = 1
   ))),
+  # From 0.30.0 on `shipped` is the improved Farrington method, so
+  # `farrington_improved` is the same configuration as `shipped`, and
+  # this is what it replaced.
+  farrington_original = list(config = list(farrington = list(
+    noPeriods = 1, thresholdMethod = "delta", pThresholdTrend = 0.05
+  ))),
   season_medium = list(config = list(mem = list(in_season_expectation = "medium"))),
   season_high = list(config = list(mem = list(in_season_expectation = "high"))),
   season_very_high = list(config = list(mem = list(in_season_expectation = "very_high"))),
   sp_share = list(config = list(same_place = list(expected = list(method = "catchment_share")))),
   sp_share_001 = list(config = list(same_place = list(expected = list(method = "catchment_share", alpha = 0.001)))),
+  farrington_alpha_0375 = list(config = list(farrington = list(alpha = 0.0375))),
+  farrington_alpha_025 = list(config = list(farrington = list(alpha = 0.025))),
+  farrington_alpha_010 = list(config = list(farrington = list(alpha = 0.01))),
+  without_farrington = list(detectors = setdiff(episodic_validation_detectors(), "farrington")),
   farr_needs_cusum = list(config = list(farrington = list(require_cusum_levels = list("pathogen_region")))),
   farrington_improved_season_high = list(config = list(
     farrington = list(noPeriods = 10, thresholdMethod = "nbPlugin", pThresholdTrend = 1),
@@ -177,10 +187,11 @@ say <- function(...) {
 }
 
 # Everything a replay reads: the package code, and the shipped
-# configuration and schema it is resolved and built from.
+# configuration, pathogen and marker tables, and schema it is resolved
+# and built from.
 r_files <- sort(c(
   list.files("R", pattern = "[.]R$", full.names = TRUE),
-  list.files(file.path("inst", c("config", "sql")), full.names = TRUE)
+  list.files(file.path("inst", c("config", "pathogens", "sql")), full.names = TRUE)
 ))
 listing <- tempfile()
 writeLines(unname(tools::md5sum(r_files)), listing)

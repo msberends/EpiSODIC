@@ -260,7 +260,9 @@
 #' @return A data frame satisfying [episodic_check_cases()], carrying the
 #'   ground truth of what was injected as an attribute - see
 #'   [episodic_synthetic_ground_truth()].
-#' @seealso [episodic_synthetic_ground_truth()] for what was injected,
+#' @seealso [episodic_simulate_cases()] for cases with outbreaks as
+#'   surveillance reports them, in one data frame,
+#'   [episodic_synthetic_ground_truth()] for what was injected,
 #'   [episodic_check_cases()] to see what the requirements make of it,
 #'   and [episodic_synthetic_cases_calibration()] for many more clusters
 #'   than a demo wants, to tune a configuration against.
@@ -2096,10 +2098,6 @@ episodic_synthetic_generated_spread <- function(places, provinces, pc_pool, sett
   draw_one <- function(pool) pool[sample.int(length(pool), 1)]
   draw_weighted <- function(rows) rows[sample.int(length(rows), 1, prob = places$weight[rows])]
   institution_rows <- function(type) which(places$institution_type == type & !duplicated(places$institution_key))
-  # A care home's residents live at its postcode: one per care home,
-  # fixed by its position in the region, not drawn.
-  ltc_keys <- unique(places$institution_key[places$institution_type == "ltc_institution"])
-  home_pc <- function(key) pc_pool[(match(key, ltc_keys) - 1L) %% length(pc_pool) + 1L]
   wards_of <- function(key) which(places$institution_key == key)
 
   if (identical(setting, "community")) {
@@ -2151,8 +2149,22 @@ episodic_synthetic_generated_spread <- function(places, provinces, pc_pool, sett
   }
   is_ltc <- at$institution_type == "ltc_institution"
   at$pc <- pc_pool[sample.int(length(pc_pool), n_cases, replace = TRUE)]
-  at$pc[is_ltc] <- home_pc(at$institution_key[is_ltc])
+  at$pc[is_ltc] <- episodic_synthetic_ltc_pc(at$institution_key[is_ltc], places, pc_pool)
   at
+}
+
+#' The postcode a care home's residents live at
+#'
+#' One per care home, fixed by its position in the region, not drawn.
+#' @param key Institution keys of care homes.
+#' @param places `episodic_synthetic_places()`.
+#' @param pc_pool The region's postcodes.
+#' @return A postcode per key.
+#' @keywords internal
+#' @noRd
+episodic_synthetic_ltc_pc <- function(key, places, pc_pool) {
+  ltc_keys <- unique(places$institution_key[places$institution_type == "ltc_institution"])
+  pc_pool[(match(key, ltc_keys) - 1L) %% length(pc_pool) + 1L]
 }
 
 #' Generate Synthetic Data at Tunable Cluster Volume

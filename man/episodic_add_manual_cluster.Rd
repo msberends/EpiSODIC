@@ -61,7 +61,10 @@ per-cluster case-level detail) is supplied for that cluster, in
 which case it defaults to that detail's own length; required
 otherwise, since there is then nothing else to derive it from.}
 
-\item{care_line, region_code, institution_id, ward}{The remaining
+\item{care_line}{The care line a stream opened for this cluster is
+described by. A stream that already has a known care line keeps it.}
+
+\item{region_code, institution_id, ward}{The remaining
 \code{episodic_stream} identity fields, exactly as
 \code{episodic_stream_key()} expects them. \code{institution_id} must already
 exist in \code{episodic_institution} (e.g. resolved earlier via

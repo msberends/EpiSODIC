@@ -342,6 +342,8 @@ test_that("episodic_app_linelist() returns only the architecture-allowed fields"
       "patient_key",
       "lab_number",
       "sample_date",
+      "pathogen",
+      "marker",
       "sex",
       "age",
       "pc",
@@ -350,6 +352,10 @@ test_that("episodic_app_linelist() returns only the architecture-allowed fields"
     )
   )
   expect_equal(names(ll)[1], "patient_key")
+  # The dossier's own pathogen in every row, and no marker: nothing to show.
+  expect_false(any(
+    c("pathogen", "marker") %in% episodic_app_linelist_columns(ll, unique(ll$pathogen))
+  ))
 })
 
 test_that("episodic_app_detection_settings() reflects the cluster's detectors and pathogen config", {

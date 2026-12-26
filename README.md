@@ -10,14 +10,15 @@ This page is for reviewers and anyone who wants to check the work: how the repos
 
 | Path | Holds |
 |---|---|
-| `R/` | The package source. Detectors: `detect_farrington.R`, `detect_same_place.R`, `detect_rare_trigger.R`, `detect_mem.R`, `detect_cusum.R`. The geographic lattice (`lattice_*.R`), reconciliation and suppression, the database layer (`db_*.R`), the dashboard (`app_*.R`), reports, notifications, import and export, plugins. The synthetic data generator is `cases_synthetic.R`; the validation replay is `validate_detection.R`, the comparators `validate_comparator.R` |
+| `R/` | The package source. Detectors: `detect_farrington.R`, `detect_same_place.R`, `detect_rare_trigger.R`, `detect_mem.R`, `detect_cusum.R`. The geographic lattice (`lattice_*.R`), reconciliation and suppression, the database layer (`db_*.R`), the dashboard (`app_*.R`), reports, notifications, import and export, plugins. The generator of the validation study is `cases_synthetic.R`, the one for general use `simulate_outbreaks.R`; the validation replay is `validate_detection.R`, the comparators `validate_comparator.R` |
 | `inst/config/` | The shipped configuration, pathogen configuration and colour palette |
 | `inst/sql/` | The database schema |
 | `inst/app/`, `inst/i18n/`, `inst/mail/`, `inst/report/` | The dashboard's assets, its languages, email and outbreak report templates |
 | `tests/testthat/` | The test suite; `test-cases_synthetic_design.R` checks the generator's documented properties |
 | `vignettes/` | The documentation published on the website; `detection-validation.Rmd` describes the validation |
 | `data-raw/validation/` | The detection validation study (below) |
-| `data-raw/abstract_escmid_2027/` | The study's figures, the chance reference, and the strategies compared (`strategies.R`) |
+| `data-raw/outbreak_parameters.R` | The size and duration of outbreaks by setting and pathogen, derived from their sources |
+| `data-raw/abstract_escmid_2027/` | The study's figures, the chance reference, the strategies compared (`strategies.R`), and the results of the outbreak generator (`generator_results.md`) |
 | `data-raw/literature/` | Openly licensed source data cited by the study, with the scripts that summarise it |
 | `data-raw/verification/` | Checks the package cannot make of itself in the test suite |
 
@@ -28,6 +29,7 @@ Nothing under `data-raw/` is part of the installed package: to run any of it, cl
 | File | What it is |
 |---|---|
 | `data-raw/validation/run_study.R` | Runs the whole study: every scenario, every seed, every comparator |
+| `data-raw/validation/comparator_settings.R` | The settings every comparator is measured at, and the grounds for each |
 | `data-raw/validation/README.md` | How to run it, every scenario, and every output file |
 | `data-raw/validation/HANDOVER.md` | Methods, decisions, results and limitations, round by round |
 | `data-raw/validation/outbreak_realism_literature.md` | The literature the outbreak generator is based on, source by source |
@@ -46,6 +48,16 @@ The main analysis is over outbreaks of 3 or more cases; every script takes a min
 The study measures detection on synthetic case histories with outbreaks of known size, place and time, drawn by `episodic_synthetic_cases()` (`R/cases_synthetic.R`). Its generative model encodes no detector's trigger condition, and it is literature-informed: where an outbreak happens and how far it spreads, over wards, institutions and municipalities, follows 20 published sources on how outbreaks are reported to spread, so that every element can be traced to its evidence and the generator can serve other validation studies as well: national registries and surveillance systems of hospital, long-term care and food-related outbreaks, a database of 1,430 published hospital outbreaks, genomic surveillance within single hospitals and across regions, and case definitions for community clusters. A healthcare-associated outbreak stays at one institution, begins on one ward and spans more as it grows, and reaches another institution only by patient transfer; a community outbreak is a point source in one area, or dispersed over the region as clusters found by typing are. No source gives the rates of that spread as a distribution, so those rates are modelling choices, stated as such. Size and duration are drawn to run past every detector's threshold, not from a reported distribution, and where they differ from the sources is reported.
 
 Every parameter is documented with the model itself (`episodic_synthetic_generated_outbreaks()` in `R/cases_synthetic.R`). Each element of the model against its sources is in [What the generated outbreaks are based on](https://msberends.github.io/EpiSODIC/articles/detection-validation.html#what-the-generated-outbreaks-are-based-on); what was extracted from each source, and what was not, in `data-raw/validation/outbreak_realism_literature.md`. One seed always gives the same history.
+
+### Simulating outbreaks for other purposes
+
+`episodic_simulate_cases()` and `episodic_simulate_outbreaks()` (`R/simulate_outbreaks.R`) return simulated cases, or outbreaks, as one data frame. They share the model of spread above, but size, duration and season follow each pathogen and setting. The study does not use them.
+
+```r
+cases <- episodic_simulate_cases(n_rows = 2000, n_outbreaks = 10, seed = 1)
+```
+
+[Simulating outbreaks](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html) describes them, and [`generator_results.md`](data-raw/abstract_escmid_2027/generator_results.md) sets what they return against outbreak surveillance.
 
 ### References for the outbreak generator
 
@@ -72,17 +84,17 @@ Every parameter is documented with the model itself (`episodic_synthetic_generat
 
 ## Reproducing the study
 
-Every version of the study is tagged in this repository; version 0.28.0 is tag `v0.28.0`. Clone the repository and check out the tag:
+Every version of the study is tagged in this repository; version 0.30.0 is tag `v0.30.0`. Clone the repository and check out the tag:
 
 ```bash
 git clone https://github.com/msberends/EpiSODIC.git
 cd EpiSODIC
-git checkout v0.28.0
+git checkout v0.30.0
 ```
 
 ### One history of the study
 
-Version 0.28.0 used seeds 1 to 34, six generated outbreaks per history, four years of history before a 26-week evaluation window, and a last weekly run on 28 June 2026 (all recorded in `data-raw/validation/results/study_meta.csv`). From the repository root, the history of any one seed is:
+Version 0.30.0 used seeds 35 to 68, six generated outbreaks per history, four years of history before a 26-week evaluation window, and a last weekly run on 28 June 2026 (all recorded in `data-raw/validation/results/study_meta.csv`). From the repository root, the history of any one seed is:
 
 ```r
 pkgload::load_all()                      # or library(EpiSODIC), installed from the same tag
@@ -92,7 +104,7 @@ first_run <- last_run - 7 * 25           # 26 weekly runs
 cases <- episodic_synthetic_cases(
   start_date = first_run - 4 * 365,      # four years of history
   end_date = last_run,
-  seed = 1,                              # the study used 1 to 34
+  seed = 35,                             # the study used 35 to 68
   outbreaks = FALSE,                     # no hand-written reference outbreaks
   generated_outbreaks = 6,
   generated_window = c(first_run, last_run - 28)
@@ -115,12 +127,14 @@ EPISODIC_VALIDATION_FRESH=true EPISODIC_VALIDATION_WORKERS=8 Rscript data-raw/va
 Rscript data-raw/abstract_escmid_2027/chance_reference.R data-raw/validation/results 50
 Rscript data-raw/validation/table_results.R        # outbreaks of 3 or more cases
 Rscript data-raw/validation/table_results.R 2      # every outbreak (supplementary)
+Rscript data-raw/validation/table_results.R 3 full # every setting and lattice level (supplementary)
 Rscript data-raw/abstract_escmid_2027/figure2_precision.R
 Rscript data-raw/abstract_escmid_2027/figure3_coverage.R
 Rscript data-raw/abstract_escmid_2027/figure_recall.R
+Rscript data-raw/abstract_escmid_2027/figure_board.R
 ```
 
-`EPISODIC_VALIDATION_WORKERS` sets the number of parallel workers; the results do not depend on it. With 15 workers the study takes about three and a half hours. It writes the full result of every scenario to `data-raw/validation/results/raw/`, which the table, the figures and the chance reference read. Those files are committed, so the table and figures can be made again without running the study; the whole folder, with each seed's result separately, is also attached to the [GitHub release](https://github.com/msberends/EpiSODIC/releases) of each study version. The table's PNG needs the `webshot2` package and Chrome or Chromium. Version 0.28.0 was run on R 4.6.2.
+`EPISODIC_VALIDATION_WORKERS` sets the number of parallel workers; the results do not depend on it. With 8 workers on an Apple M4 the study takes about three hours. It writes the full result of every scenario to `data-raw/validation/results/raw/`, which the table, the figures and the chance reference read. Those files are committed, so the table and figures can be made again without running the study; the whole folder, with each seed's result separately, is also attached to the [GitHub release](https://github.com/msberends/EpiSODIC/releases) of each study version. The table's PNG needs the `webshot2` package and Chrome or Chromium. Version 0.30.0 was run on R 4.6.2.
 
 ## Licence
 

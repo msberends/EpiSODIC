@@ -38,6 +38,7 @@ out_png <- if (length(args) >= 2) {
   file.path(script_dir, sprintf("figure2_detection_burden_%s.png", study_version))
 }
 source(file.path(script_dir, "strategies.R"))
+strategies <- figure_strategies(results_dir, study_version)
 
 outbreaks_df <- read_required("outbreaks.csv")
 burden_df <- read_required("alarm_burden.csv")
@@ -70,12 +71,10 @@ palette <- episodic_series_colours(style, levels(strategies$label))
 
 base <- episodic_theme(style)
 
-# EpiSODIC drawn last and heavier, so the brand colour sits on top of the
-# neutrals wherever the curves cross.
+# EpiSODIC differs from the comparators in colour only.
 cumulative$label <- factor(cumulative$label, levels = levels(strategies$label))
-panel_a <- ggplot(cumulative, aes(x = time, y = detected, colour = label, linewidth = label)) +
-  geom_step(direction = "hv") +
-  scale_linewidth_manual(values = c(1.05, rep(0.7, nlevels(cumulative$label) - 1)), guide = "none") +
+panel_a <- ggplot(cumulative, aes(x = time, y = detected, colour = label)) +
+  geom_step(direction = "hv", linewidth = 0.7) +
   scale_colour_manual(values = palette, name = NULL) +
   scale_y_continuous(labels = function(x) paste0(round(x * 100), "%"), limits = c(0, 1)) +
   labs(

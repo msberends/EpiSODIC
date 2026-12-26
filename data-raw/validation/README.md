@@ -30,6 +30,11 @@ about 0.6 GB, so allow roughly 0.6 GB per worker. The results are
 identical to a sequential run: each replicate seeds itself and touches
 nothing another one uses.
 
+After any change to detection the study runs on newly generated outbreaks,
+from seeds no version was measured or developed on, against every
+comparator at every setting in `comparator_settings.R`. `study_seeds.csv` holds the seeds spent, and `run_study.R`
+refuses to start on seeds spent on other code: move its `first_seed`.
+
 The study is 34 seeds of the main design (six generated outbreaks per
 history), its drop-one and comparator scenarios at the same seeds, ten
 seeds of each robustness and density scenario, and the alarm-burden and
@@ -46,12 +51,16 @@ which is what gives each of them the code being measured. A plan that
 starts fresh R sessions would load an installed EpiSODIC instead, and is
 refused.
 
-The naive same-place rule is run at both three-in-seven and
-three-in-fourteen days. Reporting only the tighter setting would make the
-comparator look weak for a reason that has nothing to do with it being
-naive: `same_place` itself is configured for fourteen. The weekly-count
-comparators (Shewhart, EARS C1 to C3, CUSUM) are run at every lattice
-level as well as catchment-wide, and the space-time permutation scan
+Every comparator is run at several settings, from lenient to strict,
+listed with their grounds in `comparator_settings.R`; the results table
+shows all of them, whatever they score. Reporting one setting would make
+a comparator look weak, or strong, for a reason that has nothing to do
+with the method. The weekly-count comparators (Improved Farrington,
+Shewhart, EARS C1 to C3, CUSUM) are also run at every lattice level, at
+the same settings (in the 0.30.0 study at their default setting only).
+`table_results.R 3 full` writes those results, and each of these methods
+over all levels at once, to the full table for the supplementary
+material. The space-time permutation scan
 needs the `scanstatistics` package from CRAN.
 
 Each replicate is cached under `results/raw/units/<scenario>/` as soon
@@ -69,6 +78,13 @@ EPISODIC_VALIDATION_FRESH=true Rscript data-raw/validation/run_study.R
 which ignores the cache entirely. The committed CSVs must always be
 reproducible by a fresh run, and a fresh run is what settles any
 disagreement.
+
+Before a study, rehearse it: `EPISODIC_VALIDATION_REHEARSAL=true` runs
+every scenario at the size of the study on one or two development
+histories, and spends no study seeds. Then run the table, headline and
+figure scripts on what it wrote. A fault in a late scenario or in a
+script that reads the results then shows in minutes. It overwrites the
+results folder, so run it in a git worktree of its own.
 
 For a smoke test of a few minutes that exercises every scenario at a fraction
 of the size:
@@ -99,7 +115,7 @@ cache included, is attached to the GitHub release of each study version.
 | File | One row per |
 |---|---|
 | `summary.csv` | (scenario, metric, group) - the headline numbers |
-| `comparators.csv` | strategy - EpiSODIC and every comparator, side by side |
+| `comparators.csv` | strategy - EpiSODIC and every comparator at every setting and lattice level, side by side |
 | `sensitivity_curves.csv` | (scenario, design axis, bin) - sensitivity along size, duration, spread, excess and setting |
 | `reconciliation_ablation.csv` | metric - alarms per outbreak and false alarms per run, with and without reconciliation |
 | `unreconciled_by_detector_level.csv` | (detector, level) - each detector alone, unreconciled |

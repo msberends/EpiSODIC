@@ -1,31 +1,47 @@
-# The strategies the abstract figures compare, fixed before the results
-# were read: EpiSODIC; the Improved Farrington method catchment-wide, the
-# comparator to beat (data-raw/validation/HANDOVER.md, section 0.3); the
-# established space-time scan; the other weekly-count methods
-# catchment-wide as they are usually run (Shewhart, EARS C1, CUSUM); and
-# the naive same-place rule at both settings. Every method at
-# every lattice level is in comparators.csv, so a level chosen here does
-# not hide another.
-strategies <- data.frame(
-  scenario = c(
-    "main",
-    "comparator_farrington_region",
-    "comparator_scan",
-    "comparator_ears_c1_region",
-    "comparator_cusum_region",
-    "comparator_shewhart_region",
-    "comparator_same_place_14",
-    "comparator_same_place_7"
-  ),
-  label = c(
-    "EpiSODIC",
-    "Improved Farrington",
-    "Space-time scan",
-    "EARS C1",
-    "CUSUM",
-    "Shewhart",
-    "Same-place, 3 in 14 days",
-    "Same-place, 3 in 7 days"
-  ),
-  stringsAsFactors = FALSE
-)
+# Which methods and settings the figures draw.
+#
+# every_strategy(): EpiSODIC and every comparator at every setting, method
+# by method. The coverage and recall figures draw all of
+# them, so that no choice of ours decides what a reader sees.
+#
+# figure_strategies(): each comparator at the one of its settings that
+# scores highest on F2 in the study drawn, over outbreaks of 3 or more
+# cases, for the figures that cannot name every setting. That choice favours
+# the comparators on F2, but it also leaves out their stricter settings,
+# some of which are more precise than EpiSODIC. A figure that uses it says
+# so, or names those settings too. Read from the table table_results.R
+# writes, so that script runs first. In the order of their F2.
+every_strategy <- function(settings_file) {
+  settings <- new.env()
+  sys.source(settings_file, envir = settings)
+  rows <- settings$comparator_settings
+  column <- function(name) unname(vapply(rows, `[[`, character(1), name))
+  data.frame(
+    scenario = c("main", column("scenario")),
+    method = c("EpiSODIC", column("strategy")),
+    label = c("EpiSODIC", paste0(column("strategy"), ", ", short_setting(column("setting")))),
+    stringsAsFactors = FALSE
+  )
+}
+
+figure_strategies <- function(results_dir, study_version) {
+  path <- file.path(results_dir, sprintf("table_results_%s.csv", study_version))
+  if (!file.exists(path)) stop("missing ", path, "; run table_results.R first", call. = FALSE)
+  rows <- utils::read.csv(path, stringsAsFactors = FALSE)
+  if (!identical(unique(rows$min_cases), 3L)) stop(path, " is not the main analysis (3 or more cases)", call. = FALSE)
+  if (anyNA(rows$f2)) stop("a setting has no F2 in ", path, call. = FALSE)
+  best <- do.call(rbind, lapply(split(rows, rows$strategy), function(x) x[which.max(x$f2), , drop = FALSE]))
+  best <- best[order(-best$f2), ]
+  own <- best$strategy == "EpiSODIC"
+  best <- rbind(best[own, ], best[!own, ])
+  data.frame(
+    scenario = best$scenario,
+    label = ifelse(best$scenario == "main", best$strategy, paste0(best$strategy, ", ", short_setting(best$setting))),
+    stringsAsFactors = FALSE
+  )
+}
+
+# A setting as the figures and the table write it.
+short_setting <- function(setting) {
+  sub(" standard deviations", " SD", sub("significance level ", "\u03b1 = ", setting))
+}

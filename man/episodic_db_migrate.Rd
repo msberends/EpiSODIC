@@ -57,7 +57,7 @@ MariaDB schema. One migrates; the other waits for it (up to ten
 minutes on MariaDB/MySQL, five seconds per step on SQLite), finds the
 work done, and carries on.
 
-A database from before schema version 19 was written by a pre-release
+A database from before schema version 21 was written by a pre-release
 EpiSODIC and cannot be brought forward: it is refused, with an error
 saying so, whether it carries an older version or none at all.
 Recreate it with \code{\link[=episodic_db_create]{episodic_db_create()}} (\code{overwrite = TRUE}) and run

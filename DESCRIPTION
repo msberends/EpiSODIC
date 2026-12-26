@@ -1,6 +1,6 @@
 Package: EpiSODIC
-Version: 0.29.0
-Date: 2026-11-18
+Version: 0.30.0
+Date: 2026-12-25
 Type: Package
 Title: Epidemiological Signal Observation, Detection, Identification,
     and Classification
@@ -9,7 +9,7 @@ Authors@R: c(
            family = "Berends",
            role = c("aut", "cre"),
            comment = c(ORCID = "0000-0001-7620-1800"),
-           email = "m.berends@umcg.nl"),
+           email = "m.s.berends@umcg.nl"),
     person(given = c("T.", "Maarten"),
            family = "Homburg",
            comment = c(ORCID = "0000-0002-3295-4656"),
@@ -21,8 +21,9 @@ Description: An automated surveillance system for infectious disease
     and infection prevention nurses. Applies evidence-based statistical
     methods such as Improved Farrington (2013)
     <doi:10.1002/sim.5595> and 'EpiEstim' (Cori et al. 2013)
-    <doi:10.1093/aje/kwt133>. Ships with a synthetic demo data set
-    requiring no external data or infrastructure.
+    <doi:10.1093/aje/kwt133>. Includes a generator of laboratory cases with
+    known outbreaks, sized after published outbreak surveillance, to test
+    detection methods without patient data.
 License: GPL-2
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
@@ -73,4 +74,4 @@ Config/testthat/edition: 3
 VignetteBuilder: knitr
 URL: https://msberends.github.io/EpiSODIC, https://github.com/msberends/EpiSODIC
 BugReports: https://github.com/msberends/EpiSODIC/issues
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

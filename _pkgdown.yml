@@ -59,6 +59,7 @@ articles:
   - environment-variables
   - detection-reconciliation
   - detection-validation
+  - outbreak-simulation
   - faq
 
 reference:
@@ -93,6 +94,17 @@ reference:
   - episodic_synthetic_institution_activity
   - episodic_synthetic_ground_truth
 
+- title: Simulate outbreaks
+  desc: >
+    Laboratory cases with a known number of outbreaks in them, or the
+    outbreaks alone, as one data frame - sized, spread and timed after
+    published outbreak surveillance. For testing detection methods,
+    training models and teaching, without any patient data.
+  contents:
+  - episodic_simulate_cases
+  - episodic_simulate_outbreaks
+  - episodic_simulation_parameters
+
 - title: Decide what pathogen names mean
   desc: >
     Review the pathogen names in your case data that do not match a known
@@ -101,6 +113,7 @@ reference:
   contents:
   - episodic_pathogen_names
   - episodic_pathogen_catalogue_table
+  - episodic_pathogen_marker_table
 
 - title: Measure how well detection works
   desc: >

@@ -32,9 +32,23 @@
 #' The payload format version this build writes and reads
 #' @keywords internal
 #' @noRd
-episodic_import_export_payload_version <- 1L
+episodic_import_export_payload_version <- 2L
 
-#' The columns of the `cases` table in payload version 1, and their types
+#' The case columns a payload version does not know
+#'
+#' Payload version 2 added `marker`. A file of an earlier version carries
+#' no such column and does not say so in its manifest; its cases are read
+#' with none.
+#'
+#' @param version The file's payload version.
+#' @return A character vector of column names.
+#' @keywords internal
+#' @noRd
+episodic_import_export_columns_after <- function(version) {
+  if (version < 2L) "marker" else character(0)
+}
+
+#' The columns of the `cases` table in this payload version, and their types
 #'
 #' Exactly the case data columns (`episodic_case_columns`), so an import
 #' hands `episodic_run_cron()` the shape any other feed has. `age` is the

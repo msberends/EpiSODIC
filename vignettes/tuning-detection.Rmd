@@ -22,7 +22,7 @@ Point the `EPISODIC_CONFIG` environment variable at a YAML file with only the ke
 ```yaml
 # my_instance.yaml - only what differs from the defaults.
 farrington:
-  alpha: 0.01
+  alpha: 0.005
 ```
 
 Three guidelines before you start:
@@ -41,7 +41,7 @@ Three guidelines before you start:
 
 If Farrington fires on modest rises that are within normal variation for your catchment, widen the statistical bound or raise the effect-size floor that gates new clusters.
 
-`farrington.alpha` is the significance level for the upper bound. Lowering it from 0.05 to 0.01 widens the bound, so a run needs a larger exceedance before it reports one. This is a sensitivity-specificity trade-off: fewer false alarms, but genuine small outbreaks take longer to appear or are missed entirely.
+`farrington.alpha` is the significance level for the upper bound. Lowering it from the default of 0.01 to 0.005 widens the bound, so a run needs a larger exceedance before it reports one. This is a sensitivity-specificity trade-off: fewer false alarms, but genuine small outbreaks take longer to appear or are missed entirely.
 
 `effect_size_floor.min_excess_over_upperbound` (default: 3) requires at least this many cases above the bound before a *new* cluster is opened. Raising it filters out borderline exceedances. A match against an already-open cluster is always merged, regardless of this floor.
 
@@ -49,7 +49,7 @@ If Farrington fires on modest rises that are within normal variation for your ca
 
 ```yaml
 farrington:
-  alpha: 0.01
+  alpha: 0.005
 effect_size_floor:
   min_excess_over_upperbound: 5
   min_ratio_observed_expected: 2.0
@@ -62,7 +62,7 @@ result_before <- episodic_validate_detection(history_years = 4)
 result_after <- episodic_validate_detection(
   history_years = 4,
   config = list(
-    farrington = list(alpha = 0.01),
+    farrington = list(alpha = 0.005),
     effect_size_floor = list(min_excess_over_upperbound = 5)
   )
 )
@@ -91,7 +91,7 @@ For a place whose size alone makes the fixed count ordinary (a large hospital wi
 
 If the same real outbreak appears as separate clusters at multiple lattice levels (a ward cluster and its parent institution cluster), suppression is not aggressive enough.
 
-`suppression.child_dominance_threshold` (default: 0.40) is the share of a parent's rise that a single child must account for to suppress the parent; the rise is the parent's excess over its expectation in its latest detection's window, or its cases where that detection has no expectation. Lowering it makes it easier for a child to absorb its parent. `suppression.parent_diffuse_threshold` (default: 0.50) and `suppression.parent_min_flagged_children` (default: 1) control the reverse: a parent absorbs its children when each holds less than that share of its rise and at least that many children lie inside it. The default of 1 lets a region absorb a single flagged province whose rise is mostly outside it; raise it to require the rise to be seen in several children first. Before either rule, a parent takes two or more children of its own scale that lie mostly inside it when they hold at least `suppression.children_min_coverage` (default: 0.50) of its cases between them: two wards inside their hospital's cluster are then one outbreak dossier rather than one per ward. Across the scale boundary this rule does not apply: two care homes inside a regional cluster stay two outbreaks, each with its own dossier, linked to the one epidemic. A cluster someone has already assessed is never suppressed, regardless of these thresholds.
+`suppression.child_dominance_threshold` (default: 0.40) is the share of a parent's rise that a single child must account for to suppress the parent; the rise is the parent's excess over its expectation in its latest detection's window, or its cases where that detection has no expectation. Lowering it makes it easier for a child to absorb its parent. `suppression.parent_diffuse_threshold` (default: 0.50) and `suppression.parent_min_flagged_children` (default: 1) control the reverse: a parent absorbs its children when each holds less than that share of its rise and at least that many children lie inside it. The default of 1 lets a region absorb a single flagged province whose rise is mostly outside it; raise it to require the rise to be seen in several children first. Before either rule, a parent takes two or more children of its own scale that lie mostly inside it when they hold at least `suppression.children_min_coverage` (default: 0.50) of its cases between them: two wards inside their hospital's cluster are then one outbreak dossier rather than one per ward. Across the scale boundary this rule does not apply: two care homes inside a regional cluster stay two outbreaks, each with its own dossier, linked to the one epidemic. A cluster someone has already assessed is never suppressed, regardless of these thresholds. Between a pathogen and a broader one its cases count towards as well (MRSA and *S. aureus*), `suppression.child_dominance_threshold` and `effect_size_floor` decide whether the broader one is explained; see "One event under several names" in `vignette("detection-reconciliation")`.
 
 ```yaml
 suppression:
@@ -265,7 +265,7 @@ The columns and what they control:
 
 | Column                             | Effect                                                                                                         |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `pathogen`                         | Match key, raw lab-provided string                                                                             |
+| `pathogen`                         | The pathogen, by any name that resolves to it. A species with a marker in front (`ESBL-Klebsiella pneumoniae`) is followed as a pathogen of its own because it is listed here |
 | `episode_days`                     | Deduplication window for repeated isolates from the same patient (via `AMR::get_episode()`)                    |
 | `incub_min_days`, `incub_max_days` | Incubation period bounds, shown on the dossier timeline                                                        |
 | `case_free_days`                   | Days without a new case before a cluster's episode boundary, overrides <code style="white-space: nowrap;">reconciliation:<br>&nbsp;&nbsp;case_free_days_default</code> |
@@ -310,7 +310,7 @@ adjusted <- episodic_validate_detection(
   seeds = 1:10,
   history_years = 4,
   evaluation_weeks = 52,
-  config = list(farrington = list(alpha = 0.01))
+  config = list(farrington = list(alpha = 0.005))
 )
 
 # Compare
@@ -385,11 +385,11 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;trend</code>                | `TRUE`  | Allow a linear trend term                                                           |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;pastWeeksNotIncluded</code> | 26      | Trailing weeks excluded from the noise estimate                                     |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;limit54</code>              | [5, 4]  | Low-count safeguard                                                                 |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;alpha</code>                | 0.05    | Significance level; lower = wider bound = fewer alarms                              |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;alpha</code>                | 0.01    | Significance level; lower = wider bound = fewer alarms                              |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;max_weeks_tested</code>     | 8       | Cap on trailing weeks tested per run                                                |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;noPeriods</code>            | 1       | Seasonal periods per year; 1 is the original method, 10 the improved one (Noufaily and colleagues, 2013) |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;thresholdMethod</code>      | delta   | `delta` (original, normal approximation) or `nbPlugin` (improved, negative binomial) |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;pThresholdTrend</code>      | 0.05    | Significance a trend needs to be kept; 1 keeps it always, as the improved method does |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;noPeriods</code>            | 10      | Seasonal periods per year; 10 is the improved method (Noufaily and colleagues, 2013), 1 the original one |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;thresholdMethod</code>      | nbPlugin | `nbPlugin` (improved, negative binomial) or `delta` (original, normal approximation) |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;pThresholdTrend</code>      | 1       | Significance a trend needs to be kept; 1 keeps it whatever its significance, as the improved method does, 0.05 is the original method |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;require_cusum_levels</code> | `[]` | Levels at which a Farrington alarm stands only where CUSUM alarms on the same stream over the same weeks; each must be a CUSUM level. Fewer false alarms at the price of the outbreaks only Farrington sees |
 
 ### MEM detector
@@ -428,7 +428,7 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | Key                          | Default     | Effect                                                          |
 | ---------------------------- | ----------: | --------------------------------------------------------------- |
 | <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;enabled</code>       | `TRUE`      | Master switch                                                   |
-| <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;pathogens</code>     | (4 shipped) | Curated list of pathogens, by any name that resolves to each; a single case fires |
+| <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;pathogens</code>     | (4 shipped) | Curated list of pathogens, by any name that resolves to each; a single case fires, whether the laboratory delivered it under that name or with a marker. A species with a marker in front (`NDM-Klebsiella pneumoniae`) is followed because it is listed here |
 | <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;min_cases</code>     | 1           | Cases in the window to fire                                     |
 | <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;lookback_days</code> | 90          | How far back a run reports hits; `~` unbounds (not recommended) |
 

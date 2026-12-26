@@ -55,6 +55,15 @@ options(warn = 2)
 
 quick <- tolower(Sys.getenv("EPISODIC_VALIDATION_QUICK")) %in% c("true", "1", "yes")
 
+# The rehearsal: every scenario at the size of the study, on one or two
+# development histories. A fault in the last scenario then costs minutes
+# instead of a study, and seeds. It measures nothing. Both it and the
+# quick run write to the same results folder as the study: run them in a
+# checkout of their own.
+rehearsal <- tolower(Sys.getenv("EPISODIC_VALIDATION_REHEARSAL")) %in% c("true", "1", "yes")
+if (quick && rehearsal) stop("Set EPISODIC_VALIDATION_QUICK or EPISODIC_VALIDATION_REHEARSAL, not both.", call. = FALSE)
+trial <- quick || rehearsal
+
 # A three-hour script that cannot resume loses three hours to any
 # interruption, and to any mistake found in the last scenario. Each
 # scenario's full result is saved under results/raw/ and reused if it is
@@ -69,6 +78,13 @@ quick <- tolower(Sys.getenv("EPISODIC_VALIDATION_QUICK")) %in% c("true", "1", "y
 # disagreement.
 fresh <- tolower(Sys.getenv("EPISODIC_VALIDATION_FRESH")) %in% c("true", "1", "yes")
 
+# The study's histories are new to the version it measures. After any
+# change to detection, move `first_seed` past every seed in
+# study_seeds.csv: the study then runs on newly generated outbreaks, for
+# EpiSODIC and every comparator. The check below the study's settings
+# refuses anything else.
+first_seed <- 69L
+
 study <- list(
   # Pinned, not Sys.Date(): the generator anchors its seasons and its
   # outbreaks to the end of the window, so a study run on a different day
@@ -78,12 +94,12 @@ study <- list(
   # is an anecdote. Thirty-four seeds of six generated outbreaks each is
   # 204 seeded outbreaks, so a pooled proportion moves in steps of 0.49
   # percentage points and can carry one decimal; 33 seeds (198) cannot.
-  seeds = if (quick) 1:2 else 1:34,
+  seeds = if (trial) 1001:1002 else first_seed + 0:33,
   # The robustness scenarios (other baselines, the second region, the
   # seeding densities) are compared with the main scenario on these same
   # seeds, paired: one seed gives the same generated outbreaks whatever
   # the baseline. Their purpose is a contrast, not a headline.
-  secondary_seeds = if (quick) 1 else 1:10,
+  secondary_seeds = if (trial) 1001 else first_seed + 0:9,
   # Outbreaks drawn per history from the generative model. Predictive
   # value depends on this and is reported beside it; sensitivity and
   # false alarms per stream-week do not.
@@ -98,11 +114,11 @@ study <- list(
   # Fewer seeds for the sweeps: they multiply the number of replays by
   # the number of operating points, and their purpose is the shape of a
   # curve rather than a precise point on it.
-  sweep_seeds = if (quick) 1 else 1:5,
+  sweep_seeds = if (trial) 1001 else first_seed + 0:4,
   # The alarm-burden scenarios: how false alarms grow with the number of
   # pathogens watched, and with a nightly schedule retesting a week as
   # its late results arrive. Both on histories with nothing seeded.
-  burden_seeds = if (quick) 1 else 1:5,
+  burden_seeds = if (trial) 1001 else first_seed + 0:4,
   pathogen_copies = if (quick) c(1, 2) else c(1, 2, 4, 8),
   # Mean days from sampling to a result in the extract. An assumption,
   # not a measurement: two to three days is typical of culture, less of
@@ -128,6 +144,60 @@ say <- function(...) {
     ..., "\n",
     sep = ""
   )
+}
+
+# --------------------------------------------------------------------
+# Never the same histories for two versions
+#
+# study_seeds.csv holds every range of seeds a study was started on, with
+# a digest of the code and shipped configuration it measured. Seeds are
+# spent when a study starts on them, not when it ends: a run that was
+# stopped has been seen. A range spent on other code is refused; the same
+# code may resume or repeat its own. Rows are only ever added. For the
+# versions up to 0.28.0 `started` is the day the results were committed.
+# --------------------------------------------------------------------
+study_code <- local({
+  # The digest develop.R names its cache by, so a study can be traced to
+  # the development round that settled its configuration.
+  files <- sort(c(
+    list.files("R", pattern = "[.]R$", full.names = TRUE),
+    list.files(file.path("inst", c("config", "pathogens", "sql")), full.names = TRUE)
+  ))
+  listing <- tempfile()
+  on.exit(unlink(listing))
+  writeLines(unname(tools::md5sum(files)), listing)
+  substr(unname(tools::md5sum(listing)), 1, 10)
+})
+if (!trial) {
+  seeds_file <- file.path("data-raw", "validation", "study_seeds.csv")
+  spent <- utils::read.csv(seeds_file, stringsAsFactors = FALSE)
+  range_now <- range(study$seeds)
+  if (range_now[2] > 1000) {
+    stop("Study seeds end at 1000: seeds from 1001 upwards are for development.", call. = FALSE)
+  }
+  overlap <- spent$first_seed <= range_now[2] & spent$last_seed >= range_now[1]
+  other <- overlap & spent$code != study_code
+  if (any(other)) {
+    stop(
+      "Seeds ", range_now[1], " to ", range_now[2], " were used for ",
+      paste(unique(spent$version[other]), collapse = ", "), ", and the code has changed since. ",
+      "A changed version is studied on new histories: set `first_seed` to ",
+      max(spent$last_seed) + 1L, " or higher.",
+      call. = FALSE
+    )
+  }
+  if (!any(overlap)) {
+    utils::write.table(
+      data.frame(
+        first_seed = range_now[1], last_seed = range_now[2],
+        version = as.character(utils::packageVersion("EpiSODIC")),
+        code = study_code, started = format(Sys.Date())
+      ),
+      seeds_file,
+      sep = ",", row.names = FALSE, col.names = FALSE, append = TRUE
+    )
+    say("seeds ", range_now[1], " to ", range_now[2], " recorded in ", seeds_file, " for code ", study_code)
+  }
 }
 
 # --------------------------------------------------------------------
@@ -275,23 +345,15 @@ declare(
   outbreaks = FALSE, geography = "metropolitan"
 )
 
-# The comparators, on the same generated histories. Two settings of the
-# naive same-place rule, not one: three cases within seven days is the
-# obvious trivial rule, three within fourteen what `same_place` itself is
-# configured to do. The weekly-count methods are run at every lattice
-# level as well as catchment-wide, so none loses merely by watching one
-# series per pathogen, and the space-time scan statistic is the
-# established method for a geographic lattice.
-comparators <- list(
-  comparator_same_place_7 = list(method = "same_place", n_cases = 3, k_days = 7),
-  comparator_same_place_14 = list(method = "same_place", n_cases = 3, k_days = 14),
-  comparator_scan = list(method = "scan")
+# The comparators, on the same generated histories: every setting in
+# comparator_settings.R, the weekly-count methods at every other lattice
+# level as well, so none loses merely by watching one series per
+# pathogen, or by the setting chosen for it.
+source(file.path("data-raw", "validation", "comparator_settings.R"))
+comparators <- c(
+  lapply(comparator_settings, function(x) c(list(method = x$method), x$args)),
+  lapply(comparator_level_settings, function(x) c(list(method = x$method, level = x$level), x$args))
 )
-for (method in episodic_validation_series_methods()) {
-  for (level in c("region", "area", "institution", "ward")) {
-    comparators[[paste("comparator", method, level, sep = "_")]] <- list(method = method, level = level)
-  }
-}
 for (name in names(comparators)) {
   do.call(declare_generated, c(list(name, "comparator", study$seeds), comparators[[name]]))
 }
@@ -343,27 +405,27 @@ declare(
 # outbreaks. It is not a licence to move the shipped defaults.
 #
 # The shipped configuration is one point, run once, and belongs to both
-# curves: it is farrington alpha 0.05 and same_place 3-in-14 at the same
+# curves: it is farrington alpha 0.01 and same_place 3-in-14 at the same
 # time. Listing it under each heading would run the identical
 # configuration twice and put two identical points on the plot.
 operating_points <- list(
   list(
     key = "shipped",
     dimension = "shipped",
-    label = "shipped defaults (alpha 0.05, same_place 3 in 14)",
+    label = "shipped defaults (alpha 0.01, same_place 3 in 14)",
     config = NULL
   ),
   list(
-    key = "farrington_alpha_001",
+    key = "farrington_alpha_0001",
     dimension = "farrington.alpha",
-    label = "farrington alpha 0.01",
-    config = list(farrington = list(alpha = 0.01))
+    label = "farrington alpha 0.001",
+    config = list(farrington = list(alpha = 0.001))
   ),
   list(
-    key = "farrington_alpha_010",
+    key = "farrington_alpha_005",
     dimension = "farrington.alpha",
-    label = "farrington alpha 0.10",
-    config = list(farrington = list(alpha = 0.10))
+    label = "farrington alpha 0.05",
+    config = list(farrington = list(alpha = 0.05))
   ),
   list(
     key = "same_place_2_in_14",
@@ -465,7 +527,7 @@ units <- Filter(
   units
 )
 
-# Longest first, so the slowest replicates do not start last and hold
+# Longest first within each part, so the slowest replicates do not start last and hold
 # the study open with every other worker idle. Relative cost only, from
 # a timed run: a replicate costs about its number of pathogen copies
 # times its number of runs, and a comparator, which replays no detection
@@ -474,15 +536,30 @@ unit_cost <- function(u) {
   spec <- specs[[u$name]]
   if (spec$fun == "comparator") {
     # A comparator replays no detection run: a few seconds, except the
-    # scan, whose 999 Monte Carlo replicates per pathogen per run make it
-    # dearer than a detection replay.
-    return(if (identical(spec$args$method, "scan")) 0.25 else 0.05)
+    # scan, with its 999 Monte Carlo replicates per pathogen per run, and
+    # Farrington, which fits a model per stream per run and so costs more
+    # than a detection replay where there are many streams.
+    return(switch(spec$args$method,
+      scan = 0.6,
+      farrington = if (grepl("_(institution|ward)", u$name)) 3 else 0.6,
+      0.05
+    ))
   }
   copies <- if (is.null(spec$args$pathogen_copies)) 1 else spec$args$pathogen_copies
   interval <- if (is.null(spec$args$run_interval_days)) 7 else spec$args$run_interval_days
   copies * 7 / interval
 }
-units <- units[order(-vapply(units, unit_cost, numeric(1)))]
+# The headline first: EpiSODIC's main scenario and the comparators on the
+# same outbreaks are what a version is judged on, and everything else
+# explains them. Their replicates can be read from the cache while the
+# rest still runs.
+is_headline <- function(u) {
+  u$name == "main" || (startsWith(u$name, "comparator_") && !endsWith(u$name, "_control"))
+}
+units <- units[order(
+  !vapply(units, is_headline, logical(1)),
+  -vapply(units, unit_cost, numeric(1))
+)]
 unit_paths <- vapply(units, function(u) unit_path(u$name, u$seed), character(1))
 say(length(units), " replicate(s) to run, over ", length(pending), " scenario(s)")
 
@@ -906,7 +983,7 @@ write_csv(
       "run_dates",
       "stream_weeks_main",
       "workers",
-      "quick_mode",
+      "quick_mode", "rehearsal",
       "generated_at",
       "elapsed_minutes"
     ),
@@ -927,7 +1004,7 @@ write_csv(
       paste(range(format(scenarios$main$meta$run_dates)), collapse = " to "),
       scenarios$main$meta$n_stream_weeks,
       workers,
-      quick,
+      quick, rehearsal,
       format(Sys.time()),
       round(as.numeric(Sys.time() - started, units = "mins"), 1)
     ),

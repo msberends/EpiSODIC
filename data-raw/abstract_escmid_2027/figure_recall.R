@@ -26,8 +26,7 @@
 # half of the outbreak, whatever else it holds, open point). The distance
 # between the two is how much of what a strategy reaches it reaches only
 # inside a much larger cluster.
-# Strategies are those fixed in strategies.R before the results were
-# read; every method at every lattice level is in comparators.csv.
+# Every comparator at every setting, method by method.
 #
 # Usage:
 #   Rscript figure_recall.R [results_dir] [output_png] [min_cases] [recall_only]
@@ -73,6 +72,7 @@ out_png <- if (length(args) >= 2 && nzchar(args[[2]])) {
   file.path(script_dir, sprintf("figure_recall%s_%s.png", tag, study_version))
 }
 source(file.path(script_dir, "strategies.R"))
+strategies <- every_strategy(file.path(script_dir, "..", "validation", "comparator_settings.R"))
 outbreaks <- read_required("outbreaks.csv")
 
 missing <- setdiff(strategies$scenario, outbreaks$scenario)
@@ -103,8 +103,7 @@ recall <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
 }))
 if (length(unique(recall$outbreaks)) != 1) stop("strategies were not measured on the same outbreaks", call. = FALSE)
 
-# Ordered by the share found, best at the top.
-recall$strategy <- factor(recall$strategy, levels = recall$strategy[order(recall$estimate)])
+recall$strategy <- factor(recall$strategy, levels = rev(strategies$label))
 recall$colour <- ifelse(recall$strategy == "EpiSODIC", style$primary, style$ink)
 pct <- function(x) paste0(round(x * 100), "%")
 outbreaks_label <- if (min_cases == 2) {
@@ -161,7 +160,9 @@ figure <- figure +
   scale_colour_identity() +
   scale_x_continuous(labels = pct, limits = c(0, 1.3), breaks = seq(0, 1, 0.25), expand = expansion(mult = c(0.01, 0))) +
   scale_y_discrete(expand = expansion(add = c(0.6, 1.1))) +
-  labs(title = "Share of generated outbreaks each strategy finds", subtitle = subtitle, x = "Outbreaks found", y = NULL) +
+  labs(
+    title = "Share of generated outbreaks each strategy finds", subtitle = subtitle, x = "Outbreaks found", y = NULL
+  ) +
   episodic_theme(style) +
   theme(
     plot.title.position = "plot",
@@ -169,6 +170,6 @@ figure <- figure +
     panel.grid.major.y = element_blank()
   )
 
-ggsave(out_png, figure, width = 7.5, height = 4.4, dpi = 300, bg = style$surface)
+ggsave(out_png, figure, width = 7.5, height = 8.6, dpi = 300, bg = style$surface)
 message("wrote ", out_png)
 print(recall[, c("strategy", "found", "found_recall_only", "outbreaks")], row.names = FALSE)

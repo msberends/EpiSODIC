@@ -236,7 +236,8 @@ step-1 variant, because the MEM fix changes `shipped` too.
 1034, 204 outbreaks).** By the rules fixed beforehand (at least as many
 found as `shipped`, at most 0.01 of per-outbreak visible PPV lost), no
 variant qualifies, and the shipped configuration stays: original
-Farrington, `mem.in_season_expectation: none`.
+Farrington, `mem.in_season_expectation: none`. (The Farrington settings
+were changed in 0.30.0 by decision, against this outcome: section 0.8.)
 
 | Variant | Found | Per-outbreak PPV, visible | Visible false alarms | Influenza A and RSV found (of 49) | Verdict |
 |---|---|---|---|---|---|
@@ -547,6 +548,221 @@ smoke run of the study (`EPISODIC_VALIDATION_QUICK`), the full study
 (fresh, 15 workers), the chance reference (50 draws), then
 `headline.R`, `table_results.R` and every figure. Each step stops the
 chain on failure; statuses in `logs/run_0280.log`.
+
+### 0.8 The 0.30.0 round: Improved Farrington becomes the default (25 December 2026)
+
+**The decision, and what it overrides.** From 0.30.0 the shipped
+Farrington detector runs with the settings of the improved method
+(`noPeriods: 10`, `thresholdMethod: nbPlugin`, `pThresholdTrend: 1`).
+This is the maintainer's decision, not an outcome of the study. The
+package's `DESCRIPTION`, website and `CLAUDE.md` already named the
+improved method as EpiSODIC's, while the configuration ran the original
+one. The decision overrides the outcome of step 1 (section 0.6), by whose
+rule the improved settings failed: one more outbreak found (131 against
+130 of 204), but 0.014 of per-outbreak visible PPV lost where 0.01 was
+allowed, and 52 visible false alarms against 48. That comparison stands
+as reported.
+
+**What stays different from the comparator.** `b: 2`, where the
+comparator uses 3 reference years: EpiSODIC needs `(b + 1) * 52` weeks,
+and four generated years with warm-up do not hold more.
+
+**Three defects fixed in the same version,** all of which can move
+detection results:
+
+- A confirmed epidemic was zero cases in the Farrington and CUSUM
+  baselines, and is now missing from them. The replay confirms no
+  epidemic, so the study cannot show the effect.
+- The rare-pathogen trigger opened a stream of its own beside the
+  institution's, because the care line was part of the stream key.
+- A cluster without postcodes was ranked as if it were not concentrated
+  at all. This changes the order of the board, not what is on it.
+
+**Results.** Every number in `results/`, the vignette and the website is
+of 0.30.0 (`config_hash` `c4e3d9a846`), from the study of 26 December 2026
+on seeds 35 to 68: see "The 0.30.0 study: results" at the end of this
+section. The tables and figures of 0.28.0 stay beside them, by version.
+
+**The 0.30.0 study: rules, written before it runs (25 December 2026).**
+The maintainer has decided to run the study on 0.30.0 at once, without a
+comparison with 0.28.0 on development seeds first.
+
+- `table_results.R` and `strategies.R` are those of 0.28.0, unchanged, and `run_study.R` differs in its seeds only: the same generator, comparators, matching rules, robustness scenarios and main analysis (outbreaks of 3 or more cases; every outbreak as supplement).
+- The histories are new: study seeds 35 to 68 (robustness 35 to 44, sweeps and alarm burden 35 to 39), against all seven comparators.
+- F2 is the overall measure, with F1 and F0.5 beside it.
+- The outbreaks come from `episodic_synthetic_cases()`, as in 0.28.0, not from `episodic_simulate_cases()`.
+- The result stands whatever it is. If it is worse than that of 0.28.0, it is reported as such, and nothing is tuned on the study seeds.
+- It runs on another machine than 0.28.0 did (Apple M4, R 4.6.2 on both). Histories of 0.28.0 are replayed there first, with the code of tag `v0.28.0`, to confirm that the machine gives the published results. Done for seeds 1 to 4, for EpiSODIC and the space-time scan: identical.
+
+**A run on the seeds of 0.28.0, stopped.** The study was first started on
+seeds 1 to 34, the histories of 0.28.0, against the study's standing rule:
+a new study on newly generated outbreaks after every change. It was
+stopped before any comparator had run. `run_study.R` now refuses seeds
+spent on other code (`study_seeds.csv`). The study of the final 0.30.0
+runs on seeds 35 to 68, of which no result exists yet, once the
+Farrington settings are settled on development seeds. What the stopped run
+gave, on the same 185 outbreaks of 3 or more cases:
+
+| | 0.28.0 | 0.30.0 |
+|---|---|---|
+| Outbreaks found | 164 | 164, the same ones |
+| Outbreaks of 5 or more cases found, of 150 | 142 | 142 |
+| False alarms in 884 runs | 35 | 39 |
+| F2, F1, F0.5 | 0.874, 0.855, 0.837 | 0.870, 0.846, 0.824 |
+| False alarms without the Farrington detector | 31 | 31 |
+
+It used commit `22c10070`, in which the pathogen copies of the alarm-burden
+scenarios (`burden_pathogens_x2`, `_x4`, `_x8`) also counted towards their
+originals, so those three scenarios are not valid.
+
+The four extra false alarms therefore come from the Farrington detector,
+and from its settings: with the settings of 0.28.0 put back, the code of
+0.30.0 gives the clusters of 0.28.0 in all four histories concerned.
+
+**Farrington settings, screened on weekly counts** (seeds 1001 to 1034,
+region level, 26 weeks per pathogen and history, no outbreaks: 7,072
+weeks; intervals bootstrapped over histories).
+
+- Improved against regular, 2 reference years: +14 alarm weeks (95% interval -5 to 34) with 4 years of history and -10 (-30 to 11) with 7. No systematic difference.
+- Within the improved method the seasonal term adds alarms (+52, 35 to 69) and the negative binomial threshold removes them (-41, -53 to -29).
+- More reference years do not help: against 2 years, 5 give -1 (-25 to 24) and 3 give +57 (25 to 90), the latter unexplained.
+- The significance level does: 0.025 instead of 0.05 removes 95 of 202 alarm weeks (75 to 116, 5 reference years).
+
+**Farrington settings, full replays: rules, written before they run.**
+EpiSODIC alone, seeds 1001 to 1034, 4 years of history: `farrington_original`
+(the settings of 0.28.0, the reference), `shipped`, `farrington_alpha_025`,
+`farrington_alpha_010`, `farr_needs_cusum` and, for information only,
+`without_farrington`. Improved Farrington stays the method, by the
+maintainer's decision. Outbreaks of 3 or more cases, visible clusters. A
+candidate must at least match the reference on F2, F1, F0.5 and the share
+found of outbreaks of 5 or more cases; of those that do, the highest F2 is
+taken, and it must hold again on seeds 1035 to 1068.
+`farrington_alpha_0375` was added at the maintainer's suggestion while the
+replays ran, before any result was read.
+
+Result on seeds 1001 to 1034, 190 outbreaks of 3 or more cases, 884 runs.
+Every variant finds the same 173 outbreaks (91.1%), 149 of the 154 of 5 or
+more cases and 24 of the 36 of 3 or 4:
+
+| Variant | False alarms | Precision | F2 | F1 | F0.5 |
+|---|---|---|---|---|---|
+| `farrington_original` (0.28.0) | 37 | 82.5% | 0.892 | 0.865 | 0.840 |
+| `shipped` (0.05) | 40 | 81.3% | 0.889 | 0.859 | 0.831 |
+| `farrington_alpha_0375` | 38 | 82.1% | 0.891 | 0.863 | 0.837 |
+| `farrington_alpha_025` | 37 | 82.5% | 0.892 | 0.865 | 0.840 |
+| `farrington_alpha_010` | 36 | 82.9% | 0.893 | 0.868 | 0.844 |
+| `farr_needs_cusum` | 36 | 82.9% | 0.893 | 0.868 | 0.844 |
+| `without_farrington` | 36 | 82.9% | 0.893 | 0.868 | 0.844 |
+
+The Farrington detector finds no outbreak here that the other detectors
+miss, and makes at most 3 of the 173 detections earlier, by about a week.
+Two candidates tie on F2. The rule did not foresee a tie. It is decided
+for the level of 0.01, before seeds 1035 to 1068 are run: under
+`farr_needs_cusum` Farrington can never raise anything of its own at the
+region, and its clusters and delays are those of `without_farrington`.
+
+Check on seeds 1035 to 1068, 187 outbreaks of 3 or more cases, 884 runs.
+Again every variant finds the same outbreaks: 168 (89.8%), 141 of the 148
+of 5 or more cases and 27 of the 39 of 3 or 4:
+
+| Variant | False alarms | Precision | F2 | F1 | F0.5 |
+|---|---|---|---|---|---|
+| `farrington_original` (0.28.0) | 39 | 81.4% | 0.880 | 0.854 | 0.830 |
+| `farrington_alpha_025` | 41 | 80.7% | 0.878 | 0.850 | 0.823 |
+| `farrington_alpha_010` | 38 | 81.8% | 0.881 | 0.856 | 0.833 |
+
+`farrington_alpha_010` holds and is the shipped setting: Improved
+Farrington at a significance level of 0.01. The differences between the
+variants are one to four false alarms in 884 runs, so the choice matters
+little to the result. The sweep of `run_study.R` moves with the default,
+to 0.001 and 0.05 around it.
+
+**Turnaround of the study.** Decided on 25 December 2026, in this order:
+
+1. Done: the main scenario and the comparators run first, so the main result can be read before the supporting scenarios finish.
+2. Done, before the study: a weekly run no longer parses, de-duplicates and looks up again what it has parsed, de-duplicated and looked up before. A simulated week takes 28% less work, and a replay 2.2 instead of 3.0 minutes. Eight complete replays (seeds 1001 to 1008) give identical runs, detections and clusters before and after.
+
+The study took 2 hours and 48 minutes with 8 workers, and its main result
+was complete after 55 minutes.
+
+**The 0.30.0 study: results (26 December 2026).** Seeds 35 to 68, commit
+`48da9642`, 191 outbreaks of 3 or more cases, 884 weekly runs. Beside
+0.28.0, which was measured on other histories:
+
+| | 0.28.0 | 95% interval | 0.30.0 | 95% interval |
+|---|---|---|---|---|
+| Outbreaks found | 88.6% (164 of 185) | 83.2 to 92.8 | 90.1% (172 of 191) | 84.9 to 93.9 |
+| Of 5 or more cases | 94.7% (142 of 150) | 89.8 to 97.7 | 92.0% (150 of 163) | 86.7 to 95.7 |
+| Precision | 82.6% | 76.6 to 87.6 | 81.2% | 75.4 to 86.2 |
+| False alarms per 100 runs | 4.0 (35) | 2.8 to 5.5 | 4.6 (41) | 3.3 to 6.3 |
+| F2 | 0.874 | 0.841 to 0.905 | 0.881 | 0.850 to 0.911 |
+| F1 | 0.855 | 0.822 to 0.889 | 0.854 | 0.828 to 0.879 |
+
+Every measure lies within the interval of 0.28.0, so 0.30.0 passes. No
+difference between the versions is larger than chance explains (F2 +0.008,
+-0.037 to 0.052).
+
+- Against the seven comparators EpiSODIC leads on outbreaks found, on F2 (0.881 against 0.665 for the space-time scan) and on F1 (0.854 against 0.716 for the same-place rule of 3 in 14 days).
+- Time to detection differs significantly from each of the seven, but narrowly from the space-time scan (p = 0.041, adjusted over seven comparators). Adjusted over all 30 settings it no longer does: see "The comparators at several settings" below.
+- EpiSODIC's own Farrington detector adds nothing measurable: without it the same number of outbreaks is found (172), with the same number of false alarms (41).
+- The Farrington comparator runs at a significance level of 0.05, EpiSODIC's own detector at 0.01. On development seeds 1001 to 1034 the comparator does better at 0.01 (109 of 190 found, 70 false alarms, F2 0.584) than at 0.05 (115 found, 202 false alarms, F2 0.540), against F2 0.893 for EpiSODIC on the same histories. The difference in level does not explain the lead.
+- Region with a rising trend: precision 66%, the lowest of the alternative baselines, as in 0.28.0 (68%). Metropolitan region: 46 of 53 found, against 48 of 53.
+
+**The overall measures: F2 and F1, no longer F0.5 (26 December 2026).**
+Decided by the maintainer. F2 is the main measure, as finding an outbreak
+matters more to infection prevention than avoiding a false alarm. F1 is
+reported beside it, as the customary measure for prediction models. F0.5
+weighs precision above finding outbreaks, which no one would want of
+outbreak detection, and few readers know it, so it is dropped from the
+table, the figures and the texts from 0.30.0 on. It was the one overall
+measure on which EpiSODIC did not lead in this study: the same-place rule
+of 3 cases in 7 days scored 0.842 against 0.828. That rule's lead on
+precision and on false alarms stays in the table and in the text. The
+files of 0.28.0 and earlier are left as they were published.
+
+**The comparators at several settings (26 December 2026).** So that no
+comparison rests on one chosen setting, every comparator is measured at
+several, all of them in the results table, whatever they score. The
+settings and their grounds are in `comparator_settings.R`, committed
+before their results on the study's histories were read. The default
+settings had been read by then, and Improved Farrington at 0.01 had been
+seen on development histories. For 0.30.0 they were added to the finished
+study, on the same histories (seeds 35 to 68): EpiSODIC's code and
+configuration were not touched, so its own results are unchanged. The 21
+added settings took 16 minutes with 7 workers. Every row of the earlier
+scenarios is identical before and after. `study_meta.csv` keeps the time
+and duration of the study itself, with those of the addition in rows of
+their own.
+
+What the 30 settings show, over 191 outbreaks of 3 or more cases:
+
+- EpiSODIC still finds the most outbreaks (90.1%), against at most 73.8% (space-time scan at 0.05), p < 0.001 against every setting. The weekly-count methods watch the region here.
+- Over all lattice levels at once, every alarm counted, that no longer holds: Shewhart finds 179 of 191 (93.7%, p = 0.29) with 22,594 false alarms and EARS C2 171 (89.5%, p = 1) with 16,440, both at a precision of about 1% and both significantly faster. Improved Farrington reaches 157 (82.2%) at a precision of 36%, F2 0.655. EpiSODIC keeps the highest F2 and F1. These rows are in `table_results_full_0.30.0.*`, matched again from the stored clusters by `level_results.R`; only the default settings were measured outside the region.
+- It still has the highest F2 (0.881) and F1 (0.854), but the next is closer than at the defaults: F2 0.692 (space-time scan at 0.01) instead of 0.665, and F1 0.740 (space-time scan at 0.001) instead of 0.716.
+- Five settings are more precise, with fewer false alarms: the same-place rule of 4 in 14 days (100%, none in 884 runs), 3 in 7 (97%) and 3 in 14 (89%), the space-time scan at 0.001 (90%) and Improved Farrington at 0.001 (87%). They find 49.2% to 62.8% of the outbreaks. Of the five, the last three do not differ significantly from EpiSODIC in precision, nor do Improved Farrington at 0.005 and the same-place rule of 3 in 28 days.
+- Time to detection no longer differs significantly from the space-time scan at 1/52 (p = 0.082) and at 0.05 (p = 0.22), since the adjustment is now over 30 comparisons instead of 7. The scan at 0.05 and EARS C1 at 0.05 have a median of 6 days, EpiSODIC 7, at 12 times as many false alarms.
+- Of the 28 outbreaks of 3 or 4 cases EpiSODIC finds 22, the same-place rule of 2 in 14 days 27.
+- Improved Farrington at EpiSODIC's own level of 0.01 scores F2 0.630, against 0.621 at 0.05. The difference in level does not explain the lead.
+
+**One MRSA outbreak shown under two names, corrected after this study.** Since 0.29.0 a case of
+MRSA also counts towards *Staphylococcus aureus*, and suppression is to
+leave one of the two clusters on the board. In this study 16 of the 22
+MRSA outbreaks reached stand on the board under both names, mostly with
+the same cases, place and week. `episodic_suppress_lattice()` weighs each
+pathogen's own levels first; a cluster that has taken another behind it
+there can no longer be filed behind a cluster of the pathogen below. This
+was seen directly in replays of seeds 52, 60 and 64, and the other 13
+outbreaks fit it. Outbreaks found and precision are not affected, since
+each outbreak counts once; the number of clusters per outbreak is (2.20).
+It is corrected in `R/reconcile_suppress_names.R`. That changes what the
+board shows, as does the marker column with the episode rule that came
+with it, so 0.30.0 is measured again, on seeds 69 to 102. The results
+above, on seeds 35 to 68, are of the code before both and are replaced.
+
+**`chance_reference.R`** looked for generated cases under the cluster's
+pathogen name. Clusters carry the formal name since 0.29.0, so it stopped
+on every history. It now resolves the names, and gives the published
+reference of 0.28.0 again to the last digit.
 
 ---
 

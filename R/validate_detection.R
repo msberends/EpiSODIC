@@ -472,8 +472,13 @@ episodic_validation_km_from <- function(outbreaks) {
 #' A copy (`"Norovirus #2"`) is a pathogen that exists only in the replay,
 #' so no name of it resolves, and a run holds its cases and refuses to
 #' start. Each copy is added the way an admin adds a pathogen of an
-#' instance's own, with its original as parent, under an account of the
-#' throwaway database's own, before the first run.
+#' instance's own, under an account of the throwaway database's own,
+#' before the first run. It has no parent: the cases of a pathogen count
+#' towards its parent too, so an original with its copies as children
+#' would be watched on the cases of all of them, and the copies would not
+#' be independent. A copy's settings come from
+#' `episodic_validation_copy_settings()` and
+#' `episodic_validation_copy_pathogen_config()`.
 #'
 #' @param db_path The replicate's database, not created yet.
 #' @param copies `pathogen_copies`, at least 2.
@@ -481,8 +486,7 @@ episodic_validation_km_from <- function(outbreaks) {
 #' @keywords internal
 #' @noRd
 episodic_validation_register_copies <- function(db_path, copies) {
-  episodic_db_create(db_path)
-  con <- episodic_db_connect(db_path)
+  con <- episodic_db_create(db_path)
   on.exit(DBI::dbDisconnect(con), add = TRUE)
   originals <- episodic_synthetic_pathogen_profiles()$pathogen
   user_id <- episodic_db_app_user_insert(
@@ -499,8 +503,7 @@ episodic_validation_register_copies <- function(db_path, copies) {
         con,
         name = episodic_synthetic_copy_name(original, j),
         user_id = user_id,
-        parent = original,
-        definition = "An independent copy of its parent, generated for a validation replay"
+        definition = paste0("An independent copy of ", original, ", generated for a validation replay")
       )
     }, character(1), USE.NAMES = FALSE)
   }))

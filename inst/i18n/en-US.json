@@ -7,5 +7,7 @@
   "info.reference.style.invalid_colour": "`{role}` is set to \"{value}\", which is neither a hex color (#RGB, #RRGGBB or #RRGGBBAA, in quotes: a bare # starts a YAML comment) nor the name of a color, so the shipped {default} is used instead.",
   "info.reference.style.retired_key": "`{role}` is ignored: this color is now derived from its base color, so that text in it is always readable, and has no place in the file.",
   "interpretation.fragment.demography.shifted": "The age distribution has shifted toward the {dominant_band} group, against a baseline of {baseline_band}.",
-  "misc.language.en": "British English"
+  "misc.language.en": "British English",
+  "pathogen_names.markers.note": "What the data delivered in the marker column, and what the cases are counted as because of it. A marker that is not recognized, or has no meaning for the pathogen it came with, changes nothing: the case counts toward its pathogen alone.",
+  "pathogen_names.markers.unknown": "Not recognized: {markers}"
 }

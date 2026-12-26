@@ -45,7 +45,9 @@ its main series; the status colours are kept for marks that mean something
 
 \item{trend}{A data frame with one row per week: \code{week_start} (\code{Date}),
 \code{n_cases} (observed count), \code{expected} (the Farrington baseline), and
-\code{upperbound} (the alarm threshold, shown as a shaded band).}
+\code{upperbound} (the alarm threshold, shown as a shaded band). A week
+the baseline could not judge has \code{NA} for the last two, and is drawn
+as a gap in both.}
 
 \item{rt}{A data frame with one row per estimation window: \code{window_end}
 (\code{Date}), \code{mean} (point estimate of \eqn{R_t}), and \code{lower}/\code{upper}

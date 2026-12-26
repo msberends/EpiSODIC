@@ -59,6 +59,9 @@ same_place:
     baseline_days: 365
     guard_days: 28
     alpha: 0.001
+  # Per pathogen, by any name that resolves to it. A species with a marker
+  # in front (`NDM-Klebsiella pneumoniae`) is followed as a pathogen of its
+  # own because it is named here.
   overrides:
     Clostridioides difficile: {n_cases: 3, k_days: 14}
     MRSA: {n_cases: 3, k_days: 14}
@@ -78,14 +81,14 @@ farrington:
   trend: true
   pastWeeksNotIncluded: 26
   limit54: [5, 4]
-  alpha: 0.05
+  alpha: 0.01
   max_weeks_tested: 8
-  # 1 and "delta" are the original method (Farrington and colleagues,
-  # 1996); 10 and "nbPlugin", with pThresholdTrend 1, the improved one
-  # (Noufaily and colleagues, 2013).
-  noPeriods: 1
-  thresholdMethod: delta
-  pThresholdTrend: 0.05
+  # 10 and "nbPlugin", with pThresholdTrend 1, are the improved method
+  # (Noufaily and colleagues, 2013); 1 and "delta", with pThresholdTrend
+  # 0.05, the original one (Farrington and colleagues, 1996).
+  noPeriods: 10
+  thresholdMethod: nbPlugin
+  pThresholdTrend: 1
   # At these levels a Farrington alarm stands only where CUSUM alarms on
   # the same stream over the same weeks in the same run. Each level must
   # be one CUSUM runs at. Empty: every Farrington alarm stands.
@@ -152,7 +155,10 @@ mem:
   # it: medium, high or very_high, or none to leave them alarming.
   in_season_expectation: none
 
-# rare_trigger detector.
+# rare_trigger detector. A single case of a listed pathogen is an alarm,
+# whether it was delivered under that name or with a marker that puts it
+# there. A species with a marker in front (`NDM-Klebsiella pneumoniae`) is
+# followed as a pathogen of its own because it is listed.
 rare_trigger:
   enabled: true
   pathogens:
@@ -237,7 +243,7 @@ report:
 # pc_characters: keep only the first N characters of each postcode in an
 # export, e.g. 2 for a coarser area; ~ exports the postcode as stored.
 export:
-  fields: [receipt_date, care_line, municipality, ward, specialism, pc, sex, age]
+  fields: [receipt_date, marker, care_line, municipality, ward, specialism, pc, sex, age]
   pc_characters: ~
 
 # Plugins: Quarto files in EPISODIC_PLUGIN_DIR (by default a "plugins"

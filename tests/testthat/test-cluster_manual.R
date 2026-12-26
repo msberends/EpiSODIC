@@ -352,11 +352,11 @@ test_that("a manual cluster and a detected one with the same evidence score the 
     excess = NA,
     ratio = NA,
     severity_weight = if (is.null(severity)) 1 else severity,
-    growth_slope = 0,
+    growth_slope = NA,
     detector_agreement = 1L,
     n_detectors = episodic_n_detectors,
     density_ratio = NA,
-    spatial_concentration = 0,
+    spatial_concentration = NA,
     weights = episodic_config_resolve(NA)$priority_score$weights
   )
   expect_equal(manual$priority_score[1], expected)
@@ -429,7 +429,7 @@ test_that("a manual cluster is filed under its pathogen's formal name and id, an
   expect_equal(stream$pathogen_id, "G_MRSA")
   expect_equal(
     stream$stream_key,
-    episodic_stream_key("pathogen_area", "G_MRSA", NA, "GR", NA, NA)
+    episodic_stream_key("pathogen_area", "G_MRSA", "GR", NA, NA)
   )
   expect_error(add("Some local bug"), "do not resolve")
   expect_equal(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM episodic_stream")$n, 1)

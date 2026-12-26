@@ -143,7 +143,7 @@ test_that("a field left out is absent from the file and NA on import, never a de
   out <- import_export_test_export(db, receiver, sender, fields = c("pc", "ward"), pc_characters = 2)
   expect_setequal(
     out$omitted_fields,
-    c("receipt_date", "care_line", "municipality", "specialism", "sex", "age")
+    c("receipt_date", "marker", "care_line", "municipality", "specialism", "sex", "age")
   )
   imported <- import_export_test_import(out$file, receiver, sender)
   expect_true(all(is.na(imported$sex))) # not "U"

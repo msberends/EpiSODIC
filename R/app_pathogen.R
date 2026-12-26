@@ -47,6 +47,10 @@
 #' Sorted in R rather than by the database's collation, which differs
 #' between SQLite and MariaDB.
 #'
+#' A combined pathogen (NDM-*Klebsiella pneumoniae*) is offered where the
+#' instance follows it; its cases are in the species' and the group's
+#' series either way.
+#'
 #' @return A data frame with `pathogen`, `n_cases`, `first_day`,
 #'   `last_day`, ordered by `pathogen`, case-insensitively.
 #' @keywords internal
@@ -54,8 +58,9 @@
 episodic_app_pathogen_options <- function(con) {
   out <- episodic_db_get_query(
     con,
-    "SELECT pathogen, COUNT(*) AS n_cases, MIN(sample_date) AS first_day, MAX(sample_date) AS last_day
-       FROM episodic_case GROUP BY pathogen"
+    "SELECT pathogen, pathogen_id, COUNT(*) AS n_cases,
+            MIN(sample_date) AS first_day, MAX(sample_date) AS last_day
+       FROM episodic_case GROUP BY pathogen, pathogen_id"
   )
   if (nrow(out) == 0) {
     return(data.frame(
@@ -66,11 +71,17 @@ episodic_app_pathogen_options <- function(con) {
       stringsAsFactors = FALSE
     ))
   }
+  out <- out[!episodic_is_combined(out$pathogen_id), names(out) != "pathogen_id", drop = FALSE]
   # A pathogen whose cases come partly or wholly from the pathogens that
-  # belong to it is counted as the run counts it.
+  # belong to it, or whose own are on file for the sake of one it belongs
+  # to, is counted as the run counts it.
   present <- episodic_db_get_query(con, "SELECT DISTINCT pathogen_id FROM episodic_case")$pathogen_id
   ancestry <- episodic_pathogen_ancestry(con)
-  above <- unique(ancestry$ancestor_id[ancestry$pathogen_id %in% present])
+  above <- unique(c(
+    ancestry$ancestor_id[ancestry$pathogen_id %in% present],
+    present[present %in% ancestry$pathogen_id & !episodic_is_combined(present)],
+    episodic_combined_followed(episodic_db_combined_followed(con))
+  ))
   for (id in above) {
     cases <- episodic_db_cases_of_pathogen(con, id, columns = "sample_date")
     if (nrow(cases) == 0) {

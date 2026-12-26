@@ -476,3 +476,48 @@ test_that("the stored-anchor lookup is keyed exactly as deduplication groups", {
     0
   )
 })
+
+test_that("deduplication keeps what an episode per patient and pathogen keeps", {
+  # The definition, group by group, with no shortcut for any of them.
+  by_definition <- function(cases, config, existing) {
+    days <- config$episode_days[match(cases$pathogen, config$pathogen)]
+    days[is.na(days)] <- 30
+    key <- episodic_case_group_key(cases$patient_key, cases$pathogen)
+    keep <- logical(nrow(cases))
+    for (idx in split(seq_len(nrow(cases)), key)) {
+      ord <- idx[order(as.Date(cases$sample_date[idx]))]
+      anchor <- if (is.null(existing)) NA else unname(existing[key[ord[1]]])
+      dates <- as.Date(c(if (!is.na(anchor)) anchor, cases$sample_date[ord]))
+      episode <- AMR::get_episode(dates, episode_days = days[ord[1]])
+      new <- !duplicated(episode)
+      if (!is.na(anchor)) {
+        new <- (new & episode != episode[1])[-1]
+      }
+      keep[ord[new]] <- TRUE
+    }
+    cases$source_key[keep]
+  }
+  config <- data.frame(pathogen = c("A", "B"), episode_days = c(14, 90))
+  set.seed(1)
+  for (round in 1:8) {
+    n <- 120
+    cases <- data.frame(
+      source_key = paste0("s", seq_len(n)),
+      patient_key = paste0("p", sample(70, n, replace = TRUE)),
+      pathogen = sample(c("A", "B", "C"), n, replace = TRUE),
+      sample_date = format(as.Date("2026-01-01") + sample(0:200, n, replace = TRUE)),
+      stringsAsFactors = FALSE
+    )
+    key <- unique(episodic_case_group_key(cases$patient_key, cases$pathogen))
+    known <- sample(key, length(key) %/% 2)
+    on_day <- cases$sample_date[match(known, episodic_case_group_key(cases$patient_key, cases$pathogen))]
+    shift <- sample(c(0, 0, -5, -14, -40, 3), length(known), replace = TRUE)
+    existing <- stats::setNames(format(as.Date(on_day) + shift), known)
+    for (on_file in list(NULL, character(0), existing)) {
+      expect_identical(
+        episodic_cases_deduplicate(cases, config, existing = on_file)$source_key,
+        by_definition(cases, config, on_file)
+      )
+    }
+  }
+})

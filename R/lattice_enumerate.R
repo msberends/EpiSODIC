@@ -21,8 +21,9 @@
 #'
 #' Streams are enumerated automatically from the data, per run, so a
 #' newly appearing pathogen creates its streams without configuration.
-#' Care line is a filter, not a level, so it is folded into the L1/L2
-#' streams (where it is available) but not into L3-L5.
+#' Care line is a filter, not a level: it describes the L1/L2 streams
+#' (where it is available), is refreshed from their cases every run, and
+#' is no part of what identifies them (`episodic_stream_key()`).
 #'
 #' L3 (area) groups cases by the leading characters of their `pc`, a
 #' coarse but deterministic and contiguous grouping; how many characters,
@@ -457,7 +458,15 @@ episodic_lattice_upsert_group <- function(con,
   episodic_cases_require_pathogen_id(reps, "episodic_lattice_upsert_group()")
   pick <- function(col) if (is.null(col)) rep(NA, nrow(reps)) else reps[[col]]
 
-  care_line <- pick(care_line_col)
+  care_line <- if (is.null(care_line_col)) {
+    rep(NA_character_, nrow(reps))
+  } else {
+    unname(vapply(
+      groups,
+      function(g) episodic_stream_care_line(cases[[care_line_col]][g]),
+      character(1)
+    ))
+  }
   institution_id <- pick(institution_col)
   region_code <- pick(region_col)
   ward <- pick(ward_col)
@@ -472,7 +481,6 @@ episodic_lattice_upsert_group <- function(con,
       episodic_stream_key(
         level = level,
         pathogen_id = reps$pathogen_id[i],
-        care_line = care_line[i],
         region_code = region_code[i],
         institution_id = institution_id[i],
         ward = ward[i]
@@ -483,7 +491,7 @@ episodic_lattice_upsert_group <- function(con,
 
   on_file <- episodic_db_get_query(
     con,
-    "SELECT stream_id, stream_key, first_seen, last_seen FROM episodic_stream"
+    "SELECT stream_id, stream_key, care_line, first_seen, last_seen FROM episodic_stream"
   )
   known <- match(stream_key, on_file$stream_key)
 
@@ -540,20 +548,26 @@ episodic_lattice_upsert_group <- function(con,
     )
   }
   # Existing streams get a plain UPDATE, and only the ones whose window
-  # actually moved. An upsert cannot serve here - episodic_stream has NOT
-  # NULL columns (level, pathogen, created_at ...) that an update-only
-  # caller has no business restating - and it is not needed: first_seen
-  # and last_seen change only when a stream gains a case outside the span
-  # it already knew about, so on a routine re-run this loop writes almost
-  # nothing.
+  # or care line actually moved. An upsert cannot serve here -
+  # episodic_stream has NOT NULL columns (level, pathogen, created_at ...)
+  # that an update-only caller has no business restating - and it is not
+  # needed: first_seen and last_seen change only when a stream gains a
+  # case outside the span it already knew about, and the care line only
+  # when most of its cases come from another, so on a routine re-run this
+  # loop writes almost nothing.
+  care_line_on_file <- on_file$care_line[known]
+  care_line[is.na(care_line)] <- care_line_on_file[is.na(care_line)]
   moved <- !new &
     (first_seen != on_file$first_seen[known] |
-      last_seen != on_file$last_seen[known])
+      last_seen != on_file$last_seen[known] |
+      (!is.na(care_line) &
+        (is.na(care_line_on_file) | care_line != care_line_on_file)))
   for (i in which(moved)) {
-    params <- list(first_seen[i], last_seen[i], stream_key[i])
+    params <- list(first_seen[i], last_seen[i], care_line[i], stream_key[i])
     episodic_db_execute(
       con,
-      "UPDATE episodic_stream SET first_seen = ?, last_seen = ? WHERE stream_key = ?",
+      "UPDATE episodic_stream SET first_seen = ?, last_seen = ?, care_line = ?
+        WHERE stream_key = ?",
       params = params
     )
   }

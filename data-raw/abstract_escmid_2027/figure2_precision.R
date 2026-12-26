@@ -4,7 +4,7 @@
 # sensitivity, in three facets: every generated outbreak, outbreaks of 3
 # or more cases, and of 5 or more.
 #
-# Each facet: one point per method and lattice level in comparators.csv,
+# Each facet: one point per method, setting and lattice level in comparators.csv,
 # with F-beta contours (F2 by default) and a chance reference; each named
 # method carries its own score. EpiSODIC as its board shows it, after
 # lattice suppression; every comparator as it raises its alarms, since
@@ -18,10 +18,10 @@
 # Without a threshold the precision reproduces the study's own, which
 # the script checks.
 #
-# Methods shown by name: the strategies fixed in strategies.R before the
-# results were read, and every configuration that finds at least as many
-# outbreaks as EpiSODIC in that facet. Every other configuration is drawn
-# unlabelled, so no level is hidden.
+# Methods shown by name: each at its best setting on F2 (strategies.R), and
+# every setting that is at least as good as EpiSODIC on either axis of that
+# facet. Every other setting, and every other lattice level, is drawn
+# unlabelled, so none is hidden.
 #
 # Needs chance_reference.csv beside the results (chance_reference.R),
 # drawn at each threshold above 2 (its size_thresholds).
@@ -31,8 +31,8 @@
 #
 # beta weighs sensitivity beta times as heavily as precision: 2 (the
 # default) favours finding outbreaks, which matters more to infection
-# prevention than a false alarm; 1 weighs them equally, 0.5 favours
-# precision; a beta other than 2 is named in the file. min_cases is a
+# prevention than a false alarm; 1 weighs them equally. A beta other
+# than 2 is named in the file. min_cases is a
 # comma-separated list of facet thresholds, default 3,5: the main
 # analysis is over outbreaks of 3 or more cases, and 2,3,5 adds every
 # generated outbreak for the supplementary material. Another list is
@@ -78,6 +78,7 @@ out_png <- if (length(args) >= 2 && nzchar(args[[2]])) {
   file.path(script_dir, sprintf("figure2_precision%s_%s.png", suffix, study_version))
 }
 source(file.path(script_dir, "strategies.R"))
+strategies <- figure_strategies(results_dir, study_version)
 source(file.path(script_dir, "..", "validation", "size_filter.R"))
 
 comparators <- read_required("comparators.csv")
@@ -101,27 +102,22 @@ one_row <- function(metric, group) {
 # board is every cluster they raise.
 visible_ppv <- one_row("ppv", "each outbreak counted once, after lattice suppression")
 
-method_names <- c(
-  farrington = "Improved Farrington",
-  shewhart = "Shewhart", ears_c1 = "EARS C1", ears_c2 = "EARS C2", ears_c3 = "EARS C3",
-  cusum = "CUSUM", scan = "Space-time scan", same_place = "Same-place"
-)
-unnamed <- setdiff(comparators$method[comparators$scenario != "main"], names(method_names))
-if (length(unnamed)) {
-  stop("comparators.csv holds a method this figure has no name for: ", paste(unnamed, collapse = ", "), call. = FALSE)
-}
-comparators$name <- ifelse(
-  comparators$scenario == "main",
-  "EpiSODIC",
-  paste0(
-    method_names[comparators$method],
-    ifelse(
-      comparators$method == "same_place",
-      ifelse(grepl("_7$", comparators$scenario), ", 3 in 7 days", ", 3 in 14 days"),
-      ifelse(comparators$method == "scan", "", paste0(", ", comparators$level))
-    )
-  )
-)
+# Each configuration by its method and setting (comparator_settings.R), or
+# its method and lattice level.
+source(file.path(script_dir, "..", "validation", "comparator_settings.R"))
+methods_named <- vapply(comparator_settings, `[[`, character(1), "strategy")
+names(methods_named) <- vapply(comparator_settings, `[[`, character(1), "method")
+comparators$name <- vapply(seq_len(nrow(comparators)), function(i) {
+  scenario <- comparators$scenario[i]
+  if (scenario == "main") {
+    return("EpiSODIC")
+  }
+  if (scenario %in% names(comparator_settings)) {
+    return(with(comparator_settings[[scenario]], paste0(strategy, ", ", short_setting(setting))))
+  }
+  if (!comparators$method[i] %in% names(methods_named)) stop("no name for ", scenario, call. = FALSE)
+  paste0(methods_named[[comparators$method[i]]], ", ", comparators$level[i])
+}, character(1))
 
 # The contours are where a method would have to sit to match a given
 # F-beta: beta below 1 favours precision, above 1 sensitivity.
@@ -157,7 +153,11 @@ facet_data <- function(cut_cases) {
   main <- methods$scenario == "main"
   methods$role <- ifelse(
     main, "EpiSODIC",
-    ifelse(methods$scenario %in% strategies$scenario | methods$sensitivity >= methods$sensitivity[main], "named", "other")
+    ifelse(
+      methods$scenario %in% strategies$scenario | methods$sensitivity >= methods$sensitivity[main] |
+        (methods$scenario %in% names(comparator_settings) & methods$ppv >= methods$ppv[main]),
+      "named", "other"
+    )
   )
   methods$f <- f_score(methods$sensitivity, methods$ppv)
   methods$label <- sprintf("%s\nF%s %.2f", methods$name, beta_name, methods$f)
@@ -200,6 +200,7 @@ ours <- methods[methods$role == "EpiSODIC", ]
 ours$label_hjust <- ifelse(ours$sensitivity > 0.9, 1.15, -0.15)
 
 blue <- style$primary
+blue_text <- episodic_colour_readable(blue, style$surface, min_ratio = 4.5)
 mark <- function(colour) episodic_colour_readable(colour, style$surface, min_ratio = 3)
 pct <- function(x) paste0(round(x * 100), "%")
 
@@ -229,17 +230,18 @@ figure <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
     min.segment.length = 0.2, segment.colour = style$faint, segment.size = 0.3,
     box.padding = 0.35, max.overlaps = Inf, seed = 2
   ) +
-  geom_errorbar(data = chance, aes(x = sensitivity, ymin = ppv_low, ymax = ppv_high), colour = chance_mark, width = 0, linewidth = 0.5) +
-  geom_errorbar(data = chance, aes(y = ppv, xmin = sensitivity_low, xmax = sensitivity_high), colour = chance_mark, width = 0, linewidth = 0.5, orientation = "y") +
-  geom_point(data = chance, colour = chance_mark, size = 2.8) +
+  geom_errorbar(data = chance, aes(x = sensitivity, ymin = ppv_low, ymax = ppv_high), colour = chance_mark, width = 0, linewidth = 0.35) +
+  geom_errorbar(data = chance, aes(y = ppv, xmin = sensitivity_low, xmax = sensitivity_high), colour = chance_mark, width = 0, linewidth = 0.35, orientation = "y") +
+  geom_point(data = chance, colour = chance_mark, size = 2) +
   geom_text(
     data = chance, aes(label = sprintf("Chance: %s found,\n%s precision", pct(sensitivity), pct(ppv))),
     colour = style$ink, size = 2.4, hjust = -0.1, vjust = -0.35, lineheight = 0.85
   ) +
-  geom_errorbar(data = ours, aes(ymin = ppv_ci_low, ymax = ppv_ci_high), colour = blue, width = 0, linewidth = 0.7) +
-  geom_errorbar(data = ours, aes(xmin = sensitivity_ci_low, xmax = sensitivity_ci_high), colour = blue, width = 0, linewidth = 0.7, orientation = "y") +
-  geom_point(data = ours, colour = blue, size = 3.4) +
-  geom_text(data = ours, aes(label = label, hjust = label_hjust), colour = style$ink, fontface = "bold", size = 3.1, vjust = -0.3, lineheight = 0.9) +
+  # EpiSODIC differs from the other named methods in colour only.
+  geom_errorbar(data = ours, aes(ymin = ppv_ci_low, ymax = ppv_ci_high), colour = blue, width = 0, linewidth = 0.35) +
+  geom_errorbar(data = ours, aes(xmin = sensitivity_ci_low, xmax = sensitivity_ci_high), colour = blue, width = 0, linewidth = 0.35, orientation = "y") +
+  geom_point(data = ours, colour = blue, size = 2) +
+  geom_text(data = ours, aes(label = label, hjust = label_hjust), colour = blue_text, size = 2.4, vjust = -0.3, lineheight = 0.85) +
   facet_wrap(~facet, nrow = 1) +
   scale_x_continuous(labels = pct, limits = c(0, 1), expand = expansion(mult = c(0.01, 0.03))) +
   scale_y_continuous(labels = pct, limits = c(0, 1), expand = expansion(mult = c(0.01, 0.02))) +
@@ -247,11 +249,11 @@ figure <- ggplot(mapping = aes(x = sensitivity, y = ppv)) +
     title = "Outbreaks found against precision, by minimum outbreak size",
     subtitle = sprintf(
       paste0(
-        "One point per method and lattice level; small points unlabelled; 95%% exact intervals. %s seeded outbreaks over %s simulated regions. ",
-        "Found: a cluster holding at least half of the outbreak\n",
-        "and being at least half outbreak. Precision: outbreaks reached over outbreaks reached plus false alarms, each outbreak counted once. ",
-        "In each facet smaller outbreaks are left out of both axes:\n",
-        "not counted as found or missed, and an alarm on one counts as neither reached nor false. EpiSODIC as its board shows it, after lattice suppression."
+        "One point per method, setting and lattice level. Labelled: each method at its best setting on F2, and every setting better than EpiSODIC on either axis; 95%% exact intervals.\n",
+        "%s seeded outbreaks over %s simulated regions. Found: a cluster holding at least half of the outbreak and being at least half outbreak. ",
+        "Precision: outbreaks reached over outbreaks\nreached plus false alarms, each outbreak counted once. ",
+        "In each facet smaller outbreaks are left out of both axes: not counted as found or missed, and an alarm on one counts as neither\n",
+        "reached nor false. EpiSODIC as its board shows it, after lattice suppression."
       ),
       nrow(outbreaks_df[outbreaks_df$scenario == "main", ]), ours$n_seeds[1]
     ),
