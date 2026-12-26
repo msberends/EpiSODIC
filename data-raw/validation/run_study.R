@@ -336,20 +336,14 @@ declare(
   outbreaks = FALSE, geography = "metropolitan"
 )
 
-# The comparators, on the same generated histories. Two settings of the
-# naive same-place rule, not one: three cases within seven days is the
-# obvious trivial rule, three within fourteen what `same_place` itself is
-# configured to do. The weekly-count methods are run at every lattice
-# level as well as catchment-wide, so none loses merely by watching one
-# series per pathogen, and the space-time scan statistic is the
-# established method for a geographic lattice.
-comparators <- list(
-  comparator_same_place_7 = list(method = "same_place", n_cases = 3, k_days = 7),
-  comparator_same_place_14 = list(method = "same_place", n_cases = 3, k_days = 14),
-  comparator_scan = list(method = "scan")
-)
+# The comparators, on the same generated histories: every setting in
+# comparator_settings.R, and the weekly-count methods at every other
+# lattice level as well, so none loses merely by watching one series per
+# pathogen, or by the setting chosen for it.
+source(file.path("data-raw", "validation", "comparator_settings.R"))
+comparators <- lapply(comparator_settings, function(x) c(list(method = x$method), x$args))
 for (method in episodic_validation_series_methods()) {
-  for (level in c("region", "area", "institution", "ward")) {
+  for (level in comparator_levels) {
     comparators[[paste("comparator", method, level, sep = "_")]] <- list(method = method, level = level)
   }
 }
