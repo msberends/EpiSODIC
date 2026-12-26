@@ -98,6 +98,8 @@ Most laboratories report `Klebsiella pneumoniae`, and on another line, often as 
 | *Escherichia coli*      | `ESBL; NDM` | *Escherichia coli*, ESBL-producing Enterobacterales and CPE                     |
 | *Staphylococcus aureus* | `mecA`      | *Staphylococcus aureus* and MRSA                                                |
 
+CPE and ESBL are groups within the Enterobacterales, so their cases are counted once more under that order.
+
 EpiSODIC reads the marker together with the species, from a table it ships:
 
 | Marker                                      | In                        | Adds the case to                                |

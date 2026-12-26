@@ -402,6 +402,17 @@ test_that("a dossier names what else its cases are counted as, and shows species
   expect_match(related, "<i>Enterobacterales</i>", fixed = TRUE)
 })
 
+test_that("an epidemic's dossier names what else its cases are counted as too", {
+  con <- marker_mrsa_board(c(3, 3, 3))
+  on.exit(DBI::dbDisconnect(con))
+  board <- marker_board_of(con)
+  id <- board$cluster_id[is.na(board$suppressed_by)]
+  obj <- episodic_epidemic_object(con, id, lang = "en")
+  expect_equal(obj$also_counted, "Staphylococcus aureus")
+  header <- as.character(episodic_ui_epidemic_header(obj, state = "new", lang = "en"))
+  expect_match(header, "Cases also counted as: <i>Staphylococcus aureus</i>", fixed = TRUE)
+})
+
 test_that("only the species in a combined name is set in italics", {
   expect_equal(
     episodic_ui_italicise_taxon(c(
