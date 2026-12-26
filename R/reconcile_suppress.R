@@ -87,13 +87,14 @@
 #' two levels of one scale: a parent that is mostly its children's cases
 #' is no vaguer than they are.
 #'
-#' The same rules weigh a pathogen against each pathogen it belongs to
-#' (Norovirus genogroup II against Norovirus, MRSA against
-#' *Staphylococcus aureus*), at one level and across levels, since the
-#' cases of the one are counted in the other too
-#' (`episodic_cases_attribute()`). A genogroup II ward outbreak that is
-#' most of the Norovirus ward cluster beside it takes that cluster; a
-#' Norovirus cluster spread over both genogroups takes each.
+#' One event is also one dossier across the names its cases are counted
+#' under (MRSA and *Staphylococcus aureus*; NDM-*Klebsiella pneumoniae*,
+#' CPE and *K. pneumoniae*): the dossier of the most specific name, with a
+#' broader name's cluster filed behind it unless that rises beyond the
+#' event. That is settled after the levels of each pathogen, by patient
+#' rather than by case, and never files a resistant name or one on the
+#' rare-trigger list behind a broader one
+#' (`episodic_suppression_across_names()`).
 #'
 #' Nothing is discarded. A suppressed cluster keeps its cases, its
 #' history and its assessment, and is attached to the cluster that
@@ -111,11 +112,13 @@
 #' the far end is shown on no dossier at all. First writer wins, and the
 #' effect of the rule is always to leave a cluster visible rather than
 #' to hide it - which is the direction a surveillance system should err
-#' in. The rule for several children is the one exception to "never
-#' itself suppressed": an institution that took two of its wards can be
-#' one of the places an area outbreak is made of (where the area is
-#' outbreak scale). It then hands its wards up to the area, so every
-#' cluster still points straight at the one dossier it is shown on.
+#' in. Two rules are the exception to "never itself suppressed": the one
+#' for several children, where an institution that took two of its wards
+#' can be one of the places an area outbreak is made of (where the area is
+#' outbreak scale), and the one between names, where a *S. aureus*
+#' institution that took two of its wards is explained by MRSA there. The
+#' cluster then hands up what it held, so every cluster still points
+#' straight at the one dossier it is shown on.
 #'
 #' Recomputed from scratch every run: a rise that was local last week and
 #' has spread this week must be able to change which cluster survives, and
@@ -185,9 +188,8 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
     ids <- case_ids_of[[as.character(id)]]
     if (is.null(ids)) integer(0) else ids
   }
-  windows <- episodic_suppression_windows(
-    episodic_db_cluster_detection_windows(con, clusters$cluster_id)
-  )
+  detections <- episodic_db_cluster_detection_windows(con, clusters$cluster_id)
+  windows <- episodic_suppression_windows(detections)
   assessed_ids <- episodic_db_assessed_cluster_ids(con, clusters$cluster_id)
   episodic_trace(
     "Suppressing lattice: ",
@@ -222,6 +224,14 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
       filed_behind[as.character(child_id)] <<- parent_id
     }
     applied
+  }
+  # What a cluster that is itself filed had taken goes to the same place,
+  # so every link stays one step.
+  hand_up <- function(held, to) {
+    for (id in held) {
+      episodic_db_cluster_set_suppressed_by(con, id, to)
+      filed_behind[as.character(id)] <<- to
+    }
   }
 
   n_suppressed <- 0L
@@ -322,10 +332,7 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
             n_suppressed <<- n_suppressed + applied
             n_by_children <<- n_by_children + applied
             suppressor_ids <<- setdiff(suppressor_ids, child_id)
-            for (grandchild_id in held) {
-              episodic_db_cluster_set_suppressed_by(con, grandchild_id, parent$cluster_id)
-              filed_behind[as.character(grandchild_id)] <<- parent$cluster_id
-            }
+            hand_up(held, parent$cluster_id)
           }
         }
         next
@@ -393,29 +400,38 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
     }
   }
 
-  # Then between a pathogen and each pathogen it belongs to: every case
-  # of Norovirus genogroup II is a case of Norovirus too
-  # (`episodic_cases_attribute()`), so a genogroup II cluster and the
-  # Norovirus cluster it raised are one rise counted twice, weighed by
-  # the same rules as two levels of one pathogen. After the lattice
-  # within each pathogen, so that each restatement there is settled
-  # first.
-  ancestry <- episodic_pathogen_ancestry(con)
-  ancestry <- ancestry[
-    ancestry$pathogen_id %in% clusters$pathogen_id &
-      ancestry$ancestor_id %in% clusters$pathogen_id, ,
-    drop = FALSE
-  ]
-  for (k in seq_len(nrow(ancestry))) {
-    below <- clusters[clusters$pathogen_id == ancestry$pathogen_id[k], ]
-    above <- clusters[clusters$pathogen_id == ancestry$ancestor_id[k], ]
-    for (pair in episodic_suppression_pathogen_pairs()) {
-      parents <- above[above$level == pair$parent, ]
-      children <- below[below$level == pair$child, ]
-      if (nrow(parents) == 0 || nrow(children) == 0) {
+  # Then between the names one case is counted under: a genogroup II
+  # cluster and the Norovirus cluster it raised, or CPE and the species,
+  # are one event. After the lattice within each pathogen, so that each
+  # restatement there is settled first.
+  n_by_name <- 0L
+  related <- episodic_suppression_related(con, unique(clusters$pathogen_id), config)
+  if (!is.null(related)) {
+    named <- clusters$cluster_id[
+      clusters$pathogen_id %in% c(related$links$broad, related$links$specific)
+    ]
+    plan <- episodic_suppression_across_names(
+      clusters = clusters,
+      held = filed_behind,
+      cases = episodic_suppression_cases(con, named),
+      detections = detections,
+      related = related,
+      assessed_ids = assessed_ids,
+      episode_days = episodic_suppression_episode_days(con, related$ranking$pathogen_id),
+      lineage = episodic_suppression_lineage(con),
+      config = config
+    )
+    for (i in seq_len(nrow(plan))) {
+      held <- as.integer(names(filed_behind)[filed_behind == plan$cluster_id[i]])
+      applied <- file_behind(plan$cluster_id[i], plan$behind[i])
+      if (applied == 0L) {
         next
       }
-      weigh(parents, children, pair)
+      hand_up(held, plan$behind[i])
+      n_suppressed <- n_suppressed + applied
+      n_by_name <- n_by_name + (plan$rule[i] == "specific")
+      n_by_parent <- n_by_parent + (plan$rule[i] == "diffuse")
+      n_by_children <- n_by_children + (plan$rule[i] == "children")
     }
   }
 
@@ -428,10 +444,20 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
     n_by_parent,
     " child(ren) behind a diffuse parent, ",
     n_by_children,
-    " child(ren) behind a parent they make up together)"
+    " child(ren) behind a parent they make up together, ",
+    n_by_name,
+    " behind a more specific pathogen)"
   )
   invisible(n_suppressed)
 }
+
+#' The lattice's levels, the finest first
+#' @keywords internal
+#' @noRd
+episodic_suppression_levels <- c(
+  "pathogen_ward", "pathogen_institution", "pathogen_area",
+  "pathogen_province", "pathogen_region"
+)
 
 #' Which levels are weighed against which
 #'
@@ -444,10 +470,7 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
 #' @keywords internal
 #' @noRd
 episodic_suppression_pairs <- function() {
-  levels <- c(
-    "pathogen_ward", "pathogen_institution", "pathogen_area",
-    "pathogen_province", "pathogen_region"
-  )
+  levels <- episodic_suppression_levels
   pairs <- list()
   for (p in seq(2, length(levels))) {
     for (ch in rev(seq_len(p - 1))) {
@@ -459,25 +482,6 @@ episodic_suppression_pairs <- function() {
     }
   }
   pairs
-}
-
-#' Which levels of a pathogen are weighed against which of one it belongs to
-#'
-#' Each level against itself first, then every finer level of the
-#' pathogen below against every coarser one of the pathogen above. At
-#' one level the cluster below is part of the one above by construction
-#' (its cases are all counted there), so the one above may file it
-#' behind itself; across levels only along the chains
-#' `episodic_suppression_absorbs()` names.
-#' @keywords internal
-#' @noRd
-episodic_suppression_pathogen_pairs <- function() {
-  levels <- c(
-    "pathogen_ward", "pathogen_institution", "pathogen_area",
-    "pathogen_province", "pathogen_region"
-  )
-  pairs <- lapply(levels, function(l) list(child = l, parent = l, absorbs = TRUE))
-  c(pairs, episodic_suppression_pairs())
 }
 
 #' Whether a parent may file a child of this level behind itself
