@@ -23,6 +23,6 @@
 "VANA","vanA","G_VRE",FALSE,FALSE,"EUCAST guidelines for detection of resistance mechanisms and specific resistances of clinical and/or epidemiological importance, v2.01 (2017)"
 "VANB","vanB","G_VRE",FALSE,FALSE,"EUCAST guidelines for detection of resistance mechanisms and specific resistances of clinical and/or epidemiological importance, v2.01 (2017)"
 "VRE","VRE","G_VRE",FALSE,TRUE,"EUCAST guidelines for detection of resistance mechanisms and specific resistances of clinical and/or epidemiological importance, v2.01 (2017)"
-"STX","stx","G_STEC",FALSE,FALSE,"Kaper JB, Nataro JP, Mobley HL. Nat Rev Microbiol 2004;2:123-140, doi:10.1038/nrmicro818"
-"STEC","STEC","G_STEC",FALSE,TRUE,"Kaper JB, Nataro JP, Mobley HL. Nat Rev Microbiol 2004;2:123-140, doi:10.1038/nrmicro818"
+"STX","stx","G_STEC",FALSE,FALSE,"Kaper JB, Nataro JP, Mobley HL. Nat Rev Microbiol 2004;2:123-140, doi:10.1038/nrmicro818 (the catalogue's source for STEC; full text not verified for this table)"
+"STEC","STEC","G_STEC",FALSE,TRUE,"Kaper JB, Nataro JP, Mobley HL. Nat Rev Microbiol 2004;2:123-140, doi:10.1038/nrmicro818 (the catalogue's source for STEC; full text not verified for this table)"
 "ESBL","ESBL","G_ESBL",FALSE,TRUE,"EUCAST guidelines for detection of resistance mechanisms and specific resistances of clinical and/or epidemiological importance, v2.01 (2017)"

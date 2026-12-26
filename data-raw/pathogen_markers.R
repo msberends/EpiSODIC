@@ -57,7 +57,10 @@ pitout_2019 <- paste0(
   "Pitout JDD et al. Clin Microbiol Rev 2019;33(1):e00102-19, ",
   "doi:10.1128/CMR.00102-19"
 )
-kaper_2004 <- "Kaper JB, Nataro JP, Mobley HL. Nat Rev Microbiol 2004;2:123-140, doi:10.1038/nrmicro818"
+kaper_2004 <- paste0(
+  "Kaper JB, Nataro JP, Mobley HL. Nat Rev Microbiol 2004;2:123-140, ",
+  "doi:10.1038/nrmicro818 (the catalogue's source for STEC; full text not verified for this table)"
+)
 
 # `numbered`: a number behind the marker is a variant of it (NDM-1, KPC-2)
 # and is read as the marker itself. `whole_group`: the marker is the

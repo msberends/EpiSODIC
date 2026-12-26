@@ -422,6 +422,10 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
       config = config
     )
     for (i in seq_len(nrow(plan))) {
+      if (plan$rule[i] == "moved") {
+        hand_up(plan$cluster_id[i], plan$behind[i])
+        next
+      }
       held <- as.integer(names(filed_behind)[filed_behind == plan$cluster_id[i]])
       applied <- file_behind(plan$cluster_id[i], plan$behind[i])
       if (applied == 0L) {

@@ -425,12 +425,12 @@ episodic_marker_trace <- function(unread) {
 #'
 #' Pitout JDD, Peirano G, Kock MM, Strydom KA, Matsumura Y. The global
 #' ascendency of OXA-48-type carbapenemases. Clin Microbiol Rev
-#' 2019;33(1):e00102-19. \doi{10.1128/CMR.00102-19} (the enzymes read as
-#' OXA-48-like)
+#' 2019;33(1):e00102-19. \doi{10.1128/CMR.00102-19} (abstract: the enzymes
+#' read as OXA-48-like)
 #'
 #' Kaper JB, Nataro JP, Mobley HL. Pathogenic *Escherichia coli*. Nat Rev
-#' Microbiol 2004;2:123-40. \doi{10.1038/nrmicro818} (the source of the
-#' catalogue's STEC)
+#' Microbiol 2004;2:123-40. \doi{10.1038/nrmicro818} (the catalogue's
+#' source for STEC; its full text was not verified for this table)
 #' @seealso [episodic_pathogen_catalogue_table()], `vignette("data-format")`
 #' @examples
 #' unique(episodic_pathogen_marker_table()[, c("label", "group_name", "taxon")])

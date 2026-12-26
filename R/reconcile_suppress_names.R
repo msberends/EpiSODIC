@@ -240,7 +240,8 @@ episodic_suppression_still_stands <- function(detection, days_left, n_removed, f
 #'   (`episodic_taxon_lineage()`).
 #' @param config The resolved configuration.
 #' @return A data frame with `cluster_id`, `behind` and `rule`
-#'   (`"specific"`, `"diffuse"` or `"children"`), in the order they apply.
+#'   (`"specific"`, `"diffuse"` or `"children"`, or `"moved"` for a cluster
+#'   that was filed already and goes to another), in the order they apply.
 #' @keywords internal
 #' @noRd
 episodic_suppression_across_names <- function(clusters,
@@ -271,6 +272,7 @@ episodic_suppression_across_names <- function(clusters,
     behind <- unname(held[as.character(ids)])
     as.integer(ifelse(is.na(behind), ids, behind))
   }
+  members_of <- split(cases$case_id, cases$cluster_id)
   filed <- list()
   file <- function(id, behind, rule) {
     filed[[length(filed) + 1L]] <<- data.frame(
@@ -403,7 +405,23 @@ episodic_suppression_across_names <- function(clusters,
         behind <- heads[together][1]
       }
       if (!is.na(behind)) {
+        followers <- setdiff(as.integer(names(held)[held == id]), assessed_ids)
         file(id, behind, "specific")
+        if (id %in% assessed_ids) {
+          next
+        }
+        # What the broader cluster had taken goes with it, except to the
+        # cluster that holds more of its own cases: a ward's S. aureus is
+        # shown on that ward's MRSA dossier, not on another ward's.
+        for (follower in followers) {
+          shared <- vapply(by_head, function(ids) {
+            length(intersect(ids, members_of[[as.character(follower)]]))
+          }, integer(1))
+          nearest <- heads[which.max(shared)]
+          if (max(shared) > shared[heads == behind]) {
+            file(follower, nearest, "moved")
+          }
+        }
         next
       }
 
