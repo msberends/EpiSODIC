@@ -55,6 +55,15 @@ options(warn = 2)
 
 quick <- tolower(Sys.getenv("EPISODIC_VALIDATION_QUICK")) %in% c("true", "1", "yes")
 
+# The rehearsal: every scenario at the size of the study, on one or two
+# development histories. A fault in the last scenario then costs minutes
+# instead of a study, and seeds. It measures nothing. Both it and the
+# quick run write to the same results folder as the study: run them in a
+# checkout of their own.
+rehearsal <- tolower(Sys.getenv("EPISODIC_VALIDATION_REHEARSAL")) %in% c("true", "1", "yes")
+if (quick && rehearsal) stop("Set EPISODIC_VALIDATION_QUICK or EPISODIC_VALIDATION_REHEARSAL, not both.", call. = FALSE)
+trial <- quick || rehearsal
+
 # A three-hour script that cannot resume loses three hours to any
 # interruption, and to any mistake found in the last scenario. Each
 # scenario's full result is saved under results/raw/ and reused if it is
@@ -74,7 +83,7 @@ fresh <- tolower(Sys.getenv("EPISODIC_VALIDATION_FRESH")) %in% c("true", "1", "y
 # study_seeds.csv: the study then runs on newly generated outbreaks, for
 # EpiSODIC and every comparator. The check below the study's settings
 # refuses anything else.
-first_seed <- 35L
+first_seed <- 69L
 
 study <- list(
   # Pinned, not Sys.Date(): the generator anchors its seasons and its
@@ -85,12 +94,12 @@ study <- list(
   # is an anecdote. Thirty-four seeds of six generated outbreaks each is
   # 204 seeded outbreaks, so a pooled proportion moves in steps of 0.49
   # percentage points and can carry one decimal; 33 seeds (198) cannot.
-  seeds = if (quick) 1:2 else first_seed + 0:33,
+  seeds = if (trial) 1001:1002 else first_seed + 0:33,
   # The robustness scenarios (other baselines, the second region, the
   # seeding densities) are compared with the main scenario on these same
   # seeds, paired: one seed gives the same generated outbreaks whatever
   # the baseline. Their purpose is a contrast, not a headline.
-  secondary_seeds = if (quick) 1 else first_seed + 0:9,
+  secondary_seeds = if (trial) 1001 else first_seed + 0:9,
   # Outbreaks drawn per history from the generative model. Predictive
   # value depends on this and is reported beside it; sensitivity and
   # false alarms per stream-week do not.
@@ -105,11 +114,11 @@ study <- list(
   # Fewer seeds for the sweeps: they multiply the number of replays by
   # the number of operating points, and their purpose is the shape of a
   # curve rather than a precise point on it.
-  sweep_seeds = if (quick) 1 else first_seed + 0:4,
+  sweep_seeds = if (trial) 1001 else first_seed + 0:4,
   # The alarm-burden scenarios: how false alarms grow with the number of
   # pathogens watched, and with a nightly schedule retesting a week as
   # its late results arrive. Both on histories with nothing seeded.
-  burden_seeds = if (quick) 1 else first_seed + 0:4,
+  burden_seeds = if (trial) 1001 else first_seed + 0:4,
   pathogen_copies = if (quick) c(1, 2) else c(1, 2, 4, 8),
   # Mean days from sampling to a result in the extract. An assumption,
   # not a measurement: two to three days is typical of culture, less of
@@ -159,7 +168,7 @@ study_code <- local({
   writeLines(unname(tools::md5sum(files)), listing)
   substr(unname(tools::md5sum(listing)), 1, 10)
 })
-if (!quick) {
+if (!trial) {
   seeds_file <- file.path("data-raw", "validation", "study_seeds.csv")
   spent <- utils::read.csv(seeds_file, stringsAsFactors = FALSE)
   range_now <- range(study$seeds)
@@ -969,7 +978,7 @@ write_csv(
       "run_dates",
       "stream_weeks_main",
       "workers",
-      "quick_mode",
+      "quick_mode", "rehearsal",
       "generated_at",
       "elapsed_minutes"
     ),
@@ -990,7 +999,7 @@ write_csv(
       paste(range(format(scenarios$main$meta$run_dates)), collapse = " to "),
       scenarios$main$meta$n_stream_weeks,
       workers,
-      quick,
+      quick, rehearsal,
       format(Sys.time()),
       round(as.numeric(Sys.time() - started, units = "mins"), 1)
     ),
