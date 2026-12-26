@@ -744,7 +744,7 @@ What the 30 settings show, over 191 outbreaks of 3 or more cases:
 - Of the 28 outbreaks of 3 or 4 cases EpiSODIC finds 22, the same-place rule of 2 in 14 days 27.
 - Improved Farrington at EpiSODIC's own level of 0.01 scores F2 0.630, against 0.621 at 0.05. The difference in level does not explain the lead.
 
-**Open: one MRSA outbreak shown under two names.** Since 0.29.0 a case of
+**One MRSA outbreak shown under two names, corrected after this study.** Since 0.29.0 a case of
 MRSA also counts towards *Staphylococcus aureus*, and suppression is to
 leave one of the two clusters on the board. In this study 16 of the 22
 MRSA outbreaks reached stand on the board under both names, mostly with
@@ -754,7 +754,10 @@ there can no longer be filed behind a cluster of the pathogen below. This
 was seen directly in replays of seeds 52, 60 and 64, and the other 13
 outbreaks fit it. Outbreaks found and precision are not affected, since
 each outbreak counts once; the number of clusters per outbreak is (2.20).
-Correcting it changes what the board shows, so it calls for a new study.
+It is corrected in `R/reconcile_suppress_names.R`. That changes what the
+board shows, as does the marker column with the episode rule that came
+with it, so 0.30.0 is measured again, on seeds 69 to 102. The results
+above, on seeds 35 to 68, are of the code before both and are replaced.
 
 **`chance_reference.R`** looked for generated cases under the cluster's
 pathogen name. Clusters carry the formal name since 0.29.0, so it stopped
