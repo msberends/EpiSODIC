@@ -75,17 +75,16 @@ re-run. Delete `results/raw/`, or:
 EPISODIC_VALIDATION_FRESH=true Rscript data-raw/validation/run_study.R
 ```
 
+which ignores the cache entirely. The committed CSVs must always be
+reproducible by a fresh run, and a fresh run is what settles any
+disagreement.
+
 Before a study, rehearse it: `EPISODIC_VALIDATION_REHEARSAL=true` runs
 every scenario at the size of the study on one or two development
 histories, and spends no study seeds. Then run the table, headline and
 figure scripts on what it wrote. A fault in a late scenario or in a
 script that reads the results then shows in minutes. It overwrites the
 results folder, so run it in a git worktree of its own.
-
-
-which ignores the cache entirely. The committed CSVs must always be
-reproducible by a fresh run, and a fresh run is what settles any
-disagreement.
 
 For a smoke test of a few minutes that exercises every scenario at a fraction
 of the size:
