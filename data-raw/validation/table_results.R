@@ -39,8 +39,8 @@
 # With "full" as the second argument it writes the full table for the
 # supplementary material, table_results_full_<version>: the same rows,
 # and each weekly-count method over every other lattice level and over all
-# levels at once, at its default setting, and EpiSODIC at each level
-# alone (level_results.R).
+# levels at once, at every setting the study measured there, and EpiSODIC
+# at each level alone (level_results.R).
 #
 # min_cases (default 3) restricts the evaluation to outbreaks of at
 # least that many cases. The main analysis is over outbreaks of 3 or
@@ -91,14 +91,20 @@ entries$level <- comparators$level[match(entries$scenario, comparators$scenario)
 entries$method <- comparators$method[match(entries$scenario, comparators$scenario)]
 if (full) {
   source(file.path("data-raw", "validation", "level_results.R"))
-  series <- Filter(function(x) x$default && x$method %in% episodic_validation_series_methods(), comparator_settings)
-  other_levels <- do.call(rbind, lapply(series, function(x) {
+  # A setting the study did not run outside the region has no row, and the
+  # table says so.
+  level_settings <- Filter(function(x) x$scenario %in% comparators$scenario, comparator_level_settings)
+  unmeasured <- setdiff(names(comparator_level_settings), names(level_settings))
+  if (any(vapply(comparator_level_settings[unmeasured], `[[`, logical(1), "default"))) {
+    stop("comparators.csv holds no result for ", paste(unmeasured, collapse = ", "), call. = FALSE)
+  }
+  other_levels <- do.call(rbind, lapply(level_settings, function(x) {
     data.frame(
-      scenario = paste("comparator", x$method, comparator_levels, sep = "_"), strategy = x$strategy, setting = x$setting,
-      default = TRUE, level = comparator_levels, method = x$method, stringsAsFactors = FALSE
+      scenario = x$scenario, strategy = x$strategy, setting = x$setting,
+      default = x$default, level = x$level, method = x$method, stringsAsFactors = FALSE
     )
   }))
-  again <- study_level_results(results_dir, comparator_settings, comparator_levels)
+  again <- study_level_results(results_dir, comparator_settings, comparator_levels, names(level_settings))
   again$entries$method <- NA_character_
   entries <- rbind(entries, other_levels, again$entries)
   rownames(entries) <- NULL
@@ -526,7 +532,7 @@ table <- table |>
       "All levels at once: the clusters the method raised over the region, the areas, the institutions and the wards read as one board, every one of them counted; an outbreak counts once. ",
       "EpiSODIC at one level: every cluster it raised there, whether or not lattice suppression kept it off the board. ",
       "Of its detectors only Farrington watches areas, and only those with a median of at least one case a week; it raised none there. ",
-      "The other lattice levels were measured at each method's default setting."
+      if (length(unmeasured)) "Outside the region each method was measured at its default setting only."
     )
   } else {
     "Results over the other lattice levels are in the supplementary table."

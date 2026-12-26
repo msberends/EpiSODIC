@@ -41,9 +41,9 @@
 #   28 days, a gap of 28 days without a case ends an alarm, as a gap
 #   shorter than the window would cut the window short.
 #
-# The weekly-count methods watch the whole region at every setting, as
-# they are usually run, and are also run at every other lattice level at
-# their default setting (`comparator_levels`).
+# The weekly-count methods watch the whole region, as they are usually
+# run, and are also run at every other lattice level at the same settings
+# (`comparator_level_settings`), for the full table.
 #
 # `default` marks the setting each method is run at when none is asked
 # for: its implementation's own, or for the same-place rule the one
@@ -93,3 +93,17 @@ if (anyDuplicated(names(comparator_settings))) stop("a comparator setting is lis
 
 # The other lattice levels, for the methods that take one.
 comparator_levels <- c("area", "institution", "ward")
+comparator_level_settings <- do.call(c, lapply(
+  Filter(function(x) grepl("_region", x$scenario, fixed = TRUE), unname(comparator_settings)),
+  function(x) {
+    lapply(comparator_levels, function(level) {
+      x$scenario <- sub("_region", paste0("_", level), x$scenario, fixed = TRUE)
+      x$level <- level
+      x
+    })
+  }
+))
+names(comparator_level_settings) <- vapply(comparator_level_settings, `[[`, character(1), "scenario")
+if (anyDuplicated(c(names(comparator_settings), names(comparator_level_settings)))) {
+  stop("a comparator setting is listed twice", call. = FALSE)
+}

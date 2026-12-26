@@ -337,16 +337,14 @@ declare(
 )
 
 # The comparators, on the same generated histories: every setting in
-# comparator_settings.R, and the weekly-count methods at every other
-# lattice level as well, so none loses merely by watching one series per
+# comparator_settings.R, the weekly-count methods at every other lattice
+# level as well, so none loses merely by watching one series per
 # pathogen, or by the setting chosen for it.
 source(file.path("data-raw", "validation", "comparator_settings.R"))
-comparators <- lapply(comparator_settings, function(x) c(list(method = x$method), x$args))
-for (method in episodic_validation_series_methods()) {
-  for (level in comparator_levels) {
-    comparators[[paste("comparator", method, level, sep = "_")]] <- list(method = method, level = level)
-  }
-}
+comparators <- c(
+  lapply(comparator_settings, function(x) c(list(method = x$method), x$args)),
+  lapply(comparator_level_settings, function(x) c(list(method = x$method, level = x$level), x$args))
+)
 for (name in names(comparators)) {
   do.call(declare_generated, c(list(name, "comparator", study$seeds), comparators[[name]]))
 }

@@ -29,12 +29,15 @@
 # - EpiSODIC at one lattice level: every cluster it raised there, whether
 #   or not lattice suppression kept it off the board.
 #
+# `measured_levels` names the scenarios the study ran outside the region;
+# a setting without all of them is not read over all levels.
+#
 # study_level_results() returns `entries`, `outbreaks` and `clusters`, in
 # the columns table_results.R reads from the study's own files. It stops
 # when matching the study's own clusters again does not give the study's
 # own result.
 
-study_level_results <- function(results_dir, comparator_settings, comparator_levels, workers = 6L) {
+study_level_results <- function(results_dir, comparator_settings, comparator_levels, measured_levels, workers = 6L) {
   raw <- function(scenario) {
     path <- file.path(results_dir, "raw", paste0(scenario, ".rds"))
     if (!file.exists(path)) stop("the full table needs the study's cached replicate ", path, call. = FALSE)
@@ -94,20 +97,21 @@ study_level_results <- function(results_dir, comparator_settings, comparator_lev
     if (!same) stop("matching the clusters of ", scenario, " again does not reproduce the study's result", call. = FALSE)
   }
 
-  defaults <- Filter(
-    function(x) x$default && x$method %in% episodic_validation_series_methods(),
+  at <- function(x, level) sub("_region", paste0("_", level), x$scenario, fixed = TRUE)
+  complete <- Filter(
+    function(x) x$method %in% episodic_validation_series_methods() && all(vapply(comparator_levels, at, character(1), x = x) %in% measured_levels),
     comparator_settings
   )
-  all_levels <- lapply(defaults, function(x) {
+  all_levels <- lapply(complete, function(x) {
     list(
       entry = data.frame(
-        scenario = paste0("comparator_", x$method, "_all_levels"), strategy = x$strategy, setting = x$setting,
-        default = TRUE, level = "all", stringsAsFactors = FALSE
+        scenario = at(x, "all_levels"), strategy = x$strategy, setting = x$setting,
+        default = x$default, level = "all", stringsAsFactors = FALSE
       ),
       measure = function() {
         region <- raw(x$scenario)
         reproduces(region, x$scenario)
-        parts <- c(list(region), lapply(paste("comparator", x$method, comparator_levels, sep = "_"), raw))
+        parts <- c(list(region), lapply(vapply(comparator_levels, at, character(1), x = x), raw))
         match_again(lapply(parts, every_alarm))
       }
     )
