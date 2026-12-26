@@ -404,27 +404,27 @@ declare(
 # outbreaks. It is not a licence to move the shipped defaults.
 #
 # The shipped configuration is one point, run once, and belongs to both
-# curves: it is farrington alpha 0.05 and same_place 3-in-14 at the same
+# curves: it is farrington alpha 0.01 and same_place 3-in-14 at the same
 # time. Listing it under each heading would run the identical
 # configuration twice and put two identical points on the plot.
 operating_points <- list(
   list(
     key = "shipped",
     dimension = "shipped",
-    label = "shipped defaults (alpha 0.05, same_place 3 in 14)",
+    label = "shipped defaults (alpha 0.01, same_place 3 in 14)",
     config = NULL
   ),
   list(
-    key = "farrington_alpha_001",
+    key = "farrington_alpha_0001",
     dimension = "farrington.alpha",
-    label = "farrington alpha 0.01",
-    config = list(farrington = list(alpha = 0.01))
+    label = "farrington alpha 0.001",
+    config = list(farrington = list(alpha = 0.001))
   ),
   list(
-    key = "farrington_alpha_010",
+    key = "farrington_alpha_005",
     dimension = "farrington.alpha",
-    label = "farrington alpha 0.10",
-    config = list(farrington = list(alpha = 0.10))
+    label = "farrington alpha 0.05",
+    config = list(farrington = list(alpha = 0.05))
   ),
   list(
     key = "same_place_2_in_14",

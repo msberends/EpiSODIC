@@ -78,7 +78,7 @@ farrington:
   trend: true
   pastWeeksNotIncluded: 26
   limit54: [5, 4]
-  alpha: 0.05
+  alpha: 0.01
   max_weeks_tested: 8
   # 10 and "nbPlugin", with pThresholdTrend 1, are the improved method
   # (Noufaily and colleagues, 2013); 1 and "delta", with pThresholdTrend

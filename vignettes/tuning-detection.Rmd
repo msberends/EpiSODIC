@@ -22,7 +22,7 @@ Point the `EPISODIC_CONFIG` environment variable at a YAML file with only the ke
 ```yaml
 # my_instance.yaml - only what differs from the defaults.
 farrington:
-  alpha: 0.01
+  alpha: 0.005
 ```
 
 Three guidelines before you start:
@@ -41,7 +41,7 @@ Three guidelines before you start:
 
 If Farrington fires on modest rises that are within normal variation for your catchment, widen the statistical bound or raise the effect-size floor that gates new clusters.
 
-`farrington.alpha` is the significance level for the upper bound. Lowering it from 0.05 to 0.01 widens the bound, so a run needs a larger exceedance before it reports one. This is a sensitivity-specificity trade-off: fewer false alarms, but genuine small outbreaks take longer to appear or are missed entirely.
+`farrington.alpha` is the significance level for the upper bound. Lowering it from the default of 0.01 to 0.005 widens the bound, so a run needs a larger exceedance before it reports one. This is a sensitivity-specificity trade-off: fewer false alarms, but genuine small outbreaks take longer to appear or are missed entirely.
 
 `effect_size_floor.min_excess_over_upperbound` (default: 3) requires at least this many cases above the bound before a *new* cluster is opened. Raising it filters out borderline exceedances. A match against an already-open cluster is always merged, regardless of this floor.
 
@@ -49,7 +49,7 @@ If Farrington fires on modest rises that are within normal variation for your ca
 
 ```yaml
 farrington:
-  alpha: 0.01
+  alpha: 0.005
 effect_size_floor:
   min_excess_over_upperbound: 5
   min_ratio_observed_expected: 2.0
@@ -62,7 +62,7 @@ result_before <- episodic_validate_detection(history_years = 4)
 result_after <- episodic_validate_detection(
   history_years = 4,
   config = list(
-    farrington = list(alpha = 0.01),
+    farrington = list(alpha = 0.005),
     effect_size_floor = list(min_excess_over_upperbound = 5)
   )
 )
@@ -310,7 +310,7 @@ adjusted <- episodic_validate_detection(
   seeds = 1:10,
   history_years = 4,
   evaluation_weeks = 52,
-  config = list(farrington = list(alpha = 0.01))
+  config = list(farrington = list(alpha = 0.005))
 )
 
 # Compare
@@ -385,7 +385,7 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;trend</code>                | `TRUE`  | Allow a linear trend term                                                           |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;pastWeeksNotIncluded</code> | 26      | Trailing weeks excluded from the noise estimate                                     |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;limit54</code>              | [5, 4]  | Low-count safeguard                                                                 |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;alpha</code>                | 0.05    | Significance level; lower = wider bound = fewer alarms                              |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;alpha</code>                | 0.01    | Significance level; lower = wider bound = fewer alarms                              |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;max_weeks_tested</code>     | 8       | Cap on trailing weeks tested per run                                                |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;noPeriods</code>            | 10      | Seasonal periods per year; 10 is the improved method (Noufaily and colleagues, 2013), 1 the original one |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;thresholdMethod</code>      | nbPlugin | `nbPlugin` (improved, negative binomial) or `delta` (original, normal approximation) |
