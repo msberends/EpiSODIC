@@ -117,6 +117,11 @@ drop-one detector ablation. None of it fitted in three figures.
 From 0.28.0 the main analysis is over outbreaks of 3 or more cases;
 outbreaks of 2 cases are in the supplementary versions.
 
+The same ten figures exist for 0.30.0 (`*_0.30.0.png`), drawn by the same
+scripts from the 0.30.0 study on seeds 35 to 68. `data-raw/validation/results/`
+holds the results of the latest study only; those of 0.28.0 are in tag
+`v0.28.0`.
+
 ## Results of the outbreak generator
 
 [`generator_results.md`](generator_results.md) sets what

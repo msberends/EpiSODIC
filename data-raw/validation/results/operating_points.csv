@@ -1,7 +1,7 @@
 "point","dimension","label","config_hash","n_seeds","outbreaks_per_history","sensitivity","ppv","false_alarms_per_1000_stream_weeks","stream_weeks","median_delay_days"
-"sweep_shipped","shipped","shipped defaults (alpha 0.05, same_place 3 in 14)","0e7407be444c0febc06b9ae4cd789ed4f6a92c6d",5,6,0.9,0.943396226415094,0.0525145727939503,114254,6
-"sweep_farrington_alpha_001","farrington.alpha","farrington alpha 0.01","ba9c4f1da4bb6d9930ea1707485b4616e8078e1f",5,6,0.9,0.943396226415094,0.0525145727939503,114254,6
-"sweep_farrington_alpha_010","farrington.alpha","farrington alpha 0.10","29862bcd4e57934e69545bb33d21d70cb4c6bf12",5,6,0.9,0.943396226415094,0.0525145727939503,114254,6
-"sweep_same_place_2_in_14","same_place","same_place 2 in 14","13edae359f6fcdde1a0d24a85bf6a15d4105a125",5,6,0.966666666666667,0.768115942028985,0.278947322541559,114717,4
-"sweep_same_place_4_in_14","same_place","same_place 4 in 14","108c56c99cc2061a4765c5040c3fbdcdc470db6c",5,6,0.866666666666667,0.947916666666667,0.0438116100766703,114125,6
-"sweep_same_place_3_in_7","same_place","same_place 3 in 7","21abc70c29e9466ede511cd4a210b2b8d42b9d6f",5,6,0.866666666666667,0.940594059405941,0.0525274455903209,114226,6
+"sweep_shipped","shipped","shipped defaults (alpha 0.01, same_place 3 in 14)","c4e3d9a846d12437f46de891b242f093d5c7ffc3",5,6,0.966666666666667,0.915094339622642,0.0719953922948931,125008,6.5
+"sweep_farrington_alpha_0001","farrington.alpha","farrington alpha 0.001","f78590e734fa144b36d09166e012e45a0282832d",5,6,0.966666666666667,0.915094339622642,0.0719953922948931,125008,6.5
+"sweep_farrington_alpha_005","farrington.alpha","farrington alpha 0.05","42455121b69ef969fabaff39f57de4456faf4a78",5,6,0.966666666666667,0.906542056074766,0.079994880327659,125008,6.5
+"sweep_same_place_2_in_14","same_place","same_place 2 in 14","9e50adfa58372dbe80a224f3023881d30a2d017f",5,6,1,0.693333333333333,0.366306200130596,125578,6
+"sweep_same_place_4_in_14","same_place","same_place 4 in 14","c607eae16632640f637cf4c0ed5e0be7b9dfef5f",5,6,0.9,0.923913043478261,0.0560484258399257,124892,11
+"sweep_same_place_3_in_7","same_place","same_place 3 in 7","9e25bd596c2275d25e7fa587e427c31a74baa9e3",5,6,0.9,0.916666666666667,0.0640343223968047,124933,6.5

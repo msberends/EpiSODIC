@@ -578,10 +578,10 @@ detection results:
 - A cluster without postcodes was ranked as if it were not concentrated
   at all. This changes the order of the board, not what is on it.
 
-**Not rerun.** Every number in `results/`, the vignette, the website and
-the figures is of 0.28.0, with the original Farrington settings
-(`config_hash` `0e7407be44`). The maintainer has decided that the study
-is not rerun yet. When it is, its rules are to be fixed before it starts.
+**Results.** Every number in `results/`, the vignette and the website is
+of 0.30.0 (`config_hash` `c4e3d9a846`), from the study of 26 December 2026
+on seeds 35 to 68: see "The 0.30.0 study: results" at the end of this
+section. The tables and figures of 0.28.0 stay beside them, by version.
 
 **The 0.30.0 study: rules, written before it runs (25 December 2026).**
 The maintainer has decided to run the study on 0.30.0 at once, without a
@@ -680,7 +680,51 @@ to 0.001 and 0.05 around it.
 **Turnaround of the study.** Decided on 25 December 2026, in this order:
 
 1. Done: the main scenario and the comparators run first, so the main result can be read before the supporting scenarios finish.
-2. After the Farrington settings are settled: stop every weekly run of a replay from re-reading, de-duplicating and name-checking the cases it has already seen, about a third of a replay's time. It touches the code of real runs, so its output must be identical before and after.
+2. Done, before the study: a weekly run no longer parses, de-duplicates and looks up again what it has parsed, de-duplicated and looked up before. A simulated week takes 28% less work, and a replay 2.2 instead of 3.0 minutes. Eight complete replays (seeds 1001 to 1008) give identical runs, detections and clusters before and after.
+
+The study took 2 hours and 48 minutes with 8 workers, and its main result
+was complete after 55 minutes.
+
+**The 0.30.0 study: results (26 December 2026).** Seeds 35 to 68, commit
+`48da9642`, 191 outbreaks of 3 or more cases, 884 weekly runs. Beside
+0.28.0, which was measured on other histories:
+
+| | 0.28.0 | 95% interval | 0.30.0 | 95% interval |
+|---|---|---|---|---|
+| Outbreaks found | 88.6% (164 of 185) | 83.2 to 92.8 | 90.1% (172 of 191) | 84.9 to 93.9 |
+| Of 5 or more cases | 94.7% (142 of 150) | 89.8 to 97.7 | 92.0% (150 of 163) | 86.7 to 95.7 |
+| Precision | 82.6% | 76.6 to 87.6 | 81.2% | 75.4 to 86.2 |
+| False alarms per 100 runs | 4.0 (35) | 2.8 to 5.5 | 4.6 (41) | 3.3 to 6.3 |
+| F2 | 0.874 | 0.841 to 0.905 | 0.881 | 0.850 to 0.911 |
+| F1 | 0.855 | 0.822 to 0.889 | 0.854 | 0.828 to 0.879 |
+| F0.5 | 0.837 | 0.796 to 0.880 | 0.828 | 0.799 to 0.859 |
+
+Every measure lies within the interval of 0.28.0, so 0.30.0 passes. No
+difference between the versions is larger than chance explains (F2 +0.008,
+-0.037 to 0.052).
+
+- Against the seven comparators EpiSODIC leads on outbreaks found, on F2 (0.881 against 0.665 for the space-time scan) and on F1 (0.854 against 0.716 for the same-place rule of 3 in 14 days). On F0.5 the same-place rule of 3 in 7 days leads (0.842 against 0.828).
+- Time to detection now differs significantly from every comparator, the space-time scan included, but narrowly there (p = 0.041).
+- EpiSODIC's own Farrington detector adds nothing measurable: without it the same number of outbreaks is found (172), with the same number of false alarms (41).
+- The Farrington comparator runs at a significance level of 0.05, EpiSODIC's own detector at 0.01. On development seeds 1001 to 1034 the comparator does better at 0.01 (109 of 190 found, 70 false alarms, F2 0.584) than at 0.05 (115 found, 202 false alarms, F2 0.540), against F2 0.893 for EpiSODIC on the same histories. The difference in level does not explain the lead.
+- Region with a rising trend: precision 66%, the lowest of the alternative baselines, as in 0.28.0 (68%). Metropolitan region: 46 of 53 found, against 48 of 53.
+
+**Open: one MRSA outbreak shown under two names.** Since 0.29.0 a case of
+MRSA also counts towards *Staphylococcus aureus*, and suppression is to
+leave one of the two clusters on the board. In this study 16 of the 22
+MRSA outbreaks reached stand on the board under both names, in most of them with
+the same cases, place and week. `episodic_suppress_lattice()` weighs each
+pathogen's own levels first; a cluster that has taken another behind it
+there can no longer be filed behind a cluster of the pathogen below. Seen
+directly in replays of seeds 52, 60 and 64, and the other 13 fit it. Outbreaks found and
+precision are not affected, since each outbreak counts once; the number of
+clusters per outbreak is (2.20). Correcting it changes what the board
+shows, and so calls for a new study.
+
+**`chance_reference.R`** looked for generated cases under the cluster's
+pathogen name. Clusters carry the formal name since 0.29.0, so it stopped
+on every history. It now resolves the names, and gives the published
+reference of 0.28.0 again to the last digit.
 
 ---
 

@@ -12,10 +12,9 @@ Rscript data-raw/abstract_escmid_2027/generator_results.R
 2,000 outbreaks were simulated for each of the 14 combinations of setting
 and pathogen, 28,000 in all, over a ten-year period.
 
-**This is not the generator of the validation study.** The study
-(0.28.0) used `episodic_synthetic_cases(generated_outbreaks = )`, whose
-output is unchanged and whose results stand as published. See "Two
-generators" below.
+**This is not the generator of the validation study.** The study uses
+`episodic_synthetic_cases(generated_outbreaks = )`, in 0.30.0 as in
+0.28.0. See "Two generators" below.
 
 ## Main findings
 

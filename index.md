@@ -48,25 +48,25 @@ This software is free and open-source under the GNU GPL-2, and all of its code i
 
 ## How well it detects
 
-EpiSODIC was measured against seven established detection methods in a validation study with known, generated outbreaks: 34 simulated four-year laboratory histories of a region, 185 outbreaks of three or more cases, and every method run on the same data and scored by the same rules. It found more outbreaks than any of them, with the best overall balance between finding outbreaks and raising false alarms:
+EpiSODIC was measured against seven established detection methods in a validation study with known, generated outbreaks: 34 simulated four-year laboratory histories of a region, 191 outbreaks of three or more cases, and every method run on the same data and scored by the same rules. It found more outbreaks than any of them, with the best overall balance between finding outbreaks and raising false alarms:
 
 | Method | Outbreaks found | Precision | False alarms per 100 weekly runs | Overall (F2) |
 |---|---|---|---|---|
-| **EpiSODIC** | **88.6%** | 83% | 4.0 | **0.87** |
-| Space-time scan statistic | 74.1% | 48% | 19.3 | 0.67 |
-| Same-place rule, 3 cases in 14 days | 58.4% | 90% | 2.0 | 0.63 |
-| Improved Farrington | 69.2% | 40% | 23.3 | 0.60 |
-| Same-place rule, 3 cases in 7 days | 54.6% | **97%** | **0.6** | 0.60 |
-| Shewhart | 58.4% | 31% | 29.8 | 0.50 |
-| EARS C1 | 43.2% | 38% | 20.1 | 0.42 |
-| CUSUM | 30.8% | 33% | 14.3 | 0.31 |
+| **EpiSODIC** | **90.1%** | 81% | 4.6 | **0.88** |
+| Space-time scan statistic | 71.2% | 52% | 17.4 | 0.66 |
+| Same-place rule, 3 cases in 14 days | 59.7% | 89% | 2.4 | 0.64 |
+| Improved Farrington | 68.6% | 45% | 20.6 | 0.62 |
+| Same-place rule, 3 cases in 7 days | 55.0% | **97%** | **0.6** | 0.60 |
+| Shewhart | 62.3% | 35% | 28.4 | 0.54 |
+| EARS C1 | 51.3% | 42% | 19.0 | 0.49 |
+| CUSUM | 36.6% | 41% | 12.8 | 0.38 |
 
 - **Outbreaks found.** EpiSODIC found significantly more outbreaks than every other method (paired exact test, Holm-adjusted, p < 0.001 against each), and also the most when a detection is credited on recall alone.
-- **Precision and false alarms.** Both same-place rules are more precise and raise fewer false alarms, so what they flag is nearly always real. They miss 42% and 45% of the outbreaks, against EpiSODIC's 11%, and so find 56 and 63 fewer of them. Against every statistical method, EpiSODIC's precision is 1.7 to 2.6 times as high and its false alarms at most 28% of theirs. Its 35 false alarms over 884 weekly runs come to about two a year for the whole region, every pathogen and every place watched included.
-- **Overall.** F2 weighs a found outbreak twice as heavily as precision, as a missed outbreak costs infection prevention more than a false alarm. EpiSODIC scores 0.87 on it, against 0.67 for the next method, and also leads when both weigh equally (F1: 0.86 against 0.71). Only with precision weighed twice as heavily (F0.5) does the stricter same-place rule draw level (0.839 against EpiSODIC's 0.837), and that rule finds barely half the outbreaks.
-- **Speed.** The median time from the first case to detection is 7 days, the same as for Improved Farrington and the space-time scan, and shorter than for the same-place rules (9 days) and Shewhart (8 days). Within 14 days of the first case EpiSODIC had found 81% of the outbreaks, more than any other method. The difference in time to detection is significant against every method except the space-time scan (72% within 14 days, log-rank p = 0.15).
-- **The smallest outbreaks.** The table counts outbreaks of three or more cases. Over all 204 generated outbreaks, those of two cases included, EpiSODIC still found the most (80.9%, against 70.6% for the space-time scan, p = 0.002).
-- **One version.** The study measured version 0.28.0. Detection has changed since (version 0.30.0 ships the settings of the improved Farrington method for its own Farrington detector, where 0.28.0 used the original ones), and the study has not been repeated on it yet.
+- **Precision and false alarms.** Both same-place rules are more precise and raise fewer false alarms, so what they flag is nearly always real. They miss 40% and 45% of the outbreaks, against EpiSODIC's 10%, and so find 58 and 67 fewer of them. Against every statistical method, EpiSODIC's precision is 1.5 to 2.3 times as high and its false alarms at most 36% of theirs. Its 41 false alarms over 884 weekly runs come to about two a year for the whole region, every pathogen and every place watched included.
+- **Overall.** F2 weighs a found outbreak twice as heavily as precision, as a missed outbreak costs infection prevention more than a false alarm. EpiSODIC scores 0.88 on it, against 0.66 for the next method, and also leads when both weigh equally (F1: 0.85 against 0.72). Only with precision weighed twice as heavily (F0.5) does the stricter same-place rule lead (0.84 against EpiSODIC's 0.83), and that rule finds 55% of the outbreaks.
+- **Speed.** The median time from the first case to detection is 7 days, the same as for Improved Farrington, the space-time scan and Shewhart, and shorter than for the same-place rules and EARS C1 (9 days) and CUSUM (25 days). Within 14 days of the first case EpiSODIC had found 83% of the outbreaks, more than any other method. The difference in time to detection is significant against every method, though narrowly against the space-time scan (73% within 14 days, log-rank p = 0.04).
+- **The smallest outbreaks.** The table counts outbreaks of three or more cases. Over all 204 generated outbreaks, those of two cases included, EpiSODIC still found the most (84.3%, against 68.6% for the space-time scan, p < 0.001).
+- **One version.** The study measured version 0.30.0, on newly generated outbreaks that no earlier version was measured or developed on.
 - **Synthetic data.** Every outbreak in the study is generated and therefore known, which is the only setting in which the outbreaks a method misses can be counted at all. A retrospective evaluation against documented outbreaks in real laboratory data has not yet been done.
 
 The study design, every rule behind these numbers, and what they do not measure, are in [Measuring detection against known truth](https://msberends.github.io/EpiSODIC/articles/detection-validation.html).
