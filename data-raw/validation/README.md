@@ -57,7 +57,9 @@ shows all of them, whatever they score. Reporting one setting would make
 a comparator look weak, or strong, for a reason that has nothing to do
 with the method. The weekly-count comparators (Improved Farrington,
 Shewhart, EARS C1 to C3, CUSUM) are also run at every lattice level, each
-at its default setting, and the space-time permutation scan
+at its default setting; `table_results.R 3 full` writes them, and each of
+these methods over all levels at once, to the full table for the
+supplementary material. The space-time permutation scan
 needs the `scanstatistics` package from CRAN.
 
 Each replicate is cached under `results/raw/units/<scenario>/` as soon

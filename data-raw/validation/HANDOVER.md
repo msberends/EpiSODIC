@@ -736,7 +736,8 @@ their own.
 
 What the 30 settings show, over 191 outbreaks of 3 or more cases:
 
-- EpiSODIC still finds the most outbreaks (90.1%), against at most 73.8% (space-time scan at 0.05), p < 0.001 against every setting.
+- EpiSODIC still finds the most outbreaks (90.1%), against at most 73.8% (space-time scan at 0.05), p < 0.001 against every setting. The weekly-count methods watch the region here.
+- Over all lattice levels at once, every alarm counted, that no longer holds: Shewhart finds 179 of 191 (93.7%, p = 0.29) with 22,594 false alarms and EARS C2 171 (89.5%, p = 1) with 16,440, both at a precision of about 1% and both significantly faster. Improved Farrington reaches 157 (82.2%) at a precision of 36%, F2 0.655. EpiSODIC keeps the highest F2 and F1. These rows are in `table_results_full_0.30.0.*`, matched again from the stored clusters by `level_results.R`; only the default settings were measured outside the region.
 - It still has the highest F2 (0.881) and F1 (0.854), but the next is closer than at the defaults: F2 0.692 (space-time scan at 0.01) instead of 0.665, and F1 0.740 (space-time scan at 0.001) instead of 0.716.
 - Five settings are more precise, with fewer false alarms: the same-place rule of 4 in 14 days (100%, none in 884 runs), 3 in 7 (97%) and 3 in 14 (89%), the space-time scan at 0.001 (90%) and Improved Farrington at 0.001 (87%). They find 49.2% to 62.8% of the outbreaks. Of the five, the last three do not differ significantly from EpiSODIC in precision, nor do Improved Farrington at 0.005 and the same-place rule of 3 in 28 days.
 - Time to detection no longer differs significantly from the space-time scan at 1/52 (p = 0.082) and at 0.05 (p = 0.22), since the adjustment is now over 30 comparisons instead of 7. The scan at 0.05 and EARS C1 at 0.05 have a median of 6 days, EpiSODIC 7, at 12 times as many false alarms.

@@ -229,6 +229,10 @@ time_not_significant <- others[others$p_time >= 0.05, ]
 sooner <- others[!is.na(others$km_median_delay_days) & others$km_median_delay_days < ep$km_median_delay_days, ]
 farrington_same_level <- others[others$strategy == "Improved Farrington" & others$setting == "significance level 0.01", ]
 and_list <- function(x) if (length(x) < 2) x else paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
+at_once <- utils::read.csv("validation_headline_all_levels.csv", stringsAsFactors = FALSE)
+at_once_most <- at_once[at_once$p_found >= 0.05, ]
+at_once_most <- at_once_most[order(-at_once_most$found), ]
+at_once_farrington <- at_once[at_once$strategy == "Improved Farrington", ]
 # The prose below states that EpiSODIC found the most outbreaks, on the
 # strict rule and on recall alone, and led on F2 and F1, and what the
 # settings that lead elsewhere cost. A study in which any of that no
@@ -242,24 +246,28 @@ stopifnot(
   identical(most_precise$scenario, fewest_false$scenario),
   nrow(time_not_significant) > 0, nrow(sooner) > 0,
   sooner$false_alarms > ep$false_alarms,
-  nrow(farrington_same_level) == 1
+  nrow(farrington_same_level) == 1,
+  # Over all levels at once, two methods find about as many or more, at
+  # thousands of false alarms, and none leads on F2 or F1.
+  identical(at_once$config_hash[1], ep$config_hash), nrow(at_once_most) == 2,
+  at_once_most$precision < 0.05, at_once_farrington$f2 == max(at_once$f2), ep$f2 > max(at_once$f2), ep$f1 > max(at_once$f1)
 )
 years <- ep$runs / 52
 ```
 
 The study of version `r ep$package_version` (`config_hash` `r substr(ep$config_hash, 1, 10)`) replays `r ep$n_seeds` generated histories over `r num(ep$runs)` weekly runs, for EpiSODIC and for every comparator alike. Its main analysis is over the `r ep$outbreaks` outbreaks of `r ep$min_cases` or more cases; the outbreaks of 2 cases are reported in the study's supplementary table (`table_results_2plus_<version>`).
 
-EpiSODIC runs with one setting, the one it ships with. The `r c("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")[length(unique(others$strategy))]` comparators run at `r nrow(others)` settings between them, from lenient to strict, so that no comparison rests on one chosen setting, and every one of them is in the table below. The settings beyond each method's default were added once the results at the defaults were known, and were fixed, with their grounds, before their own results were read (`comparator_settings.R`). The weekly-count methods watch the region here; their results at every lattice level are in the study's `comparators.csv`.
+EpiSODIC runs with one setting, the one it ships with. The `r c("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")[length(unique(others$strategy))]` comparators run at `r nrow(others)` settings between them, from lenient to strict, so that no comparison rests on one chosen setting, and every one of them is in the table below. The settings beyond each method's default were added once the results at the defaults were known, and were fixed, with their grounds, before their own results were read (`comparator_settings.R`). The weekly-count methods (Improved Farrington, EARS, Shewhart and CUSUM) watch the region as a whole here; what they find over the other lattice levels, and over all levels at once, follows below the table and is in the study's full supplementary table (`table_results_full_<version>`).
 
 These numbers belong to that version and its configuration, and to no other. Its outbreaks were newly generated, from seeds no earlier version was measured or developed on. The Improved Farrington among the comparators is a method of its own, run beside EpiSODIC. EpiSODIC's own Farrington detector runs at a significance level of 0.01; at that same level the comparator found `r pct1(farrington_same_level$found_share)` of the outbreaks.
 
-EpiSODIC found `r ep$found` of the `r ep$outbreaks` outbreaks (`r pct1(ep$found_share)`, 95% CI `r pct1(ep$found_ci_low)` to `r pct1(ep$found_ci_high)`), more than every comparator at every setting (paired exact test on the same outbreaks, Holm-adjusted, `r p_text(max(others$p_found))` against the closest), and the most on recall alone as well (`r ep$found_recall_only`). The most any comparator found is `r most_found$found` (`r pct1(most_found$found_share)`, by `r most_found$label`), at a precision of `r pct0(most_found$precision)`. EpiSODIC's precision was `r pct0(ep$precision)` (`r pct0(ep$precision_ci_low)` to `r pct0(ep$precision_ci_high)`), with `r num(ep$false_alarms_per_100_runs, 1)` false alarms per 100 weekly runs: `r ep$false_alarms` over `r num(ep$runs)` runs, about `r num(ep$false_alarms / years)` a year for the whole region, every pathogen and every place watched included.
+EpiSODIC found `r ep$found` of the `r ep$outbreaks` outbreaks (`r pct1(ep$found_share)`, 95% CI `r pct1(ep$found_ci_low)` to `r pct1(ep$found_ci_high)`), more than every comparator at every setting in the table (paired exact test on the same outbreaks, Holm-adjusted, `r p_text(max(others$p_found))` against the closest), and the most on recall alone as well (`r ep$found_recall_only`). The most any comparator found is `r most_found$found` (`r pct1(most_found$found_share)`, by `r most_found$label`), at a precision of `r pct0(most_found$precision)`. EpiSODIC's precision was `r pct0(ep$precision)` (`r pct0(ep$precision_ci_low)` to `r pct0(ep$precision_ci_high)`), with `r num(ep$false_alarms_per_100_runs, 1)` false alarms per 100 weekly runs: `r ep$false_alarms` over `r num(ep$runs)` runs, about `r num(ep$false_alarms / years)` a year for the whole region, every pathogen and every place watched included.
 
 Two overall measures combine the share found and precision. F2, the main one, weighs finding an outbreak twice as heavily, because a missed outbreak costs infection prevention more than a false alarm; F1 weighs both equally and is the customary measure for prediction models. EpiSODIC has the highest of both: F2 `r num(ep$f2, 2)`, against `r num(next_f2$f2, 2)` for `r next_f2$label`, the next, and F1 `r num(ep$f1, 2)`, against `r num(next_f1$f1, 2)` for `r next_f1$label`.
 
 EpiSODIC does not lead on precision or on false alarms. Of the `r nrow(others)` settings, `r nrow(more_precise)` strict ones are more precise: `r and_list(more_precise$label)`. What they raise is nearly always real (`r most_precise$label` raised `r if (most_precise$false_alarms == 0) "no false alarm at all" else paste(most_precise$false_alarms, "false alarms")`), and they find `r pct1(min(more_precise$found_share))` to `r pct1(max(more_precise$found_share))` of the outbreaks. Precision does not differ significantly from EpiSODIC's for `r and_list(others$label[others$p_precision >= 0.05])`.
 
-On time, the Kaplan-Meier median from the first case to detection is `r num(ep$km_median_delay_days)` days for EpiSODIC. A shorter median, of `r and_list(unique(num(sooner$km_median_delay_days)))` days, is reached by `r and_list(sooner$label)`, with `r and_list(unique(num(sooner$false_alarms / ep$false_alarms)))` times as many false alarms. Within 14 days of the first case EpiSODIC had found `r pct0(ep$found_within_14_days)` of the outbreaks, more than any comparator at any setting (at most `r pct0(max(others$found_within_14_days))`). The time to detection as a whole does not differ significantly from that of `r and_list(sprintf("%s (%s)", time_not_significant$label, p_text(time_not_significant$p_time)))`; from every other it does (log-rank, Holm-adjusted).
+On time, the Kaplan-Meier median from the first case to detection is `r num(ep$km_median_delay_days)` days for EpiSODIC. A shorter median, of `r and_list(unique(num(sooner$km_median_delay_days)))` days, is reached by `r and_list(sooner$label)`, with `r and_list(unique(num(sooner$false_alarms / ep$false_alarms)))` times as many false alarms. Within 14 days of the first case EpiSODIC had found `r pct0(ep$found_within_14_days)` of the outbreaks, more than any comparator at any setting in the table (at most `r pct0(max(others$found_within_14_days))`). The time to detection as a whole does not differ significantly from that of `r and_list(sprintf("%s (%s)", time_not_significant$label, p_text(time_not_significant$p_time)))`; from every other it does (log-rank, Holm-adjusted).
 
 ```{r headline-table, echo = FALSE, eval = TRUE}
 shown <- data.frame(
@@ -282,6 +290,8 @@ shown <- data.frame(
 )
 knitr::kable(shown, row.names = FALSE)
 ```
+
+A method watching the region can miss an outbreak that is confined to one institution. The weekly-count methods were also run, at their default setting, on every area, institution and ward, and every alarm they raised at any level was counted. Two of them then find about as many outbreaks as EpiSODIC or more, a difference that is not significant: `r at_once_most$strategy[1]` `r pct1(at_once_most$found_share[1])` and `r at_once_most$strategy[2]` `r pct1(at_once_most$found_share[2])`, with a median of `r and_list(unique(num(at_once_most$km_median_days)))` days from the first case. They pay for it with `r num(at_once_most$false_alarms[1])` and `r num(at_once_most$false_alarms[2])` false alarms over the same `r num(ep$runs)` weekly runs, against EpiSODIC's `r ep$false_alarms`: a precision of `r pct1(at_once_most$precision[1])` and `r pct1(at_once_most$precision[2])`. Improved Farrington has the best balance of the weekly-count methods this way (`r pct1(at_once_farrington$found_share)` found, precision `r pct0(at_once_farrington$precision)`, F2 `r num(at_once_farrington$f2, 2)`). No method exceeds EpiSODIC on F2 or F1 this way either.
 
 Three rules carry these numbers, and each has an alternative reported beside it rather than in its place.
 

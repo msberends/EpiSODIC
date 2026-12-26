@@ -21,7 +21,8 @@
 # manuscript: EpiSODIC and every comparator at every setting fixed before
 # the results were read (comparator_settings.R), every measure the
 # study reports for them, with intervals, tests against EpiSODIC, and a
-# chance reference, ordered by F2. The best value of each measure is in bold.
+# chance reference, ordered by method. The best value of each measure is in blue, and a P value
+# below 0.05 in bold.
 #
 # Writes, to data-raw/validation/results/, named after the package
 # version of the study:
@@ -33,7 +34,13 @@
 #
 # Run it from the package root after every study:
 #
-#   Rscript data-raw/validation/table_results.R [min_cases]
+#   Rscript data-raw/validation/table_results.R [min_cases] [full]
+#
+# With "full" as the second argument it writes the full table for the
+# supplementary material, table_results_full_<version>: the same rows,
+# and each weekly-count method over every other lattice level and over all
+# levels at once, at its default setting, and EpiSODIC at each level
+# alone (level_results.R).
 #
 # min_cases (default 3) restricts the evaluation to outbreaks of at
 # least that many cases. The main analysis is over outbreaks of 3 or
@@ -67,7 +74,9 @@ sizes <- study_outbreak_sizes(results_dir)
 args <- commandArgs(trailingOnly = TRUE)
 min_cases <- if (length(args) >= 1) suppressWarnings(as.integer(args[[1]])) else 3L
 if (length(min_cases) != 1 || is.na(min_cases) || min_cases < 2) stop("min_cases must be a whole number of at least 2", call. = FALSE)
-tag <- if (min_cases != 3) sprintf("_%dplus", min_cases) else ""
+full <- length(args) >= 2
+if (full && !identical(args[[2]], "full")) stop('the second argument can only be "full"', call. = FALSE)
+tag <- paste0(if (full) "_full" else "", if (min_cases != 3) sprintf("_%dplus", min_cases) else "")
 
 # The rows of the table: EpiSODIC, and one for every comparator at every
 # setting.
@@ -78,7 +87,28 @@ entries <- rbind(
   }))
 )
 rownames(entries) <- NULL
-missing <- setdiff(entries$scenario, comparators$scenario)
+entries$level <- comparators$level[match(entries$scenario, comparators$scenario)]
+entries$method <- comparators$method[match(entries$scenario, comparators$scenario)]
+if (full) {
+  source(file.path("data-raw", "validation", "level_results.R"))
+  series <- Filter(function(x) x$default && x$method %in% episodic_validation_series_methods(), comparator_settings)
+  other_levels <- do.call(rbind, lapply(series, function(x) {
+    data.frame(
+      scenario = paste("comparator", x$method, comparator_levels, sep = "_"), strategy = x$strategy, setting = x$setting,
+      default = TRUE, level = comparator_levels, method = x$method, stringsAsFactors = FALSE
+    )
+  }))
+  again <- study_level_results(results_dir, comparator_settings, comparator_levels)
+  again$entries$method <- NA_character_
+  entries <- rbind(entries, other_levels, again$entries)
+  rownames(entries) <- NULL
+  outbreaks <- rbind(outbreaks[, names(again$outbreaks)], again$outbreaks)
+  clusters <- rbind(clusters[, names(again$clusters)], again$clusters)
+}
+# The rows matched again have no summary of the study's own to be checked
+# against; level_results.R checks its matching instead.
+entries$matched_again <- if (full) entries$scenario %in% again$entries$scenario else FALSE
+missing <- setdiff(entries$scenario[!entries$matched_again], comparators$scenario)
 if (length(missing)) stop("comparators.csv holds no result for ", paste(missing, collapse = ", "), call. = FALSE)
 
 # Fixed before the table was drawn: outbreaks are broken down at the
@@ -113,11 +143,12 @@ f_beta <- function(found, precision, beta) {
 
 watches <- c(
   lattice = "All levels, ward to region",
-  region = "Region"
+  region = "Region", area = "Each area", institution = "Each institution", ward = "Each ward",
+  all = "All levels at once"
 )
 # The scan and the same-place rule both watch places, not a level.
 watches_of <- function(method, level) {
-  switch(method,
+  switch(if (is.na(method)) "" else method,
     scan = "Places and their wards",
     same_place = "Each place",
     if (level %in% names(watches)) watches[[level]] else stop("no name for level ", level, call. = FALSE)
@@ -128,24 +159,18 @@ reference <- outbreaks[outbreaks$scenario == "main", , drop = FALSE]
 per_strategy <- lapply(seq_len(nrow(entries)), function(i) {
   scenario <- entries$scenario[[i]]
   on_board <- scenario == "main"
-  measured <- comparators[comparators$scenario == scenario, , drop = FALSE]
-  if (nrow(measured) != 1) stop("no single row in comparators.csv for ", scenario, call. = FALSE)
-  found_all <- overall(scenario, "sensitivity", "all outbreaks")
-  false_alarms <- overall(
-    scenario, "false_alarms",
-    if (on_board) "clusters left after lattice suppression" else "all clusters raised"
-  )
-  precision_all <- overall(
-    scenario, "ppv",
-    if (on_board) "each outbreak counted once, after lattice suppression" else "each outbreak counted once"
-  )
-  km_median_all <- overall(scenario, "time_to_detection_km_median", "outbreaks that began inside the window, misses censored")
-  runs_rows <- summary_df[summary_df$scenario == scenario, , drop = FALSE]
+  matched_again <- entries$matched_again[[i]]
+  if (!matched_again && sum(comparators$scenario == scenario) != 1) stop("no single row in comparators.csv for ", scenario, call. = FALSE)
+  # A row matched again is read over the outbreaks and runs of the study
+  # itself, which those of `main` stand for.
+  source_scenario <- if (matched_again) "main" else scenario
+  found_all <- overall(source_scenario, "sensitivity", "all outbreaks")
+  runs_rows <- summary_df[summary_df$scenario == source_scenario, , drop = FALSE]
   runs <- unique(runs_rows$n_runs * runs_rows$n_seeds_total)
   if (length(runs) != 1) stop("cannot resolve the runs of ", scenario, call. = FALSE)
 
   every <- outbreaks[outbreaks$scenario == scenario, , drop = FALSE]
-  if (nrow(every) != found_all$denominator || sum(every$detected) != found_all$numerator) {
+  if (nrow(every) != found_all$denominator || (!matched_again && sum(every$detected) != found_all$numerator)) {
     stop("outbreaks.csv and summary.csv disagree for ", scenario, call. = FALSE)
   }
   # The tests pair outbreaks across strategies by row, so the rows must
@@ -158,32 +183,51 @@ per_strategy <- lapply(seq_len(nrow(entries)), function(i) {
   mine <- every[keep, , drop = FALSE]
   found_ci <- stats::binom.test(sum(mine$detected), nrow(mine))$conf.int
 
-  precision <- study_precision(clusters, sizes, scenario, on_board, min_cases)
-  check <- study_precision(clusters, sizes, scenario, on_board, 2L)
-  if (check$reached != precision_all$numerator || check$reached + check$false_alarms != precision_all$denominator ||
-    check$false_alarms != false_alarms$numerator) {
-    stop("size_filter.R does not reproduce the study's precision for ", scenario, call. = FALSE)
+  precision <- if (matched_again && !any(clusters$scenario == scenario)) {
+    # EpiSODIC raised no cluster at this level: no false alarm, and a
+    # precision without denominator.
+    list(reached = 0L, false_alarms = 0L, estimate = NA_real_, ci_low = NA_real_, ci_high = NA_real_)
+  } else {
+    study_precision(clusters, sizes, scenario, on_board, min_cases)
+  }
+  if (!matched_again) {
+    false_alarms <- overall(
+      scenario, "false_alarms",
+      if (on_board) "clusters left after lattice suppression" else "all clusters raised"
+    )
+    precision_all <- overall(
+      scenario, "ppv",
+      if (on_board) "each outbreak counted once, after lattice suppression" else "each outbreak counted once"
+    )
+    check <- study_precision(clusters, sizes, scenario, on_board, 2L)
+    if (check$reached != precision_all$numerator || check$reached + check$false_alarms != precision_all$denominator ||
+      check$false_alarms != false_alarms$numerator) {
+      stop("size_filter.R does not reproduce the study's precision for ", scenario, call. = FALSE)
+    }
   }
 
   # The censored curve over the outbreaks counted, by the study's own
   # estimator, so the timing at any threshold is computed as the study's.
   curve <- episodic_validation_km_from(mine)
   km_median <- episodic_validation_km_median(curve)
-  if (min_cases == 2 && !identical(km_median, km_median_all$estimate)) {
+  if (min_cases == 2 && !matched_again && !identical(
+    km_median,
+    overall(scenario, "time_to_detection_km_median", "outbreaks that began inside the window, misses censored")$estimate
+  )) {
     stop("the Kaplan-Meier median of ", scenario, " does not reproduce the study's", call. = FALSE)
   }
   by_horizon <- curve[curve$time <= horizon_days, , drop = FALSE]
   within <- if (nrow(by_horizon) == 0) NA_real_ else by_horizon$detected[nrow(by_horizon)]
   at_median <- if (is.na(km_median)) NA_integer_ else curve$n_risk[curve$time == km_median][1]
 
-  fa_ci <- stats::poisson.test(false_alarms$numerator)$conf.int
+  fa_ci <- stats::poisson.test(precision$false_alarms)$conf.int
   found_share <- mean(mine$detected)
   row <- data.frame(
     scenario = scenario,
     strategy = entries$strategy[[i]],
     setting = entries$setting[[i]],
     default_setting = entries$default[[i]],
-    watches = watches_of(measured$method, measured$level),
+    watches = watches_of(entries$method[[i]], entries$level[[i]]),
     min_cases = min_cases,
     outbreaks = nrow(mine),
     found = sum(mine$detected),
@@ -198,9 +242,9 @@ per_strategy <- lapply(seq_len(nrow(entries)), function(i) {
     precision_ci_low = precision$ci_low,
     precision_ci_high = precision$ci_high,
     reached = precision$reached,
-    false_alarms = false_alarms$numerator,
+    false_alarms = precision$false_alarms,
     runs = runs,
-    false_alarms_per_100_runs = 100 * false_alarms$numerator / runs,
+    false_alarms_per_100_runs = 100 * precision$false_alarms / runs,
     false_alarms_per_100_runs_ci_low = 100 * fa_ci[1] / runs,
     false_alarms_per_100_runs_ci_high = 100 * fa_ci[2] / runs,
     f2 = f_beta(found_share, precision$estimate, 2),
@@ -230,11 +274,12 @@ if (length(unique(rows$package_version)) != 1) stop("the results mix package ver
 # misses censored. Precision: Fisher's exact test, the two strategies'
 # clusters being different alarms. False alarms: exact Poisson rate
 # test over the same runs. Holm-adjusted over the comparator rows.
+# EpiSODIC at one level is part of the reference itself and is not tested.
 ep <- per_strategy[[which(entries$scenario == "main")]]
 time_of <- function(d) ifelse(d$detected, d$delay_from_first, d$censor_days)
 tests <- do.call(rbind, lapply(seq_along(per_strategy), function(i) {
-  if (entries$scenario[[i]] == "main") {
-    return(data.frame(scenario = "main", p_found = NA_real_, p_time = NA_real_, p_precision = NA_real_, p_false_alarms = NA_real_))
+  if (entries$strategy[[i]] == "EpiSODIC") {
+    return(data.frame(scenario = entries$scenario[[i]], p_found = NA_real_, p_time = NA_real_, p_precision = NA_real_, p_false_alarms = NA_real_))
   }
   other <- per_strategy[[i]]
   only_ep <- sum(ep$detected & !other$detected)
@@ -256,7 +301,11 @@ for (column in c("p_found", "p_time", "p_precision", "p_false_alarms")) {
   tests[[column]] <- stats::p.adjust(tests[[column]], method = "holm")
 }
 rows <- merge(rows, tests, by = "scenario", sort = FALSE)
-rows <- rows[order(-rows$f2), ]
+# By method; within a method the reading over all levels, then the levels
+# from large to small, and the settings from lenient to strict.
+position <- match(rows$scenario, entries$scenario)
+from_large <- match(entries$level[position], c("lattice", "region", "area", "institution", "ward", "all"), nomatch = 0L)
+rows <- rows[order(tolower(rows$strategy), from_large, position), ]
 rownames(rows) <- NULL
 version <- rows$package_version[1]
 utils::write.csv(rows, file.path(results_dir, sprintf("table_results%s_%s.csv", tag, version)), row.names = FALSE)
@@ -273,9 +322,10 @@ p_text <- function(p) {
   ifelse(is.na(p), dash, ifelse(p < 0.001, "<0.001", num(p, 3)))
 }
 is_ep <- rows$scenario == "main"
+own <- rows$strategy == "EpiSODIC"
 
 shown <- data.frame(
-  strategy = ifelse(is_ep, rows$strategy, paste0(rows$strategy, ", ", short_setting(rows$setting))),
+  strategy = ifelse(own, rows$strategy, paste0(rows$strategy, ", ", short_setting(rows$setting))),
   watches = rows$watches,
   found = sprintf("%s (%s)", rows$found, pct1(rows$found_share)),
   found_ci = ci(rows$found_ci_low, rows$found_ci_high, pct1),
@@ -294,27 +344,27 @@ shown$median <- ifelse(
   paste0(num(rows$km_median_days), ifelse(rows$km_at_risk_at_median < min_at_risk, "†", ""))
 )
 shown$time_p <- ifelse(is_ep, "ref.", p_text(rows$p_time))
-shown$precision <- pct0(rows$precision)
-shown$precision_ci <- ci(rows$precision_ci_low, rows$precision_ci_high, pct0)
+shown$precision <- ifelse(is.na(rows$precision), dash, pct0(rows$precision))
+shown$precision_ci <- ifelse(is.na(rows$precision), dash, ci(rows$precision_ci_low, rows$precision_ci_high, pct0))
 shown$precision_p <- ifelse(is_ep, "ref.", p_text(rows$p_precision))
 shown$false_alarms <- num(rows$false_alarms_per_100_runs, 1)
 shown$false_alarms_ci <- ci(rows$false_alarms_per_100_runs_ci_low, rows$false_alarms_per_100_runs_ci_high, function(x) num(x, 1))
 shown$false_alarms_p <- ifelse(is_ep, "ref.", p_text(rows$p_false_alarms))
-shown$f2 <- num(rows$f2, 2)
-shown$f1 <- num(rows$f1, 2)
+shown$f2 <- ifelse(is.na(rows$f2), dash, num(rows$f2, 2))
+shown$f1 <- ifelse(is.na(rows$f1), dash, num(rows$f1, 2))
 
 # The best value of each measure, ties included, whichever row holds it
 # (the chance reference is not a contender). An interval is marked with
-# its estimate.
+# its estimate. No alarm at all is not the fewest false alarms.
 best <- list(
   found = rows$found == max(rows$found),
   recall_only = rows$found_recall_only == max(rows$found_recall_only),
   within = !is.na(rows$found_within_horizon) & rows$found_within_horizon == max(rows$found_within_horizon, na.rm = TRUE),
   median = !is.na(rows$km_median_days) & rows$km_median_days == min(rows$km_median_days, na.rm = TRUE),
-  precision = rows$precision == max(rows$precision),
-  false_alarms = rows$false_alarms == min(rows$false_alarms),
-  f2 = round(rows$f2, 2) == max(round(rows$f2, 2)),
-  f1 = round(rows$f1, 2) == max(round(rows$f1, 2))
+  precision = rows$precision %in% max(rows$precision, na.rm = TRUE),
+  false_alarms = !is.na(rows$precision) & rows$false_alarms == min(rows$false_alarms[!is.na(rows$precision)]),
+  f2 = round(rows$f2, 2) %in% max(round(rows$f2, 2), na.rm = TRUE),
+  f1 = round(rows$f1, 2) %in% max(round(rows$f1, 2), na.rm = TRUE)
 )
 for (measure in c("found", "precision", "false_alarms")) best[[paste0(measure, "_ci")]] <- best[[measure]]
 for (b in seq_len(nrow(size_bins))) {
@@ -390,9 +440,9 @@ accent <- episodic_colour_readable(style$primary, "#FFFFFF", min_ratio = 4.5)
 
 table <- gt::gt(shown) |>
   gt::tab_header(
-    title = sprintf("Detection of %d generated outbreaks%s by EpiSODIC and %s", n, if (min_cases > 2) sprintf(" of %d or more cases", min_cases) else "", compared_with),
+    title = sprintf("Detection of %d generated outbreaks%s by EpiSODIC and %s%s", n, if (min_cases > 2) sprintf(" of %d or more cases", min_cases) else "", compared_with, if (full) ", at every setting and lattice level measured" else ""),
     subtitle = sprintf(
-      "%d simulated regions, %d weekly runs each (%s runs in all); ordered by F2; best value of each measure in bold blue",
+      "%d simulated regions, %d weekly runs each (%s runs in all); best value of each measure in blue, P < 0.05 in bold",
       rows$n_seeds[1], rows$runs[1] / rows$n_seeds[1], num(rows$runs[1])
     )
   ) |>
@@ -413,8 +463,22 @@ for (column in names(best)) {
   if (any(best[[column]])) {
     table <- gt::tab_style(
       table,
-      style = gt::cell_text(weight = "bold", color = accent),
+      style = gt::cell_text(color = accent),
       locations = gt::cells_body(columns = column, rows = which(best[[column]]))
+    )
+  }
+}
+significant <- list(
+  found_p = rows$p_found, time_p = rows$p_time,
+  precision_p = rows$p_precision, false_alarms_p = rows$p_false_alarms
+)
+for (column in names(significant)) {
+  below <- which(significant[[column]] < 0.05)
+  if (length(below)) {
+    table <- gt::tab_style(
+      table,
+      style = gt::cell_text(weight = "bold"),
+      locations = gt::cells_body(columns = column, rows = below)
     )
   }
 }
@@ -446,17 +510,27 @@ table <- table |>
   gt::tab_source_note(paste0(
     "ᵉ Each outbreak counted once: outbreaks reached over outbreaks reached plus false alarms. ",
     "A cluster is real when at least half its cases belong to seeded outbreaks. EpiSODIC as its board shows it, after lattice suppression; ",
-    "the comparators have no lattice to suppress. Clusters raised by the season detector (MEM) alone are season signals, counted as neither."
+    "the comparators have no lattice suppression. Clusters raised by the season detector (MEM) alone are season signals, counted as neither."
   )) |>
   gt::tab_source_note("ᶠ Clusters that were no outbreak, per 100 weekly runs; 95% CI exact Poisson.") |>
   gt::tab_source_note(
-    "ᵍ F-beta of the share found and precision. F2, by which the table is ordered, weighs finding an outbreak twice as heavily as precision, because a missed outbreak costs infection prevention more than a false alarm; F1 weighs them equally."
+    "ᵍ F-beta of the share found and precision. F2, the main measure, weighs finding an outbreak twice as heavily as precision, because a missed outbreak costs infection prevention more than a false alarm; F1 weighs them equally."
   ) |>
   gt::tab_source_note(paste0(
-    sprintf("ʰ Against EpiSODIC (ref.), Holm-adjusted over the %d comparator rows within each measure. ", nrow(rows) - 1L),
+    sprintf("ʰ Against EpiSODIC (ref.), Holm-adjusted over the %d comparator rows within each measure. ", sum(!own)),
     "Outbreaks found: exact McNemar test, paired on the same outbreaks. Timeliness: log-rank test, outbreaks never detected censored. ",
     "Precision: Fisher's exact test. False alarms: exact Poisson rate test over the same weekly runs. The F-scores are not tested."
   )) |>
+  gt::tab_source_note(if (full) {
+    paste0(
+      "All levels at once: the clusters the method raised over the region, the areas, the institutions and the wards read as one board, every one of them counted; an outbreak counts once. ",
+      "EpiSODIC at one level: every cluster it raised there, whether or not lattice suppression kept it off the board. ",
+      "Of its detectors only Farrington watches areas, and only those with a median of at least one case a week; it raised none there. ",
+      "The other lattice levels were measured at each method's default setting."
+    )
+  } else {
+    "Results over the other lattice levels are in the supplementary table."
+  }) |>
   gt::tab_source_note("α: significance level; SD: standard deviations; k and h: reference value and decision boundary.") |>
   gt::tab_source_note(paste0(
     "Chance reference: as many alarms as EpiSODIC raised, at the same levels and pathogens, each at a random place and week; ",
@@ -467,8 +541,8 @@ table <- table |>
     version, substr(rows$config_hash[rows$scenario == "main"], 1, 10), n
   )) |>
   gt::tab_options(
-    # A face whose bold figures are as wide as its regular ones, so a bold
-    # value is no larger than its neighbours.
+    # A face whose bold figures are as wide as its regular ones, so the
+    # columns stay aligned.
     table.font.names = c("Arial", "Helvetica", "sans-serif"),
     table.font.size = gt::px(12),
     heading.title.font.size = gt::px(15),

@@ -38,7 +38,11 @@
 # table_results.R:
 #
 #   Rscript data-raw/validation/table_results.R
+#   Rscript data-raw/validation/table_results.R 3 full
 #   Rscript data-raw/validation/headline.R
+#
+# The weekly-count methods over all lattice levels at once, from the full
+# table, go to vignettes/validation_headline_all_levels.csv.
 
 suppressPackageStartupMessages(pkgload::load_all(quiet = TRUE))
 results_dir <- file.path("data-raw", "validation", "results")
@@ -174,4 +178,15 @@ headline <- do.call(rbind, lapply(table$scenario, function(scenario) {
 if (length(unique(headline$outbreaks)) != 1) stop("methods were not measured on the same outbreaks", call. = FALSE)
 if (length(unique(headline$package_version)) != 1) stop("the results mix package versions", call. = FALSE)
 utils::write.csv(headline, out_csv, row.names = FALSE)
+
+full_table <- read_required(sprintf("table_results_full_%s.csv", version))
+if (!identical(unique(full_table$min_cases), 3L) || !identical(unique(full_table$config_hash), unique(table$config_hash))) {
+  stop("table_results_full_", version, ".csv is not of the same analysis as the main table", call. = FALSE)
+}
+all_levels <- full_table[full_table$watches == "All levels at once", c(
+  "scenario", "strategy", "setting", "outbreaks", "found", "found_share", "found_within_horizon", "km_median_days",
+  "precision", "false_alarms", "false_alarms_per_100_runs", "f2", "f1", "p_found", "p_time", "package_version", "config_hash"
+)]
+if (nrow(all_levels) == 0) stop("the full table holds no method over all levels at once", call. = FALSE)
+utils::write.csv(all_levels, file.path("vignettes", "validation_headline_all_levels.csv"), row.names = FALSE)
 message("wrote ", out_csv, " (", nrow(headline), " rows, package version ", headline$package_version[1], ")")

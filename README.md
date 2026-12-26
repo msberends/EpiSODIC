@@ -127,9 +127,11 @@ EPISODIC_VALIDATION_FRESH=true EPISODIC_VALIDATION_WORKERS=8 Rscript data-raw/va
 Rscript data-raw/abstract_escmid_2027/chance_reference.R data-raw/validation/results 50
 Rscript data-raw/validation/table_results.R        # outbreaks of 3 or more cases
 Rscript data-raw/validation/table_results.R 2      # every outbreak (supplementary)
+Rscript data-raw/validation/table_results.R 3 full # every setting and lattice level (supplementary)
 Rscript data-raw/abstract_escmid_2027/figure2_precision.R
 Rscript data-raw/abstract_escmid_2027/figure3_coverage.R
 Rscript data-raw/abstract_escmid_2027/figure_recall.R
+Rscript data-raw/abstract_escmid_2027/figure_board.R
 ```
 
 `EPISODIC_VALIDATION_WORKERS` sets the number of parallel workers; the results do not depend on it. With 8 workers on an Apple M4 the study takes about three hours. It writes the full result of every scenario to `data-raw/validation/results/raw/`, which the table, the figures and the chance reference read. Those files are committed, so the table and figures can be made again without running the study; the whole folder, with each seed's result separately, is also attached to the [GitHub release](https://github.com/msberends/EpiSODIC/releases) of each study version. The table's PNG needs the `webshot2` package and Chrome or Chromium. Version 0.30.0 was run on R 4.6.2.

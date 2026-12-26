@@ -24,8 +24,8 @@
 # The text is plain language; the technical definitions are in the
 # caption.
 #
-# Each strategy is one column of squares. Above the line, the 204
-# generated outbreaks: filled when the strategy found it, outlined when
+# Each strategy is one column of squares. Above the line, the generated
+# outbreaks of 3 or more cases, as in the results table (min_cases): filled when the strategy found it, outlined when
 # it missed it. Below the line, one square for every false alarm it put
 # on the board over the same weekly runs. Nothing is a rate and nothing
 # is rounded: the reader counts what an epidemiologist would have seen.
@@ -37,7 +37,10 @@
 # more than a false alarm does.
 #
 # Usage:
-#   Rscript figure_board.R [results_dir] [output_png]
+#   Rscript figure_board.R [results_dir] [output_png] [min_cases]
+#
+# min_cases (default 3) is the smallest outbreak counted; 2 draws every
+# generated outbreak, in a file named _2plus.
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -47,7 +50,10 @@ source(file.path(script_dir, "episodic_palette.R"))
 style <- episodic_style(file.path(script_dir, "..", "..", "inst", "config", "episodic_default_style.yaml"))
 
 args <- commandArgs(trailingOnly = TRUE)
-results_dir <- if (length(args) >= 1) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
+results_dir <- if (length(args) >= 1 && nzchar(args[[1]])) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
+min_cases <- if (length(args) >= 3 && nzchar(args[[3]])) suppressWarnings(as.integer(args[[3]])) else 3L
+if (length(min_cases) != 1 || is.na(min_cases) || min_cases < 2) stop("min_cases must be a whole number of at least 2", call. = FALSE)
+tag <- if (min_cases != 3) sprintf("_%dplus", min_cases) else ""
 
 read_required <- function(file) {
   path <- file.path(results_dir, file)
@@ -57,14 +63,18 @@ read_required <- function(file) {
 
 meta <- read_required("study_meta.csv")
 study_version <- meta$value[meta$key == "package_version"]
-out_png <- if (length(args) >= 2) {
+out_png <- if (length(args) >= 2 && nzchar(args[[2]])) {
   path.expand(args[[2]])
 } else {
-  file.path(script_dir, sprintf("figure_board_%s.png", study_version))
+  file.path(script_dir, sprintf("figure_board%s_%s.png", tag, study_version))
 }
 source(file.path(script_dir, "strategies.R"))
 strategies <- figure_strategies(results_dir, study_version)
 summary_df <- read_required("summary.csv")
+source(file.path(script_dir, "..", "validation", "size_filter.R"))
+outbreaks <- read_required("outbreaks.csv")
+clusters <- read_required("clusters.csv")
+sizes <- study_outbreak_sizes(results_dir)
 
 overall <- function(scenario, metric, group) {
   row <- summary_df[
@@ -89,13 +99,24 @@ tally <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
     if (on_board) "clusters left after lattice suppression" else "all clusters raised"
   )
   rows <- summary_df[summary_df$scenario == scenario, , drop = FALSE]
+  # Counted here over the outbreaks drawn, and first over every outbreak,
+  # which must give the study's own numbers.
+  every <- outbreaks[outbreaks$scenario == scenario, , drop = FALSE]
+  all_sizes <- study_precision(clusters, sizes, scenario, on_board, 2L)
+  if (nrow(every) != found$denominator || sum(every$detected) != found$numerator ||
+    all_sizes$false_alarms != false_alarms$numerator || !isTRUE(all.equal(all_sizes$estimate, precision$estimate))) {
+    stop("the outbreaks and clusters of ", scenario, " do not reproduce the study's summary", call. = FALSE)
+  }
+  mine <- every[every$n_cases >= min_cases, , drop = FALSE]
+  counted <- study_precision(clusters, sizes, scenario, on_board, min_cases)
+  share <- mean(mine$detected)
   data.frame(
     strategy = strategies$label[[i]],
-    outbreaks = found$denominator,
-    found = found$numerator,
-    false_alarms = false_alarms$numerator,
-    precision = precision$estimate,
-    f2 = 5 * found$estimate * precision$estimate / (4 * precision$estimate + found$estimate),
+    outbreaks = nrow(mine),
+    found = sum(mine$detected),
+    false_alarms = counted$false_alarms,
+    precision = counted$estimate,
+    f2 = 5 * share * counted$estimate / (4 * counted$estimate + share),
     runs = unique(rows$n_runs * rows$n_seeds_total),
     stringsAsFactors = FALSE
   )
@@ -189,16 +210,16 @@ figure <- ggplot(cells, aes(x = x, y = y)) +
     subtitle = sprintf(
       paste0(
         "Every square is one event in %d weekly checks of simulated laboratory data: %d weeks in each of %d simulated regions.\n",
-        "Above the line: the %d outbreaks that really happened, filled in when the method found them.\n",
+        "Above the line: the %d outbreaks%s that really happened, filled in when the method found them.\n",
         "Below the line: every alarm the method raised where there was no outbreak. Best overall balance on the left."
       ),
-      tally$runs[1], weeks, seeds, tally$outbreaks[1]
+      tally$runs[1], weeks, seeds, tally$outbreaks[1], if (min_cases > 2) sprintf(" of %d or more cases", min_cases) else ""
     ),
     caption = sprintf(
       paste0(
         "%d replicates of %d weekly runs. Found: one cluster holds at least half of the outbreak and is itself at least half outbreak. ",
         "Signals real: outbreaks reached over outbreaks reached plus false alarms,\n",
-        "each outbreak counted once. EpiSODIC as its board shows it, after lattice suppression; each other method at its best setting on F2;\nstricter settings of some raise fewer false alarms and find fewer outbreaks. ",
+        "each outbreak counted once. EpiSODIC as its board shows it, after lattice suppression; each other method at its best setting on F2, those on weekly counts over the region;\nstricter settings of some raise fewer false alarms and find fewer outbreaks. ",
         "Order: F2 of the share found and the share of signals real, finding weighed twice as heavily,\nbecause a missed outbreak costs infection prevention more than a false alarm: %s."
       ),
       seeds, weeks, paste(sprintf("%s %.2f", sub(",.*$", "", tally$strategy), tally$f2), collapse = "; ")
