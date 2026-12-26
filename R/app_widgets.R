@@ -57,6 +57,17 @@ episodic_ui_italicise_taxon <- function(pathogen) {
   genera <- catalogue$name[catalogue$rank == "genus" & catalogue$name %in% catalogue$ictv_genus]
   is_taxon <- pathogen %in% c(AMR::microorganisms$fullname, genera)
   escaped[is_taxon] <- paste0("<i>", escaped[is_taxon], "</i>")
+  # A species with its markers in front ("NDM-Klebsiella pneumoniae"):
+  # only the species is a taxon.
+  labels <- paste(episodic_marker_catalogue()$markers$label, collapse = "|")
+  marked <- !is_taxon & grepl(paste0("^(", labels, ")([+](", labels, "))*-."), pathogen)
+  if (any(marked)) {
+    front <- sub(paste0("^((", labels, ")([+](", labels, "))*-).*$"), "\\1", pathogen[marked])
+    escaped[marked] <- paste0(
+      front,
+      episodic_ui_italicise_taxon(substring(pathogen[marked], nchar(front) + 1L))
+    )
+  }
   escaped
 }
 
@@ -1156,6 +1167,35 @@ episodic_ui_pager <- function(input_id,
       onclick = go_to(page + 1L),
       episodic_tr("pager.next", lang = lang)
     )
+  )
+}
+
+#' The line naming what else a dossier's cases are counted as
+#'
+#' An event stands on one dossier, under the most specific name its cases
+#' have (`episodic_suppression_across_names()`); this is where the broader
+#' ones are read: a CPE dossier says that its cases are cases of
+#' *Klebsiella pneumoniae* too.
+#'
+#' @param pathogens Formal names, from `episodic_app_also_counted()`.
+#' @param lang Language.
+#' @param class The line's CSS class.
+#' @return A `div` tag, or `NULL` when there is none.
+#' @keywords internal
+#' @noRd
+episodic_ui_also_counted <- function(pathogens,
+                                     lang = episodic_lang(),
+                                     class = "episodic-dossier-formerly") {
+  if (length(pathogens) == 0) {
+    return(NULL)
+  }
+  shiny::tags$div(
+    class = class,
+    shiny::HTML(episodic_tr(
+      "pathogen.also_counted",
+      names = paste(episodic_ui_italicise_taxon(pathogens), collapse = ", "),
+      lang = lang
+    ))
   )
 }
 

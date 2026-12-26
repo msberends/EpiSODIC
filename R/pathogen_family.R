@@ -129,6 +129,28 @@ episodic_pathogen_ancestry <- function(con = NULL, combined = character(0)) {
   out
 }
 
+#' Which pathogens a case of each pathogen is counted as
+#'
+#' The pathogen itself and everything it belongs to, except that a
+#' combined pathogen the instance does not follow is counted only as what
+#' it belongs to.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param pathogen_ids Pathogen ids, as cases are on file under.
+#' @return A list of character vectors of formal names, one per element of
+#'   `pathogen_ids`.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_counted_as <- function(con, pathogen_ids) {
+  ancestry <- episodic_pathogen_ancestry(con, combined = pathogen_ids)
+  followed <- episodic_combined_followed(episodic_db_combined_followed(con))
+  own <- episodic_pathogen_canonical(pathogen_ids, con = con)$pathogen
+  itself <- !episodic_is_combined(pathogen_ids) | pathogen_ids %in% followed
+  lapply(seq_along(pathogen_ids), function(i) {
+    c(if (itself[i]) own[i], ancestry$ancestor[ancestry$pathogen_id == pathogen_ids[i]])
+  })
+}
+
 #' A pathogen and every pathogen that belongs to it
 #'
 #' @param pathogen_id A single pathogen id.

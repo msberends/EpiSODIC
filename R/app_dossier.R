@@ -211,6 +211,7 @@ episodic_ui_dossier_header <- function(obj,
       episodic_ui_concurrent_chips(concurrent, lang = lang)
     ),
     episodic_ui_pathogen_formerly(obj$pathogen, lang = lang),
+    episodic_ui_also_counted(obj$also_counted, lang = lang),
     shiny::tags$div(
       class = "episodic-dossier-meta",
       style = "display:flex;gap:8px;flex-wrap:wrap;",
@@ -1398,6 +1399,7 @@ episodic_ui_related_panel <- function(con,
   # absorbed it, so its id is marked and hovering it says exactly that.
   cols <- c(
     "cluster_id",
+    "pathogen",
     "level",
     "n_cases",
     "first_day",
@@ -1442,6 +1444,15 @@ episodic_ui_related_panel <- function(con,
     }
   )
   related <- episodic_db_attach_case_days(con, related)
+  # Named only where one of them is another pathogen than the dossier's.
+  own <- episodic_db_get_query(
+    con,
+    "SELECT s.pathogen FROM episodic_cluster c
+     INNER JOIN episodic_stream s ON s.stream_id = c.stream_id
+     WHERE c.cluster_id = ?",
+    params = list(cluster_id)
+  )$pathogen
+  names_differ <- any(related$pathogen != own)
 
   episodic_ui_panel(
     episodic_tr("panel.related.title", lang = lang),
@@ -1452,18 +1463,26 @@ episodic_ui_related_panel <- function(con,
       ),
       episodic_ui_cluster_table(
         related,
-        context = list(
-          episodic_ui_cluster_col(
-            episodic_tr("column.level", lang = lang),
-            function(row) {
-              episodic_tr(paste0("level.", row$level), lang = lang)
-            }
-          ),
-          episodic_ui_cluster_col(
-            episodic_tr("column.relation", lang = lang),
-            function(row) {
-              episodic_tr(paste0("relation.", row$relation), lang = lang)
-            }
+        context = c(
+          if (names_differ) {
+            list(episodic_ui_cluster_col(
+              episodic_tr("column.pathogen", lang = lang),
+              function(row) shiny::HTML(episodic_ui_italicise_taxon(row$pathogen))
+            ))
+          },
+          list(
+            episodic_ui_cluster_col(
+              episodic_tr("column.level", lang = lang),
+              function(row) {
+                episodic_tr(paste0("level.", row$level), lang = lang)
+              }
+            ),
+            episodic_ui_cluster_col(
+              episodic_tr("column.relation", lang = lang),
+              function(row) {
+                episodic_tr(paste0("relation.", row$relation), lang = lang)
+              }
+            )
           )
         ),
         outcome = list(episodic_ui_cluster_col(
@@ -1489,16 +1508,7 @@ episodic_ui_linelist_panel <- function(con,
                                        obj,
                                        lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   ll <- episodic_app_linelist(con, cluster_id)
-  cols <- c(
-    "patient_key",
-    "lab_number",
-    "sample_date",
-    "sex",
-    "age",
-    "pc",
-    "ward",
-    "specialism"
-  )
+  cols <- episodic_app_linelist_columns(ll, obj$pathogen)
   labels <- vapply(
     cols,
     function(c) {
@@ -1509,6 +1519,8 @@ episodic_ui_linelist_panel <- function(con,
             patient_key = "patient",
             lab_number = "lab_number",
             sample_date = "date",
+            pathogen = "pathogen",
+            marker = "marker",
             sex = "sex",
             age = "age",
             pc = "pc",
@@ -1540,6 +1552,12 @@ episodic_ui_linelist_panel <- function(con,
             value <- row[[c]]
             if (identical(c, "sex")) {
               value <- episodic_sex_label(value, lang = lang)
+            }
+            if (identical(c, "pathogen")) {
+              return(shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(value))))
+            }
+            if (identical(c, "marker") && is.na(value)) {
+              value <- NULL
             }
             shiny::tags$td(as.character(
               value %||% episodic_tr("misc.dash", lang = lang)

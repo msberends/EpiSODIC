@@ -342,6 +342,7 @@ episodic_cluster_object <- function(con,
     id = cluster$cluster_id,
     stream_id = cluster$stream_id,
     pathogen = stream$pathogen,
+    also_counted = episodic_app_also_counted(con, cluster_id, stream$pathogen),
     level = stream$level,
     care_line = stream$care_line,
     place = place,
@@ -1396,6 +1397,8 @@ episodic_app_linelist <- function(con, cluster_id) {
       "patient_key",
       "lab_number",
       "sample_date",
+      "pathogen",
+      "marker",
       "sex",
       "age",
       "pc",
@@ -1403,6 +1406,65 @@ episodic_app_linelist <- function(con, cluster_id) {
       "specialism"
     )
   ]
+}
+
+#' The line list's columns worth showing for one cluster
+#'
+#' What each case is on file as is a column of its own only where that
+#' differs from the dossier's pathogen for some case (a CPE dossier's
+#' cases are of several species), and the marker only where a case came
+#' with one.
+#'
+#' @param linelist From `episodic_app_linelist()`.
+#' @param pathogen The dossier's pathogen.
+#' @return A character vector of column names.
+#' @keywords internal
+#' @noRd
+episodic_app_linelist_columns <- function(linelist, pathogen) {
+  c(
+    "patient_key",
+    "lab_number",
+    "sample_date",
+    if (any(linelist$pathogen != pathogen)) "pathogen",
+    if (any(!is.na(linelist$marker))) "marker",
+    "sex",
+    "age",
+    "pc",
+    "ward",
+    "specialism"
+  )
+}
+
+#' What else the cases of a dossier are counted as
+#'
+#' The other pathogens its cases are on file under or counted towards, and
+#' those of the clusters filed behind it: where a laboratory delivers a
+#' row for the species and a row for the group, the dossier holds the one
+#' and the cluster behind it the other. A combined pathogen the instance
+#' does not follow is no pathogen of its own here; the line list shows it
+#' per case.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param cluster_id A cluster id.
+#' @param pathogen The dossier's own pathogen.
+#' @return A character vector of formal names, possibly empty.
+#' @keywords internal
+#' @noRd
+episodic_app_also_counted <- function(con, cluster_id, pathogen) {
+  own <- episodic_db_get_query(
+    con,
+    "SELECT DISTINCT c.pathogen_id
+       FROM episodic_cluster_case cc
+       INNER JOIN episodic_case c ON c.case_id = cc.case_id
+      WHERE cc.cluster_id = ?
+      ORDER BY c.pathogen_id",
+    params = list(cluster_id)
+  )$pathogen_id
+  names <- c(
+    unlist(episodic_pathogen_counted_as(con, own)),
+    episodic_db_clusters_suppressed_by(con, cluster_id)$pathogen
+  )
+  setdiff(unique(names), pathogen)
 }
 
 #' Detection settings for the dossier's settings panel

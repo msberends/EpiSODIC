@@ -201,8 +201,12 @@ episodic_pathogen_properties <- function(pathogen_id,
   if (n == 0) {
     return(out)
   }
+  # A species with a marker in front is described by the species.
+  species <- vapply(pathogen_id, function(id) {
+    if (episodic_is_combined(id)) episodic_combined_parse(id)$taxon else id
+  }, character(1), USE.NAMES = FALSE)
   mo <- AMR::microorganisms
-  at <- match(pathogen_id, as.character(mo$mo))
+  at <- match(species, as.character(mo$mo))
   found <- which(!is.na(at))
   if (length(found) == 0) {
     return(out)
