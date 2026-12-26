@@ -1,7 +1,7 @@
 # Which methods and settings the figures draw.
 #
-# every_strategy(): EpiSODIC and every comparator at every setting, in the
-# order of the results table. The coverage and recall figures draw all of
+# every_strategy(): EpiSODIC and every comparator at every setting, method
+# by method. The coverage and recall figures draw all of
 # them, so that no choice of ours decides what a reader sees.
 #
 # figure_strategies(): each comparator at the one of its settings that

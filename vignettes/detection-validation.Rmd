@@ -249,7 +249,7 @@ years <- ep$runs / 52
 
 The study of version `r ep$package_version` (`config_hash` `r substr(ep$config_hash, 1, 10)`) replays `r ep$n_seeds` generated histories over `r num(ep$runs)` weekly runs, for EpiSODIC and for every comparator alike. Its main analysis is over the `r ep$outbreaks` outbreaks of `r ep$min_cases` or more cases; the outbreaks of 2 cases are reported in the study's supplementary table (`table_results_2plus_<version>`).
 
-EpiSODIC runs with one setting, the one it ships with. The `r c("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")[length(unique(others$strategy))]` comparators run at `r nrow(others)` settings between them, from lenient to strict, so that no comparison rests on one chosen setting, and every one of them is in the table below. The settings beyond each method's default were added once the results at the defaults were known, and were fixed, with their grounds, before their own results were read (`comparator_settings.R`). The weekly-count methods at the other lattice levels are in `table_results_levels_<version>`.
+EpiSODIC runs with one setting, the one it ships with. The `r c("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")[length(unique(others$strategy))]` comparators run at `r nrow(others)` settings between them, from lenient to strict, so that no comparison rests on one chosen setting, and every one of them is in the table below. The settings beyond each method's default were added once the results at the defaults were known, and were fixed, with their grounds, before their own results were read (`comparator_settings.R`). The weekly-count methods watch the region here; their results at every lattice level are in the study's `comparators.csv`.
 
 These numbers belong to that version and its configuration, and to no other. Its outbreaks were newly generated, from seeds no earlier version was measured or developed on. The Improved Farrington among the comparators is a method of its own, run beside EpiSODIC. EpiSODIC's own Farrington detector runs at a significance level of 0.01; at that same level the comparator found `r pct1(farrington_same_level$found_share)` of the outbreaks.
 
@@ -263,8 +263,9 @@ On time, the Kaplan-Meier median from the first case to detection is `r num(ep$k
 
 ```{r headline-table, echo = FALSE, eval = TRUE}
 shown <- data.frame(
-  Method = headline$strategy,
-  Setting = headline$setting,
+  Method = ifelse(
+    headline$strategy == "EpiSODIC", "EpiSODIC", paste0(headline$strategy, ", ", headline$setting)
+  ),
   Watches = headline$watches,
   Found = sprintf("%s (%s)", headline$found, pct1(headline$found_share)),
   `Recall only` = as.character(headline$found_recall_only),

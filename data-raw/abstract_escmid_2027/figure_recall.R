@@ -26,7 +26,7 @@
 # half of the outbreak, whatever else it holds, open point). The distance
 # between the two is how much of what a strategy reaches it reaches only
 # inside a much larger cluster.
-# Every comparator at every setting, in the order of the results table.
+# Every comparator at every setting, method by method.
 #
 # Usage:
 #   Rscript figure_recall.R [results_dir] [output_png] [min_cases] [recall_only]

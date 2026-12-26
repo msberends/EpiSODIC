@@ -21,7 +21,7 @@
 # manuscript: EpiSODIC and every comparator at every setting fixed before
 # the results were read (comparator_settings.R), every measure the
 # study reports for them, with intervals, tests against EpiSODIC, and a
-# chance reference. The best value of each measure is in bold.
+# chance reference, ordered by F2. The best value of each measure is in bold.
 #
 # Writes, to data-raw/validation/results/, named after the package
 # version of the study:
@@ -33,12 +33,7 @@
 #
 # Run it from the package root after every study:
 #
-#   Rscript data-raw/validation/table_results.R [min_cases] [rows]
-#
-# rows is "settings" (the default) or "levels". "settings" sets EpiSODIC
-# beside every comparator at every setting of comparator_settings.R;
-# "levels" beside the weekly-count methods at every lattice level, at
-# their default setting, in files named table_results_levels_<version>.
+#   Rscript data-raw/validation/table_results.R [min_cases]
 #
 # min_cases (default 3) restricts the evaluation to outbreaks of at
 # least that many cases. The main analysis is over outbreaks of 3 or
@@ -72,34 +67,15 @@ sizes <- study_outbreak_sizes(results_dir)
 args <- commandArgs(trailingOnly = TRUE)
 min_cases <- if (length(args) >= 1) suppressWarnings(as.integer(args[[1]])) else 3L
 if (length(min_cases) != 1 || is.na(min_cases) || min_cases < 2) stop("min_cases must be a whole number of at least 2", call. = FALSE)
-by_level <- if (length(args) >= 2) {
-  if (!args[[2]] %in% c("settings", "levels")) stop('rows must be "settings" or "levels"', call. = FALSE)
-  args[[2]] == "levels"
-} else {
-  FALSE
-}
-tag <- paste0(if (by_level) "_levels" else "", if (min_cases != 3) sprintf("_%dplus", min_cases) else "")
+tag <- if (min_cases != 3) sprintf("_%dplus", min_cases) else ""
 
-# The rows of the table, in a fixed order: EpiSODIC, then method by
-# method, each from its most to its least lenient setting, or from region
-# to ward.
-one_setting <- function(x) data.frame(scenario = x$scenario, strategy = x$strategy, setting = x$setting, default = x$default, stringsAsFactors = FALSE)
-entries <- if (by_level) {
-  do.call(rbind, lapply(
-    Filter(function(x) x$default && x$method %in% episodic_validation_series_methods(), comparator_settings),
-    function(x) {
-      region <- one_setting(x)
-      others <- region[rep(1, length(comparator_levels)), ]
-      others$scenario <- paste("comparator", x$method, comparator_levels, sep = "_")
-      rbind(region, others)
-    }
-  ))
-} else {
-  do.call(rbind, lapply(comparator_settings, one_setting))
-}
+# The rows of the table: EpiSODIC, and one for every comparator at every
+# setting.
 entries <- rbind(
   data.frame(scenario = "main", strategy = "EpiSODIC", setting = "as shipped", default = TRUE, stringsAsFactors = FALSE),
-  entries
+  do.call(rbind, lapply(comparator_settings, function(x) {
+    data.frame(scenario = x$scenario, strategy = x$strategy, setting = x$setting, default = x$default, stringsAsFactors = FALSE)
+  }))
 )
 rownames(entries) <- NULL
 missing <- setdiff(entries$scenario, comparators$scenario)
@@ -137,7 +113,7 @@ f_beta <- function(found, precision, beta) {
 
 watches <- c(
   lattice = "All levels, ward to region",
-  region = "Region", area = "Each area", institution = "Each institution", ward = "Each ward"
+  region = "Region"
 )
 # The scan and the same-place rule both watch places, not a level.
 watches_of <- function(method, level) {
@@ -280,7 +256,8 @@ for (column in c("p_found", "p_time", "p_precision", "p_false_alarms")) {
   tests[[column]] <- stats::p.adjust(tests[[column]], method = "holm")
 }
 rows <- merge(rows, tests, by = "scenario", sort = FALSE)
-rows <- rows[match(entries$scenario, rows$scenario), ]
+rows <- rows[order(-rows$f2), ]
+rownames(rows) <- NULL
 version <- rows$package_version[1]
 utils::write.csv(rows, file.path(results_dir, sprintf("table_results%s_%s.csv", tag, version)), row.names = FALSE)
 
@@ -298,8 +275,7 @@ p_text <- function(p) {
 is_ep <- rows$scenario == "main"
 
 shown <- data.frame(
-  strategy = rows$strategy,
-  setting = if (by_level) short_setting(rows$setting) else paste0(short_setting(rows$setting), ifelse(rows$default_setting & !is_ep, "\u2009*", "")),
+  strategy = ifelse(is_ep, rows$strategy, paste0(rows$strategy, ", ", short_setting(rows$setting))),
   watches = rows$watches,
   found = sprintf("%s (%s)", rows$found, pct1(rows$found_share)),
   found_ci = ci(rows$found_ci_low, rows$found_ci_high, pct1),
@@ -385,7 +361,6 @@ size_label <- function(b) {
 }
 labels <- list(
   strategy = "Method",
-  setting = "Setting",
   watches = "Watches",
   found = "n (%)",
   found_ci = "95% CI",
@@ -405,12 +380,10 @@ labels <- list(
 )
 for (b in seq_len(nrow(size_bins))) labels[[size_columns[b]]] <- size_label(b)
 
-compared_with <- if (by_level) {
-  "six weekly-count methods at every lattice level"
-} else {
-  sprintf("%s comparators, each at several settings", c("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")[length(unique(rows$strategy)) - 1])
-}
-if (by_level && length(unique(rows$strategy)) != 7) stop("the levels table names six methods", call. = FALSE)
+compared_with <- sprintf(
+  "%s comparators",
+  c("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")[length(unique(rows$strategy)) - 1]
+)
 # One colour for the best of each measure, dark enough to read as text.
 style <- episodic_style(file.path("inst", "config", "episodic_default_style.yaml"))
 accent <- episodic_colour_readable(style$primary, "#FFFFFF", min_ratio = 4.5)
@@ -419,7 +392,7 @@ table <- gt::gt(shown) |>
   gt::tab_header(
     title = sprintf("Detection of %d generated outbreaks%s by EpiSODIC and %s", n, if (min_cases > 2) sprintf(" of %d or more cases", min_cases) else "", compared_with),
     subtitle = sprintf(
-      "%d simulated regions, %d weekly runs each (%s runs in all); the best value of each measure in bold blue",
+      "%d simulated regions, %d weekly runs each (%s runs in all); ordered by F2; best value of each measure in bold blue",
       rows$n_seeds[1], rows$runs[1] / rows$n_seeds[1], num(rows$runs[1])
     )
   ) |>
@@ -429,14 +402,9 @@ table <- gt::gt(shown) |>
   gt::tab_spanner(label = "Precision", columns = c(precision, precision_ci, precision_p)) |>
   gt::tab_spanner(label = "False alarms", columns = c(false_alarms, false_alarms_ci, false_alarms_p)) |>
   gt::tab_spanner(label = "Overallᵍ", columns = c(f2, f1)) |>
-  gt::cols_align(align = "left", columns = c(strategy, setting, watches)) |>
-  gt::cols_align(align = "right", columns = -c(strategy, setting, watches)) |>
+  gt::cols_align(align = "left", columns = c(strategy, watches)) |>
+  gt::cols_align(align = "right", columns = -c(strategy, watches)) |>
   gt::tab_style(style = gt::cell_text(whitespace = "nowrap"), locations = gt::cells_body()) |>
-  # A line above the first row of each method.
-  gt::tab_style(
-    style = gt::cell_borders(sides = "top", color = "#A0A0A0", weight = gt::px(1)),
-    locations = gt::cells_body(rows = c(FALSE, shown$strategy[-1] != shown$strategy[-nrow(shown)]))
-  ) |>
   gt::tab_style(
     style = gt::cell_text(style = "italic"),
     locations = gt::cells_body(rows = shown$strategy == "Chance reference")
@@ -482,17 +450,14 @@ table <- table |>
   )) |>
   gt::tab_source_note("ᶠ Clusters that were no outbreak, per 100 weekly runs; 95% CI exact Poisson.") |>
   gt::tab_source_note(
-    "ᵍ F-beta of the share found and precision. F1 weighs them equally; F2 weighs finding an outbreak twice as heavily as precision, because a missed outbreak costs infection prevention more than a false alarm."
+    "ᵍ F-beta of the share found and precision. F2, by which the table is ordered, weighs finding an outbreak twice as heavily as precision, because a missed outbreak costs infection prevention more than a false alarm; F1 weighs them equally."
   ) |>
   gt::tab_source_note(paste0(
     sprintf("ʰ Against EpiSODIC (ref.), Holm-adjusted over the %d comparator rows within each measure. ", nrow(rows) - 1L),
     "Outbreaks found: exact McNemar test, paired on the same outbreaks. Timeliness: log-rank test, outbreaks never detected censored. ",
     "Precision: Fisher's exact test. False alarms: exact Poisson rate test over the same weekly runs. The F-scores are not tested."
   )) |>
-  gt::tab_source_note(paste0(
-    if (by_level) "Each method at its default setting. " else "* The method's default setting: that of its implementation, or for the same-place rule that of EpiSODIC's own same-place detector. ",
-    "α: significance level; SD: standard deviations; k and h: reference value and decision boundary."
-  )) |>
+  gt::tab_source_note("α: significance level; SD: standard deviations; k and h: reference value and decision boundary.") |>
   gt::tab_source_note(paste0(
     "Chance reference: as many alarms as EpiSODIC raised, at the same levels and pathogens, each at a random place and week; ",
     sprintf("means and the middle 95%% of %d draws.", chance$n_draws)
@@ -511,7 +476,6 @@ table <- table |>
     heading.align = "left",
     source_notes.font.size = gt::px(10),
     data_row.padding = gt::px(3),
-    table_body.hlines.color = "#E6E6E6",
     column_labels.font.weight = "bold"
   )
 

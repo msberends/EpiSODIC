@@ -127,7 +127,6 @@ EPISODIC_VALIDATION_FRESH=true EPISODIC_VALIDATION_WORKERS=8 Rscript data-raw/va
 Rscript data-raw/abstract_escmid_2027/chance_reference.R data-raw/validation/results 50
 Rscript data-raw/validation/table_results.R        # outbreaks of 3 or more cases
 Rscript data-raw/validation/table_results.R 2      # every outbreak (supplementary)
-Rscript data-raw/validation/table_results.R 3 levels  # the weekly-count methods at every lattice level
 Rscript data-raw/abstract_escmid_2027/figure2_precision.R
 Rscript data-raw/abstract_escmid_2027/figure3_coverage.R
 Rscript data-raw/abstract_escmid_2027/figure_recall.R

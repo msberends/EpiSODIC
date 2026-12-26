@@ -18,7 +18,7 @@
 # (data-raw/validation/size_filter.R); false alarms do not change. Pass ""
 # to keep a default.
 #
-# Every comparator at every setting, in the order of the results table and
+# Every comparator at every setting, method by method and
 # in both panels alike.
 
 suppressPackageStartupMessages({

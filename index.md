@@ -50,24 +50,24 @@ This software is free and open-source under the GNU GPL-2, and all of its code i
 
 EpiSODIC was measured against eight other detection methods in a validation study with known, generated outbreaks: 34 simulated four-year laboratory histories of a region, 191 outbreaks of three or more cases, and every method run on the same data and scored by the same rules. Each of the other methods ran at several settings, from lenient to strict, 30 in all; EpiSODIC ran as it ships. EpiSODIC found the most outbreaks, and had the best overall balance between finding outbreaks and raising false alarms. Strict settings of other methods were more precise, and found fewer outbreaks.
 
-The table shows each method at its best setting on F2, and every setting that is more precise than EpiSODIC. The best value of each column is in bold.
+The table shows each method at its best setting on F2, and every setting that is more precise than EpiSODIC. It is ordered by F2, and the best value of each column is in bold.
 
-| Method | Setting | Outbreaks found | Precision | False alarms per 100 weekly runs | F2 | F1 |
-|---|---|---|---|---|---|---|
-| EpiSODIC | as shipped | **90.1%** | 81% | 4.6 | **0.88** | **0.85** |
-| Improved Farrington | significance level 0.01 | 62.3% | 66% | 8.0 | 0.63 | 0.64 |
-| Improved Farrington | significance level 0.001 | 54.5% | 87% | 2.0 | 0.59 | 0.67 |
-| Space-time scan statistic | significance level 0.01 | 69.1% | 69% | 8.3 | 0.69 | 0.69 |
-| Space-time scan statistic | significance level 0.001 | 62.8% | 90% | 1.8 | 0.67 | 0.74 |
-| EARS C1 | significance level 0.01 | 60.2% | 31% | 33.7 | 0.51 | 0.41 |
-| EARS C2 | significance level 0.001 | 62.8% | 46% | 17.4 | 0.59 | 0.53 |
-| EARS C3 | significance level 0.05 | 29.8% | 28% | 25.2 | 0.30 | 0.29 |
-| Shewhart | 2.5 standard deviations | 57.6% | 45% | 17.6 | 0.54 | 0.50 |
-| CUSUM | k = 1.04, h = 2.26 | 36.6% | 41% | 12.8 | 0.38 | 0.39 |
-| Same-place rule | 3 cases in 28 days | 62.8% | 75% | 6.9 | 0.65 | 0.68 |
-| Same-place rule | 3 cases in 14 days | 59.7% | 89% | 2.4 | 0.64 | 0.72 |
-| Same-place rule | 3 cases in 7 days | 55.0% | 97% | 0.6 | 0.60 | 0.70 |
-| Same-place rule | 4 cases in 14 days | 49.2% | **100%** | **0.0** | 0.55 | 0.66 |
+| Method | Outbreaks found | Precision | False alarms per 100 weekly runs | F2 | F1 |
+|---|---|---|---|---|---|
+| EpiSODIC | **90.1%** | 81% | 4.6 | **0.88** | **0.85** |
+| Space-time scan statistic, significance level 0.01 | 69.1% | 69% | 8.3 | 0.69 | 0.69 |
+| Space-time scan statistic, significance level 0.001 | 62.8% | 90% | 1.8 | 0.67 | 0.74 |
+| Same-place rule, 3 cases in 28 days | 62.8% | 75% | 6.9 | 0.65 | 0.68 |
+| Same-place rule, 3 cases in 14 days | 59.7% | 89% | 2.4 | 0.64 | 0.72 |
+| Improved Farrington, significance level 0.01 | 62.3% | 66% | 8.0 | 0.63 | 0.64 |
+| Same-place rule, 3 cases in 7 days | 55.0% | 97% | 0.6 | 0.60 | 0.70 |
+| Improved Farrington, significance level 0.001 | 54.5% | 87% | 2.0 | 0.59 | 0.67 |
+| EARS C2, significance level 0.001 | 62.8% | 46% | 17.4 | 0.59 | 0.53 |
+| Same-place rule, 4 cases in 14 days | 49.2% | **100%** | **0.0** | 0.55 | 0.66 |
+| Shewhart, 2.5 standard deviations | 57.6% | 45% | 17.6 | 0.54 | 0.50 |
+| EARS C1, significance level 0.01 | 60.2% | 31% | 33.7 | 0.51 | 0.41 |
+| CUSUM, k = 1.04, h = 2.26 | 36.6% | 41% | 12.8 | 0.38 | 0.39 |
+| EARS C3, significance level 0.05 | 29.8% | 28% | 25.2 | 0.30 | 0.29 |
 
 - **Outbreaks found.** EpiSODIC found significantly more outbreaks than every other method at every setting (paired exact test, Holm-adjusted, p < 0.001 against each). The most any of them found is 73.8%, by the space-time scan at a significance level of 0.05, with a precision of 26%.
 - **Precision and false alarms.** Five strict settings are more precise than EpiSODIC and raise fewer false alarms, so what they flag is nearly always real. They miss 37% to 51% of the outbreaks, against EpiSODIC's 10%. EpiSODIC's 41 false alarms over 884 weekly runs come to about two a year for the whole region, every pathogen and every place watched included.
