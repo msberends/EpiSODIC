@@ -103,7 +103,7 @@ How long it takes depends on the rows that are used, so on what is left after th
 
 The folder then holds the replayed database and `worklist.csv`: every outbreak and epidemic to assess, in random order. It holds patient data, so keep it where your organisation keeps such data.
 
-The list leaves out what the study on generated outbreaks leaves out: anything already on the board before the 52 weeks, anything EpiSODIC shows as part of another outbreak, and signals of the seasonal method alone, which say that a season has started and not that there is an outbreak. Their numbers are filed.
+The list leaves out what the study on generated outbreaks leaves out: anything already on the board before the 52 weeks, anything EpiSODIC shows as part of another outbreak, and signals of the seasonal method alone, which say that a season has started and not that there is an outbreak. None of these is part of the precision, neither as right nor as wrong; only how many there were is filed.
 
 ## 5. Assess
 
