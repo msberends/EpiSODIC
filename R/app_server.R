@@ -736,12 +736,15 @@ episodic_app_server_factory <- function(db_path,
       episodic_ui_pane_label(con, eid, lang = lang)
     })
 
-    epidemic_object <- shiny::reactive({
+    # What the Epidemics screen shows of the selected epidemic, read in
+    # one pass and shared by the main pane, its tabs and the assessment
+    # pane.
+    ev_model <- shiny::reactive({
       shiny::req(access_granted())
       eid <- selected_epidemic_id()
       shiny::req(!is.null(eid))
       db_version()
-      episodic_epidemic_object(con, eid, lang = lang)
+      episodic_ev_model(con, eid, open = open_epidemics(), lang = lang)
     })
 
     # Deliberately not dependent on selected_epidemic_id(), for the
@@ -753,10 +756,11 @@ episodic_app_server_factory <- function(db_path,
       if (!access_granted()) {
         return(NULL)
       }
-      episodic_ui_epidemic_rail(
-        open_epidemics(),
-        shiny::isolate(selected_epidemic_id()),
-        lang = lang
+      episodic_ui_ov_rail(
+        episodic_ev_rail_data(con, open_epidemics(), lang = lang),
+        lang = lang,
+        current_user = current_user(),
+        kind = "epidemic"
       )
     })
 
@@ -771,27 +775,52 @@ episodic_app_server_factory <- function(db_path,
           episodic_tr("epidemics.rail_empty", lang = lang)
         ))
       }
-      episodic_ui_epidemic_dossier(con, obj = epidemic_object(), lang = lang)
+      episodic_ui_ev_main(ev_model(), lang = lang)
     })
 
-    # The epidemic's own notes panel. Its own output, like the
-    # Outbreaks dossier's, so that saving a note redraws the panel and
-    # not the seasonal curve beside it.
-    output$epidemic_notes_pane <- shiny::renderUI({
+    # The tab the main pane shows beyond the two it draws itself, back
+    # to the overview for every epidemic opened; each is built only once
+    # it is opened.
+    ev_tab <- shiny::reactiveVal("overview")
+    shiny::observeEvent(selected_epidemic_id(), ev_tab("overview"))
+    shiny::observeEvent(input$ev_tab, ev_tab(input$ev_tab$tab))
+    output$ev_tab_panel <- shiny::renderUI({
       if (!access_granted()) {
         return(NULL)
       }
       eid <- selected_epidemic_id()
-      if (is.null(eid)) {
+      tab <- ev_tab()
+      if (is.null(eid) || tab %in% c("overview", "seasons")) {
         return(NULL)
       }
-      notes_version()
-      episodic_ui_notes_panel(
-        con,
-        eid,
-        current_user(),
-        lang = lang,
-        prefix = "epidemic-notes"
+      m <- ev_model()
+      switch(tab,
+        rt = shiny::tagList(
+          episodic_ui_epidemic_rt_panel(m, lang = lang),
+          episodic_ui_epidemic_outlook_panel(m, lang = lang),
+          episodic_ui_epidemic_denominator_panel(m, lang = lang)
+        ),
+        map = shiny::tagList(
+          episodic_ui_epidemic_geo_panel(m, lang = lang),
+          episodic_ui_epidemic_care_line_panel(m, lang = lang),
+          episodic_ui_epidemic_institutions_panel(m, lang = lang),
+          episodic_ui_epidemic_during_panel(m, lang = lang)
+        ),
+        report = episodic_ui_report_panel(
+          con,
+          eid,
+          current_user(),
+          lang = lang,
+          report_href = report_href
+        ),
+        settings = episodic_ui_settings_panel(
+          con,
+          eid,
+          lang = lang,
+          obj = m,
+          scale = "epidemic"
+        ),
+        NULL
       )
     })
 
@@ -800,15 +829,31 @@ episodic_app_server_factory <- function(db_path,
         return(NULL)
       }
       eid <- selected_epidemic_id()
+      user <- current_user()
       if (is.null(eid)) {
         return(NULL)
       }
-      episodic_ui_epidemic_assessment_rail(
-        con,
-        eid,
-        lang = lang,
-        current_user = current_user(),
-        obj = epidemic_object()
+      notes_version()
+      plugins_version()
+      m <- ev_model()
+      can_assess <- episodic_user_is_epidemiologist(user)
+      plugins <- if (can_assess) {
+        tryCatch(
+          episodic_plugins_runnable(
+            episodic_plugins(episodic_config_resolve(), episodic_plugin_dir()),
+            "button",
+            "epidemic"
+          ),
+          error = function(e) list()
+        )
+      } else {
+        list()
+      }
+      episodic_ui_ov_assessment(
+        m,
+        episodic_ov_record(con, m, plugins = plugins, lang = lang),
+        can_assess = can_assess,
+        lang = lang
       )
     })
 
@@ -818,29 +863,40 @@ episodic_app_server_factory <- function(db_path,
     # itself goes through the same `episodic_app_submit_assessment()`,
     # and is re-checked server-side here for the same reason every other
     # write handler re-checks it - the DOM is not a trust boundary.
+    #
+    # A season declaration is an event of its own. Written before the
+    # classification, so that the classification stays the epidemic's
+    # latest verdict, which is what the baseline feedback reads.
     shiny::observeEvent(input$epidemic_assess_submit, {
       user <- episodic_auth_refresh_user(con, current_user())
       shiny::req(episodic_user_is_epidemiologist(user))
       payload <- input$epidemic_assess_submit
-      episodic_app_submit_assessment(
-        con,
-        cluster_id = payload$cluster_id,
-        user_id = user$user_id,
-        verdict = if (nzchar(payload$verdict %||% "")) payload$verdict else NA,
-        rationale = trimws(payload$rationale %||% ""),
-        snooze_until = if (nzchar(payload$snooze %||% "")) {
-          payload$snooze
-        } else {
-          NA
-        },
-        close = isTRUE(payload$close)
-      )
-      # Reselecting the same epidemic re-triggers the dossier and
-      # assessment renderers, which read from the database rather than
-      # from this value's identity.
-      eid <- selected_epidemic_id()
-      selected_epidemic_id(NULL)
-      selected_epidemic_id(eid)
+      declaration <- payload$declaration %||% ""
+      verdict <- payload$verdict %||% ""
+      shiny::req(nzchar(declaration) || nzchar(verdict))
+      if (nzchar(declaration)) {
+        shiny::req(declaration %in% episodic_ev_declarations)
+        episodic_app_submit_assessment(
+          con,
+          cluster_id = payload$cluster_id,
+          user_id = user$user_id,
+          verdict = declaration,
+          rationale = if (nzchar(verdict)) "" else trimws(payload$rationale %||% ""),
+          snooze_until = NA,
+          close = !nzchar(verdict) && isTRUE(payload$close)
+        )
+      }
+      if (nzchar(verdict)) {
+        episodic_app_submit_assessment(
+          con,
+          cluster_id = payload$cluster_id,
+          user_id = user$user_id,
+          verdict = verdict,
+          rationale = trimws(payload$rationale %||% ""),
+          snooze_until = if (nzchar(payload$snooze %||% "")) payload$snooze else NA,
+          close = isTRUE(payload$close)
+        )
+      }
       db_touch()
     })
 

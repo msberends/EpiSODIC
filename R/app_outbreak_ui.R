@@ -259,20 +259,32 @@ episodic_ov_rail_data <- function(con, open, asof = episodic_app_data_asof(con))
 #' @noRd
 episodic_ui_ov_rail <- function(rail,
                                 lang = Sys.getenv("EPISODIC_LANGUAGE"),
-                                current_user = NULL) {
-  can_assess <- episodic_user_is_epidemiologist(current_user)
+                                current_user = NULL,
+                                kind = "outbreak") {
+  epidemic <- identical(kind, "epidemic")
+  # Epidemics are assessed one at a time: a season declaration is a
+  # decision about one season, so their rail has no checkboxes.
+  can_assess <- episodic_user_is_epidemiologist(current_user) && !epidemic
   n <- nrow(rail)
-  counts <- c(
-    all = n,
-    unassessed = sum(rail$state == "new"),
-    changed = sum(as.logical(rail$changed_since_assessment) %in% TRUE),
-    snoozed = sum(rail$snoozed %in% TRUE)
-  )
+  counts <- if (epidemic) {
+    c(
+      all = n,
+      unassessed = sum(rail$state == "new"),
+      declared = sum(rail$declared %in% TRUE)
+    )
+  } else {
+    c(
+      all = n,
+      unassessed = sum(rail$state == "new"),
+      changed = sum(as.logical(rail$changed_since_assessment) %in% TRUE),
+      snoozed = sum(rail$snoozed %in% TRUE)
+    )
+  }
   head <- shiny::tags$div(
     class = "episodic-ov-rail-head",
     shiny::tags$div(
       class = "episodic-ov-rail-title",
-      shiny::tags$span(class = "episodic-ov-cap", episodic_tr("ov.rail.title", lang = lang)),
+      shiny::tags$span(class = "episodic-ov-cap", episodic_tr(if (epidemic) "ev.rail.title" else "ov.rail.title", lang = lang)),
       episodic_ov_segmented(
         "rail-sort",
         list(
@@ -283,18 +295,22 @@ episodic_ui_ov_rail <- function(rail,
         episodic_tr("ov.rail.sort_label", lang = lang)
       )
     ),
-    shiny::tags$label(
-      class = "episodic-visually-hidden",
-      `for` = "episodic-ov-find",
-      episodic_tr("ov.rail.search_label", lang = lang)
-    ),
-    shiny::tags$input(
-      id = "episodic-ov-find",
-      class = "episodic-ov-find",
-      type = "search",
-      autocomplete = "off",
-      placeholder = episodic_tr("ov.rail.search", lang = lang)
-    ),
+    if (!epidemic) {
+      shiny::tagList(
+        shiny::tags$label(
+          class = "episodic-visually-hidden",
+          `for` = "episodic-ov-find",
+          episodic_tr("ov.rail.search_label", lang = lang)
+        ),
+        shiny::tags$input(
+          id = "episodic-ov-find",
+          class = "episodic-ov-find",
+          type = "search",
+          autocomplete = "off",
+          placeholder = episodic_tr("ov.rail.search", lang = lang)
+        )
+      )
+    },
     shiny::tags$div(
       class = "episodic-ov-filters",
       lapply(names(counts), function(k) {
@@ -303,7 +319,7 @@ episodic_ui_ov_rail <- function(rail,
           class = "episodic-ov-chip episodic-ov-filter",
           `data-ov-filter` = k,
           `aria-pressed` = if (k == "all") "true" else "false",
-          episodic_tr(paste0("ov.rail.filter_", k), n = counts[[k]], lang = lang)
+          episodic_tr(paste0(if (epidemic && k == "declared") "ev" else "ov", ".rail.filter_", k), n = counts[[k]], lang = lang)
         )
       })
     )
@@ -311,7 +327,7 @@ episodic_ui_ov_rail <- function(rail,
   if (n == 0) {
     return(shiny::tagList(
       head,
-      shiny::tags$p(class = "episodic-ov-rail-empty", episodic_tr("rail.empty", lang = lang))
+      shiny::tags$p(class = "episodic-ov-rail-empty", episodic_tr(if (epidemic) "epidemics.rail_empty" else "rail.empty", lang = lang))
     ))
   }
 
@@ -325,7 +341,7 @@ episodic_ui_ov_rail <- function(rail,
         class = "episodic-ov-rail-section episodic-ov-cap",
         episodic_tr(key, n = nrow(rows), lang = lang)
       ),
-      episodic_ui_ov_rail_groups(rows, lang = lang, can_assess = can_assess)
+      episodic_ui_ov_rail_groups(rows, lang = lang, can_assess = can_assess, kind = kind)
     )
   }
   shiny::tagList(
@@ -340,7 +356,7 @@ episodic_ui_ov_rail <- function(rail,
 
 #' @keywords internal
 #' @noRd
-episodic_ui_ov_rail_groups <- function(rows, lang, can_assess) {
+episodic_ui_ov_rail_groups <- function(rows, lang, can_assess, kind = "outbreak") {
   keys <- unique(rows$pathogen)
   top <- vapply(keys, function(k) max(rows$priority_score[rows$pathogen == k], na.rm = TRUE), numeric(1))
   keys <- keys[order(-top, keys)]
@@ -372,14 +388,14 @@ episodic_ui_ov_rail_groups <- function(rows, lang, can_assess) {
           if (multi) {
             shiny::tags$span(
               class = "episodic-ov-group-count",
-              episodic_ov_count(nrow(group), "outbreak", lang = lang)
+              episodic_ov_count(nrow(group), kind, lang = lang)
             )
           }
         ),
         shiny::tags$div(
           class = "episodic-ov-group-rows",
           lapply(seq_len(nrow(group)), function(i) {
-            episodic_ui_ov_rail_row(group[i, ], lang = lang, can_assess = can_assess)
+            episodic_ui_ov_rail_row(group[i, ], lang = lang, can_assess = can_assess, kind = kind)
           })
         )
       )
@@ -389,8 +405,9 @@ episodic_ui_ov_rail_groups <- function(rows, lang, can_assess) {
 
 #' @keywords internal
 #' @noRd
-episodic_ui_ov_rail_row <- function(row, lang, can_assess) {
-  ref <- episodic_object_ref(row$cluster_id, "outbreak", lang = lang)
+episodic_ui_ov_rail_row <- function(row, lang, can_assess, kind = "outbreak") {
+  epidemic <- identical(kind, "epidemic")
+  ref <- episodic_object_ref(row$cluster_id, kind, lang = lang)
   score <- round(row$priority_score)
   spark <- row$spark[[1]]
   badge <- if (score >= 60) "high" else if (score >= 50) "mid" else "low"
@@ -399,7 +416,9 @@ episodic_ui_ov_rail_row <- function(row, lang, can_assess) {
     role = "link",
     tabindex = "0",
     `data-cluster-id` = row$cluster_id,
-    `data-episodic-outbreak` = row$cluster_id,
+    `data-episodic-outbreak` = if (!epidemic) row$cluster_id,
+    `data-episodic-epidemic` = if (epidemic) row$cluster_id,
+    `data-ov-declared` = if (epidemic) (if (isTRUE(row$declared)) "1" else "0"),
     `data-ov-score` = score,
     `data-ov-last` = row$last_day,
     `data-ov-unassessed` = if (identical(row$state, "new")) "1" else "0",
@@ -427,6 +446,13 @@ episodic_ui_ov_rail_row <- function(row, lang, can_assess) {
           score
         ),
         shiny::tags$span(class = "episodic-ov-row-place", row$place),
+        if (epidemic && !is.na(row$intensity_level %||% NA) && !identical(row$intensity_level, "baseline")) {
+          shiny::tags$span(
+            class = "episodic-ov-intensity-chip",
+            style = sprintf("--ov-intensity:%s", episodic_ui_intensity_colour(row$intensity_level)),
+            episodic_tr(paste0("pathogen.intensity.", row$intensity_level), lang = lang)
+          )
+        },
         shiny::tags$span(class = "episodic-ov-row-ref", ref)
       ),
       shiny::tags$div(

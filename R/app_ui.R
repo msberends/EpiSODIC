@@ -202,6 +202,11 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       shiny::tags$script(src = paste0(
         "www/episodic-outbreak.js?v=",
         episodic_app_asset_version("episodic-outbreak.js")
+      )),
+      # The Epidemics screen's charts.
+      shiny::tags$script(src = paste0(
+        "www/episodic-epidemic.js?v=",
+        episodic_app_asset_version("episodic-epidemic.js")
       ))
     ),
     shiny::tags$div(
@@ -299,7 +304,7 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
             shiny::uiOutput(
               "rail_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-rail episodic-ov-pane",
+              class = "episodic-ov-pane episodic-pane episodic-pane-rail",
               # Which rail this is. Both surveillance screens carry one,
               # each holding its own selection, and `episodic-nav.js`
               # marks the current row within one of them rather than
@@ -309,12 +314,12 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
             shiny::uiOutput(
               "dossier_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-dossier episodic-ov-pane"
+              class = "episodic-ov-pane episodic-pane episodic-pane-dossier"
             ),
             shiny::uiOutput(
               "assessment_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-assessment episodic-ov-pane"
+              class = "episodic-ov-pane episodic-pane episodic-pane-assessment"
             ),
             episodic_ui_pane_switcher(lang = lang)
           )
@@ -342,18 +347,18 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
             shiny::uiOutput(
               "epidemic_rail_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-rail",
+              class = "episodic-ov-pane episodic-pane episodic-pane-rail",
               `data-episodic-rail` = "epidemics"
             ),
             shiny::uiOutput(
               "epidemic_dossier_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-dossier"
+              class = "episodic-ov-pane episodic-pane episodic-pane-dossier"
             ),
             shiny::uiOutput(
               "epidemic_assessment_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-assessment"
+              class = "episodic-ov-pane episodic-pane episodic-pane-assessment"
             ),
             episodic_ui_pane_switcher(scale = "epidemic", lang = lang)
           )

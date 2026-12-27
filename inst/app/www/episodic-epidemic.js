@@ -1,0 +1,317 @@
+/*
+# ===================================================================== #
+#  This open-source project is publicly available at:                   #
+#  https://github.com/msberends/EpiSODIC                                #
+#                                                                       #
+#  Licensed as GPL-v2.0.                                                #
+#                                                                       #
+#  Developed at the University Medical Center Groningen, and non-profit #
+#  organisation Certe Medical Diagnostics & Advice, in the Netherlands. #
+#                                                                       #
+#  This R package is free software; you can freely use and distribute   #
+#  it for both personal and commercial purposes under the terms of the  #
+#  GNU General Public License version 2.0 (GNU GPL-2), as published by  #
+#  the Free Software Foundation.                                        #
+#                                                                       #
+#  We created this package for both routine data analysis and academic  #
+#  research and it was publicly released in the hope that it will be    #
+#  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
+# ===================================================================== #
+*/
+
+/* The Epidemics screen's charts: confirmed cases per week against the
+   MEM intensity bands, and this season against the earlier ones. Drawn
+   from the values the main pane carries (`.episodic-ev-data`), at the
+   width the pane has, whenever the pane arrives or a tab is shown. The
+   rail, the tabs and the assessment are episodic-outbreak.js's, shared
+   with the Outbreaks screen. */
+(function () {
+  "use strict";
+
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var data = null;
+  var state = { scale: "linear", highlight: null, id: null };
+
+  function root() { return document.querySelector('.episodic-screen[data-screen="epidemics"]') || document; }
+  function $(sel, r) { return (r || root()).querySelector(sel); }
+  function $$(sel, r) { return Array.prototype.slice.call((r || root()).querySelectorAll(sel)); }
+
+  function fmt(template, values) {
+    return String(template || "").replace(/\{(\w+)\}/g, function (m, k) {
+      return values[k] === undefined || values[k] === null ? m : values[k];
+    });
+  }
+
+  function svg(tag, attrs, text) {
+    var node = document.createElementNS(SVGNS, tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (attrs[k] !== null && attrs[k] !== undefined) { node.setAttribute(k, attrs[k]); }
+    });
+    if (text !== undefined) { node.textContent = text; }
+    return node;
+  }
+
+  function cssVar(name, fallback) {
+    var v = getComputedStyle(document.documentElement).getPropertyValue("--episodic-" + name).trim();
+    return v || fallback;
+  }
+
+  function niceTop(v) {
+    if (!(v > 0)) { return 4; }
+    var exp = Math.pow(10, Math.floor(Math.log10(v)));
+    var steps = [1, 2, 2.5, 5, 10];
+    for (var i = 0; i < steps.length; i++) {
+      if (steps[i] * exp >= v) { return steps[i] * exp; }
+    }
+    return 10 * exp;
+  }
+
+  function day(iso) {
+    var p = String(iso).split("-");
+    return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+  }
+
+  function dayMonth(iso) {
+    var d = day(iso);
+    return d.getUTCDate() + " " + data.months[d.getUTCMonth()].slice(0, 3);
+  }
+
+  function load() {
+    var node = $(".episodic-ev-data");
+    if (!node) { data = null; return false; }
+    try { data = JSON.parse(node.textContent); } catch (e) { data = null; return false; }
+    if (state.id !== data.id) { state.id = data.id; state.highlight = null; }
+    return true;
+  }
+
+  /* The bands MEM's thresholds make, lowest first. */
+  function bands() {
+    var th = data.thresholds;
+    if (!th) { return []; }
+    return [
+      { level: "low", from: th.pre, to: th.medium },
+      { level: "medium", from: th.medium, to: th.high },
+      { level: "high", from: th.high, to: th.very_high },
+      { level: "very_high", from: th.very_high, to: Infinity }
+    ].filter(function (b) { return b.to > b.from; });
+  }
+
+  function drawBands(g, y, x0, x1, top, label) {
+    bands().forEach(function (b) {
+      if (b.from >= top) { return; }
+      var hi = Math.min(b.to, top);
+      if (b.level !== "very_high") {
+        g.appendChild(svg("rect", {
+          x: x0, y: y(hi), width: x1 - x0, height: Math.max(0, y(b.from) - y(hi)),
+          fill: data.colours[b.level], "fill-opacity": 0.16
+        }));
+      }
+      if (label) {
+        var text = b.level === "very_high" ? fmt(data.t.very_high_from, { x: Math.round(b.from * 10) / 10 }) : data.levels[b.level];
+        var ty = b.level === "very_high" ? y(b.from) - 3 : (y(b.from) + y(hi)) / 2 + 3;
+        g.appendChild(svg("text", { x: x1 + 4, y: ty, "class": "episodic-ev-band-label" }, text));
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------ *
+   * Confirmed cases per week                                      *
+   * ------------------------------------------------------------ */
+
+  function drawWeekly() {
+    var host = $('[data-ev-chart="weekly"]');
+    if (!host || !host.clientWidth) { return; }
+    host.textContent = "";
+    var weeks = data.weeks || [];
+    if (!weeks.length) { return; }
+    var W = host.clientWidth, H = 250;
+    var L = 30, R = 78, T = 16, B = 40;
+    var pw = W - L - R, ph = H - T - B;
+    var max = 0;
+    weeks.forEach(function (w) { max = Math.max(max, w.n); });
+    var th = data.thresholds;
+    var top = niceTop(Math.max(max * 1.12, th ? th.pre * 1.15 : 0, 4));
+    var y = function (v) { return T + ph - Math.min(v, top) / top * ph; };
+    var s = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "class": "episodic-ev-svg" });
+    s.appendChild(svg("rect", { x: L, y: T, width: pw, height: ph, fill: cssVar("bg-subtle", "#EBEBEB"), "fill-opacity": 0.55 }));
+    drawBands(s, y, L, L + pw, top, true);
+    [0, top / 2, top].forEach(function (v) {
+      s.appendChild(svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", "class": "episodic-ev-axis" }, Math.round(v * 10) / 10));
+    });
+    var band = pw / weeks.length;
+    var bw = Math.max(4, Math.min(44, band * 0.72));
+    var every = band >= 30 ? 1 : band >= 15 ? 2 : 4;
+    var counted = cssVar("primary-strong", "#005F7A");
+    var other = cssVar("primary-soft", "#66BAD6");
+    weeks.forEach(function (w, i) {
+      var cx = L + band * (i + 0.5);
+      var g = svg("g", { "class": "episodic-ev-bar" + (w.inc ? " episodic-ev-bar-incomplete" : "") });
+      var title = fmt(data.t.tip, { week: w.w, date: dayMonth(w.d), n: w.n, c: w.c });
+      if (w.l) { title += "; " + fmt(data.t.tip_band, { band: data.levels[w.l] }); }
+      g.appendChild(svg("title", {}, title));
+      var other_n = Math.max(0, w.n - w.c);
+      if (w.c > 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(w.c), width: bw, height: y(0) - y(w.c), fill: counted })); }
+      if (other_n > 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(w.n), width: bw, height: y(w.c) - y(w.n), fill: other })); }
+      if (w.n === 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(0) - 1.5, width: bw, height: 1.5, fill: cssVar("faint", "#ADB5BD") })); }
+      g.appendChild(svg("text", { x: cx, y: y(w.n) - 4, "text-anchor": "middle", "class": "episodic-ev-value" }, w.n));
+      if (w.l) {
+        g.appendChild(svg("rect", {
+          x: cx - bw / 2, y: T + ph + 6, width: bw, height: 6, rx: 1,
+          fill: w.l === "baseline" ? cssVar("border", "#DEE2E6") : data.colours[w.l]
+        }));
+      }
+      if (i % every === 0 || i === weeks.length - 1) {
+        g.appendChild(svg("text", { x: cx, y: T + ph + 28, "text-anchor": "middle", "class": "episodic-ev-axis" }, fmt(data.t.week, { week: w.w })));
+      }
+      s.appendChild(g);
+    });
+    s.appendChild(svg("line", { x1: L, x2: L + pw, y1: y(0), y2: y(0), stroke: cssVar("muted", "#495057"), "stroke-width": 1 }));
+    host.appendChild(s);
+  }
+
+  /* ------------------------------------------------------------ *
+   * This season against the earlier ones                          *
+   * ------------------------------------------------------------ */
+
+  function drawOverlay() {
+    var host = $('[data-ev-chart="overlay"]');
+    var ov = data.overlay;
+    if (!host || !ov || !host.clientWidth) { return; }
+    host.textContent = "";
+    var W = host.clientWidth, H = 270;
+    var L = 34, R = 70, T = 22, B = 40;
+    var pw = W - L - R, ph = H - T - B;
+    var n = ov.labels.length;
+    var x = function (i) { return L + (i / Math.max(1, n - 1)) * pw; };
+    var max = 0;
+    ov.seasons.forEach(function (se) {
+      if (!se.used && !se.current) { return; }
+      se.n.forEach(function (v) { if (v !== null) { max = Math.max(max, v); } });
+    });
+    if (ov.typical) { ov.typical.upper.forEach(function (v) { if (v !== null) { max = Math.max(max, v); } }); }
+    var th = data.thresholds;
+    var top = niceTop(Math.max(max * 1.08, th ? th.pre * 1.15 : 0, 4));
+    var f = state.scale === "sqrt" ? Math.sqrt : function (v) { return v; };
+    var y = function (v) { return T + ph - f(Math.min(Math.max(v, 0), top)) / f(top) * ph; };
+    var s = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "class": "episodic-ev-svg" });
+    s.appendChild(svg("rect", { x: L, y: T, width: pw, height: ph, fill: cssVar("bg-subtle", "#EBEBEB"), "fill-opacity": 0.55 }));
+    drawBands(s, y, L, L + pw, top, true);
+    var ticks = state.scale === "sqrt" ? [0, top / 4, top] : [0, top / 4, top / 2, top * 3 / 4, top];
+    ticks.forEach(function (v) {
+      s.appendChild(svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", "class": "episodic-ev-axis" }, Math.round(v * 10) / 10));
+    });
+    for (var i = 0; i < n; i += 4) {
+      s.appendChild(svg("text", { x: x(i), y: T + ph + 16, "text-anchor": "middle", "class": "episodic-ev-axis" }, fmt(data.t.week, { week: ov.labels[i] })));
+      if (ov.start) {
+        var d = new Date(day(ov.start).getTime() + i * 7 * 86400000);
+        s.appendChild(svg("text", { x: x(i), y: T + ph + 30, "text-anchor": "middle", "class": "episodic-ev-axis episodic-ev-axis-sub" }, data.months[d.getUTCMonth()].slice(0, 3)));
+      }
+    }
+    function path(values) {
+      var d = "";
+      var pen = false;
+      values.forEach(function (v, i) {
+        if (v === null || v === undefined) { pen = false; return; }
+        d += (pen ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1);
+        pen = true;
+      });
+      return d;
+    }
+    var hl = state.highlight;
+    var accent = cssVar("chart-this-lane", "#E8590C");
+    if (ov.typical) {
+      var t = ov.typical;
+      var area = "";
+      var lowerPts = [];
+      t.upper.forEach(function (v, i) {
+        if (v === null || t.lower[i] === null) { return; }
+        area += (area ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1);
+        lowerPts.unshift(x(i).toFixed(1) + "," + y(t.lower[i]).toFixed(1));
+      });
+      if (area) {
+        s.appendChild(svg("path", { d: area + "L" + lowerPts.join("L") + "Z", fill: cssVar("primary", "#008CBA"), "fill-opacity": hl === "typical" ? 0.25 : 0.14 }));
+      }
+      s.appendChild(svg("path", { d: path(t.middle), fill: "none", stroke: hl === "typical" ? accent : cssVar("primary", "#008CBA"), "stroke-width": hl === "typical" ? 2.4 : 1.6, "stroke-dasharray": "5 3" }));
+    }
+    ov.seasons.forEach(function (se) {
+      if (se.current || !se.used) { return; }
+      var on = hl === se.season;
+      var p = svg("path", { d: path(se.n), fill: "none", stroke: on ? accent : cssVar("faint", "#ADB5BD"), "stroke-width": on ? 2.6 : 1.3, "class": "episodic-ev-season-line" });
+      p.appendChild(svg("title", {}, se.season));
+      s.appendChild(p);
+    });
+    var cur = ov.seasons.filter(function (se) { return se.current; })[0];
+    if (ov.typical && ov.typical.onset) {
+      var ox = x(ov.typical.onset - 1);
+      s.appendChild(svg("line", { x1: ox, x2: ox, y1: T, y2: T + ph, stroke: cssVar("muted", "#495057"), "stroke-dasharray": "2 3", "stroke-width": 1 }));
+      s.appendChild(svg("text", { x: ox, y: T - 6, "text-anchor": "middle", "class": "episodic-ev-axis" }, fmt(data.t.typical_onset, { week: ov.labels[ov.typical.onset - 1] })));
+    }
+    if (cur) {
+      var strong = cssVar("primary-strong", "#005F7A");
+      s.appendChild(svg("path", { d: path(cur.n), fill: "none", stroke: hl === cur.season ? accent : strong, "stroke-width": 2.8 }));
+      var last = -1;
+      cur.n.forEach(function (v, i) {
+        if (v === null) { return; }
+        last = i;
+        s.appendChild(svg("circle", { cx: x(i), cy: y(v), r: 2.4, fill: strong }));
+      });
+      if (last >= 0) {
+        s.appendChild(svg("circle", { cx: x(last), cy: y(cur.n[last]), r: 5, fill: "#fff", stroke: strong, "stroke-width": 2 }));
+        s.appendChild(svg("text", { x: x(last) + 8, y: y(cur.n[last]) + 4, "class": "episodic-ev-now" },
+          fmt(data.t.now, { n: cur.n[last], week: ov.labels[last] })));
+      }
+    }
+    s.appendChild(svg("line", { x1: L, x2: L + pw, y1: y(0), y2: y(0), stroke: cssVar("muted", "#495057"), "stroke-width": 1 }));
+    host.appendChild(s);
+  }
+
+  function syncSeasonControls() {
+    $$('[data-ov-seg="ev-scale"] button').forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-value") === state.scale ? "true" : "false");
+    });
+    $$("tr[data-ev-season]").forEach(function (tr) {
+      tr.classList.toggle("episodic-ev-row-on", tr.getAttribute("data-ev-season") === state.highlight);
+    });
+  }
+
+  function draw() {
+    if (!load()) { return; }
+    syncSeasonControls();
+    drawWeekly();
+    drawOverlay();
+  }
+
+  document.addEventListener("click", function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest) { return; }
+    var b = t.closest('[data-ov-seg="ev-scale"] button');
+    if (b) {
+      state.scale = b.getAttribute("data-value");
+      syncSeasonControls();
+      drawOverlay();
+      return;
+    }
+    var tr = t.closest("tr[data-ev-season]");
+    if (tr && data) {
+      var id = tr.getAttribute("data-ev-season");
+      state.highlight = state.highlight === id ? null : id;
+      syncSeasonControls();
+      drawOverlay();
+    }
+  });
+
+  document.addEventListener("keydown", function (ev) {
+    if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.matches && ev.target.matches("tr[data-ev-season]")) {
+      ev.preventDefault();
+      ev.target.click();
+    }
+  });
+
+  var pending = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(pending);
+    pending = setTimeout(function () { if (data) { drawWeekly(); drawOverlay(); } }, 150);
+  });
+
+  window.episodicEpidemic = { draw: draw, state: state, data: function () { return data; } };
+})();

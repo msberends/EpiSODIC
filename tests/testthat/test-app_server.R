@@ -1066,7 +1066,7 @@ test_that("an epidemiologist can record an assessment and a note against an epid
     # The assessment pane offers the form, and the form's own input is
     # what the server listens on.
     expect_true(grepl(
-      "epidemic_assess_verdict",
+      'data-ov-input="epidemic_assess_submit"',
       paste(output$epidemic_assessment_pane, collapse = "\n"),
       fixed = TRUE
     ))
@@ -1099,7 +1099,7 @@ test_that("an epidemiologist can record an assessment and a note against an epid
     expect_true(grepl("Screening policy", note$note_text[1], fixed = TRUE))
     expect_true(grepl(
       "Screening policy",
-      paste(output$epidemic_notes_pane, collapse = "\n"),
+      paste(output$epidemic_assessment_pane, collapse = "\n"),
       fixed = TRUE
     ))
 

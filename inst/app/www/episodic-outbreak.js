@@ -40,8 +40,20 @@
    * Small helpers                                                 *
    * ------------------------------------------------------------ */
 
-  function $(sel, root) { return (root || document).querySelector(sel); }
-  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  /* Both surveillance screens are in the page at once, each with its
+     own rail, main pane and assessment pane; everything here acts on
+     the screen in view, or on the one whose pane just arrived. */
+  var forced = null;
+  function view() {
+    if (forced) { return forced; }
+    var shell = document.querySelector(".episodic-shell");
+    return shell && shell.getAttribute("data-view") === "epidemics" ? "epidemics" : "outbreaks";
+  }
+  function screenRoot() {
+    return document.querySelector('.episodic-screen[data-screen="' + view() + '"]') || document;
+  }
+  function $(sel, root) { return (root || screenRoot()).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || screenRoot()).querySelectorAll(sel)); }
 
   function fmt(template, values) {
     return String(template || "").replace(/\{(\w+)\}/g, function (m, k) {
@@ -569,7 +581,7 @@
       state.cluster = data.id;
       state.weeks = 8;
       state.colour = "none";
-      state.tab = "overview";
+      tabs.outbreaks = "overview";
       var selected = $('[data-ov-seg="scope"] [aria-pressed="true"]');
       state.scope = selected ? selected.getAttribute("data-value") : "institution";
     }
@@ -580,14 +592,37 @@
     $$('[data-ov-seg="scope"] button').forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-value") === state.scope ? "true" : "false"); });
     $$('[data-ov-seg="colour"] button').forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-value") === state.colour ? "true" : "false"); });
     $$("[data-ov-weeks-label]").forEach(function (s) { s.textContent = fmt(data.t["curve.weeks"], { n: state.weeks }); });
-    $$("[data-ov-tab]").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-ov-tab") === state.tab ? "true" : "false"); });
+    syncTabs();
+  }
+
+  var tabs = { outbreaks: "overview", epidemics: "overview" };
+
+  function localTabs() {
+    var main = $(".episodic-ov-main");
+    return ((main && main.getAttribute("data-ov-local")) || "overview context").split(" ");
+  }
+
+  function syncTabs() {
+    var tab = tabs[view()];
+    var local = localTabs();
+    $$("[data-ov-tab]").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-ov-tab") === tab ? "true" : "false"); });
     $$("[data-ov-panel]").forEach(function (p) {
       var id = p.getAttribute("data-ov-panel");
-      p.hidden = !(id === state.tab || (id === "other" && ["overview", "context"].indexOf(state.tab) < 0));
+      p.hidden = !(id === tab || (id === "other" && local.indexOf(tab) < 0));
     });
   }
 
+  var shownEpidemic = null;
+
   function drawAll() {
+    if (view() === "epidemics") {
+      var main = $(".episodic-ov-main");
+      var id = main ? main.getAttribute("data-ov-cluster") : null;
+      if (id !== shownEpidemic) { shownEpidemic = id; tabs.epidemics = "overview"; }
+      syncTabs();
+      if (window.episodicEpidemic) { window.episodicEpidemic.draw(); }
+      return;
+    }
     if (!load()) { return; }
     syncControls();
     drawCurve();
@@ -600,12 +635,16 @@
    * The rail                                                      *
    * ------------------------------------------------------------ */
 
-  var rail = { sort: "priority", filter: "all", find: "" };
+  var rails = {
+    outbreaks: { sort: "priority", filter: "all", find: "" },
+    epidemics: { sort: "priority", filter: "all", find: "" }
+  };
+  function rs() { return rails[view()]; }
 
   function applyRail() {
     $$(".episodic-ov-row").forEach(function (row) {
-      var ok = rail.filter === "all" || row.getAttribute("data-ov-" + rail.filter) === "1";
-      if (ok && rail.find) { ok = row.getAttribute("data-ov-find").indexOf(rail.find) >= 0; }
+      var ok = rs().filter === "all" || row.getAttribute("data-ov-" + rs().filter) === "1";
+      if (ok && rs().find) { ok = row.getAttribute("data-ov-find").indexOf(rs().find) >= 0; }
       row.hidden = !ok;
     });
     $$(".episodic-ov-group").forEach(function (g) {
@@ -614,13 +653,13 @@
     $$(".episodic-ov-rail-groups").forEach(function (list) {
       var groups = $$(".episodic-ov-group", list);
       groups.sort(function (a, b) {
-        if (rail.sort === "az") { return a.getAttribute("data-ov-name").localeCompare(b.getAttribute("data-ov-name")); }
+        if (rs().sort === "az") { return a.getAttribute("data-ov-name").localeCompare(b.getAttribute("data-ov-name")); }
         return +b.getAttribute("data-ov-top") - +a.getAttribute("data-ov-top");
       });
       groups.forEach(function (g) { list.appendChild(g); });
     });
-    $$('[data-ov-seg="rail-sort"] button').forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-value") === rail.sort ? "true" : "false"); });
-    $$("[data-ov-filter]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-ov-filter") === rail.filter ? "true" : "false"); });
+    $$('[data-ov-seg="rail-sort"] button').forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-value") === rs().sort ? "true" : "false"); });
+    $$("[data-ov-filter]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-ov-filter") === rs().filter ? "true" : "false"); });
   }
 
   function visibleRows() {
@@ -630,7 +669,8 @@
   function move(delta) {
     var rows = visibleRows();
     if (!rows.length) { return; }
-    var current = String(state.cluster);
+    var assess = $(".episodic-ov-assess");
+    var current = assess ? assess.getAttribute("data-ov-cluster") : String(state.cluster);
     var i = rows.findIndex(function (r) { return r.getAttribute("data-cluster-id") === current; });
     var next = rows[Math.min(rows.length - 1, Math.max(0, i + delta))];
     if (i < 0) { next = rows[0]; }
@@ -718,7 +758,11 @@
    * The single assessment                                         *
    * ------------------------------------------------------------ */
 
-  var form = { verdict: "", snooze: "" };
+  var forms = {
+    outbreaks: { verdict: "", snooze: "", declaration: "" },
+    epidemics: { verdict: "", snooze: "", declaration: "" }
+  };
+  function fm() { return forms[view()]; }
 
   function footer() { return $(".episodic-ov-footer[data-ov-closing]"); }
 
@@ -728,7 +772,7 @@
   }
 
   function choose(v) {
-    form.verdict = v;
+    fm().verdict = v;
     $$("[data-ov-verdict]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-ov-verdict") === v ? "true" : "false"); });
     var box = $(".episodic-ov-close-box");
     var hint = $(".episodic-ov-close-hint");
@@ -739,7 +783,7 @@
         hint.textContent = box.checked ? hint.getAttribute("data-ov-ticked") : hint.getAttribute("data-ov-auto");
       }
     }
-    var rat = $("#episodic-ov-rationale");
+    var rat = $("[data-ov-rationale]");
     if (rat) {
       rat.classList.add("episodic-ov-rationale-chosen");
       rat.placeholder = rat.getAttribute("data-ov-placeholder-chosen");
@@ -762,45 +806,73 @@
       then.setAttribute("data-ov-none", then.textContent);
     }
     var dot = $(".episodic-ov-summary-dot", f);
-    if (!form.verdict) {
+    var declared = fm().declaration;
+    if (!fm().verdict && declared) {
+      what.textContent = labels[declared];
+      dot.style.background = colours[declared] || "";
+      then.textContent = f.getAttribute("data-ov-declared-only") || "";
+    } else if (!fm().verdict) {
       what.textContent = what.getAttribute("data-ov-none");
       then.textContent = then.getAttribute("data-ov-none");
       dot.style.background = "";
     } else {
-      what.textContent = labels[form.verdict];
-      dot.style.background = colours[form.verdict];
+      what.textContent = labels[fm().verdict];
+      dot.style.background = colours[fm().verdict];
       var close = $(".episodic-ov-close-box");
       if (close && close.checked) {
         then.textContent = f.getAttribute("data-ov-then-close");
-      } else if (form.snooze) {
-        then.textContent = fmt(f.getAttribute("data-ov-then-snooze"), { date: dayMonth(day(form.snooze)) });
+      } else if (fm().snooze) {
+        then.textContent = fmt(f.getAttribute("data-ov-then-snooze"), { date: dayMonth(day(fm().snooze)) });
       } else {
         then.textContent = f.getAttribute("data-ov-then-open");
       }
+      if (declared) {
+        what.textContent = labels[fm().verdict] + " \u00b7 " + labels[declared];
+        then.textContent = then.textContent + " " + (f.getAttribute("data-ov-declared-note") || "");
+      }
     }
-    $$("[data-ov-record]").forEach(function (b) { b.disabled = !form.verdict; });
+    $$("[data-ov-record]").forEach(function (b) { b.disabled = !(fm().verdict || fm().declaration); });
+  }
+
+  function declare(v) {
+    fm().declaration = fm().declaration === v ? "" : v;
+    var chosen = "";
+    $$("[data-ov-declare]").forEach(function (b) {
+      var on = b.getAttribute("data-ov-declare") === fm().declaration;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      if (on) { chosen = b.getAttribute("data-ov-label"); }
+    });
+    var label = $(".episodic-ev-declare-chosen");
+    if (label) { label.textContent = chosen ? fmt(label.getAttribute("data-ov-template"), { label: chosen }) : ""; }
+    var box = $(".episodic-ov-close-box");
+    if (box && !fm().verdict) { box.checked = fm().declaration === "season_ended"; }
+    summarise();
   }
 
   function record(next) {
-    if (!form.verdict || !data) { return; }
+    var assess = $(".episodic-ov-assess");
+    var f = footer();
+    if (!(fm().verdict || fm().declaration) || !assess || !f) { return; }
+    var id = parseInt(assess.getAttribute("data-ov-cluster"), 10);
     var close = $(".episodic-ov-close-box");
-    send("assess_submit", {
-      cluster_id: data.id,
-      verdict: form.verdict,
-      rationale: ($("#episodic-ov-rationale") || {}).value || "",
-      snooze: form.snooze,
+    send(f.getAttribute("data-ov-input") || "assess_submit", {
+      cluster_id: id,
+      verdict: fm().verdict,
+      declaration: fm().declaration,
+      rationale: ($("[data-ov-rationale]") || {}).value || "",
+      snooze: fm().snooze,
       close: !!(close && close.checked)
     });
     if (next) {
       var rows = visibleRows();
-      var i = rows.findIndex(function (r) { return r.getAttribute("data-cluster-id") === String(data.id); });
+      var i = rows.findIndex(function (r) { return r.getAttribute("data-cluster-id") === String(id); });
       var target = rows[i + 1] || rows[i - 1];
       if (target) { target.click(); }
     }
   }
 
   function resetForm() {
-    form = { verdict: "", snooze: "" };
+    forms[view()] = { verdict: "", snooze: "", declaration: "" };
     bulkVerdict = "";
   }
 
@@ -815,8 +887,8 @@
     if ((b = t.closest("[data-ov-seg] button"))) {
       var seg = b.parentNode.getAttribute("data-ov-seg");
       var v = b.getAttribute("data-value");
-      if (seg === "rail-sort") { rail.sort = v; applyRail(); return; }
-      if (!data) { return; }
+      if (seg === "rail-sort") { rs().sort = v; applyRail(); return; }
+      if (!data || view() !== "outbreaks") { return; }
       if (seg === "scope") { state.scope = v; }
       if (seg === "colour") { state.colour = v; }
       syncControls(); drawCurve(); drawLanes(); drawHistory();
@@ -830,20 +902,25 @@
     }
     if ((b = t.closest("[data-ov-tab], [data-ov-tab-open]"))) {
       ev.preventDefault();
-      state.tab = b.getAttribute("data-ov-tab") || b.getAttribute("data-ov-tab-open");
-      syncControls();
-      if (["overview", "context"].indexOf(state.tab) < 0 && data) {
-        send("ov_tab", { tab: state.tab, cluster: data.id });
+      var tab = b.getAttribute("data-ov-tab") || b.getAttribute("data-ov-tab-open");
+      tabs[view()] = tab;
+      syncTabs();
+      var main = $(".episodic-ov-main");
+      if (main && localTabs().indexOf(tab) < 0) {
+        send(main.getAttribute("data-ov-tab-input") || "ov_tab", { tab: tab, cluster: parseInt(main.getAttribute("data-ov-cluster"), 10) });
+      } else if (view() === "epidemics" && window.episodicEpidemic) {
+        window.episodicEpidemic.draw();
       }
-      var tabs = $(".episodic-ov-tabs");
-      if (tabs && b.hasAttribute("data-ov-tab-open")) { tabs.scrollIntoView({ block: "start", behavior: "smooth" }); }
+      var tabBar = $(".episodic-ov-tabs");
+      if (tabBar && b.hasAttribute("data-ov-tab-open")) { tabBar.scrollIntoView({ block: "start", behavior: "smooth" }); }
       return;
     }
     if ((b = t.closest("[data-ov-move]"))) { move(parseInt(b.getAttribute("data-ov-move"), 10)); return; }
-    if ((b = t.closest("[data-ov-filter]"))) { rail.filter = b.getAttribute("data-ov-filter"); applyRail(); return; }
+    if ((b = t.closest("[data-ov-filter]"))) { rs().filter = b.getAttribute("data-ov-filter"); applyRail(); return; }
     if ((b = t.closest("[data-ov-verdict]"))) { choose(b.getAttribute("data-ov-verdict")); return; }
+    if ((b = t.closest("[data-ov-declare]"))) { declare(b.getAttribute("data-ov-declare")); return; }
     if ((b = t.closest("[data-ov-suggest]"))) {
-      var rat = $("#episodic-ov-rationale");
+      var rat = $("[data-ov-rationale]");
       var add = b.getAttribute("data-ov-suggest");
       rat.value = rat.value ? rat.value.replace(/\s*$/, "") + "; " + add : add.charAt(0).toUpperCase() + add.slice(1);
       rat.focus();
@@ -851,8 +928,8 @@
     }
     if ((b = t.closest("[data-ov-snooze]"))) {
       var value = b.getAttribute("data-ov-snooze");
-      form.snooze = form.snooze === value ? "" : value;
-      $$("[data-ov-snooze]").forEach(function (s) { s.setAttribute("aria-pressed", s.getAttribute("data-ov-snooze") === form.snooze ? "true" : "false"); });
+      fm().snooze = fm().snooze === value ? "" : value;
+      $$("[data-ov-snooze]").forEach(function (s) { s.setAttribute("aria-pressed", s.getAttribute("data-ov-snooze") === fm().snooze ? "true" : "false"); });
       var input = $(".episodic-ov-snooze-input");
       if (input) { input.value = ""; }
       summarise();
@@ -910,7 +987,7 @@
       if (hint && hint.hasAttribute("data-ov-auto") && !t.checked) { hint.textContent = hint.getAttribute("data-ov-auto"); }
       summarise();
     } else if (t.classList.contains("episodic-ov-snooze-input")) {
-      form.snooze = t.value;
+      fm().snooze = t.value;
       $$("[data-ov-snooze]").forEach(function (s) { s.setAttribute("aria-pressed", "false"); });
       summarise();
     } else if (t.closest && t.closest(".episodic-ov-mute-form")) {
@@ -926,14 +1003,14 @@
     if (ev.key !== "Enter" || !ev.target || ev.target.id !== "episodic-ov-find") { return; }
     ev.preventDefault();
     var rows = visibleRows();
-    if (rows.length >= 1 && rail.find) { rows[0].click(); return; }
+    if (rows.length >= 1 && rs().find) { rows[0].click(); return; }
     var digits = ev.target.value.replace(/[^0-9]/g, "");
     if (digits) { send("rail_open_cluster", parseInt(digits, 10)); }
   });
 
   document.addEventListener("input", function (ev) {
     if (ev.target && ev.target.id === "episodic-ov-find") {
-      rail.find = ev.target.value.trim().toLowerCase();
+      rs().find = ev.target.value.trim().toLowerCase();
       applyRail();
     }
   });
@@ -943,7 +1020,7 @@
      own is a new line in the rationale, never a submission. */
   document.addEventListener("keydown", function (ev) {
     var shell = document.querySelector(".episodic-shell");
-    if (!shell || shell.getAttribute("data-view") !== "outbreaks") { return; }
+    if (!shell || ["outbreaks", "epidemics"].indexOf(shell.getAttribute("data-view")) < 0) { return; }
     if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) {
       if (!$(".episodic-ov-bulk") || $(".episodic-ov-bulk").hidden) { record(true); } else { recordBulk(); }
       ev.preventDefault();
@@ -969,13 +1046,24 @@
   /* Each pane arrives on its own; whichever arrives last draws what it
      needs from the main pane's values. Shiny raises its events through
      jQuery, which a plain addEventListener() never hears. */
+  var PANES = {
+    rail_pane: "outbreaks", dossier_pane: "outbreaks", assessment_pane: "outbreaks",
+    epidemic_rail_pane: "epidemics", epidemic_dossier_pane: "epidemics", epidemic_assessment_pane: "epidemics"
+  };
   function onValue(ev) {
     var name = ev.name || (ev.target && ev.target.id);
-    if (name !== "dossier_pane" && name !== "assessment_pane" && name !== "rail_pane") { return; }
+    var screen = PANES[name];
+    if (!screen) { return; }
+    var pane = name.replace(/^epidemic_/, "");
     setTimeout(function () {
-      if (name === "rail_pane") { applyRail(); updateBulk(); return; }
-      if (name === "assessment_pane") { resetForm(); updateBulk(); }
-      drawAll();
+      forced = screen;
+      try {
+        if (pane === "rail_pane") { applyRail(); updateBulk(); return; }
+        if (pane === "assessment_pane") { resetForm(); updateBulk(); }
+        drawAll();
+      } finally {
+        forced = null;
+      }
     }, 0);
   }
   if (window.jQuery) {

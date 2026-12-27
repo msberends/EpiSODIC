@@ -43,6 +43,28 @@ episodic_ov_verdicts <- c(
 #' @noRd
 episodic_ov_closing <- c("artefact", "expected_variation")
 
+#' The keys whose wording names the outbreak, with an epidemic's own
+#' wording under `ev.as.*`
+#' @keywords internal
+#' @noRd
+episodic_ev_own_keys <- c(
+  "ov.as.close", "ov.as.close_auto", "ov.as.close_ticked", "ov.as.closes",
+  "ov.as.mute_intro", "ov.as.plugins_note", "ov.as.rat_optional",
+  "ov.as.sends_cases", "ov.as.sends_summary", "ov.as.then_close",
+  "ov.as.then_none"
+)
+
+#' The key for an outbreak's wording, or for an epidemic's
+#' @keywords internal
+#' @noRd
+episodic_ov_akey <- function(key, m) {
+  if (identical(m$kind, "epidemic") && key %in% episodic_ev_own_keys) {
+    sub("^ov\\.", "ev.", key)
+  } else {
+    key
+  }
+}
+
 #' The record the assessment pane shows
 #' @param m From `episodic_ov_model()`.
 #' @param plugins The plugins runnable from an outbreak's dossier.
@@ -97,14 +119,15 @@ episodic_ov_record <- function(con, m, plugins = list(), lang = Sys.getenv("EPIS
 #' @keywords internal
 #' @noRd
 episodic_ui_ov_assessment <- function(m, rec, can_assess, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  epidemic <- identical(m$kind, "epidemic")
   shiny::tags$div(
     class = "episodic-ov-assess",
     `data-ov-cluster` = m$id,
-    if (can_assess) episodic_ui_ov_bulk(lang = lang),
+    if (can_assess && !epidemic) episodic_ui_ov_bulk(lang = lang),
     shiny::tags$div(
       class = "episodic-ov-assess-single",
       episodic_ui_ov_status(m, rec, lang = lang),
-      episodic_ui_ov_detections(m, rec, lang = lang),
+      if (!epidemic) episodic_ui_ov_detections(m, rec, lang = lang),
       shiny::tags$div(
         class = "episodic-ov-assess-body",
         if (can_assess) episodic_ui_ov_classify(m, lang = lang),
@@ -120,7 +143,8 @@ episodic_ui_ov_assessment <- function(m, rec, can_assess, lang = Sys.getenv("EPI
 #' @keywords internal
 #' @noRd
 episodic_ui_ov_status <- function(m, rec, lang) {
-  last <- if (nrow(rec$events) > 0) rec$events[nrow(rec$events), ] else NULL
+  ev <- rec$events[!(rec$events$verdict %in% episodic_ev_declarations), , drop = FALSE]
+  last <- if (nrow(ev) > 0) ev[nrow(ev), ] else NULL
   chip <- if (is.null(last)) {
     list(key = "ov.as.unassessed", class = "episodic-ov-chip-grey")
   } else if (m$changed) {
@@ -295,8 +319,9 @@ episodic_ui_ov_verdict_button <- function(verdict, key, m, lang) {
 episodic_ui_ov_classify <- function(m, lang) {
   keys <- as.character(seq_along(episodic_ov_verdicts))
   names(keys) <- episodic_ov_verdicts
+  epidemic <- identical(m$kind, "epidemic")
   institutions <- length(unique(stats::na.omit(m$cases$institution_id)))
-  suggestions <- c(
+  suggestions <- if (epidemic) m$suggestions else c(
     if (institutions == 1) {
       episodic_tr("ov.as.sug_one_place", lang = lang)
     } else if (institutions > 1) {
@@ -313,21 +338,27 @@ episodic_ui_ov_classify <- function(m, lang) {
     shiny::tags$div(
       class = "episodic-ov-classify",
       shiny::tags$div(class = "episodic-ov-cap", episodic_tr("ov.as.classification", lang = lang)),
-      shiny::tags$div(class = "episodic-ov-group-label", episodic_tr("ov.as.closes", lang = lang)),
+      shiny::tags$div(class = "episodic-ov-group-label", episodic_tr(episodic_ov_akey("ov.as.closes", m), lang = lang)),
       lapply(episodic_ov_closing, function(v) episodic_ui_ov_verdict_button(v, keys[[v]], m, lang)),
       shiny::tags$div(class = "episodic-ov-group-label", episodic_tr("ov.as.keeps", lang = lang)),
       lapply(setdiff(episodic_ov_verdicts, episodic_ov_closing), function(v) {
         episodic_ui_ov_verdict_button(v, keys[[v]], m, lang)
       })
     ),
+    if (epidemic) episodic_ui_ev_declaration(m, lang = lang),
     shiny::tags$div(
-      shiny::tags$label(class = "episodic-ov-cap", `for` = "episodic-ov-rationale", episodic_tr("ov.as.rationale", lang = lang)),
+      shiny::tags$label(
+        class = "episodic-ov-cap",
+        `for` = if (epidemic) "episodic-ev-rationale" else "episodic-ov-rationale",
+        episodic_tr("ov.as.rationale", lang = lang)
+      ),
       shiny::tags$textarea(
-        id = "episodic-ov-rationale",
+        id = if (epidemic) "episodic-ev-rationale" else "episodic-ov-rationale",
         class = "episodic-ov-rationale",
+        `data-ov-rationale` = "",
         rows = 3,
         placeholder = episodic_tr("ov.as.rat_why", lang = lang),
-        `data-ov-placeholder-chosen` = episodic_tr("ov.as.rat_optional", lang = lang)
+        `data-ov-placeholder-chosen` = episodic_tr(episodic_ov_akey("ov.as.rat_optional", m), lang = lang)
       ),
       shiny::tags$div(
         class = "episodic-ov-suggestions",
@@ -374,12 +405,12 @@ episodic_ui_ov_classify <- function(m, lang) {
       shiny::tags$label(
         class = "episodic-ov-close",
         shiny::tags$input(type = "checkbox", class = "episodic-ov-close-box"),
-        episodic_tr("ov.as.close", lang = lang)
+        episodic_tr(episodic_ov_akey("ov.as.close", m), lang = lang)
       ),
       shiny::tags$div(
         class = "episodic-ov-hint episodic-ov-close-hint",
-        `data-ov-ticked` = episodic_tr("ov.as.close_ticked", lang = lang),
-        episodic_tr("ov.as.close_auto", lang = lang)
+        `data-ov-ticked` = episodic_tr(episodic_ov_akey("ov.as.close_ticked", m), lang = lang),
+        episodic_tr(episodic_ov_akey("ov.as.close_auto", m), lang = lang)
       )
     )
   )
@@ -400,7 +431,7 @@ episodic_ui_ov_actions <- function(m, rec, lang) {
       lapply(rec$plugins, function(plugin) {
         label <- episodic_plugin_label(plugin, lang = lang)
         last <- rec$runs[rec$runs$plugin_id == plugin$id, , drop = FALSE]
-        sends <- if ("cluster_cases" %in% plugin$permissions) "ov.as.sends_cases" else "ov.as.sends_summary"
+        sends <- episodic_ov_akey(if ("cluster_cases" %in% plugin$permissions) "ov.as.sends_cases" else "ov.as.sends_summary", m)
         shiny::tags$div(
           class = "episodic-ov-plugin",
           shiny::tags$div(
@@ -445,7 +476,7 @@ episodic_ui_ov_actions <- function(m, rec, lang) {
         )
       })
     ),
-    shiny::tags$div(class = "episodic-ov-hint", episodic_tr("ov.as.plugins_note", lang = lang))
+    shiny::tags$div(class = "episodic-ov-hint", episodic_tr(episodic_ov_akey("ov.as.plugins_note", m), lang = lang))
   )
 }
 
@@ -593,7 +624,7 @@ episodic_ui_ov_mute <- function(m, lang) {
   shiny::tags$details(
     class = "episodic-ov-mute",
     shiny::tags$summary(episodic_tr_taxon("ov.as.mute", pathogen = m$pathogen, place = m$place, lang = lang)),
-    shiny::tags$div(class = "episodic-ov-hint", episodic_tr("ov.as.mute_intro", lang = lang)),
+    shiny::tags$div(class = "episodic-ov-hint", episodic_tr(episodic_ov_akey("ov.as.mute_intro", m), lang = lang)),
     shiny::tags$div(
       class = "episodic-ov-mute-form",
       shiny::tags$label(
@@ -628,14 +659,19 @@ episodic_ui_ov_mute <- function(m, lang) {
 #' @keywords internal
 #' @noRd
 episodic_ui_ov_footer <- function(m, rec, lang) {
-  labels <- vapply(episodic_ov_verdicts, episodic_verdict_label, character(1), level = m$level, lang = lang)
-  colours <- vapply(episodic_ov_verdicts, episodic_ui_ov_verdict_colour, character(1))
+  epidemic <- identical(m$kind, "epidemic")
+  verdicts <- c(episodic_ov_verdicts, if (epidemic) episodic_ev_declarations)
+  labels <- vapply(verdicts, episodic_verdict_label, character(1), level = m$level, lang = lang)
+  colours <- vapply(verdicts, episodic_ui_ov_verdict_colour, character(1))
   shiny::tags$div(
     class = "episodic-ov-footer",
+    `data-ov-input` = if (epidemic) "epidemic_assess_submit" else "assess_submit",
     `data-ov-verdict-labels` = jsonlite::toJSON(as.list(labels), auto_unbox = TRUE),
     `data-ov-verdict-colours` = jsonlite::toJSON(as.list(colours), auto_unbox = TRUE),
-    `data-ov-closing` = paste(episodic_ov_closing, collapse = " "),
-    `data-ov-then-close` = episodic_tr("ov.as.then_close", lang = lang),
+    `data-ov-closing` = paste(c(episodic_ov_closing, if (epidemic) "season_ended"), collapse = " "),
+    `data-ov-declared-note` = if (epidemic) episodic_tr("ev.as.declared_note", lang = lang),
+    `data-ov-declared-only` = if (epidemic) episodic_tr("ev.as.declared_only", lang = lang),
+    `data-ov-then-close` = episodic_tr(episodic_ov_akey("ov.as.then_close", m), lang = lang),
     `data-ov-then-open` = episodic_tr("ov.as.then_open", lang = lang),
     `data-ov-then-snooze` = episodic_tr("ov.as.then_open_snooze", lang = lang),
     shiny::tags$div(
@@ -649,7 +685,7 @@ episodic_ui_ov_footer <- function(m, rec, lang) {
           if (is.na(rec$close_after)) {
             episodic_tr("ov.as.then_none_plain", lang = lang)
           } else {
-            episodic_tr("ov.as.then_none", n = rec$close_after, lang = lang)
+            episodic_tr(episodic_ov_akey("ov.as.then_none", m), n = rec$close_after, lang = lang)
           }
         )
       )
