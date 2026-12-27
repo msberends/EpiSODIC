@@ -2201,7 +2201,9 @@ episodic_ui_assessment_form <- function(con,
           shiny::tags$input(
             type = "checkbox",
             id = id("close_checkbox"),
-            disabled = "disabled"
+            disabled = "disabled",
+            # Ticked or unticked by hand: no longer the form's suggestion.
+            onchange = "delete this.dataset.suggested;"
           ),
           episodic_tr("assessment.close_checkbox_label", lang = lang)
         ),
@@ -2229,7 +2231,9 @@ episodic_ui_assessment_form <- function(con,
       # this form: episodicAssessVerdictChanged() pre-ticks (and highlights)
       # the closure checkbox the moment a terminal verdict is picked - a
       # suggestion the epidemiologist can always untick, never an automatic
-      # closure - and episodicSubmitAssessment() confirms in plain
+      # closure, and one that is withdrawn when another verdict is picked
+      # after all, while a tick the epidemiologist set stays - and
+      # episodicSubmitAssessment() confirms in plain
       # language what submitting will do before it fires, since closing (or
       # not) is a deliberate, one-way-feeling act worth a second look.
       # Both take the prefix and read the rest out of the registry below,
@@ -2259,13 +2263,17 @@ function episodicAssessVerdictChanged(prefix) {
   rationale.disabled = !hasVerdict;
   box.disabled = !hasVerdict;
   submitBtn.disabled = !hasVerdict;
-  if (!hasVerdict) {
-    box.checked = false;
-  }
   if (form.closeSuggested.indexOf(v) >= 0) {
-    box.checked = true;
+    if (!box.checked) {
+      box.checked = true;
+      box.dataset.suggested = 'true';
+    }
     wrap.classList.add('episodic-close-suggested');
   } else {
+    if (!hasVerdict || box.dataset.suggested) {
+      box.checked = false;
+      delete box.dataset.suggested;
+    }
     wrap.classList.remove('episodic-close-suggested');
   }
 }
