@@ -73,6 +73,45 @@ episodic_ui_italicise_taxon <- function(pathogen) {
   escaped
 }
 
+#' A translated sentence with some placeholders filled with markup
+#'
+#' `episodic_tr_taxon()` for any placeholder: each name in `html` goes in
+#' as a marker, the sentence is escaped, and each marker is replaced by
+#' its markup (a tag, a tag list or [shiny::HTML()]), so that links to
+#' other outbreaks can sit inside a translated sentence.
+#'
+#' @param key Translation key.
+#' @param ... Placeholders filled with plain text, passed to `episodic_tr()`.
+#' @param html A named list of placeholders filled with markup.
+#' @param lang Session language.
+#' @return A [shiny::HTML()] value.
+#' @keywords internal
+#' @noRd
+episodic_tr_html <- function(key,
+                             ...,
+                             html = list(),
+                             lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  markers <- stats::setNames(paste0("\u0001", names(html), "\u0001"), names(html))
+  text <- do.call(episodic_tr, c(list(key), list(...), as.list(markers), list(lang = lang)))
+  text <- htmltools::htmlEscape(text)
+  for (name in names(html)) {
+    text <- gsub(markers[[name]], as.character(html[[name]]), text, fixed = TRUE)
+  }
+  shiny::HTML(text)
+}
+
+#' References to clusters as links, separated by commas
+#' @param ids Cluster ids.
+#' @param scale `"outbreak"` or `"epidemic"`, for all of them.
+#' @keywords internal
+#' @noRd
+episodic_ui_cluster_links <- function(ids, scale = "outbreak", lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  links <- lapply(ids, function(id) {
+    as.character(episodic_ui_cluster_link(episodic_object_ref(id, scale, lang = lang), id, scale = scale, lang = lang))
+  })
+  shiny::HTML(paste(unlist(links), collapse = ", "))
+}
+
 #' A translated sentence with its `{pathogen}` placeholder italicised
 #'
 #' `episodic_tr()` substitutes plain text, and the result is escaped as a

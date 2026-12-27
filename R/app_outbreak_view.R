@@ -216,13 +216,14 @@ episodic_ov_scope <- function(con, cluster_id, head) {
   member <- episodic_db_get_query(
     con,
     "SELECT cc.case_id, cl.cluster_id, cl.suppressed_by, cl.scale,
-            s.level, s.ward, i.display_name AS institution_name,
+            sup.scale AS suppressed_by_scale, s.level, s.ward, i.display_name AS institution_name,
             s.region_code, cl.n_cases, cl.first_day, cl.last_day
        FROM episodic_cache_cluster_scope_case sc
        INNER JOIN episodic_cluster_case cc ON cc.case_id = sc.case_id
        INNER JOIN episodic_cluster cl ON cl.cluster_id = cc.cluster_id
        INNER JOIN episodic_stream s ON s.stream_id = cl.stream_id
        LEFT JOIN episodic_institution i ON i.institution_id = s.institution_id
+       LEFT JOIN episodic_cluster sup ON sup.cluster_id = cl.suppressed_by
       WHERE sc.cluster_id = ?
         AND cl.merged_into IS NULL",
     params = list(cluster_id)
@@ -258,6 +259,7 @@ episodic_ov_scope <- function(con, cluster_id, head) {
     clusters = unique(member[member$cluster_id != cluster_id, c(
       "cluster_id",
       "suppressed_by",
+      "suppressed_by_scale",
       "scale",
       "level",
       "depth",

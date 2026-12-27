@@ -650,8 +650,10 @@ test_that("input$open_cluster jumps to the Clusters screen on that very cluster"
     session$flushReact()
     # Matched as a text node (">#2<"), never as a bare "#2": the palette
     # ships #20C997 and #1A1A1A, so a loose needle matches any dossier.
+    # The dossier's own title: other outbreaks are named, as links,
+    # elsewhere in it.
     ref <- function(id) {
-      paste0(">", episodic_tr("dossier.outbreak_ref", id = id, lang = "en"), "<")
+      paste0('class="episodic-ov-ref">', episodic_tr("dossier.outbreak_ref", id = id, lang = "en"), "<")
     }
     # the rail auto-selects the cluster with the newest last case day on load
     expect_true(grepl(
@@ -735,8 +737,10 @@ test_that("a deep link to a closed cluster is not redirected to the top of the r
     session$setInputs(open_cluster = closed)
     session$flushReact()
 
+    # The dossier's own title: other outbreaks are named, as links,
+    # elsewhere in it.
     ref <- function(id) {
-      paste0(">", episodic_tr("dossier.outbreak_ref", id = id, lang = "en"), "<")
+      paste0('class="episodic-ov-ref">', episodic_tr("dossier.outbreak_ref", id = id, lang = "en"), "<")
     }
     dossier <- paste(output$dossier_pane, collapse = "\n")
     expect_true(grepl(ref(closed), dossier, fixed = TRUE))

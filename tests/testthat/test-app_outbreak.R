@@ -183,4 +183,23 @@ test_that("closed outbreaks at the same place before this one are named, with th
   expect_match(text, "2 closed Norovirus outbreaks here before this one:", fixed = TRUE)
   expect_match(text, "ended Oct 2024 \u00b7 Confirmed outbreak", fixed = TRUE)
   expect_false(grepl("similar closed outbreaks", as.character(episodic_ui_ov_unavailable(m, "en")), fixed = TRUE))
+  # Each is a link that opens it.
+  html <- as.character(episodic_ui_ov_related(m, "en"))
+  expect_match(html, sprintf('data-episodic-outbreak="%d"', newer), fixed = TRUE)
+  expect_match(html, sprintf('data-episodic-outbreak="%d"', older), fixed = TRUE)
+})
+
+test_that("a sentence can carry links and an italic taxon, and stays escaped", {
+  html <- as.character(episodic_tr_html(
+    "ov.header.others_now",
+    html = list(
+      pathogen = episodic_ui_italicise_taxon("Clostridioides difficile"),
+      refs = episodic_ui_cluster_links(c(36L, 14L), "outbreak", lang = "en")
+    ),
+    lang = "en"
+  ))
+  expect_match(html, "Other <i>Clostridioides difficile</i> outbreaks now: ", fixed = TRUE)
+  expect_match(html, 'data-episodic-outbreak="36"', fixed = TRUE)
+  expect_match(html, '>O-14</span>', fixed = TRUE)
+  expect_match(html, "</span>, <span", fixed = TRUE)
 })

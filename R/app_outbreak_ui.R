@@ -535,10 +535,12 @@ episodic_ui_ov_header <- function(m, lang, can_report = TRUE) {
   others <- if (length(m$others) > 0) {
     shiny::tags$span(
       class = "episodic-ov-chip episodic-ov-chip-warning",
-      episodic_tr_taxon(
+      episodic_tr_html(
         "ov.header.others_now",
-        pathogen = m$pathogen,
-        refs = paste(vapply(m$others, episodic_object_ref, character(1), scale_or_level = "outbreak", lang = lang), collapse = ", "),
+        html = list(
+          pathogen = episodic_ui_italicise_taxon(m$pathogen),
+          refs = episodic_ui_cluster_links(m$others, "outbreak", lang = lang)
+        ),
         lang = lang
       )
     )
@@ -1070,9 +1072,9 @@ episodic_ui_ov_related <- function(m, lang) {
     rows[[length(rows) + 1]] <- list(
       chip = episodic_tr("ov.context.epidemic", lang = lang),
       text = shiny::tags$span(
-        episodic_tr(
+        episodic_tr_html(
           "ov.context.during",
-          ref = ref(e$cluster_id, "epidemic"),
+          html = list(ref = episodic_ui_cluster_link(ref(e$cluster_id, "epidemic"), e$cluster_id, "epidemic", lang = lang)),
           n = e$n_cases,
           from = episodic_ov_day(e$first_day, lang = lang),
           lang = lang
@@ -1094,7 +1096,7 @@ episodic_ui_ov_related <- function(m, lang) {
       rows[[length(rows) + 1]] <- list(
         chip = episodic_tr("ov.context.linked", lang = lang),
         text = shiny::tags$span(
-          episodic_tr(
+          episodic_tr_html(
             "ov.context.linked_text",
             part = l$shared_cases,
             n = m$n_cases,
@@ -1106,7 +1108,7 @@ episodic_ui_ov_related <- function(m, lang) {
               to = episodic_ov_day(l$last_day, lang = lang),
               lang = lang
             ),
-            ref = ref(shown),
+            html = list(ref = episodic_ui_cluster_link(ref(shown), shown, lang = lang)),
             lang = lang
           ),
           " ",
@@ -1126,7 +1128,7 @@ episodic_ui_ov_related <- function(m, lang) {
     items <- vapply(seq_len(nrow(shown)), function(i) {
       v <- shown$verdict[i]
       parts <- c(
-        ref(shown$cluster_id[i]),
+        as.character(episodic_ui_cluster_link(ref(shown$cluster_id[i]), shown$cluster_id[i], lang = lang)),
         episodic_tr(
           "ov.context.earlier_ended",
           month = episodic_tr(paste0("date.month.", format(as.Date(shown$last_day[i]), "%m")), lang = lang),
@@ -1135,22 +1137,22 @@ episodic_ui_ov_related <- function(m, lang) {
         ),
         if (!is.na(v)) episodic_verdict_label(v, m$level, lang = lang)
       )
+      parts[-1] <- htmltools::htmlEscape(parts[-1])
       paste(parts, collapse = " \u00b7 ")
     }, character(1))
     more <- nrow(earlier) - nrow(shown)
     list_text <- paste(
-      c(items, if (more > 0) episodic_tr("ov.context.earlier_more", n = more, lang = lang)),
+      c(items, if (more > 0) htmltools::htmlEscape(episodic_tr("ov.context.earlier_more", n = more, lang = lang))),
       collapse = "; "
     )
     rows[[length(rows) + 1]] <- list(
       chip = episodic_tr("ov.context.earlier", lang = lang),
       # No link to In context: its window starts weeks before this
       # outbreak, and an earlier one at the same place can be years back.
-      text = episodic_tr_taxon(
+      text = episodic_tr_html(
         if (nrow(earlier) == 1) "ov.context.earlier_text_one" else "ov.context.earlier_text",
-        pathogen = m$pathogen,
         n = nrow(earlier),
-        list = list_text,
+        html = list(pathogen = episodic_ui_italicise_taxon(m$pathogen), list = shiny::HTML(list_text)),
         lang = lang
       )
     )
@@ -1259,7 +1261,6 @@ episodic_ov_history_place <- function(m, lang) {
 #' @keywords internal
 #' @noRd
 episodic_ov_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  ref <- function(id) episodic_object_ref(id, "outbreak", lang = lang)
   scope <- m$scope
   sc <- if (!is.null(scope)) scope$cases else NULL
   own_cases <- data.frame(
@@ -1293,15 +1294,27 @@ episodic_ov_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     own_cases$p <- rep("", n)
     own_cases
   }
-  cases$m <- if (!is.null(sc)) sc$member else rep(list(integer(0)), nrow(cases))
+  # I(): kept an array when a case is in one cluster only, which
+  # auto_unbox would otherwise write as a bare number.
+  cases$m <- if (!is.null(sc)) lapply(sc$member, function(x) I(as.integer(x))) else rep(list(integer(0)), nrow(cases))
   clusters <- if (!is.null(scope) && nrow(scope$clusters) > 0) {
     cl <- scope$clusters
+    # A regional signal an outbreak is shown under is an epidemic, and is
+    # named and opened as one.
+    under_scale <- cl$suppressed_by_scale
+    under_scale[is.na(under_scale)] <- "outbreak"
     data.frame(
       id = cl$cluster_id,
-      ref = vapply(cl$cluster_id, ref, character(1)),
+      ref = vapply(seq_len(nrow(cl)), function(i) episodic_object_ref(cl$cluster_id[i], cl$scale[i], lang = lang), character(1)),
       under = ifelse(is.na(cl$suppressed_by), NA_character_, vapply(
-        ifelse(is.na(cl$suppressed_by), cl$cluster_id, cl$suppressed_by), ref, character(1)
+        seq_len(nrow(cl)),
+        function(i) {
+          if (is.na(cl$suppressed_by[i])) "" else episodic_object_ref(cl$suppressed_by[i], under_scale[i], lang = lang)
+        },
+        character(1)
       )),
+      underId = cl$suppressed_by,
+      underEpidemic = as.integer(under_scale == "epidemic"),
       depth = cl$depth,
       level = vapply(cl$level, function(l) episodic_tr(paste0("level.", l), lang = lang), character(1)),
       place = ifelse(

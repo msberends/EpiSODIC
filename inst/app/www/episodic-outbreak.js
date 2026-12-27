@@ -362,7 +362,16 @@
     var winL = pos(day(data.first));
     var winW = Math.max(0.5, pos(day(data.last)) - winL);
 
-    function lane(name, chip, chipClass, sub, list, colour, self, of) {
+    /* Another cluster's reference, as a link that opens it: the click is
+       picked up by episodic-nav.js, which asks the server, and the server
+       opens an epidemic on the Epidemics screen. */
+    function refLink(id, text, epidemic) {
+      var attrs = { "class": "episodic-cluster-link", role: "link", tabindex: "0", text: text };
+      attrs[epidemic ? "data-episodic-epidemic" : "data-episodic-outbreak"] = id;
+      return el("span", attrs);
+    }
+
+    function lane(name, chip, chipClass, sub, list, colour, self, of, chipLink, chipEpidemic) {
       var seen = {};
       var dots = list.map(function (c) {
         seen[c.d] = (seen[c.d] || 0) + 1;
@@ -374,7 +383,11 @@
       });
       var cls = self ? " episodic-ov-lane-self" : "";
       grid.appendChild(el("div", { "class": "episodic-ov-lane-name" + cls }, [
-        el("div", { "class": "episodic-ov-lane-title" }, [el("span", { text: name }), el("span", { "class": "episodic-ov-chip " + chipClass, text: chip })]),
+        el("div", { "class": "episodic-ov-lane-title" }, [
+          typeof name === "string" ? el("span", { text: name }) : el("span", {}, name),
+          chipLink ? el("span", { "class": "episodic-ov-chip " + chipClass }, [refLink(chipLink, chip, chipEpidemic)])
+            : el("span", { "class": "episodic-ov-chip " + chipClass, text: chip })
+        ]),
         el("div", { "class": "episodic-ov-hint", text: sub })
       ]));
       grid.appendChild(el("div", { "class": "episodic-ov-lane-track" + cls }, [
@@ -397,14 +410,15 @@
     var others = otherColours(cases);
     var colourOf = function (cl) { return others[cl.id] || cssVar("chart-no-outbreak", "#ADB5BD"); };
     var chipFor = function (cl) {
-      return cl.under ? [fmt(data.t["lanes.under"], { ref: cl.under }), "episodic-ov-chip-detection"] : [data.t["lanes.open"], "episodic-ov-chip-level"];
+      return cl.under ? [fmt(data.t["lanes.under"], { ref: cl.under }), "episodic-ov-chip-detection", cl.underId, cl.underEpidemic === 1] : [data.t["lanes.open"], "episodic-ov-chip-level", null];
     };
+    var nameOf = function (cl) { return [refLink(cl.id, cl.ref, cl.epidemic === 1), " " + cl.place]; };
 
     if (above.length) {
       heading(data.t["lanes.above"]);
       above.forEach(function (cl) {
         var c = chipFor(cl);
-        lane(cl.ref + " " + cl.place, c[0], c[1], cl.level, ofCluster(cl), cssVar("chart-no-outbreak", "#ADB5BD"), false, cl.n);
+        lane(nameOf(cl), c[0], c[1], cl.level, ofCluster(cl), cssVar("chart-no-outbreak", "#ADB5BD"), false, cl.n, c[2], c[3]);
       });
     }
     heading(data.levelLabel);
@@ -412,7 +426,7 @@
       cases.filter(function (c) { return c.self; }), cssVar("chart-this-lane", "#E8590C"), true, null);
     same.forEach(function (cl) {
       var c = chipFor(cl);
-      lane(cl.ref + " " + cl.place, c[0], c[1], cl.level, ofCluster(cl), colourOf(cl), false, cl.n);
+      lane(nameOf(cl), c[0], c[1], cl.level, ofCluster(cl), colourOf(cl), false, cl.n, c[2], c[3]);
     });
     var finerDepths = [];
     finer.forEach(function (cl) { if (finerDepths.indexOf(cl.level) < 0) { finerDepths.push(cl.level); } });
@@ -420,7 +434,7 @@
       heading(lv);
       finer.filter(function (cl) { return cl.level === lv; }).forEach(function (cl) {
         var c = chipFor(cl);
-        lane(cl.ref + " " + cl.place, c[0], c[1], cl.level, ofCluster(cl), colourOf(cl), false, cl.n);
+        lane(nameOf(cl), c[0], c[1], cl.level, ofCluster(cl), colourOf(cl), false, cl.n, c[2], c[3]);
       });
     });
     var none = cases.filter(function (c) { return !c.self && c.o === null && !c.m.some(function (id) { var cl = clusterById(id); return cl && !cl.epidemic; }); });
