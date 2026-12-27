@@ -1119,8 +1119,8 @@ episodic_app_demography_bars <- function(cases) {
 #'   caller.
 #' @keywords internal
 #' @noRd
-episodic_app_completeness <- function(con, stream_id) {
-  completeness <- episodic_triangle_completeness(con, stream_id)
+episodic_app_completeness <- function(con, stream_id, cases = NULL) {
+  completeness <- episodic_triangle_completeness(con, stream_id, cases = cases)
   if (nrow(completeness) == 0) {
     # `NA`, not `0L`. There is no completion curve for this stream at
     # all - no case of it has ever been seen by a run that committed -
@@ -1761,22 +1761,21 @@ episodic_epidemic_object <- function(con,
   )$detector
 
   # The stream's whole history, read once: the curve's lead-in, the MEM
-  # thresholds, the overlay, Rt and the age baseline all need it, and on
-  # an instance with years of history it is the largest read the dossier
-  # makes.
-  history <- episodic_db_cases_for_stream_id(
-    con,
-    cluster$stream_id,
-    columns = c(
-      "case_id",
-      "patient_key",
-      "sample_date",
-      "age",
-      "sex",
-      "care_line",
-      "institution_id"
+  # season anchor, the overlay and Rt need it, its dates and nothing
+  # else, and on an instance with years of history it is the largest
+  # read the dossier makes. The last run kept it as cases per day for an epidemic it left open,
+  # which is all the panels below read of it; the full read is the
+  # fallback, for an epidemic opened since or a geography changed since.
+  cached <- episodic_epidemic_cached_history(con, cluster_id, cluster$stream_id)
+  history <- if (!is.null(cached)) {
+    cached$history
+  } else {
+    episodic_db_cases_for_stream_id(
+      con,
+      cluster$stream_id,
+      columns = c("case_id", "sample_date", "first_seen_run")
     )
-  )
+  }
   history$sample_date <- as.Date(history$sample_date)
   history <- history[!is.na(history$sample_date), , drop = FALSE]
 
@@ -1788,7 +1787,11 @@ episodic_epidemic_object <- function(con,
   # every panel read against the history would be drawn from a partial
   # population without a word. Counted, so the dossier says so, and the
   # curve falls back to the cases the epidemic is known to hold.
-  history_missing <- sum(!(cases$case_id %in% history$case_id))
+  history_missing <- if (!is.null(cached)) {
+    cached$n_missing
+  } else {
+    sum(!(cases$case_id %in% history$case_id))
+  }
   history_problem <- if (history_missing > 0) {
     dashboard_code <- episodic_geography_config()$region_code
     list(
@@ -1811,7 +1814,8 @@ episodic_epidemic_object <- function(con,
   asof <- episodic_app_data_asof(con)
   incomplete_days <- episodic_app_completeness(
     con,
-    cluster$stream_id
+    cluster$stream_id,
+    cases = history
   )$incomplete_days
 
   anchor_week <- if (!is.null(season)) {
@@ -1836,7 +1840,8 @@ episodic_epidemic_object <- function(con,
     asof = asof,
     incomplete_days = incomplete_days,
     lead_in_weeks = lead_in_weeks,
-    tail_weeks = tail_weeks
+    tail_weeks = tail_weeks,
+    history_complete = history_missing == 0
   )
   from <- curve$from
   to <- curve$to
@@ -2119,6 +2124,57 @@ episodic_epidemic_typical <- function(season, weeks) {
   )
 }
 
+#' An epidemic's stream history as the last run kept it
+#'
+#' The cases per day of the stream, as a data frame of `sample_date` and
+#' `first_seen_run` (one row per case, `case_id` missing), and how many of the epidemic's own
+#' cases that history did not hold. `NULL` when the run kept none for
+#' this epidemic, or kept it under another geography than the
+#' dashboard's, so the caller reads the cases themselves.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param cluster_id The epidemic.
+#' @param stream_id Its stream.
+#' @param geography The dashboard's geography.
+#' @keywords internal
+#' @noRd
+episodic_epidemic_cached_history <- function(con, cluster_id, stream_id,
+                                             geography = episodic_geography_config()) {
+  if (!DBI::dbExistsTable(con, "episodic_cache_epidemic")) {
+    return(NULL)
+  }
+  row <- episodic_db_get_query(
+    con,
+    "SELECT stream_id, region_code, area_code_prefix, area_pc_characters, n_missing
+       FROM episodic_cache_epidemic WHERE cluster_id = ?",
+    params = list(as.integer(cluster_id))
+  )
+  if (
+    nrow(row) != 1 ||
+      !identical(as.integer(row$stream_id), as.integer(stream_id)) ||
+      !identical(row$region_code, geography$region_code) ||
+      !identical(row$area_code_prefix, geography$area_code_prefix) ||
+      !identical(as.integer(row$area_pc_characters), as.integer(geography$area_pc_characters))
+  ) {
+    return(NULL)
+  }
+  days <- episodic_db_get_query(
+    con,
+    "SELECT sample_day, first_seen_run, n_cases FROM episodic_cache_stream_day
+      WHERE stream_id = ?",
+    params = list(as.integer(stream_id))
+  )
+  n <- as.integer(days$n_cases)
+  list(
+    history = data.frame(
+      case_id = rep(NA_integer_, sum(n)),
+      sample_date = as.Date(rep(as.integer(days$sample_day), n), origin = "1970-01-01"),
+      first_seen_run = rep(as.integer(days$first_seen_run), n)
+    ),
+    n_missing = as.integer(row$n_missing)
+  )
+}
+
 #' An epidemic's weekly curve and the MEM thresholds it is read against
 #'
 #' The thresholds are the ones the epidemic was opened against, stored
@@ -2161,14 +2217,18 @@ episodic_epidemic_curve <- function(cluster,
                                     asof,
                                     incomplete_days,
                                     lead_in_weeks = 8L,
-                                    tail_weeks = 4L) {
+                                    tail_weeks = 4L,
+                                    history_complete = NULL) {
   from <- as.Date(cluster$first_day)
   to <- if (closed) {
     min(as.Date(cluster$last_day) + 7L * as.integer(tail_weeks), asof)
   } else {
     max(as.Date(cluster$last_day), asof)
   }
-  history_complete <- all(cases$case_id %in% history$case_id)
+  # Passed in when the history is day counts, which carry no case ids.
+  if (is.null(history_complete)) {
+    history_complete <- all(cases$case_id %in% history$case_id)
+  }
   # `episodic_app_pathogen_weekly()` rather than the bare weekly counts:
   # it carries the `incomplete` flag, which is what shades the weeks
   # still filling. A curve drawn without it tells the reader that this

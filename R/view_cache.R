@@ -20,8 +20,8 @@
 #' Rewrite the dashboard summaries for this run's open outbreaks
 #'
 #' The last step of a detection run, inside its transaction: empties the
-#' four `episodic_cache_*` tables (schema.sql, 5.11d) and fills them for
-#' every outbreak the run leaves open, so the dashboard reads a few
+#' `episodic_cache_*` tables (schema.sql, 5.11d) and fills them for
+#' every outbreak and epidemic the run leaves open, so the dashboard reads a few
 #' hundred rows for a dossier instead of the whole history of its
 #' pathogen. Every pathogen with an open outbreak is read once, here,
 #' rather than once per dossier opened.
@@ -53,6 +53,7 @@ episodic_view_cache_run <- function(con,
   for (table in episodic_view_cache_tables) {
     episodic_db_execute(con, paste0("DELETE FROM ", table))
   }
+  episodic_view_cache_epidemics(con, run_id, geography)
   open <- episodic_db_clusters_not_closed(con, "outbreak")
   if (nrow(open) == 0) {
     episodic_trace("Dashboard summaries: no open outbreak")
@@ -104,10 +105,92 @@ episodic_view_cache_run <- function(con,
   invisible(nrow(open))
 }
 
+#' Write the day counts of every stream with an open epidemic
+#'
+#' An epidemic's panels read its stream's whole history, for the curve's
+#' lead-in, the earlier seasons and Rt, and use nothing of it but the
+#' dates and the run that first saw each case. Read here once per stream,
+#' under the run's geography, and kept as cases per day and run; with the geography it was read under and the number
+#' of the epidemic's own cases it did not hold, which is what the
+#' dashboard checks the history against.
+#'
+#' @inheritParams episodic_view_cache_run
+#' @return The number of open epidemics summarised, invisibly.
+#' @keywords internal
+#' @noRd
+episodic_view_cache_epidemics <- function(con, run_id, geography) {
+  open <- episodic_db_clusters_not_closed(con, "epidemic")
+  if (nrow(open) == 0) {
+    return(invisible(0L))
+  }
+  own <- episodic_db_get_query_in(
+    con,
+    "SELECT cluster_id, case_id FROM episodic_cluster_case WHERE cluster_id IN (%s)",
+    open$cluster_id
+  )
+  for (stream_id in unique(open$stream_id)) {
+    history <- episodic_db_cases_for_stream_id(
+      con,
+      stream_id,
+      columns = c("case_id", "sample_date", "first_seen_run"),
+      geography = geography
+    )
+    days <- data.frame(
+      sample_day = as.integer(as.Date(history$sample_date)),
+      first_seen_run = as.integer(history$first_seen_run)
+    )
+    days <- days[!is.na(days$sample_day) & !is.na(days$first_seen_run), , drop = FALSE]
+    if (nrow(days) > 0) {
+      counts <- stats::aggregate(
+        list(n_cases = rep(1L, nrow(days))),
+        by = days,
+        FUN = length
+      )
+      episodic_db_write_many(
+        con,
+        table = "episodic_cache_stream_day",
+        cols = c("stream_id", "run_id", "sample_day", "first_seen_run", "n_cases"),
+        values = list(
+          stream_id = rep(as.integer(stream_id), nrow(counts)),
+          run_id = rep(as.integer(run_id), nrow(counts)),
+          sample_day = as.integer(counts$sample_day),
+          first_seen_run = as.integer(counts$first_seen_run),
+          n_cases = as.integer(counts$n_cases)
+        )
+      )
+    }
+    of_stream <- open$cluster_id[open$stream_id == stream_id]
+    k <- length(of_stream)
+    episodic_db_write_many(
+      con,
+      table = "episodic_cache_epidemic",
+      cols = c(
+        "cluster_id", "run_id", "stream_id", "region_code",
+        "area_code_prefix", "area_pc_characters", "n_missing"
+      ),
+      values = list(
+        cluster_id = as.integer(of_stream),
+        run_id = rep(as.integer(run_id), k),
+        stream_id = rep(as.integer(stream_id), k),
+        region_code = rep(geography$region_code, k),
+        area_code_prefix = rep(geography$area_code_prefix, k),
+        area_pc_characters = rep(as.integer(geography$area_pc_characters), k),
+        n_missing = vapply(of_stream, function(id) {
+          sum(!own$case_id[own$cluster_id == id] %in% history$case_id)
+        }, integer(1))
+      )
+    )
+  }
+  episodic_trace("Dashboard summaries: ", nrow(open), " open epidemic(s) summarised")
+  invisible(nrow(open))
+}
+
 #' The dashboard summary tables, in the order they are emptied
 #' @keywords internal
 #' @noRd
 episodic_view_cache_tables <- c(
+  "episodic_cache_epidemic",
+  "episodic_cache_stream_day",
   "episodic_cache_cluster_place_month",
   "episodic_cache_cluster_scope_case",
   "episodic_cache_cluster_scope",

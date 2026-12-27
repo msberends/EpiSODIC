@@ -199,3 +199,42 @@ test_that("a database at schema version 21 gains the summary tables by migration
   }
   expect_equal(episodic_db_schema_version(con), episodic_schema_version)
 })
+
+test_that("an open epidemic's stream is kept as cases per day, and read back as the same dates", {
+  s <- view_cache_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  geography <- episodic_geography_config(episodic_test_config())
+  stream_id <- episodic_db_stream_upsert(
+    s$con,
+    stream_key = episodic_stream_key("pathogen_region", "Norovirus", region_code = geography$region_code),
+    level = "pathogen_region",
+    pathogen = "Norovirus",
+    region_code = geography$region_code,
+    observed_date = "2025-01-15",
+    pathogen_id = test_pathogen_id("Norovirus")
+  )
+  epidemic_id <- episodic_db_cluster_insert(
+    s$con,
+    stream_id = stream_id,
+    first_day = "2024-11-20",
+    last_day = "2025-01-11",
+    n_cases = 2,
+    priority_score = 50,
+    detector_agreement = 1,
+    run_id = s$cache_run_id,
+    scale = "epidemic"
+  )
+  episodic_db_cluster_case_link_many(s$con, epidemic_id, case_ids_by_key(s$con, c("B2", "B3")))
+  episodic_view_cache_run(s$con, s$cache_run_id, "2025-01-20", geography)
+
+  live <- episodic_db_cases_for_stream_id(s$con, stream_id, geography = geography)
+  cached <- episodic_epidemic_cached_history(s$con, epidemic_id, stream_id, geography = geography)
+  expect_false(is.null(cached))
+  expect_identical(sort(cached$history$sample_date), sort(as.Date(live$sample_date)))
+  expect_identical(cached$n_missing, 0L)
+
+  # Under another geography the stream would hold other cases: not used.
+  other <- geography
+  other$region_code <- "ELSEWHERE"
+  expect_null(episodic_epidemic_cached_history(s$con, epidemic_id, stream_id, geography = other))
+})

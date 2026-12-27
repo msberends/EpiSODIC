@@ -359,7 +359,7 @@ episodic_db_apply_schema <- function(con, dialect) {
 #' reused.
 #' @keywords internal
 #' @noRd
-episodic_schema_version <- 22L
+episodic_schema_version <- 23L
 
 #' The lowest schema version a database can be brought forward from
 #'
@@ -460,6 +460,23 @@ episodic_db_migrations <- function() {
       )
       created <- character(0)
       for (table in tables) {
+        if (DBI::dbExistsTable(con, table)) {
+          next
+        }
+        for (statement in episodic_db_schema_statements_for(dialect, table)) {
+          episodic_db_execute(con, statement)
+        }
+        created <- c(created, table)
+      }
+      if (length(created) > 0) {
+        paste0("Created ", paste(created, collapse = ", "), ".")
+      }
+    },
+    `23` = function(con, dialect) {
+      # The same summaries for open epidemics: their streams' cases per
+      # day. New tables only, filled by the next run.
+      created <- character(0)
+      for (table in c("episodic_cache_stream_day", "episodic_cache_epidemic")) {
         if (DBI::dbExistsTable(con, table)) {
           next
         }

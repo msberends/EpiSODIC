@@ -1261,6 +1261,16 @@ CREATE TABLE episodic_plugin_run_event (
 -- its place (its institution, or its area for an area outbreak) per
 -- month over the preceding five years, of its own pathogen and of all
 -- others.
+-- episodic_cache_stream_day: per stream with an open epidemic, its
+-- cases per day and per run that first saw them, over its whole
+-- history: the only part of that history an epidemic's panels read (its
+-- curve, MEM seasons, Rt and how complete its last days are).
+-- `sample_day` is the day as a number, days since 1970-01-01, so the key
+-- stays an integer.
+-- episodic_cache_epidemic: per open epidemic, the geography its stream's
+-- cases were selected under, so the dashboard uses the day counts only
+-- under the same one, and how many of its own cases that selection did
+-- not hold.
 -- ---------------------------------------------------------------------
 CREATE TABLE episodic_cache_stream_age (
   stream_id INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
@@ -1295,6 +1305,25 @@ CREATE TABLE episodic_cache_cluster_place_month (
 );
 
 CREATE INDEX idx_episodic_cache_cluster_place_month_cluster ON episodic_cache_cluster_place_month(cluster_id);
+
+CREATE TABLE episodic_cache_stream_day (
+  stream_id      INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
+  run_id         INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  sample_day     INTEGER NOT NULL,
+  first_seen_run INTEGER NOT NULL,
+  n_cases        INTEGER NOT NULL CHECK (n_cases > 0),
+  PRIMARY KEY (stream_id, sample_day, first_seen_run)
+);
+
+CREATE TABLE episodic_cache_epidemic (
+  cluster_id         INTEGER PRIMARY KEY REFERENCES episodic_cluster(cluster_id),
+  run_id             INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  stream_id          INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
+  region_code        TEXT NOT NULL,
+  area_code_prefix   TEXT NOT NULL,
+  area_pc_characters INTEGER NOT NULL,
+  n_missing          INTEGER NOT NULL CHECK (n_missing >= 0)
+);
 
 -- ---------------------------------------------------------------------
 -- 5.12 Schema version (created by episodic_db_create(), advanced by
