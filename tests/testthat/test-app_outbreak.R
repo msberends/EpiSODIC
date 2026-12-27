@@ -148,3 +148,39 @@ test_that("an outbreak without linked cases still renders every pane", {
   expect_no_error(episodic_ui_ov_main(m, lang = "en"))
   expect_no_error(episodic_ui_ov_assessment(m, episodic_ov_record(con, m, plugins = list(), lang = "en"), can_assess = TRUE, lang = "en"))
 })
+
+test_that("closed outbreaks at the same place before this one are named, with their verdict", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  open <- episodic_app_open_clusters(s$con, lang = "en")
+  m <- episodic_ov_model(s$con, s$cluster_id, open = open, lang = "en")
+  # None yet: said in the strip of what is not available.
+  expect_identical(nrow(m$earlier), 0L)
+  expect_match(as.character(episodic_ui_ov_unavailable(m, "en")), "similar closed outbreaks (none)", fixed = TRUE)
+
+  earlier <- function(first, last) {
+    episodic_db_cluster_insert(
+      s$con,
+      stream_id = s$stream_id, first_day = first, last_day = last, n_cases = 3,
+      expected = 0.5, excess = 2.5, ratio = 6, priority_score = 40,
+      detector_agreement = 1, run_id = s$run_id
+    )
+  }
+  older <- earlier("2024-03-01", "2024-03-09")
+  newer <- earlier("2024-10-02", "2024-10-12")
+  for (id in c(older, newer)) episodic_db_cluster_state_insert(s$con, id, "closed", "closure")
+  user_id <- episodic_db_app_user_insert(s$con, "jdoe", "Jane Doe", "j@x.nl", "hash")
+  episodic_db_assessment_event_insert(s$con, newer, user_id, verdict = "confirmed_epidemic")
+  # Merged into another: never an outbreak of its own.
+  merged <- earlier("2024-06-01", "2024-06-03")
+  DBI::dbExecute(s$con, "UPDATE episodic_cluster SET merged_into = ? WHERE cluster_id = ?", params = list(newer, merged))
+
+  open <- episodic_app_open_clusters(s$con, lang = "en")
+  m <- episodic_ov_model(s$con, s$cluster_id, open = open, lang = "en")
+  expect_identical(as.integer(m$earlier$cluster_id), as.integer(c(newer, older)))
+  expect_identical(m$earlier$verdict, c("confirmed_epidemic", NA))
+  text <- gsub("<[^>]+>", "", as.character(episodic_ui_ov_related(m, "en")))
+  expect_match(text, "2 closed Norovirus outbreaks here before this one:", fixed = TRUE)
+  expect_match(text, "ended Oct 2024 \u00b7 Confirmed outbreak", fixed = TRUE)
+  expect_false(grepl("similar closed outbreaks", as.character(episodic_ui_ov_unavailable(m, "en")), fixed = TRUE))
+})

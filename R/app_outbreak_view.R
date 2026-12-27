@@ -127,6 +127,7 @@ episodic_ov_model <- function(con,
     changed = isTRUE(as.logical(head$changed_since_assessment)),
     runs_since_detected = as.integer(head$runs_since_detected),
     others = same_pathogen$cluster_id,
+    earlier = episodic_ov_earlier(con, head, open),
     running_days = as.integer(last - first) + 1L,
     case_free = list(since = since, need = need),
     ages = ages,
@@ -286,4 +287,45 @@ episodic_ov_person <- function(cases) {
     stringsAsFactors = FALSE,
     row.names = NULL
   )
+}
+
+#' The closed outbreaks of the same stream before this one
+#'
+#' Same pathogen, same place, same lattice level: the stream's earlier
+#' clusters that ended before this one began and are no longer open. A
+#' cluster merged into another, or suppressed under one, is left out, as
+#' it was never an outbreak of its own. Each carries its latest verdict,
+#' if anyone gave one (a season declaration is not one).
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param head The outbreak's own cluster row, joined to its stream.
+#' @param open `episodic_app_open_clusters()`'s output.
+#' @return A data frame of `cluster_id`, `first_day`, `last_day`,
+#'   `n_cases` and `verdict` (`NA` without one), most recent first;
+#'   zero rows when there are none.
+#' @keywords internal
+#' @noRd
+episodic_ov_earlier <- function(con, head, open) {
+  rows <- episodic_db_get_query(
+    con,
+    "SELECT cluster_id, first_day, last_day, n_cases
+       FROM episodic_cluster
+      WHERE stream_id = ? AND cluster_id <> ? AND last_day < ?
+        AND merged_into IS NULL AND suppressed_by IS NULL
+        AND scale = 'outbreak'
+      ORDER BY last_day DESC, cluster_id DESC",
+    params = list(head$stream_id, head$cluster_id, head$first_day)
+  )
+  rows <- rows[!rows$cluster_id %in% open$cluster_id, , drop = FALSE]
+  rows$verdict <- rep(NA_character_, nrow(rows))
+  if (nrow(rows) == 0) {
+    return(rows)
+  }
+  events <- episodic_db_assessment_events_batch(con, rows$cluster_id)
+  events <- events[!is.na(events$verdict) & !events$verdict %in% episodic_ev_declarations, , drop = FALSE]
+  if (nrow(events) > 0) {
+    latest <- events[!duplicated(events$cluster_id, fromLast = TRUE), , drop = FALSE]
+    rows$verdict <- latest$verdict[match(rows$cluster_id, latest$cluster_id)]
+  }
+  rows
 }

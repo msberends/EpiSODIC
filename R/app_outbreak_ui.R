@@ -1120,6 +1120,41 @@ episodic_ui_ov_related <- function(m, lang) {
       text = episodic_tr("ov.context.none", lang = lang)
     )
   }
+  earlier <- m$earlier
+  if (!is.null(earlier) && nrow(earlier) > 0) {
+    shown <- utils::head(earlier, 3)
+    items <- vapply(seq_len(nrow(shown)), function(i) {
+      v <- shown$verdict[i]
+      parts <- c(
+        ref(shown$cluster_id[i]),
+        episodic_tr(
+          "ov.context.earlier_ended",
+          month = episodic_tr(paste0("date.month.", format(as.Date(shown$last_day[i]), "%m")), lang = lang),
+          year = format(as.Date(shown$last_day[i]), "%Y"),
+          lang = lang
+        ),
+        if (!is.na(v)) episodic_verdict_label(v, m$level, lang = lang)
+      )
+      paste(parts, collapse = " \u00b7 ")
+    }, character(1))
+    more <- nrow(earlier) - nrow(shown)
+    list_text <- paste(
+      c(items, if (more > 0) episodic_tr("ov.context.earlier_more", n = more, lang = lang)),
+      collapse = "; "
+    )
+    rows[[length(rows) + 1]] <- list(
+      chip = episodic_tr("ov.context.earlier", lang = lang),
+      # No link to In context: its window starts weeks before this
+      # outbreak, and an earlier one at the same place can be years back.
+      text = episodic_tr_taxon(
+        if (nrow(earlier) == 1) "ov.context.earlier_text_one" else "ov.context.earlier_text",
+        pathogen = m$pathogen,
+        n = nrow(earlier),
+        list = list_text,
+        lang = lang
+      )
+    )
+  }
   shiny::tags$div(
     class = "episodic-ov-card episodic-ov-evidence-card",
     shiny::tags$div(
@@ -1146,7 +1181,8 @@ episodic_ui_ov_unavailable <- function(m, lang) {
   items <- c(
     if (is.na(m$expected)) episodic_tr("ov.na.expected", lang = lang),
     if (!isTRUE(m$has_denominator)) episodic_tr("ov.na.positivity", lang = lang),
-    if (is.null(m$scope)) episodic_tr("ov.na.scope", lang = lang)
+    if (is.null(m$scope)) episodic_tr("ov.na.scope", lang = lang),
+    if (!is.null(m$earlier) && nrow(m$earlier) == 0) episodic_tr("ov.na.earlier", lang = lang)
   )
   if (length(items) == 0) {
     return(NULL)
