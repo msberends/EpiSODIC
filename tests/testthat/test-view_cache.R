@@ -178,28 +178,6 @@ test_that("with no open outbreak, a run leaves the summaries empty", {
   }
 })
 
-test_that("a database at schema version 21 gains the summary tables by migration", {
-  path <- episodic_test_db_path()
-  con <- DBI::dbConnect(RSQLite::SQLite(), path)
-  for (table in episodic_view_cache_tables) {
-    DBI::dbExecute(con, paste0("DROP TABLE ", table))
-  }
-  DBI::dbExecute(con, "DELETE FROM episodic_schema_version")
-  DBI::dbExecute(
-    con,
-    "INSERT INTO episodic_schema_version (version, applied_at, applied_by) VALUES (21, '2026-12-01', '0.30.0')"
-  )
-  DBI::dbDisconnect(con)
-
-  suppressMessages(episodic_db_migrate(path, backup = FALSE))
-  con <- DBI::dbConnect(RSQLite::SQLite(), path)
-  on.exit(DBI::dbDisconnect(con))
-  for (table in episodic_view_cache_tables) {
-    expect_true(DBI::dbExistsTable(con, table))
-  }
-  expect_equal(episodic_db_schema_version(con), episodic_schema_version)
-})
-
 test_that("an open epidemic's stream is kept as cases per day, and read back as the same dates", {
   s <- view_cache_setup()
   on.exit(DBI::dbDisconnect(s$con))

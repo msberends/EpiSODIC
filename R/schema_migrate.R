@@ -370,7 +370,7 @@ episodic_schema_version <- 23L
 #' `episodic_schema_version` is reached through `episodic_db_migrations()`.
 #' @keywords internal
 #' @noRd
-episodic_schema_baseline <- 21L
+episodic_schema_baseline <- 23L
 
 #' Record that a schema version has been applied
 #' @keywords internal
@@ -447,49 +447,7 @@ episodic_db_schema_version <- function(con) {
 #' @keywords internal
 #' @noRd
 episodic_db_migrations <- function() {
-  list(
-    `22` = function(con, dialect) {
-      # The dashboard summaries each run rewrites (schema.sql, 5.11d).
-      # New tables only: the next run fills them, and until it does the
-      # dashboard computes what it shows from the tables above.
-      tables <- c(
-        "episodic_cache_stream_age",
-        "episodic_cache_cluster_scope",
-        "episodic_cache_cluster_scope_case",
-        "episodic_cache_cluster_place_month"
-      )
-      created <- character(0)
-      for (table in tables) {
-        if (DBI::dbExistsTable(con, table)) {
-          next
-        }
-        for (statement in episodic_db_schema_statements_for(dialect, table)) {
-          episodic_db_execute(con, statement)
-        }
-        created <- c(created, table)
-      }
-      if (length(created) > 0) {
-        paste0("Created ", paste(created, collapse = ", "), ".")
-      }
-    },
-    `23` = function(con, dialect) {
-      # The same summaries for open epidemics: their streams' cases per
-      # day. New tables only, filled by the next run.
-      created <- character(0)
-      for (table in c("episodic_cache_stream_day", "episodic_cache_epidemic")) {
-        if (DBI::dbExistsTable(con, table)) {
-          next
-        }
-        for (statement in episodic_db_schema_statements_for(dialect, table)) {
-          episodic_db_execute(con, statement)
-        }
-        created <- c(created, table)
-      }
-      if (length(created) > 0) {
-        paste0("Created ", paste(created, collapse = ", "), ".")
-      }
-    }
-  )
+  list()
 }
 
 #' Bring a table's `detector` CHECK to what the schema file says
@@ -831,7 +789,7 @@ episodic_db_schema_statements_for <- function(dialect, table) {
 #' minutes on MariaDB/MySQL, five seconds per step on SQLite), finds the
 #' work done, and carries on.
 #'
-#' A database from before schema version 21 was written by a pre-release
+#' A database from before schema version 23 was written by a pre-release
 #' EpiSODIC and cannot be brought forward: it is refused, with an error
 #' saying so, whether it carries an older version or none at all.
 #' Recreate it with [episodic_db_create()] (`overwrite = TRUE`) and run
@@ -1444,7 +1402,7 @@ episodic_db_truncate <- function(path) {
 #'   version is not the one this build of EpiSODIC expects, with an
 #'   error naming the fix: [episodic_db_migrate()] for a database behind
 #'   it, [episodic_db_create()] for one from a pre-release schema (before
-#'   schema version 21). `TRUE` (the
+#'   schema version 23). `TRUE` (the
 #'   default) everywhere except inside `episodic_db_migrate()` itself,
 #'   which by definition has to open a database that is out of date.
 #' @return An open [DBI::DBIConnection-class].

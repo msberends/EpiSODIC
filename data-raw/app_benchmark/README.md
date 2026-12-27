@@ -51,7 +51,7 @@ of all R time):
 
 ## After the rebuild (branch app-performance), same database and method
 
-The Outbreaks screen rebuilt on the run's dashboard summaries (schema
+The Outbreaks screen rebuilt on the run's dashboard summaries (then
 version 22), its panes as plain HTML with the charts drawn in the
 browser, and the tabs beyond Overview and In context built only when
 opened. Measured after one warm-up page load; the first switch of each
