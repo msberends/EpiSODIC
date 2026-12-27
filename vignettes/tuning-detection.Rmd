@@ -374,6 +374,8 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 
 ### Farrington detector
 
+As shipped, the detector is the improved method (Noufaily and colleagues, 2013). The default configuration file holds, as comments, the settings that make it the improved or the original method (Farrington and colleagues, 1996), ready to copy into your own. The explanation behind the name Farrington on the dashboard says whether an instance is set up as the improved method, and which settings differ if it is not.
+
 | Key                               | Default | Effect                                                                              |
 | --------------------------------- | ------: | ----------------------------------------------------------------------------------- |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;enabled</code>              | `TRUE`  | Master switch; switching off stops the detector, not the Pathogen screen's baseline |

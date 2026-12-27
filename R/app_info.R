@@ -56,9 +56,9 @@ episodic_app_package_meta <- function() {
 #' The "Info" screen
 #'
 #' Reference material - what the detection algorithms actually do, what
-#' the cluster states mean, who can see and do what - so an
-#' epidemiologist reading "gedetecteerd door `same_place`" on a dossier
-#' has somewhere in the app itself to look the term up.
+#' the cluster states mean, who can see and do what - in one place. A
+#' detector's name anywhere in the app opens the same explanation in a
+#' modal (`episodic_ui_detectors_modal()`).
 #'
 #' It also answers the question no other screen does: what the
 #' instance's own `EPISODIC_*` reference files actually delivered. An
@@ -218,37 +218,6 @@ episodic_ui_info_instance <- function(con, lang = Sys.getenv("EPISODIC_LANGUAGE"
 #' @keywords internal
 #' @noRd
 episodic_ui_info_algorithms_table <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  rows <- list(
-    list(
-      name = "farringtonFlexible",
-      type = episodic_tr("info.algorithms.type.baseline", lang = lang),
-      key = "info.algorithms.farrington"
-    ),
-    list(
-      name = "cusum",
-      type = episodic_tr("info.algorithms.type.baseline", lang = lang),
-      key = "info.algorithms.cusum"
-    ),
-    list(
-      name = "same_place",
-      type = episodic_tr("info.algorithms.type.rule", lang = lang),
-      key = "info.algorithms.same_place"
-    ),
-    list(
-      name = "rare_trigger",
-      type = episodic_tr("info.algorithms.type.rule", lang = lang),
-      key = "info.algorithms.rare_trigger"
-    ),
-    # `mem` has been firing detections all along without appearing here,
-    # so an epidemiologist reading "detected by mem" on a dossier had nowhere
-    # in the app to look the term up - the exact gap this screen exists
-    # to close.
-    list(
-      name = "mem",
-      type = episodic_tr("info.algorithms.type.seasonal", lang = lang),
-      key = "info.algorithms.mem"
-    )
-  )
   shiny::tags$table(
     class = "episodic-table",
     shiny::tags$thead(shiny::tags$tr(
@@ -257,11 +226,19 @@ episodic_ui_info_algorithms_table <- function(lang = Sys.getenv("EPISODIC_LANGUA
       shiny::tags$th(episodic_tr("info.algorithms.col.how", lang = lang))
     )),
     shiny::tags$tbody(
-      lapply(rows, function(r) {
+      lapply(episodic_detector_register(), function(d) {
         shiny::tags$tr(
-          shiny::tags$td(shiny::HTML(episodic_ui_code_join(r$name))),
-          shiny::tags$td(r$type),
-          shiny::tags$td(shiny::HTML(episodic_tr(r$key, lang = lang)))
+          shiny::tags$td(shiny::HTML(
+            episodic_ui_detector_links(d$detector, lang = lang)
+          )),
+          shiny::tags$td(episodic_tr(
+            paste0("info.algorithms.type.", d$type),
+            lang = lang
+          )),
+          shiny::tags$td(shiny::HTML(episodic_tr(
+            paste0("info.algorithms.", d$detector),
+            lang = lang
+          )))
         )
       })
     )

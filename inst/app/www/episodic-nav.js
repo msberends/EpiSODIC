@@ -353,6 +353,22 @@
       return;
     }
 
+    /* A detector's name: explained in a modal the server builds. Checked
+       before the cluster openers, so a name inside a row that opens
+       something is about the detector. Shiny shows one modal at a time,
+       so a name clicked in a run's modal says which run, for the way
+       back. */
+    var detector = target(ev, "[data-episodic-detector]");
+    if (detector) {
+      ev.preventDefault();
+      var run = detector.closest("[data-episodic-run]");
+      tellShinyEvent("detector_info", {
+        detector: detector.getAttribute("data-episodic-detector"),
+        run: run ? parseInt(run.getAttribute("data-episodic-run"), 10) : null
+      });
+      return;
+    }
+
     /* A checkbox inside a rail row selects clusters for the bulk bar; it
        is not a request to open the row it sits in. Checked before the
        row itself, rather than by stopping propagation at the checkbox,
@@ -438,6 +454,19 @@
       setPane("dossier");
     }
   }
+
+  /* The detectors modal explains all of them; the one that was clicked is
+     brought into view, and no further than that, so that one already in
+     view leaves the modal's title where it is. Once the modal is shown,
+     not before: an element that is not laid out yet has nowhere to
+     scroll to. */
+  document.addEventListener("shown.bs.modal", function (ev) {
+    var entry = ev.target && ev.target.querySelector &&
+      ev.target.querySelector('.episodic-detector-entry[aria-current="true"]');
+    if (entry) {
+      entry.scrollIntoView({ block: "nearest" });
+    }
+  });
 
   document.addEventListener("click", handle);
   document.addEventListener("keydown", handleKey);

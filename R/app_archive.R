@@ -390,9 +390,14 @@ episodic_ui_run_modal <- function(con,
           closed = num(episodic_db_run_autoclosed_count(con, run)),
           lang = lang
         )),
-        episodic_app_run_detector_lines(
-          episodic_db_run_detectors(con, run$run_id),
-          lang = lang
+        # The run's id goes with its detectors' names: the detectors modal
+        # replaces this one, and offers the way back to it.
+        shiny::tags$div(
+          `data-episodic-run` = as.integer(run$run_id),
+          episodic_app_run_detector_lines(
+            episodic_db_run_detectors(con, run$run_id),
+            lang = lang
+          )
         )
       )
     },
@@ -437,7 +442,7 @@ episodic_app_run_detector_lines <- function(rows, lang) {
   num <- function(x, ...) episodic_format_number(x, ..., lang = lang)
   shiny::tagList(lapply(seq_len(nrow(rows)), function(i) {
     row <- rows[i, ]
-    detector <- episodic_ui_code_join(row$detector)
+    detector <- episodic_ui_detector_links(row$detector, lang = lang)
     line <- if (is.na(row$n_tests)) {
       episodic_tr(
         "activity.run_modal_detector_untested",

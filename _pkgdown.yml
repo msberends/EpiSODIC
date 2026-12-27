@@ -208,6 +208,7 @@ reference:
   - episodic_geo_source_resolve
   - episodic_charts
   - episodic_ui_code_join
+  - episodic_ui_detector_names
   - episodic_ui_epi_curve_chart
   - episodic_ui_rt_chart
   - episodic_ui_trend_chart

@@ -445,6 +445,7 @@ episodic_ui_pathogen_curve_panel <- function(screen,
     episodic_tr(
       "pathogen.panel.curve.mem_note",
       lang = lang,
+      detector = episodic_ui_detector_links("mem", lang = lang),
       seasons = length(thresholds$seasons_used),
       pre = episodic_format_number(
         thresholds$pre_epidemic,

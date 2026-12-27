@@ -591,6 +591,55 @@ body {
   outline-offset: 1px;
 }
 
+/* A detector's name: a button, since it opens the detectors modal, in the
+   text around it and in that text's own size and weight. */
+.episodic-detector-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  color: var(--episodic-primary-text);
+}
+.episodic-detector-link:hover { text-decoration: underline; }
+.episodic-detector-link:focus-visible {
+  outline: 2px solid var(--episodic-primary);
+  outline-offset: 1px;
+}
+
+/* The detectors modal: one section per detector, the one that was clicked
+   marked at its reading edge. */
+.episodic-detector-entry {
+  padding: 12px;
+  border-block-start: 1px solid var(--episodic-border);
+  border-inline-start: 3px solid transparent;
+  scroll-margin-block: 12px;
+}
+.episodic-detector-entry[aria-current="true"] {
+  border-inline-start-color: var(--episodic-primary);
+  background: color-mix(in srgb, var(--episodic-primary) 6%, var(--episodic-surface));
+}
+.episodic-detector-entry p { margin-block: 0 8px; }
+.episodic-detector-entry p:last-child { margin-block-end: 0; }
+.episodic-detector-entry-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 1.077rem;
+  font-weight: 600;
+  margin-block: 0 6px;
+}
+.episodic-detector-entry-type {
+  font-size: 0.846rem;
+  font-weight: 400;
+  color: var(--episodic-muted);
+}
+.episodic-detector-entry-variant { font-weight: 500; }
+
 .episodic-statgrid {
   background: var(--episodic-surface);
   border: 1px solid var(--episodic-border);
@@ -1884,10 +1933,12 @@ dl.episodic-settings dd { margin: 0; }
     height: 44px;
     transform: translate(-50%, -50%);
   }
-  .episodic-chip-link {
+  .episodic-chip-link,
+  .episodic-detector-link {
     position: relative;
   }
-  .episodic-chip-link::after {
+  .episodic-chip-link::after,
+  .episodic-detector-link::after {
     content: "";
     position: absolute;
     inset-block-start: 50%;

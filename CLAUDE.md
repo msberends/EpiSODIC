@@ -64,6 +64,8 @@ All bounds are lifted for exactly one run: the first against a database (`episod
 
 MEM derives its season anchor and seasonality eligibility from each stream's own data rather than from per-pathogen configuration. Seasons are full-year (52 or 53 weeks) with no off-season gap. MEM runs at L4 and L5 (configurable via `mem.levels`).
 
+The names in the table are stored names and configuration keys. A reader sees Farrington, CUSUM, Same Place, Rare, and MEM, the two rules translated: a detector reaches a screen or a report only through `R/app_detectors.R`, on the dashboard as a link that opens the modal explaining all of them (`episodic_ui_detector_links()`), in a report as text (`episodic_ui_detector_names()`). A new detector needs an entry in `episodic_detector_register()`, its `info.algorithms.*` and `detectors.*` keys, and its case in `episodic_ui_detector_fires()`.
+
 Each detector's config section carries `enabled`, read through `episodic_detector_enabled()`. It lives in config rather than as an argument because which detectors ran changes what a run computes, and so must be inside `config_hash`.
 
 ### Streams and the lattice

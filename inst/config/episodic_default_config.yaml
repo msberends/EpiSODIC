@@ -70,7 +70,28 @@ same_place:
     Norovirus: {n_cases: 3, k_days: 7}
     Legionella: {n_cases: 2, k_days: 14}
 
-# Farrington detector.
+# Farrington detector. As shipped it is the improved method (Noufaily and
+# colleagues, 2013). To set it so in a configuration that changed it:
+#
+# farrington:
+#   noPeriods: 10
+#   thresholdMethod: nbPlugin
+#   pThresholdTrend: 1
+#   weightsThreshold: 2.58
+#   pastWeeksNotIncluded: 26
+#   reweight: true
+#   trend: true
+#
+# To set it as the original method (Farrington and colleagues, 1996):
+#
+# farrington:
+#   noPeriods: 1
+#   thresholdMethod: delta
+#   pThresholdTrend: 0.05
+#   weightsThreshold: 1
+#   pastWeeksNotIncluded: 3
+#   reweight: true
+#   trend: true
 farrington:
   enabled: true
   aggregation: week
@@ -83,9 +104,6 @@ farrington:
   limit54: [5, 4]
   alpha: 0.01
   max_weeks_tested: 8
-  # 10 and "nbPlugin", with pThresholdTrend 1, are the improved method
-  # (Noufaily and colleagues, 2013); 1 and "delta", with pThresholdTrend
-  # 0.05, the original one (Farrington and colleagues, 1996).
   noPeriods: 10
   thresholdMethod: nbPlugin
   pThresholdTrend: 1

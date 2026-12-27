@@ -122,7 +122,9 @@ episodic_ui_performance_screen <- function(performance,
         shiny::tags$tbody(lapply(seq_len(nrow(by_dp)), function(i) {
           row <- by_dp[i, ]
           shiny::tags$tr(
-            shiny::tags$td(shiny::HTML(episodic_ui_code_join(row$detector))),
+            shiny::tags$td(shiny::HTML(
+              episodic_ui_detector_links(row$detector, lang = lang)
+            )),
             shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(
               row$pathogen
             ))),

@@ -231,10 +231,7 @@ episodic_ui_dossier_header <- function(obj,
           shiny::tags$span(style = "color:var(--episodic-faint);", "\u00b7"),
           shiny::tags$span(shiny::HTML(episodic_tr(
             "dossier.meta.detected_by",
-            detectors = episodic_ui_code_join(
-              obj$detectors,
-              sep = episodic_tr("misc.list_separator_and", lang = lang)
-            ),
+            detectors = episodic_ui_detector_links(obj$detectors, lang = lang),
             lang = lang
           )))
         )
@@ -859,7 +856,11 @@ episodic_ui_trend_panel <- function(con,
   if (nrow(trend) < 4) {
     return(episodic_ui_panel_empty(
       episodic_tr("panel.trend.title", lang = lang),
-      shiny::HTML(episodic_tr("panel.trend.unavailable", lang = lang))
+      shiny::HTML(episodic_tr(
+        "panel.trend.unavailable",
+        detector = episodic_ui_detector_links("farrington", lang = lang),
+        lang = lang
+      ))
     ))
   }
   episodic_ui_panel(
@@ -869,7 +870,11 @@ episodic_ui_trend_panel <- function(con,
       weeks = episodic_format_number(nrow(trend), lang = lang),
       lang = lang
     ),
-    note = shiny::HTML(episodic_tr("panel.trend.note", lang = lang)),
+    note = shiny::HTML(episodic_tr(
+      "panel.trend.note",
+      detector = episodic_ui_detector_links("farrington", lang = lang),
+      lang = lang
+    )),
     shiny::renderPlot(
       episodic_ui_trend_chart(trend, lang = lang),
       height = 230
@@ -1853,7 +1858,7 @@ episodic_ui_settings_panel <- function(con,
   rows <- list(
     list(
       episodic_tr("panel.settings.detectors", lang = lang),
-      shiny::HTML(episodic_ui_code_join(settings$detectors))
+      shiny::HTML(episodic_ui_detector_links(settings$detectors, lang = lang))
     ),
     list(
       episodic_tr("panel.settings.aggregation", lang = lang),
@@ -1969,10 +1974,7 @@ episodic_ui_assessment_rail <- function(con,
           shiny::HTML(episodic_tr(
             "timeline.not_assessed",
             first = episodic_format_date(obj$first_day, lang = lang),
-            detectors = episodic_ui_code_join(
-              obj$detectors,
-              sep = episodic_tr("misc.list_separator_and", lang = lang)
-            ),
+            detectors = episodic_ui_detector_links(obj$detectors, lang = lang),
             lang = lang
           ))
         )
@@ -2415,7 +2417,9 @@ episodic_ui_streams_screen <- function(screen,
             "streams.col.baseline_excluded",
             lang = lang
           )),
-          shiny::tags$th(episodic_tr("streams.col.farrington", lang = lang))
+          shiny::tags$th(shiny::HTML(
+            episodic_ui_detector_links("farrington", lang = lang)
+          ))
         )),
         shiny::tags$tbody(
           lapply(seq_len(nrow(streams)), function(i) {

@@ -576,7 +576,7 @@ test_that("output$info_screen actually renders the info screen when nav_view is 
     session$setInputs(nav_view = "info")
     session$flushReact()
     rendered <- paste(output$info_screen, collapse = "\n")
-    expect_true(grepl("<code>same_place</code>", rendered, fixed = TRUE))
+    expect_true(grepl(">Zelfde plek</button>", rendered, fixed = TRUE))
 
     # The factory opened this connection; the mock session does not
     # run onSessionEnded, so close it here. Safe either way - the

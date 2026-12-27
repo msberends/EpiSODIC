@@ -38,16 +38,18 @@
 #' following microbiological and ICTV convention. A virus name (e.g.
 #' "Influenza A virus") is not a taxon name and is left as it is.
 #'
-#' `episodic_ui_code_join()` renders a vector of detector names (e.g.
-#' `"farrington"`, `"same_place"`) as inline `<code>`, joined into one
-#' string - useful when listing which detectors flagged a cluster.
+#' `episodic_ui_code_join()` renders technical identifiers (environment
+#' variables, package names) as inline `<code>`, joined into one string.
+#' For the detectors that flagged a cluster, use
+#' [episodic_ui_detector_names()], which names them in the reader's
+#' language.
 #'
 #' @param pathogen A character vector of pathogen display names.
 #' @return A character vector (or, for `episodic_ui_code_join()`, a single
 #'   string), safe to pass to [shiny::HTML()].
 #' @examples
 #' episodic_ui_italicise_taxon(c("Escherichia coli", "Norovirus", "Influenza A virus"))
-#' episodic_ui_code_join(c("farrington", "same_place"))
+#' episodic_ui_code_join(c("EPISODIC_CONFIG", "EPISODIC_LANGUAGE"))
 #' @export
 episodic_ui_italicise_taxon <- function(pathogen) {
   escaped <- gsub("&", "&amp;", pathogen, fixed = TRUE)
@@ -101,11 +103,11 @@ episodic_tr_taxon <- function(key,
 }
 
 #' @rdname episodic_ui_italicise_taxon
-#' @param detectors A character vector of detector names.
+#' @param identifiers A character vector of technical identifiers.
 #' @param sep Separator between entries.
 #' @export
-episodic_ui_code_join <- function(detectors, sep = ", ") {
-  escaped <- gsub("&", "&amp;", detectors, fixed = TRUE)
+episodic_ui_code_join <- function(identifiers, sep = ", ") {
+  escaped <- gsub("&", "&amp;", identifiers, fixed = TRUE)
   escaped <- gsub("<", "&lt;", escaped, fixed = TRUE)
   escaped <- gsub(">", "&gt;", escaped, fixed = TRUE)
   paste(sprintf("<code>%s</code>", escaped), collapse = sep)

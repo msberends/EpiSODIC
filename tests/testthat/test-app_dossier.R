@@ -69,7 +69,7 @@ test_that("the dossier, its settings panel and the assessment rail all draw the 
     lang = "en",
     obj = obj
   ))
-  expect_true(grepl("<code>marked_detector</code>", settings, fixed = TRUE))
+  expect_true(grepl(">marked_detector</button>", settings, fixed = TRUE))
 
   # The rail names the detectors that opened the cluster rather than the
   # pathogen, so that is what it is marked by here - on the fixture's
@@ -80,7 +80,7 @@ test_that("the dossier, its settings panel and the assessment rail all draw the 
     lang = "en",
     obj = obj
   ))
-  expect_true(grepl("<code>marked_detector</code>", rail, fixed = TRUE))
+  expect_true(grepl(">marked_detector</button>", rail, fixed = TRUE))
 
   # And with no object given, each still builds its own, so every other
   # caller is unaffected.

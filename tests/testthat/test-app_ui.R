@@ -641,18 +641,19 @@ test_that("the cron run log names what is wrong with the palette, as a warning l
 
 test_that("episodic_ui_code_join() wraps each item in <code> and escapes, HTML-safe", {
   expect_equal(
-    episodic_ui_code_join(c("same_place", "farrington"), sep = " en "),
-    "<code>same_place</code> en <code>farrington</code>"
+    episodic_ui_code_join(c("EPISODIC_CONFIG", "EPISODIC_STYLE"), sep = " en "),
+    "<code>EPISODIC_CONFIG</code> en <code>EPISODIC_STYLE</code>"
   )
   expect_equal(episodic_ui_code_join("a&b<c>"), "<code>a&amp;b&lt;c&gt;</code>")
 })
 
-test_that("episodic_ui_info_screen() renders in every shipped language and names every detector and state in code style", {
+test_that("episodic_ui_info_screen() renders in every shipped language and names every detector as a link", {
   for (lang in c("nl", "en", "es", "fr", "de", "zh", "hi", "ar")) {
     html <- as.character(episodic_ui_info_screen(lang = lang))
-    expect_true(grepl("<code>farringtonFlexible</code>", html, fixed = TRUE))
-    expect_true(grepl("<code>same_place</code>", html, fixed = TRUE))
-    expect_true(grepl("<code>rare_trigger</code>", html, fixed = TRUE))
+    for (detector in c("farrington", "cusum", "same_place", "rare_trigger", "mem")) {
+      expect_true(grepl(episodic_ui_detector_links(detector, lang = lang), html, fixed = TRUE))
+      expect_false(grepl(sprintf("<code>%s", detector), html, fixed = TRUE))
+    }
     # a translation miss falls through to episodic_tr()'s "[[key]]" placeholder
     expect_false(grepl("[[", html, fixed = TRUE))
   }

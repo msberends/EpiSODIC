@@ -135,7 +135,7 @@ if (!is.null(d$diff)) {
 | `r tr("dossier.stat.ratio")` | `r if (is.na(obj$ratio)) tr("report.na") else num(obj$ratio, 1)` |
 | `r tr("dossier.stat.unique_patients")` | `r num(obj$unique_patients)` (`r tr("report.positives_suffix", n = num(obj$n_positives))`) |
 | `r tr("report.priority_score")` | `r num(obj$priority_score, 0)` |
-| `r tr("report.detected_by")` | `r episodic_ui_code_join(obj$detectors)` |
+| `r tr("report.detected_by")` | `r episodic_ui_detector_names(obj$detectors, lang = lang)` |
 
 ```{r curve-shape, results='asis'}
 if (!is.null(obj$curve_shape) && !is.na(obj$curve_shape)) {

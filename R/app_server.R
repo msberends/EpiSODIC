@@ -833,6 +833,19 @@ episodic_app_server_factory <- function(db_path,
       shiny::showModal(episodic_ui_run_modal(con, run, lang = lang))
     })
 
+    # A detector's name, clicked anywhere. Behind the same gate as the
+    # screens the names are on: the modal states this instance's settings.
+    shiny::observeEvent(input$detector_info, {
+      shiny::req(access_granted())
+      run_id <- suppressWarnings(as.integer(input$detector_info$run))
+      shiny::showModal(episodic_ui_detectors_modal(
+        tryCatch(episodic_config_resolve(), error = function(e) e),
+        selected = input$detector_info$detector,
+        run_id = if (length(run_id) == 1 && !is.na(run_id)) run_id,
+        lang = lang
+      ))
+    })
+
     episodic_app_server_assessment_actions(
       input,
       output,

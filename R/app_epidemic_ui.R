@@ -383,10 +383,7 @@ episodic_ui_epidemic_header <- function(obj,
           shiny::tags$span(style = "color:var(--episodic-faint);", "\u00b7"),
           shiny::tags$span(shiny::HTML(episodic_tr(
             "dossier.meta.detected_by",
-            detectors = episodic_ui_code_join(
-              obj$detectors,
-              sep = episodic_tr("misc.list_separator_and", lang = lang)
-            ),
+            detectors = episodic_ui_detector_links(obj$detectors, lang = lang),
             lang = lang
           )))
         )
@@ -1405,10 +1402,7 @@ episodic_ui_epidemic_assessment_rail <- function(con,
           shiny::HTML(episodic_tr(
             "timeline.not_assessed",
             first = episodic_format_date(obj$first_day, lang = lang),
-            detectors = episodic_ui_code_join(
-              obj$detectors,
-              sep = episodic_tr("misc.list_separator_and", lang = lang)
-            ),
+            detectors = episodic_ui_detector_links(obj$detectors, lang = lang),
             lang = lang
           ))
         )

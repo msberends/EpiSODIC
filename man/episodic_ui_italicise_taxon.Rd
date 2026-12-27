@@ -7,12 +7,12 @@
 \usage{
 episodic_ui_italicise_taxon(pathogen)
 
-episodic_ui_code_join(detectors, sep = ", ")
+episodic_ui_code_join(identifiers, sep = ", ")
 }
 \arguments{
 \item{pathogen}{A character vector of pathogen display names.}
 
-\item{detectors}{A character vector of detector names.}
+\item{identifiers}{A character vector of technical identifiers.}
 
 \item{sep}{Separator between entries.}
 }
@@ -34,11 +34,13 @@ coli}), or a virus genus in EpiSODIC's catalogue (e.g. \emph{Norovirus}),
 following microbiological and ICTV convention. A virus name (e.g.
 "Influenza A virus") is not a taxon name and is left as it is.
 
-\code{episodic_ui_code_join()} renders a vector of detector names (e.g.
-\code{"farrington"}, \code{"same_place"}) as inline \verb{<code>}, joined into one
-string - useful when listing which detectors flagged a cluster.
+\code{episodic_ui_code_join()} renders technical identifiers (environment
+variables, package names) as inline \verb{<code>}, joined into one string.
+For the detectors that flagged a cluster, use
+\code{\link[=episodic_ui_detector_names]{episodic_ui_detector_names()}}, which names them in the reader's
+language.
 }
 \examples{
 episodic_ui_italicise_taxon(c("Escherichia coli", "Norovirus", "Influenza A virus"))
-episodic_ui_code_join(c("farrington", "same_place"))
+episodic_ui_code_join(c("EPISODIC_CONFIG", "EPISODIC_LANGUAGE"))
 }

@@ -14,12 +14,16 @@
 - `episodic_pathogen_marker_table()` returns the markers that are read, the group each adds a case to, their spellings and their sources
 - A marker that is not recognised, or has no meaning for its species, is named by `episodic_check_cases()`, in the run's log and on the Pathogen names screen; the case counts towards its species
 - A species with its marker (`NDM-Klebsiella pneumoniae`, `ESBL-Klebsiella pneumoniae`) can be followed as a pathogen of its own, and put on the rare-trigger list, by naming it in the configuration; none is by default
+- A detector's name, anywhere on the dashboard, opens an explanation of all detectors: what each looks for, when it fires with this instance's settings, and whether Farrington is set up as the improved method
+- `episodic_ui_detector_names()` names detectors in a report template of your own, in the report's language
 - A dossier names what else its cases are counted as, and its line list and related outbreaks show the pathogen and the marker where they differ from the dossier's own
 
 ## Changed
 
 - The Farrington detector runs with the settings of the improved method by default (Noufaily and colleagues, 2013); the original method's remain available through `farrington.noPeriods`, `farrington.thresholdMethod` and `farrington.pThresholdTrend`
 - The Farrington detector's significance level, `farrington.alpha`, is 0.01 by default instead of 0.05: on generated histories it finds the same outbreaks with fewer false alarms
+- Detectors are shown as Farrington, CUSUM, Same Place, Rare, and MEM on the dashboard and in reports, translated where they are words; stored names and configuration keys are as they were
+- The default configuration file holds example settings, as comments, for the improved and the original Farrington method
 - The published validation results are those of this version, measured on newly generated outbreaks: 89.8% of outbreaks found, 79% precision and F2 0.87, no measurable difference from version 0.28.0
 - The validation study compares EpiSODIC with eight methods at 30 settings in all, from lenient to strict, and reports every one; F2 is its main overall measure and F1 stands beside it
 - The database schema starts again at version 21, as the stream keys on file change and cases carry a marker; a database from before it is refused as pre-release and must be recreated with `episodic_db_create()`
