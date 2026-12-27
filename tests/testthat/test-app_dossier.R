@@ -205,6 +205,14 @@ test_that("episodic_ui_assessment_rail() renders the classification and mute pic
 
   # hints describe what the verdict means, not what happens next
   expect_false(grepl("gestart", rendered, fixed = TRUE))
+
+  # The confirmation looks each verdict's label up by its internal name.
+  labels <- jsonlite::fromJSON(sub(".*\n  labels: ([^\n]*),\n.*", "\\1", rendered))
+  verdicts <- c("artefact", "cluster_not_yet", "possible_epidemic", "confirmed_epidemic")
+  expect_equal(
+    unlist(labels[verdicts]),
+    vapply(verdicts, verdict_label_nl, character(1))
+  )
 })
 
 test_that("a closed cluster's assessment form is hidden behind a Re-open button, reachable from any entry point", {

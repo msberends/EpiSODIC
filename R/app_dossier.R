@@ -2286,9 +2286,11 @@ function episodicSubmitAssessment(prefix, clusterId) {
   Shiny.setInputValue(prefix + '_submit', {cluster_id: clusterId, verdict: verdict, rationale: rationale, snooze: snooze, close: close}, {priority: 'event'});
 }",
         jsonlite::toJSON(prefix, auto_unbox = TRUE),
+        # A list, since toJSON() drops the names of a character vector, and
+        # the confirmation looks a label up by its verdict.
         jsonlite::toJSON(
           stats::setNames(
-            vapply(verdict_options[-1], function(o) o$label, character(1)),
+            lapply(verdict_options[-1], function(o) o$label),
             vapply(verdict_options[-1], function(o) o$value, character(1))
           ),
           auto_unbox = TRUE
