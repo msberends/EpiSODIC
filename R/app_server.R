@@ -29,6 +29,10 @@
 #' @noRd
 episodic_app_server_factory <- function(db_path,
                                         lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  # The taxonomy the rail reads its short names from, and the AMR
+  # package's first lookup, done once as the app starts rather than by
+  # whoever opens the first page.
+  episodic_ov_short_name("Escherichia coli")
   function(input, output, session) {
     con <- episodic_db_connect(db_path)
 
@@ -504,9 +508,8 @@ episodic_app_server_factory <- function(db_path,
       # being signed in, so they need to appear/disappear immediately on
       # sign-in/out, matching dossier_pane's own choice below for the same
       # reason.
-      episodic_ui_rail(
-        open_clusters(),
-        shiny::isolate(selected_cluster_id()),
+      episodic_ui_ov_rail(
+        episodic_ov_rail_data(con, open_clusters()),
         lang = lang,
         current_user = current_user()
       )
@@ -528,6 +531,24 @@ episodic_app_server_factory <- function(db_path,
       episodic_cluster_object(con, cluster_id, lang = lang)
     })
 
+    # What the Outbreaks screen shows of the selected outbreak, read in
+    # one pass and shared by the main pane and the assessment pane. Not
+    # `cluster_object()` above, which the panels in the other tabs still
+    # need, and which is only built when one of those tabs is opened.
+    ov_model <- shiny::reactive({
+      shiny::req(access_granted())
+      cluster_id <- selected_cluster_id()
+      shiny::req(!is.null(cluster_id))
+      db_version()
+      episodic_ov_model(con, cluster_id, open = open_clusters(), lang = lang)
+    })
+
+    # The tab the main pane shows, beyond the two it draws itself. Back
+    # to the overview for every outbreak opened.
+    ov_tab <- shiny::reactiveVal("overview")
+    shiny::observeEvent(selected_cluster_id(), ov_tab("overview"))
+    shiny::observeEvent(input$ov_tab, ov_tab(input$ov_tab$tab))
+
     report_href <- episodic_app_report_href(
       session,
       con,
@@ -544,13 +565,68 @@ episodic_app_server_factory <- function(db_path,
       if (is.null(cluster_id)) {
         return(shiny::tags$p(episodic_tr("rail.empty", lang = lang)))
       }
-      episodic_ui_dossier(
-        con,
-        cluster_id,
-        lang = lang,
-        current_user = current_user(),
-        obj = cluster_object(),
-        report_href = report_href
+      episodic_ui_ov_main(ov_model(), lang = lang)
+    })
+
+    # The tabs that hold the dossier's earlier panels, each built only
+    # once it is opened: the panels need `cluster_object()`, which is
+    # what made opening an outbreak slow.
+    output$ov_tab_panel <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      cluster_id <- selected_cluster_id()
+      tab <- ov_tab()
+      if (is.null(cluster_id) || tab %in% c("overview", "context")) {
+        return(NULL)
+      }
+      user <- current_user()
+      switch(tab,
+        linelist = if (is.null(user)) {
+          episodic_ui_linelist_locked_panel(lang = lang)
+        } else {
+          episodic_ui_linelist_panel(con, cluster_id, cluster_object(), lang = lang)
+        },
+        places = shiny::tagList(
+          episodic_ui_geo_panel(cluster_object(), lang = lang),
+          episodic_ui_places_panel(con, cluster_id, cluster_object(), lang = lang),
+          episodic_ui_related_panel(con, cluster_id, lang = lang),
+          episodic_ui_similar_clusters_panel(con, cluster_id, lang = lang)
+        ),
+        report = episodic_ui_report_panel(
+          con,
+          cluster_id,
+          user,
+          lang = lang,
+          report_href = report_href
+        ),
+        settings = episodic_ui_settings_panel(con, cluster_id, lang = lang, obj = cluster_object()),
+        NULL
+      )
+    })
+
+    # The trend, Rt and positivity panels, at the end of the overview and
+    # only once asked for, for the same reason.
+    ov_more_open <- shiny::reactiveVal(FALSE)
+    shiny::observeEvent(selected_cluster_id(), ov_more_open(FALSE))
+    shiny::observeEvent(input$ov_more, ov_more_open(TRUE))
+    output$ov_more <- shiny::renderUI({
+      if (!access_granted() || is.null(selected_cluster_id())) {
+        return(NULL)
+      }
+      if (!ov_more_open()) {
+        return(shiny::tags$button(
+          type = "button",
+          class = "episodic-ov-add-note",
+          onclick = "Shiny.setInputValue('ov_more', Date.now(), {priority: 'event'})",
+          episodic_tr("ov.more.show", lang = lang)
+        ))
+      }
+      obj <- cluster_object()
+      shiny::tagList(
+        episodic_ui_trend_panel(con, obj, lang = lang),
+        episodic_ui_rt_panel(obj, lang = lang),
+        episodic_ui_denominator_panel(obj, lang = lang)
       )
     })
 
@@ -576,12 +652,27 @@ episodic_app_server_factory <- function(db_path,
       if (is.null(cluster_id)) {
         return(NULL)
       }
-      episodic_ui_assessment_rail(
-        con,
-        cluster_id,
-        lang = lang,
-        current_user = user,
-        obj = cluster_object()
+      notes_version()
+      plugins_version()
+      m <- ov_model()
+      can_assess <- episodic_user_is_epidemiologist(user)
+      plugins <- if (can_assess) {
+        tryCatch(
+          episodic_plugins_runnable(
+            episodic_plugins(episodic_config_resolve(), episodic_plugin_dir()),
+            "button",
+            "outbreak"
+          ),
+          error = function(e) list()
+        )
+      } else {
+        list()
+      }
+      episodic_ui_ov_assessment(
+        m,
+        episodic_ov_record(con, m, plugins = plugins, lang = lang),
+        can_assess = can_assess,
+        lang = lang
       )
     })
 
@@ -901,7 +992,7 @@ episodic_app_server_factory <- function(db_path,
       lang = lang,
       current_user = current_user
     )
-    episodic_app_server_plugins(
+    plugins_version <- episodic_app_server_plugins(
       input,
       output,
       session,

@@ -693,7 +693,9 @@ episodic_app_server_plugins <- function(input,
     run_plugin(target)
   })
 
-  invisible(NULL)
+  # Read by the Outbreaks assessment pane, which shows each plugin's last
+  # run and so has to be drawn again after one.
+  version
 }
 
 #' The confirmation before enabling a plugin, naming what it is granted

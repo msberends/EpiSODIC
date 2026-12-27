@@ -17,6 +17,12 @@
 - A detector's name, anywhere on the dashboard, opens an explanation of all detectors: what each looks for, when it fires with this instance's settings, and whether Farrington is set up as the improved method
 - `episodic_ui_detector_names()` names detectors in a report template of your own, in the report's language
 - A dossier names what else its cases are counted as, and its line list and related outbreaks show the pathogen and the marker where they differ from the dossier's own
+- The Outbreaks screen is redesigned. The rail groups open outbreaks by pathogen, under its short name (RSV, MRSA, *C. difficile*), ranked by the highest priority in each group or alphabetically, with filters, a search box and an eight-week sparkline. The main pane opens with a headline that states the outbreak in one sentence, five key figures, an epicurve of one box per case that can be shown for the ward, the institution or the area and for 0 to 26 weeks before the first case, and the person, place and context of its cases
+- The In context tab shows five years of positive cases at the outbreak's place, and every outbreak of the same pathogen in the same ward, institution or area over the epicurve's window, one dot per case
+- The assessment pane shows each detector's detections over time, offers the five classifications under the keys 1 to 5, with suggested phrases for the rationale, says before recording what the choice will do, and records with Ctrl or Cmd and Enter, opening the next outbreak; Enter alone is never a submission
+- Plugins with a button appear as cards in the assessment pane, each with what it sends and its last run
+- Several outbreaks can be selected in the rail and assessed together, each with an entry of its own in its audit trail
+- The pathogen catalogue carries a short name for viruses and resistance groups, used where space is short
 
 ## Changed
 
@@ -30,6 +36,8 @@
 - One event is one dossier, under its most specific name: a cluster of a broader pathogen (*S. aureus*) is filed behind the more specific one (MRSA) that explains it, and stands beside it only when it rises beyond that event
 - A pathogen with a resistance or toxin marker, or one on the rare-trigger list, is never filed behind a broader pathogen
 - An export file carries the `marker` column by default (`export.fields`) and is of payload version 2; files of version 1 are still read
+- Each run stores summaries for the dashboard in four tables of the same database (schema version 22): the ages in each stream, the cases around each open outbreak, and the cases per place and month. Opening an outbreak reads them instead of the case table: on a benchmark database of 500,000 cases on MariaDB, switching outbreak takes about 110 ms instead of 650 ms for one user, and about 160 ms instead of 2,000 ms for three users at once, with the browser slowed four times
+- The line list, map and places, report and detection settings of an outbreak are built only when their tab is opened, and the trend, Rt and positivity panels only when asked for
 
 ## Fixed
 

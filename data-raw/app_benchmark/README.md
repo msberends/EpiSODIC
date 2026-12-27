@@ -48,3 +48,23 @@ of all R time):
 | Similar clusters panel | 14% |
 | Deriving cluster states | 10% |
 | Database queries in total | 17% |
+
+## After the rebuild (branch app-performance), same database and method
+
+The Outbreaks screen rebuilt on the run's dashboard summaries (schema
+version 22), its panes as plain HTML with the charts drawn in the
+browser, and the tabs beyond Overview and In context built only when
+opened. Measured after one warm-up page load; the first switch of each
+user is left out, as above.
+
+| Users | Browser slowed | Median | P95 | Page load |
+|---|---|---|---|---|
+| 1 | no | 193 ms | 274 ms | 923 ms |
+| 1 | 4x | 114 ms | 258 ms | 752 ms |
+| 3 | 4x | 157 ms | 311 ms | 1,619 ms |
+
+The first page load after the app starts takes about a second longer:
+that is when R reads the pathogen catalogue and the AMR package's
+taxonomy, which the app now does as it starts rather than for its first
+visitor. Over twelve switches the differences between the slowed and
+the unslowed browser are within what repeated runs vary by.

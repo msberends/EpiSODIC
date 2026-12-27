@@ -1119,12 +1119,28 @@ if (length(lost)) {
   message("No single NCBI Taxonomy match for: ", paste(lost, collapse = ", "))
 }
 
+# ---- Short names -----------------------------------------------------------
+# The name the dashboard shows where space is short (the Outbreaks rail),
+# as clinicians write it. Bacteria are left empty: their short name comes
+# from the AMR package. An entry without one is shown by its full name.
+short_names <- c(
+  V_FLUAV = "Influenza A", V_FLUBV = "Influenza B",
+  V_HRSV = "RSV", V_HMPV = "hMPV",
+  V_HPIV = "PIV", V_HPIV1 = "PIV-1", V_HPIV2 = "PIV-2", V_HPIV3 = "PIV-3", V_HPIV4 = "PIV-4",
+  V_HCOV229E = "HCoV-229E", V_HCOVNL63 = "HCoV-NL63", V_HCOVOC43 = "HCoV-OC43", V_HCOVHKU1 = "HCoV-HKU1",
+  V_HPEV = "HPeV", V_HADVF = "Adenovirus F", V_HASTV = "Astrovirus",
+  V_HBV = "HBV", V_HCV = "HCV", V_DENV = "Dengue",
+  G_MRSA = "MRSA", G_VRE = "VRE", G_CPE = "CPE", G_CPAB = "CPAB", G_CPPA = "CPPA",
+  G_ESBL = "ESBL", G_STEC = "STEC", G_ETEC = "ETEC"
+)
+catalogue$short_name <- unname(short_names[catalogue$id])
+
 # ---- Write ---------------------------------------------------------------
 dir.create("inst/pathogens", showWarnings = FALSE)
 catalogue <- catalogue[, c(
   "id", "name", "kind", "rank", "parent", "definition",
   "ictv_genus", "ictv_species", "ictv_id", "ictv_virus_name", "ictv_abbreviation", "taxonomy_source",
-  "ncbi_taxid", "ncbi_query", "source"
+  "ncbi_taxid", "ncbi_query", "source", "short_name"
 )]
 aliases <- aliases[order(aliases$id, aliases$language, aliases$alias, method = "radix"), ]
 utils::write.csv(catalogue, "inst/pathogens/episodic_pathogens.csv", row.names = FALSE, na = "", fileEncoding = "UTF-8")

@@ -1,0 +1,150 @@
+# ===================================================================== #
+#  This open-source project is publicly available at:                   #
+#  https://github.com/msberends/EpiSODIC                                #
+#                                                                       #
+#  Licensed as GPL-v2.0.                                                #
+#                                                                       #
+#  Developed at the University Medical Center Groningen, and non-profit #
+#  organisation Certe Medical Diagnostics & Advice, in the Netherlands. #
+#                                                                       #
+#  This R package is free software; you can freely use and distribute   #
+#  it for both personal and commercial purposes under the terms of the  #
+#  GNU General Public License version 2.0 (GNU GPL-2), as published by  #
+#  the Free Software Foundation.                                        #
+#                                                                       #
+#  We created this package for both routine data analysis and academic  #
+#  research and it was publicly released in the hope that it will be    #
+#  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
+
+# The Outbreaks screen: what it reads in one pass (R/app_outbreak_view.R)
+# and the HTML and chart values it builds from that (R/app_outbreak_ui.R,
+# R/app_outbreak_assess.R).
+
+test_that("short names come from the AMR package for bacteria and from the catalogue otherwise", {
+  expect_identical(
+    episodic_ov_short_name(c(
+      "Clostridioides difficile",
+      "Human respiratory syncytial virus",
+      "Human metapneumovirus",
+      "Human parainfluenza virus 3",
+      "Methicillin-resistant Staphylococcus aureus",
+      "Norovirus"
+    )),
+    c("C. difficile", "RSV", "hMPV", "PIV-3", "MRSA", "Norovirus")
+  )
+  # Asked twice, answered the same: the second answer is the cached one.
+  expect_identical(episodic_ov_short_name("Human respiratory syncytial virus"), "RSV")
+})
+
+test_that("an abbreviated species is italicised, a short name of a virus is not", {
+  expect_identical(as.character(episodic_ov_taxon("C. difficile")), "<em>C. difficile</em>")
+  expect_false(grepl("<em>", as.character(episodic_ov_taxon("RSV")), fixed = TRUE))
+})
+
+test_that("the model of an outbreak holds its cases, detection, ages and rank", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  open <- episodic_app_open_clusters(s$con, lang = "en")
+  m <- episodic_ov_model(s$con, s$cluster_id, open = open, lang = "en")
+
+  expect_identical(m$n_cases, 6L)
+  expect_identical(m$n_patients, 6L)
+  expect_identical(m$level, "pathogen_ward")
+  expect_identical(m$ward, "B4")
+  expect_identical(m$detectors, "same_place")
+  expect_identical(nrow(m$detections), 1L)
+  expect_setequal(m$ages, c(82, 79, 88, 45, 30, 76))
+  expect_identical(m$rank, 1L)
+  expect_identical(m$n_open, 1L)
+  expect_identical(m$running_days, 4L)
+  # No run has summarised it yet, so nothing around it is claimed.
+  expect_null(m$scope)
+})
+
+test_that("the headline states the cases, the place, the span and the expected count", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  m <- episodic_ov_model(s$con, s$cluster_id, open = episodic_app_open_clusters(s$con, lang = "en"), lang = "en")
+  text <- episodic_ov_headline_text(m, lang = "en")
+  expect_match(text, "6 cases in one ward (B4) over 4 days, against 0.8 expected.", fixed = TRUE)
+})
+
+test_that("the rail lists each open outbreak with an eight-week spark and its short name", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  rail <- episodic_ov_rail_data(s$con, episodic_app_open_clusters(s$con, lang = "en"))
+  expect_identical(rail$cluster_id, s$cluster_id)
+  expect_length(rail$spark[[1]], 8L)
+  expect_identical(rail$short, "Norovirus")
+
+  html <- as.character(episodic_ui_ov_rail(rail, lang = "en", current_user = NULL))
+  expect_match(html, sprintf('data-cluster-id="%s"', s$cluster_id), fixed = TRUE)
+  # Bulk selection is for an epidemiologist: no checkbox for a reader
+  # who is not signed in.
+  expect_false(grepl("episodic-rail-select", html, fixed = TRUE))
+})
+
+test_that("the main pane carries the chart values the browser draws from", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  m <- episodic_ov_model(s$con, s$cluster_id, open = episodic_app_open_clusters(s$con, lang = "en"), lang = "en")
+  html <- as.character(episodic_ui_ov_main(m, lang = "en"))
+  expect_match(html, 'data-ov-chart="curve"', fixed = TRUE)
+  json <- regmatches(html, regexpr("(?s)<script type=\"application/json\" class=\"episodic-ov-data\">.*?</script>", html, perl = TRUE))
+  expect_length(json, 1L)
+  data <- jsonlite::fromJSON(sub("(?s)^<script[^>]*>(.*)</script>$", "\\1", json, perl = TRUE))
+  expect_identical(nrow(data$cases), 6L)
+  expect_true(all(data$cases$self == 1L))
+  expect_identical(data$detections$k, "same_place")
+})
+
+test_that("a run's summaries put the outbreak's cases in its scope", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  episodic_view_cache_run(s$con, s$run_id, "2025-01-20", episodic_geography_config(episodic_test_config()))
+  m <- episodic_ov_model(s$con, s$cluster_id, open = episodic_app_open_clusters(s$con, lang = "en"), lang = "en")
+  expect_false(is.null(m$scope))
+  expect_identical(sum(m$scope$cases$self), 6L)
+})
+
+test_that("the assessment pane offers the five classifications to an epidemiologist only", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  m <- episodic_ov_model(s$con, s$cluster_id, open = episodic_app_open_clusters(s$con, lang = "en"), lang = "en")
+  rec <- episodic_ov_record(s$con, m, plugins = list(), lang = "en")
+  can <- as.character(episodic_ui_ov_assessment(m, rec, can_assess = TRUE, lang = "en"))
+  cannot <- as.character(episodic_ui_ov_assessment(m, rec, can_assess = FALSE, lang = "en"))
+  verdicts <- function(html) lengths(regmatches(html, gregexpr("data-ov-verdict=", html, fixed = TRUE)))
+  expect_identical(verdicts(can), 5L)
+  expect_identical(verdicts(cannot), 0L)
+})
+
+test_that("an outbreak without linked cases still renders every pane", {
+  con <- episodic_test_db()
+  on.exit(DBI::dbDisconnect(con))
+  stream_id <- episodic_db_stream_upsert(
+    con,
+    stream_key = episodic_stream_key("pathogen_region", "Norovirus", region_code = "R"),
+    level = "pathogen_region",
+    pathogen = "Norovirus",
+    region_code = "R",
+    observed_date = "2025-01-01",
+    pathogen_id = test_pathogen_id("Norovirus")
+  )
+  run_id <- episodic_db_run_start(con, "host", "account")
+  cluster_id <- episodic_db_cluster_insert(
+    con,
+    stream_id = stream_id,
+    first_day = "2025-01-01",
+    last_day = "2025-01-02",
+    n_cases = 9,
+    priority_score = 90,
+    detector_agreement = 1,
+    run_id = run_id
+  )
+  open <- episodic_app_open_clusters(con, lang = "en")
+  m <- episodic_ov_model(con, cluster_id, open = open, lang = "en")
+  expect_no_error(episodic_ui_ov_rail(episodic_ov_rail_data(con, open), lang = "en", current_user = NULL))
+  expect_no_error(episodic_ui_ov_main(m, lang = "en"))
+  expect_no_error(episodic_ui_ov_assessment(m, episodic_ov_record(con, m, plugins = list(), lang = "en"), can_assess = TRUE, lang = "en"))
+})

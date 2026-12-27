@@ -178,7 +178,7 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
           ),
           shiny::tags$link(
             rel = "stylesheet",
-            href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+            href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600;1,700&family=IBM+Plex+Mono:wght@500&display=swap"
           )
         )
       },
@@ -197,6 +197,11 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       shiny::tags$script(src = paste0(
         "www/episodic-nav.js?v=",
         episodic_app_asset_version("episodic-nav.js")
+      )),
+      # The Outbreaks screen's charts, controls and keys.
+      shiny::tags$script(src = paste0(
+        "www/episodic-outbreak.js?v=",
+        episodic_app_asset_version("episodic-outbreak.js")
       ))
     ),
     shiny::tags$div(
@@ -294,7 +299,7 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
             shiny::uiOutput(
               "rail_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-rail",
+              class = "episodic-pane episodic-pane-rail episodic-ov-pane",
               # Which rail this is. Both surveillance screens carry one,
               # each holding its own selection, and `episodic-nav.js`
               # marks the current row within one of them rather than
@@ -304,12 +309,12 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
             shiny::uiOutput(
               "dossier_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-dossier"
+              class = "episodic-pane episodic-pane-dossier episodic-ov-pane"
             ),
             shiny::uiOutput(
               "assessment_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-assessment"
+              class = "episodic-pane episodic-pane-assessment episodic-ov-pane"
             ),
             episodic_ui_pane_switcher(lang = lang)
           )
