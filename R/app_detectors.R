@@ -178,6 +178,56 @@ episodic_farrington_improved_diff <- function(config) {
   names(improved)[!same]
 }
 
+#' How large this detector's detection must be to open a dossier
+#'
+#' `config$effect_size_floor` stands between a detector that fires and a
+#' new outbreak or epidemic (`episodic_reconcile_clears_floor()`), and it
+#' weighs only the figures a detector records: Farrington an expected
+#' number and a threshold, CUSUM an expected number, Same Place an expected
+#' number where the place's history gives one, MEM the start threshold, and
+#' Rare neither.
+#'
+#' @param detector A stored detector name.
+#' @param config The resolved configuration.
+#' @param lang Session language.
+#' @return A sentence, or `NULL` where nothing stands in between.
+#' @keywords internal
+#' @noRd
+episodic_ui_detector_floor <- function(detector,
+                                       config,
+                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  tr <- function(key, ...) episodic_tr(key, ..., lang = lang)
+  excess <- config$effect_size_floor$min_excess_over_upperbound %||% NA
+  ratio <- config$effect_size_floor$min_ratio_observed_expected %||% NA
+  cases <- if (!is.na(excess)) {
+    episodic_count_phrase(excess, tr("unit.case"), tr("unit.cases"), lang = lang)
+  }
+  times <- if (!is.na(ratio)) {
+    episodic_format_number(ratio, digits = 3, lang = lang)
+  }
+  above_expected <- if (!is.null(times)) tr("detectors.floor_ratio", ratio = times)
+  conditions <- switch(detector,
+    farrington = c(
+      if (!is.null(cases)) tr("detectors.floor_excess", cases = cases),
+      above_expected
+    ),
+    cusum = above_expected,
+    same_place = {
+      measured <- identical(config$same_place$expected$method, "catchment_share")
+      if (measured && !is.null(times)) {
+        return(tr("detectors.floor_same_place", ratio = times))
+      }
+    },
+    mem = if (!is.null(cases)) {
+      return(tr("detectors.floor_mem", cases = cases))
+    }
+  )
+  if (length(conditions) == 0) {
+    return(NULL)
+  }
+  tr("detectors.floor", conditions = episodic_list_phrase(conditions, lang = lang))
+}
+
 #' When a detector fires, in this instance's own settings
 #'
 #' @param detector A stored detector name.
@@ -370,56 +420,14 @@ episodic_ui_detector_entry <- function(entry,
           episodic_tr("detectors.modal.fires", lang = lang)
         ),
         shiny::tags$p(shiny::HTML(paste(
-          episodic_ui_detector_fires(detector, config, lang = lang),
+          c(
+            episodic_ui_detector_fires(detector, config, lang = lang),
+            episodic_ui_detector_floor(detector, config, lang = lang)
+          ),
           collapse = " "
         )))
       )
     }
-  )
-}
-
-#' How large a detection must be to open a new outbreak or epidemic
-#'
-#' `config$effect_size_floor` stands between a detector that fires and a
-#' dossier: see `episodic_reconcile_clears_floor()`.
-#'
-#' @param config The resolved configuration.
-#' @param lang Session language.
-#' @return A sentence, or `NULL` where the configuration sets no floor.
-#' @keywords internal
-#' @noRd
-episodic_ui_detectors_floor <- function(config,
-                                        lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  excess <- config$effect_size_floor$min_excess_over_upperbound %||% NA
-  ratio <- config$effect_size_floor$min_ratio_observed_expected %||% NA
-  conditions <- c(
-    if (!is.na(excess)) {
-      episodic_tr(
-        "detectors.modal.floor_excess",
-        cases = episodic_count_phrase(
-          excess,
-          episodic_tr("unit.case", lang = lang),
-          episodic_tr("unit.cases", lang = lang),
-          lang = lang
-        ),
-        lang = lang
-      )
-    },
-    if (!is.na(ratio)) {
-      episodic_tr(
-        "detectors.modal.floor_ratio",
-        ratio = episodic_format_number(ratio, digits = 3, lang = lang),
-        lang = lang
-      )
-    }
-  )
-  if (length(conditions) == 0) {
-    return(NULL)
-  }
-  episodic_tr(
-    "detectors.modal.floor",
-    conditions = episodic_list_phrase(conditions, lang = lang),
-    lang = lang
   )
 }
 
@@ -474,13 +482,7 @@ episodic_ui_detectors_modal <- function(config,
     ),
     shiny::tags$p(
       class = "episodic-panel-note",
-      paste(
-        c(
-          episodic_tr("detectors.modal.note", lang = lang),
-          if (!is.null(config)) episodic_ui_detectors_floor(config, lang = lang)
-        ),
-        collapse = " "
-      )
+      episodic_tr("detectors.modal.note", lang = lang)
     ),
     if (!is.null(unread)) {
       shiny::tags$p(

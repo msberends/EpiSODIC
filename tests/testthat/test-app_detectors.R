@@ -223,24 +223,33 @@ test_that("MEM is explained by the start and the end of an epidemic alike", {
   expect_true(grepl("closed automatically", fires, fixed = TRUE))
 })
 
-test_that("the modal says how large a detection must be to open an outbreak or epidemic", {
+test_that("each detector says what its own detections must reach to open a dossier", {
   config <- episodic_config_resolve(NA)
-  html <- as.character(episodic_ui_detectors_modal(config, lang = "en"))
-  expect_true(grepl("at least 3 cases above the detector", html, fixed = TRUE))
-  expect_true(grepl("at least 1.5 times the expected number of cases", html, fixed = TRUE))
+  floor <- function(detector) episodic_ui_detector_floor(detector, config, lang = "en")
+  expect_match(floor("farrington"), "at least 3 cases above the threshold and at least 1.5 times", fixed = TRUE)
+  expect_match(floor("cusum"), "must also be at least 1.5 times the expected", fixed = TRUE)
+  expect_match(floor("same_place"), "With such a history, a new outbreak opens only from 1.5 times", fixed = TRUE)
+  expect_match(floor("mem"), "at least 3 cases above the start level", fixed = TRUE)
+  expect_null(floor("rare_trigger"))
 
-  config$effect_size_floor$min_excess_over_upperbound <- 5L
+  # What is said follows what each detector records.
+  records <- list(
+    farrington = c(expected = 2, upperbound = 5),
+    cusum = c(expected = 2, upperbound = NA),
+    mem = c(expected = NA, upperbound = 5),
+    rare_trigger = c(expected = NA, upperbound = NA)
+  )
+  for (detector in names(records)) {
+    held <- !all(is.na(records[[detector]]))
+    expect_equal(!is.null(floor(detector)), held, info = detector)
+  }
+
+  config$same_place$expected$method <- "none"
+  expect_null(floor("same_place"))
   config$effect_size_floor["min_ratio_observed_expected"] <- list(NULL)
-  floor <- episodic_ui_detectors_floor(config, lang = "en")
-  expect_true(grepl("only if it has at least 5 cases above", floor, fixed = TRUE))
-  expect_false(grepl("times the expected", floor, fixed = TRUE))
-
-  # No floor, nothing to say about one.
+  expect_match(floor("farrington"), "must also be at least 3 cases above the threshold.", fixed = TRUE)
+  expect_null(floor("cusum"))
   config$effect_size_floor$min_excess_over_upperbound <- NA
-  expect_null(episodic_ui_detectors_floor(config, lang = "en"))
-  expect_false(grepl(
-    "opens a new outbreak",
-    as.character(episodic_ui_detectors_modal(config, lang = "en")),
-    fixed = TRUE
-  ))
+  expect_null(floor("farrington"))
+  expect_null(floor("mem"))
 })
