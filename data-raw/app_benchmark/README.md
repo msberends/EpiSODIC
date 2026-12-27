@@ -68,3 +68,25 @@ that is when R reads the pathogen catalogue and the AMR package's
 taxonomy, which the app now does as it starts rather than for its first
 visitor. Over twelve switches the differences between the slowed and
 the unslowed browser are within what repeated runs vary by.
+
+### The Epidemics screen
+
+Switching between the four open epidemics of the same database (three
+of RSV at province level, one of influenza A), with
+`time_browser.py --screen epidemics`, the browser slowed four times,
+after one warm-up page load. "Without the summaries" is the same build
+with the epidemics' rows removed from the run's summary tables, so that
+each switch reads its stream's whole case history, as before.
+
+| Users | Without the summaries, median (P95) | With them, median (P95) |
+|---|---|---|
+| 1 | 523 ms (595 ms) | 186 ms (201 ms) |
+| 3 | 1,340 ms (1,580 ms) | 360 ms (448 ms) |
+
+Three changes, each checked to give the same model of every epidemic:
+the run keeps each open epidemic's stream as cases per day and per run
+that first saw them, which serves its curve, earlier seasons, Rt and
+reporting completeness; the outlook's scores are kept in memory until
+the next run, for all users; and the earlier seasons assign their weeks
+for all days at once. Page load includes opening the Epidemics screen.
+Results: `results/full_*_epidemics_app-performance.json`.

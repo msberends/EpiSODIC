@@ -704,16 +704,10 @@ episodic_app_pathogen_overlay <- function(all_cases,
     # pathogen with years of history has tens of thousands of cases on a
     # few thousand days, and the assignment is a function call apiece.
     days <- unique(dates)
-    assigned <- lapply(seq_along(days), function(i) {
-      episodic_mem_season_week(days[i], anchor_week)
-    })
+    assigned <- episodic_mem_season_weeks(days, anchor_week)
     day_of <- match(dates, days)
-    group <- vapply(assigned, function(a) a$season, character(1))[day_of]
-    week_label <- vapply(
-      assigned,
-      function(a) a$week_label,
-      character(1)
-    )[day_of]
+    group <- assigned$season[day_of]
+    week_label <- assigned$week_label[day_of]
     week_order <- episodic_mem_week_order(anchor_week)
     keep <- rep(TRUE, length(dates))
     current <- episodic_season_containing(resolved$to, anchor_week)

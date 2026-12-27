@@ -192,3 +192,24 @@ test_that("the shortcut is given in both spellings, for the page to pick", {
   expect_match(html, "Optional rationale. Ctrl Enter records and opens the next epidemic.", fixed = TRUE)
   expect_match(html, "Optional rationale. \u2318 Enter records and opens the next epidemic.", fixed = TRUE)
 })
+
+test_that("a pathogen's outlook scores are computed once per run, for every user", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  rm(list = ls(episodic_app_outlook_memo), envir = episodic_app_outlook_memo)
+  n <- 0L
+  local_mocked_bindings(episodic_epidemic_outlook_scores = function(...) {
+    n <<- n + 1L
+    data.frame(final = logical(0))
+  })
+  episodic_app_outlook_scores(s$con, "Influenza A")
+  episodic_app_outlook_scores(s$con, "Influenza A")
+  expect_identical(n, 1L)
+  # A completed run can change both the outlooks and the cases they are
+  # scored against: computed again.
+  run_id <- episodic_db_run_start(s$con, "host", "account")
+  episodic_db_run_finish(s$con, run_id, "success")
+  episodic_app_outlook_scores(s$con, "Influenza A")
+  expect_identical(n, 2L)
+  rm(list = ls(episodic_app_outlook_memo), envir = episodic_app_outlook_memo)
+})

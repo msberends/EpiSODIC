@@ -2063,7 +2063,7 @@ episodic_app_epidemic_outlook <- function(con, cluster_id, pathogen) {
     return(NULL)
   }
   settings <- episodic_epidemic_outlook_settings(episodic_config_resolve())
-  scores <- episodic_epidemic_outlook_scores(con, pathogen = pathogen)
+  scores <- episodic_app_outlook_scores(con, pathogen)
   scored <- scores[scores$final, , drop = FALSE]
   n_scored <- nrow(scored)
   baseline <- sum(scored$wis_baseline)
@@ -2078,6 +2078,52 @@ episodic_app_epidemic_outlook <- function(con, cluster_id, pathogen) {
     shown = identical(forecast$status, "computed") && n_scored >= settings$min_scored &&
       isTRUE(relative_wis < 1)
   )
+}
+
+#' How a pathogen's outlooks have scored, kept until the next run
+#'
+#' The scores read the cases of every stream an outlook was made for, and
+#' change only when a run completes: the outlooks are written by runs,
+#' and so are the cases they are scored against. Kept in memory per
+#' database, pathogen, geography and latest completed run, so every user
+#' of the dashboard switching between epidemics shares one computation
+#' until the next run.
+#' @keywords internal
+#' @noRd
+episodic_app_outlook_scores <- function(con, pathogen) {
+  run <- episodic_db_latest_run(con, status = episodic_run_statuses_complete)
+  geography <- episodic_geography_config()
+  key <- paste(
+    episodic_app_db_identity(con),
+    if (is.null(run)) "none" else paste(run$run_id, run$finished_at),
+    paste(unlist(geography), collapse = "/"),
+    pathogen,
+    sep = "|"
+  )
+  hit <- episodic_app_outlook_memo[[key]]
+  if (!is.null(hit)) {
+    return(hit)
+  }
+  scores <- episodic_epidemic_outlook_scores(con, geography = geography, pathogen = pathogen)
+  # One run's worth is all that is ever read again: what an earlier run
+  # left behind is dropped rather than kept for the life of the process.
+  stale <- setdiff(ls(episodic_app_outlook_memo), key)
+  stale <- stale[!grepl(paste0("|", if (is.null(run)) "none" else paste(run$run_id, run$finished_at), "|"), stale, fixed = TRUE)]
+  rm(list = stale, envir = episodic_app_outlook_memo)
+  assign(key, scores, envir = episodic_app_outlook_memo)
+  scores
+}
+
+#' @keywords internal
+#' @noRd
+episodic_app_outlook_memo <- new.env(parent = emptyenv())
+
+#' Which database a connection is to, for keys of in-memory summaries
+#' @keywords internal
+#' @noRd
+episodic_app_db_identity <- function(con) {
+  info <- tryCatch(DBI::dbGetInfo(con), error = function(e) list())
+  paste(class(con)[1], info$host %||% "", info$port %||% "", info$dbname %||% "", sep = "/")
 }
 
 #' An epidemic's typical past season, placed on its own weeks

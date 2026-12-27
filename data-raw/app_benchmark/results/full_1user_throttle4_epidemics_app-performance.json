@@ -1,0 +1,26 @@
+{
+ "screen": "epidemics",
+ "users": 1,
+ "throttle": 4,
+ "load_ms_median": 1664,
+ "switch_ms_median": 186,
+ "switch_ms_p95": 201,
+ "per_user": [
+  {
+   "user": 0,
+   "load_ms": 1664,
+   "switch_ms": [
+    3,
+    190,
+    201,
+    167,
+    180,
+    199,
+    184,
+    164,
+    196,
+    186
+   ]
+  }
+ ]
+}
