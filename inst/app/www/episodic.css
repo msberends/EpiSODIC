@@ -153,7 +153,50 @@ body {
   align-items: center;
   gap: 18px;
   font-size: 0.885rem;
-  color: color-mix(in srgb, var(--episodic-header-navbar-on) 72%, var(--episodic-header-navbar));
+  color: color-mix(in srgb, var(--episodic-header-navbar-on) 86%, var(--episodic-header-navbar));
+  background: color-mix(in srgb, var(--episodic-header-navbar-on) 10%, var(--episodic-header-navbar));
+  border-radius: 999px;
+  padding-block: 4px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+.episodic-nav-count {
+  margin-inline-start: 5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.episodic-user-menu {
+  position: relative;
+}
+.episodic-user-menu > summary {
+  list-style: none;
+  display: block;
+}
+.episodic-user-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.episodic-user-menu-list {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 8px);
+  z-index: 30;
+  min-inline-size: 140px;
+  background: #FFFFFF;
+  border: 1px solid var(--episodic-border);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  padding-block: 4px;
+}
+.episodic-user-menu-item {
+  display: block;
+  padding-block: 6px;
+  padding-inline: 12px;
+  color: var(--episodic-ink);
+  text-decoration: none;
+  font-size: 0.923rem;
+}
+.episodic-user-menu-item:hover {
+  background: var(--episodic-surface);
 }
 .episodic-status-dot {
   display: inline-block;

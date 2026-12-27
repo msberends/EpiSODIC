@@ -416,11 +416,17 @@ episodic_ui_screen <- function(view, ...) {
 #' @return A `shiny::tagList` of links.
 #' @keywords internal
 #' @noRd
-episodic_ui_nav_links <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+episodic_ui_nav_links <- function(lang = Sys.getenv("EPISODIC_LANGUAGE"),
+                                  counts = list()) {
   shiny::tagList(lapply(
     c("outbreaks", "epidemics", "pathogens", "instance"),
     function(v) {
-      episodic_ui_nav_link(v, episodic_tr(paste0("nav.", v), lang = lang))
+      episodic_ui_nav_link(
+        v,
+        episodic_tr(paste0("nav.", v), lang = lang),
+        count = counts[[v]],
+        lang = lang
+      )
     }
   ))
 }
@@ -437,16 +443,26 @@ episodic_ui_nav_links <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 #'
 #' @param view The view id this link switches to.
 #' @param label The link's visible text.
+#' @param count The number open on that screen, or `NULL` for none shown.
 #' @keywords internal
 #' @noRd
-episodic_ui_nav_link <- function(view, label) {
+episodic_ui_nav_link <- function(view, label, count = NULL,
+                                 lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   shiny::tags$a(
     href = "#",
     class = "episodic-nav-link",
     `data-view` = view,
     `data-episodic-nav` = view,
     `data-nav` = episodic_app_nav_group(view),
-    label
+    label,
+    # How many are open on that screen: the same number as its rail's
+    # "All", so the bar says where the work is before a screen is opened.
+    if (!is.null(count)) {
+      shiny::tags$span(
+        class = "episodic-nav-count",
+        episodic_format_number(count, lang = lang)
+      )
+    }
   )
 }
 

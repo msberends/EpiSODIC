@@ -813,6 +813,25 @@ hold, as `episodic_suppression_still_stands()` already reckons, would
 settle it. That changes what the board shows and so needs a study of its
 own; it is left for the next change to detection.
 
+**A season declaration can hide a confirmed epidemic from the baseline.**
+Found on 27 December 2026 while rebuilding the Epidemics screen; left for
+the next change to detection. A season declaration (`season_started`,
+`season_not_yet`, `season_ended`) is stored as a verdict in
+`episodic_assessment_event`, as a classification is.
+`episodic_baseline_excluded_windows_many()` takes the latest non-missing
+verdict per cluster and leaves a period out of Farrington's baseline only
+when that verdict is `confirmed_epidemic`. A declaration recorded after a
+classification of confirmed epidemic is therefore read as the epidemic's
+verdict, and its weeks return to the baseline of later runs, which raises
+the threshold the next season is measured against. The redesigned
+assessment pane records the declaration before the classification when
+both are chosen at once, so that case is safe; a declaration recorded on
+its own later is not. A replay records no verdicts, so no number in this
+round depends on it. The fix is to ignore declarations when the latest
+verdict is read. It changes which weeks Farrington leaves out on an
+instance with assessments, and so needs a study of its own, together with
+the change to suppression above.
+
 ---
 
 ## 1. The question, and why the obvious answer is circular

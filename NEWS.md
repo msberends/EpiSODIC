@@ -23,6 +23,7 @@
 - Plugins with a button appear as cards in the assessment pane, each with what it sends and its last run
 - Several outbreaks can be selected in the rail and assessed together, each with an entry of its own in its audit trail
 - The pathogen catalogue carries a short name for viruses and resistance groups, used where space is short
+- The navigation bar counts the open outbreaks and epidemics beside their screens, and shows the last run in a compact strip and the signed-in user by name, with signing out in the menu under it
 - The Epidemics screen is redesigned in the same way. Its rail groups open epidemics by pathogen, with their MEM intensity, and filters for unassessed epidemics and declared seasons
 - An epidemic opens on a headline that states its latest week, its intensity band, the season onset against the usual one and the length of earlier epidemics, with its weekly cases against the real MEM thresholds and a strip of each week's intensity
 - The Against earlier seasons tab sets this season over every earlier season MEM used, with the typical season as median and range at the typical onset, and a table of season against season in which a row highlights its line

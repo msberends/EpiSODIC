@@ -1562,7 +1562,7 @@
   "status.no_run": "لم يُنفَّذ أي تشغيل كشف بعد",
   "status.run_failed": "فشل آخر تشغيل · {time}",
   "status.run_failed_hint": "تحقق من بيانات الحالات في R باستخدام episodic_check_cases()",
-  "status.run_ok": "نجح التشغيل {time} · {streams_phrase} · تم اكتشاف {clusters_phrase}",
+  "status.run_ok": "التشغيل {time} · {streams_phrase} · {clusters_phrase}",
   "status.run_partial": "انتهى التشغيل {time} مع تخطي صفوف · {streams_phrase} · {clusters_phrase} تم كشفها",
   "status_trajectory.title": "مسار الحالة",
   "status_trajectory.unassessed": "غير مقيَّم",

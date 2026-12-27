@@ -43,22 +43,23 @@ episodic_ui_auth_control <- function(current_user,
       episodic_tr("auth.signin", lang = lang)
     ))
   }
-  shiny::tags$span(
-    style = "display:flex;align-items:center;gap:10px;",
-    shiny::tags$span(
+  # The name alone, as the bar has room for; signing out is one click
+  # further, in the menu it opens, where it cannot be pressed by mistake.
+  shiny::tags$details(
+    class = "episodic-user-menu",
+    shiny::tags$summary(
       class = "episodic-auth-link",
-      style = "cursor:default;",
-      episodic_tr(
-        "auth.signed_in_as",
-        name = current_user$full_name,
-        lang = lang
-      )
+      title = episodic_tr("auth.signed_in_as", name = current_user$full_name, lang = lang),
+      current_user$full_name
     ),
-    shiny::tags$a(
-      class = "episodic-auth-link",
-      href = "#",
-      onclick = "Shiny.setInputValue('auth_signout', Math.random(), {priority: 'event'}); return false;",
-      episodic_tr("auth.signout", lang = lang)
+    shiny::tags$div(
+      class = "episodic-user-menu-list",
+      shiny::tags$a(
+        class = "episodic-user-menu-item",
+        href = "#",
+        onclick = "Shiny.setInputValue('auth_signout', Math.random(), {priority: 'event'}); return false;",
+        episodic_tr("auth.signout", lang = lang)
+      )
     )
   )
 }

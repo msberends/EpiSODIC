@@ -312,16 +312,23 @@ episodic_app_server_factory <- function(db_path,
     # strip carries the last run's outcome and completeness. Neither is a
     # cluster, and both are withheld from a visitor who may see nothing.
     #
-    # It depends on nothing else. The four links are the same for every
-    # reader (the admin-only Settings screen is reached from the Instance
-    # screen, which gates it there), and which one is lit is not in this
-    # markup at all - so this renders once per access state, and a
-    # navigation never touches it.
+    # The four links are the same for every reader (the admin-only
+    # Settings screen is reached from the Instance screen, which gates it
+    # there), and which one is lit is not in this markup at all, so a
+    # navigation never touches it. It renders again only when the open
+    # outbreaks or epidemics change, for the counts beside their links:
+    # the same two lists the rails are drawn from, so no extra read.
     output$nav_links <- shiny::renderUI({
       if (!access_granted()) {
         return(NULL)
       }
-      episodic_ui_nav_links(lang = lang)
+      episodic_ui_nav_links(
+        lang = lang,
+        counts = list(
+          outbreaks = nrow(open_clusters()),
+          epidemics = nrow(open_epidemics())
+        )
+      )
     })
 
     # The authoritative half of the navigation state. The click has
