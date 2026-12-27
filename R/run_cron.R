@@ -2244,6 +2244,13 @@ episodic_run_cron_body <- function(con,
     run_date = run_date,
     config = config
   )
+  # Last, so it summarises the outbreaks exactly as this run leaves them.
+  episodic_view_cache_run(
+    con,
+    run_id = run_id,
+    run_date = run_date,
+    geography = episodic_geography_config(config)
+  )
   episodic_trace_debug(
     debug,
     "debug: memory before finishing: ",

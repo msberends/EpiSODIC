@@ -359,7 +359,7 @@ episodic_db_apply_schema <- function(con, dialect) {
 #' reused.
 #' @keywords internal
 #' @noRd
-episodic_schema_version <- 21L
+episodic_schema_version <- 22L
 
 #' The lowest schema version a database can be brought forward from
 #'
@@ -447,7 +447,32 @@ episodic_db_schema_version <- function(con) {
 #' @keywords internal
 #' @noRd
 episodic_db_migrations <- function() {
-  list()
+  list(
+    `22` = function(con, dialect) {
+      # The dashboard summaries each run rewrites (schema.sql, 5.11d).
+      # New tables only: the next run fills them, and until it does the
+      # dashboard computes what it shows from the tables above.
+      tables <- c(
+        "episodic_cache_stream_age",
+        "episodic_cache_cluster_scope",
+        "episodic_cache_cluster_scope_case",
+        "episodic_cache_cluster_place_month"
+      )
+      created <- character(0)
+      for (table in tables) {
+        if (DBI::dbExistsTable(con, table)) {
+          next
+        }
+        for (statement in episodic_db_schema_statements_for(dialect, table)) {
+          episodic_db_execute(con, statement)
+        }
+        created <- c(created, table)
+      }
+      if (length(created) > 0) {
+        paste0("Created ", paste(created, collapse = ", "), ".")
+      }
+    }
+  )
 }
 
 #' Bring a table's `detector` CHECK to what the schema file says

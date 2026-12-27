@@ -1235,6 +1235,68 @@ CREATE TABLE episodic_plugin_run_event (
 );
 
 -- ---------------------------------------------------------------------
+-- 5.11d Dashboard summaries (cron, overwritten by every run)
+--
+-- What each run precomputes for its open outbreaks, so the dashboard
+-- reads a few hundred rows instead of a pathogen's whole history every
+-- time a dossier opens. Written by episodic_view_cache_run() at the end
+-- of the run's own transaction: every row is deleted and rewritten, so
+-- the tables always describe the run that wrote them, and a run that
+-- rolls back leaves the previous run's in place. A summary, never a
+-- record: nothing decides or detects on them, and everything in them
+-- can be recomputed from the tables above. Keys are integers only, so
+-- the MariaDB adapter needs no bounded VARCHAR for them.
+--
+-- episodic_cache_stream_age: the age profile of a stream's pathogen,
+-- counted over the cases of that pathogen in no cluster of the stream
+-- (the endemic background a dossier compares its outbreak's ages
+-- against). `age_from` is the band's lower bound: 0, 20, 40, 60 or 80.
+-- episodic_cache_cluster_scope: per open outbreak, the window and the
+-- area its scope cases were collected for; `area_code` is the area most
+-- of its cases live in (by postcode, as the lattice assigns areas).
+-- episodic_cache_cluster_scope_case: every case of the outbreak's
+-- pathogen in that window on its ward, in its institution or in its
+-- area, flagged per scope.
+-- episodic_cache_cluster_place_month: per open outbreak, the cases at
+-- its place (its institution, or its area for an area outbreak) per
+-- month over the preceding five years, of its own pathogen and of all
+-- others.
+-- ---------------------------------------------------------------------
+CREATE TABLE episodic_cache_stream_age (
+  stream_id INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
+  run_id    INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  age_from  INTEGER NOT NULL CHECK (age_from IN (0, 20, 40, 60, 80)),
+  n_cases   INTEGER NOT NULL CHECK (n_cases >= 0),
+  PRIMARY KEY (stream_id, age_from)
+);
+
+CREATE TABLE episodic_cache_cluster_scope (
+  cluster_id  INTEGER PRIMARY KEY REFERENCES episodic_cluster(cluster_id),
+  run_id      INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  window_from TEXT NOT NULL,
+  window_to   TEXT NOT NULL,
+  area_code   TEXT
+);
+
+CREATE TABLE episodic_cache_cluster_scope_case (
+  cluster_id     INTEGER NOT NULL REFERENCES episodic_cluster(cluster_id),
+  case_id        INTEGER NOT NULL REFERENCES episodic_case(case_id),
+  in_ward        INTEGER NOT NULL CHECK (in_ward IN (0, 1)),
+  in_institution INTEGER NOT NULL CHECK (in_institution IN (0, 1)),
+  in_area        INTEGER NOT NULL CHECK (in_area IN (0, 1)),
+  PRIMARY KEY (cluster_id, case_id)
+);
+
+CREATE TABLE episodic_cache_cluster_place_month (
+  cluster_id   INTEGER NOT NULL REFERENCES episodic_cluster(cluster_id),
+  month_start  TEXT NOT NULL,
+  n_pathogen   INTEGER NOT NULL CHECK (n_pathogen >= 0),
+  n_other      INTEGER NOT NULL CHECK (n_other >= 0)
+);
+
+CREATE INDEX idx_episodic_cache_cluster_place_month_cluster ON episodic_cache_cluster_place_month(cluster_id);
+
+-- ---------------------------------------------------------------------
 -- 5.12 Schema version (created by episodic_db_create(), advanced by
 -- episodic_db_migrate())
 --
