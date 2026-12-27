@@ -98,7 +98,9 @@ ev_model <- function(...) {
     rank = 1L,
     n_open = 1L
   )
-  m <- utils::modifyList(m, list(...))
+  # Replaced whole, not merged: modifyList() would merge a data frame column by column.
+  dots <- list(...)
+  m[names(dots)] <- dots
   m$suggestions <- episodic_ev_suggestions(m, "en")
   m
 }
@@ -161,4 +163,32 @@ test_that("the epidemic rail has no checkboxes, a declared filter and intensity 
   expect_false(grepl('type="checkbox"', html, fixed = TRUE))
   expect_match(html, 'data-episodic-epidemic="42"', fixed = TRUE)
   expect_match(html, "Season declared", fixed = TRUE)
+})
+
+test_that("an epidemic's history names its first detection once, not every weekly run", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  det <- data.frame(
+    detector = c("mem", "mem", "mem", "cusum"),
+    n_cases = c(10L, 20L, 30L, 30L),
+    run_id = c(1L, 2L, 3L, 3L),
+    run_date = c("2025-11-16", "2025-11-23", "2025-11-30", "2025-11-30")
+  )
+  m <- ev_model(id = s$cluster_id, detections = det)
+  rec <- episodic_ov_record(s$con, m, plugins = list(), lang = "en")
+  rows <- episodic_ov_history_rows(m, rec, "en")
+  # The first week, and the week CUSUM joined; not the second MEM week.
+  expect_identical(sum(rows$kind == "detection"), 2L)
+  html <- as.character(episodic_ui_ov_assessment(m, rec, can_assess = TRUE, lang = "en"))
+  expect_match(html, "2 detections", fixed = TRUE)
+})
+
+test_that("the shortcut is given in both spellings, for the page to pick", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  m <- ev_model(id = s$cluster_id)
+  rec <- episodic_ov_record(s$con, m, plugins = list(), lang = "en")
+  html <- as.character(episodic_ui_ov_assessment(m, rec, can_assess = TRUE, lang = "en"))
+  expect_match(html, "Optional rationale. Ctrl Enter records and opens the next epidemic.", fixed = TRUE)
+  expect_match(html, "Optional rationale. \u2318 Enter records and opens the next epidemic.", fixed = TRUE)
 })

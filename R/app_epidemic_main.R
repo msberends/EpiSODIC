@@ -447,7 +447,11 @@ episodic_ui_ev_kpis <- function(m, lang) {
     ),
     shiny::tags$div(
       class = "episodic-ov-kpi-sub",
-      episodic_tr("ev.kpi.counted_sub", ref = m$ref, where = episodic_ev_where(m, lang), lang = lang)
+      if (identical(m$level, "pathogen_region")) {
+        episodic_tr("ev.kpi.counted_sub_region", ref = m$ref, lang = lang)
+      } else {
+        episodic_tr("ev.kpi.counted_sub", ref = m$ref, where = episodic_ev_where(m, lang), lang = lang)
+      }
     )
   )
   shiny::tags$div(class = "episodic-ov-kpis", latest, rt_card, growth, epiweek, counted)

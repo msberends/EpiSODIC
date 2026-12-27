@@ -44,6 +44,13 @@
      own rail, main pane and assessment pane; everything here acts on
      the screen in view, or on the one whose pane just arrived. */
   var forced = null;
+  /* On a Mac the shortcut is spelled with the Command sign, as macOS
+     itself spells it; Ctrl works there as well. */
+  var MAC = /mac|iphone|ipad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "");
+  function macKeys(root) {
+    if (!MAC) { return; }
+    (root || document).querySelectorAll("[data-ov-mac]").forEach(function (k) { k.textContent = k.getAttribute("data-ov-mac"); });
+  }
   function view() {
     if (forced) { return forced; }
     var shell = document.querySelector(".episodic-shell");
@@ -786,7 +793,7 @@
     var rat = $("[data-ov-rationale]");
     if (rat) {
       rat.classList.add("episodic-ov-rationale-chosen");
-      rat.placeholder = rat.getAttribute("data-ov-placeholder-chosen");
+      rat.placeholder = rat.getAttribute(MAC ? "data-ov-placeholder-chosen-mac" : "data-ov-placeholder-chosen");
       var sug = $(".episodic-ov-suggestions");
       if (sug) { sug.hidden = false; }
       rat.focus();
@@ -1059,7 +1066,7 @@
       forced = screen;
       try {
         if (pane === "rail_pane") { applyRail(); updateBulk(); return; }
-        if (pane === "assessment_pane") { resetForm(); updateBulk(); }
+        if (pane === "assessment_pane") { macKeys(); resetForm(); updateBulk(); }
         drawAll();
       } finally {
         forced = null;

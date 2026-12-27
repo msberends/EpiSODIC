@@ -358,7 +358,10 @@ episodic_ui_ov_classify <- function(m, lang) {
         `data-ov-rationale` = "",
         rows = 3,
         placeholder = episodic_tr("ov.as.rat_why", lang = lang),
-        `data-ov-placeholder-chosen` = episodic_tr(episodic_ov_akey("ov.as.rat_optional", m), lang = lang)
+        # Both spellings of the shortcut: the page shows the Mac one on a
+        # Mac (episodic-outbreak.js), as the footer's key hint does.
+        `data-ov-placeholder-chosen` = episodic_tr(episodic_ov_akey("ov.as.rat_optional", m), keys = episodic_ov_keys_record, lang = lang),
+        `data-ov-placeholder-chosen-mac` = episodic_tr(episodic_ov_akey("ov.as.rat_optional", m), keys = episodic_ov_keys_record_mac, lang = lang)
       ),
       shiny::tags$div(
         class = "episodic-ov-suggestions",
@@ -407,11 +410,21 @@ episodic_ui_ov_classify <- function(m, lang) {
         shiny::tags$input(type = "checkbox", class = "episodic-ov-close-box"),
         episodic_tr(episodic_ov_akey("ov.as.close", m), lang = lang)
       ),
-      shiny::tags$div(
-        class = "episodic-ov-hint episodic-ov-close-hint",
-        `data-ov-ticked` = episodic_tr(episodic_ov_akey("ov.as.close_ticked", m), lang = lang),
-        episodic_tr(episodic_ov_akey("ov.as.close_auto", m), lang = lang)
-      )
+      # For an epidemic the note appears only when a choice ticks the box:
+      # its standing text would explain a box nobody has touched.
+      if (identical(m$kind, "epidemic")) {
+        shiny::tags$div(
+          class = "episodic-ov-hint episodic-ov-close-hint",
+          `data-ov-ticked` = episodic_tr(episodic_ov_akey("ov.as.close_ticked", m), lang = lang),
+          `data-ov-auto` = ""
+        )
+      } else {
+        shiny::tags$div(
+          class = "episodic-ov-hint episodic-ov-close-hint",
+          `data-ov-ticked` = episodic_tr(episodic_ov_akey("ov.as.close_ticked", m), lang = lang),
+          episodic_tr(episodic_ov_akey("ov.as.close_auto", m), lang = lang)
+        )
+      }
     )
   )
 }
@@ -483,6 +496,18 @@ episodic_ui_ov_actions <- function(m, rec, lang) {
 #' Everything that happened to the outbreak, newest first
 #' @keywords internal
 #' @noRd
+#' The record-and-next shortcut as the key hints spell it
+#'
+#' Ctrl and Cmd both work; the page shows the Mac spelling on a Mac.
+#' @keywords internal
+#' @noRd
+episodic_ov_keys_record <- "Ctrl Enter"
+
+#' @rdname episodic_ov_keys_record
+#' @keywords internal
+#' @noRd
+episodic_ov_keys_record_mac <- "\u2318 Enter"
+
 episodic_ov_history_rows <- function(m, rec, lang) {
   rows <- list()
   add <- function(at, kind, what, when, text = NA_character_) {
@@ -491,6 +516,19 @@ episodic_ov_history_rows <- function(m, rec, lang) {
   det <- m$detections
   if (nrow(det) > 0) {
     runs <- unique(det$run_date)
+    # An epidemic is detected again by MEM in every weekly run it lasts:
+    # its history names the first detection and a detector that joins
+    # later, not each week of the same signal.
+    if (identical(m$kind, "epidemic")) {
+      seen <- character(0)
+      keep <- vapply(runs, function(r) {
+        fired <- unique(det$detector[det$run_date == r])
+        new <- setdiff(fired, seen)
+        seen <<- union(seen, fired)
+        length(new) > 0
+      }, logical(1))
+      runs <- runs[keep]
+    }
     for (i in seq_along(runs)) {
       fired <- unique(det$detector[det$run_date == runs[i]])
       add(
@@ -558,11 +596,20 @@ episodic_ui_ov_history <- function(m, rec, can_assess, lang) {
     }
     NULL
   }
-  counts <- c(
-    episodic_ov_count(nrow(rec$events), "assessment", lang = lang),
-    episodic_ov_count(nrow(rec$runs), "plugin_run", lang = lang),
-    episodic_ov_count(nrow(rec$notes), "note", lang = lang)
-  )
+  counts <- if (identical(m$kind, "epidemic")) {
+    c(
+      episodic_ov_count(sum(rows$kind == "detection"), "detection", lang = lang),
+      if (nrow(rec$events) > 0) episodic_ov_count(nrow(rec$events), "assessment", lang = lang),
+      if (nrow(rec$runs) > 0) episodic_ov_count(nrow(rec$runs), "plugin_run", lang = lang),
+      episodic_ov_count(nrow(rec$notes), "note", lang = lang)
+    )
+  } else {
+    c(
+      episodic_ov_count(nrow(rec$events), "assessment", lang = lang),
+      episodic_ov_count(nrow(rec$runs), "plugin_run", lang = lang),
+      episodic_ov_count(nrow(rec$notes), "note", lang = lang)
+    )
+  }
   shiny::tags$div(
     class = "episodic-ov-history-block",
     shiny::tags$div(
@@ -711,7 +758,7 @@ episodic_ui_ov_footer <- function(m, rec, lang) {
     shiny::tags$div(
       class = "episodic-ov-keys",
       shiny::tags$span(shiny::tags$span(class = "episodic-ov-kbd", "1"), "-", shiny::tags$span(class = "episodic-ov-kbd", "5"), " ", episodic_tr("ov.as.k_classify", lang = lang)),
-      shiny::tags$span(shiny::tags$span(class = "episodic-ov-kbd episodic-ov-kbd-mod", "Ctrl Enter"), " ", episodic_tr("ov.as.k_next", lang = lang)),
+      shiny::tags$span(shiny::tags$span(class = "episodic-ov-kbd episodic-ov-kbd-mod", `data-ov-mac` = episodic_ov_keys_record_mac, episodic_ov_keys_record), " ", episodic_tr("ov.as.k_next", lang = lang)),
       shiny::tags$span(shiny::tags$span(class = "episodic-ov-kbd", "J"), " ", shiny::tags$span(class = "episodic-ov-kbd", "K"), " ", episodic_tr("ov.as.k_move", lang = lang))
     )
   )
@@ -793,7 +840,7 @@ episodic_ui_ov_bulk <- function(lang) {
       ),
       shiny::tags$div(
         class = "episodic-ov-keys",
-        shiny::tags$span(shiny::tags$span(class = "episodic-ov-kbd episodic-ov-kbd-mod", "Ctrl Enter"), " ", episodic_tr("ov.bulk.k_record", lang = lang))
+        shiny::tags$span(shiny::tags$span(class = "episodic-ov-kbd episodic-ov-kbd-mod", `data-ov-mac` = episodic_ov_keys_record_mac, episodic_ov_keys_record), " ", episodic_tr("ov.bulk.k_record", lang = lang))
       )
     )
   )
