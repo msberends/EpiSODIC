@@ -782,9 +782,9 @@ test_that("chart builders produce ggplot objects for typical and edge-case input
   expect_no_warning(ggplot2::ggplotGrob(episodic_ui_trend_chart(trend)))
 })
 
-test_that("episodic_ui_nav_links() renders four links and no highlight of its own", {
+test_that("episodic_ui_nav_links() renders five links and no highlight of its own", {
   html <- as.character(episodic_ui_nav_links(lang = "en"))
-  for (view in c("outbreaks", "epidemics", "pathogens", "instance")) {
+  for (view in c("outbreaks", "epidemics", "pathogens", "institutions", "instance")) {
     expect_true(
       grepl(sprintf('data-view="%s"', view), html, fixed = TRUE),
       info = view
@@ -792,7 +792,7 @@ test_that("episodic_ui_nav_links() renders four links and no highlight of its ow
   }
   expect_equal(
     lengths(regmatches(html, gregexpr("episodic-nav-link", html)))[[1]],
-    4
+    5
   )
   # Archive is reached from an Instance card now, not from the bar - see
   # `episodic_ui_instance_screen()`.
@@ -807,7 +807,7 @@ test_that("episodic_ui_nav_links() renders four links and no highlight of its ow
 
 test_that("every nav link carries the group its screen belongs to", {
   html <- as.character(episodic_ui_nav_links(lang = "en"))
-  for (view in c("outbreaks", "epidemics", "pathogens", "instance")) {
+  for (view in c("outbreaks", "epidemics", "pathogens", "institutions", "instance")) {
     expect_true(
       grepl(
         sprintf('data-view="%s" data-episodic-nav="%s" data-nav="%s"', view, view, view),
@@ -823,13 +823,14 @@ test_that("episodic_app_nav_group() sends every instance-level screen to one lin
   expect_equal(episodic_app_nav_group("outbreaks"), "outbreaks")
   expect_equal(episodic_app_nav_group("epidemics"), "epidemics")
   expect_equal(episodic_app_nav_group("pathogens"), "pathogens")
+  expect_equal(episodic_app_nav_group("institutions"), "institutions")
   for (v in c("instance", "archive", "streams", "activity", "performance", "info", "settings")) {
     expect_equal(episodic_app_nav_group(v), "instance", info = v)
   }
   for (v in episodic_app_views()) {
     expect_true(
       episodic_app_nav_group(v) %in%
-        c("outbreaks", "epidemics", "pathogens", "instance"),
+        c("outbreaks", "epidemics", "pathogens", "institutions", "instance"),
       info = v
     )
   }

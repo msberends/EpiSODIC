@@ -37,6 +37,7 @@ episodic_app_views <- function() {
     "outbreaks",
     "epidemics",
     "pathogens",
+    "institutions",
     "instance",
     "archive",
     "streams",
@@ -52,7 +53,7 @@ episodic_app_views <- function() {
 
 #' The navigation link a screen lights up
 #'
-#' Four links carry thirteen screens. The three surveillance screens are
+#' Five links carry fourteen screens. The four surveillance screens are
 #' their own group; the Instance screen and the nine it opens describe the
 #' instance rather than a cluster, and all light its link, so a
 #' reader on the Performance screen can still see where they are.
@@ -67,7 +68,7 @@ episodic_app_views <- function() {
 #' @keywords internal
 #' @noRd
 episodic_app_nav_group <- function(view) {
-  if (view %in% c("outbreaks", "epidemics", "pathogens")) {
+  if (view %in% c("outbreaks", "epidemics", "pathogens", "institutions")) {
     return(view)
   }
   "instance"
@@ -207,6 +208,11 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       shiny::tags$script(src = paste0(
         "www/episodic-epidemic.js?v=",
         episodic_app_asset_version("episodic-epidemic.js")
+      )),
+      # The Institutions screen's rail, tabs and period.
+      shiny::tags$script(src = paste0(
+        "www/episodic-institution.js?v=",
+        episodic_app_asset_version("episodic-institution.js")
       ))
     ),
     shiny::tags$div(
@@ -364,6 +370,40 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
           )
         ),
         episodic_ui_screen("pathogens", shiny::uiOutput("pathogen_screen")),
+        # The same three panes again, for one institution at a time.
+        episodic_ui_screen(
+          "institutions",
+          shiny::tags$div(
+            class = "episodic-body episodic-body-institutions",
+            shiny::tags$button(
+              type = "button",
+              class = "episodic-rail-toggle",
+              `data-episodic-pane` = "rail",
+              episodic_tr("nav.institutions", lang = lang)
+            ),
+            shiny::tags$div(
+              class = "episodic-pane-backdrop",
+              `data-episodic-pane` = "dossier"
+            ),
+            shiny::uiOutput(
+              "institution_rail_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-rail",
+              `data-episodic-rail` = "institutions"
+            ),
+            shiny::uiOutput(
+              "institution_main_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-dossier"
+            ),
+            shiny::uiOutput(
+              "institution_side_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-assessment"
+            ),
+            episodic_ui_pane_switcher(scale = "institution", lang = lang)
+          )
+        ),
         episodic_ui_screen("instance", shiny::uiOutput("instance_screen")),
         # Controls and table in outputs of their own: a search redraws
         # the rows, never the box being typed into.
@@ -408,7 +448,7 @@ episodic_ui_screen <- function(view, ...) {
 
 #' The top navigation links
 #'
-#' Four links, the same for every reader. Which one is lit is not in this
+#' Five links, the same for every reader. Which one is lit is not in this
 #' markup at all - see `episodic_ui_nav_link()` - so this renders once
 #' per access state and never on a navigation.
 #'
@@ -419,7 +459,7 @@ episodic_ui_screen <- function(view, ...) {
 episodic_ui_nav_links <- function(lang = Sys.getenv("EPISODIC_LANGUAGE"),
                                   counts = list()) {
   shiny::tagList(lapply(
-    c("outbreaks", "epidemics", "pathogens", "instance"),
+    c("outbreaks", "epidemics", "pathogens", "institutions", "instance"),
     function(v) {
       episodic_ui_nav_link(
         v,

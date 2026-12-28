@@ -312,7 +312,7 @@ episodic_app_server_factory <- function(db_path,
     # strip carries the last run's outcome and completeness. Neither is a
     # cluster, and both are withheld from a visitor who may see nothing.
     #
-    # The four links are the same for every reader (the admin-only
+    # The five links are the same for every reader (the admin-only
     # Settings screen is reached from the Instance screen, which gates it
     # there), and which one is lit is not in this markup at all, so a
     # navigation never touches it. It renders again only when the open
@@ -909,6 +909,104 @@ episodic_app_server_factory <- function(db_path,
         )
       }
       db_touch()
+    })
+
+    # -- Institutions screen -----------------------------------------------
+
+    # Every institution with its counts, read once per database change;
+    # the rail and the selected institution's panes both draw from it.
+    institutions_data <- shiny::reactive({
+      db_version()
+      shiny::req(access_granted())
+      episodic_app_institutions(con)
+    })
+
+    selected_institution_id <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(institutions_data(), {
+      ids <- institutions_data()$institutions$institution_id
+      if (!isTRUE(selected_institution_id() %in% ids)) {
+        selected_institution_id(episodic_in_default(institutions_data()))
+      }
+    })
+    shiny::observeEvent(input$institution_select, {
+      requested <- suppressWarnings(as.integer(input$institution_select))
+      # Any client can send any value: only an active institution is
+      # opened, and anything else leaves the screen as it is.
+      if (isTRUE(requested %in% institutions_data()$institutions$institution_id)) {
+        selected_institution_id(requested)
+      }
+    })
+    shiny::observeEvent(
+      selected_institution_id(),
+      session$sendCustomMessage(
+        "episodic_institution",
+        list(institution = selected_institution_id())
+      ),
+      ignoreNULL = FALSE
+    )
+
+    institution_period <- shiny::reactiveVal(list(kind = "all"))
+    shiny::observeEvent(input$institution_period, {
+      p <- input$institution_period
+      if (isTRUE(p$kind %in% c("12m", "all", "custom"))) {
+        institution_period(p)
+      }
+    })
+
+    in_model <- shiny::reactive({
+      shiny::req(access_granted())
+      id <- selected_institution_id()
+      shiny::req(!is.null(id))
+      data <- institutions_data()
+      p <- institution_period()
+      episodic_in_model(
+        con,
+        id,
+        data,
+        episodic_in_period(p$kind, p, data),
+        lang = lang
+      )
+    })
+
+    # Not dependent on the selection, for the reason the other rails are
+    # not: the browser marks the current row, and re-rendering the rail on
+    # every click would replace it and its scroll position.
+    output$institution_rail_pane <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      episodic_ui_in_rail(institutions_data(), lang = lang)
+    })
+
+    output$institution_main_pane <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      m <- in_model()
+      if (is.null(m)) {
+        return(shiny::tags$p(class = "episodic-panel-empty", episodic_tr("in.rail.empty", lang = lang)))
+      }
+      episodic_ui_in_main(m, lang = lang)
+    })
+
+    output$institution_side_pane <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      m <- in_model()
+      if (is.null(m)) {
+        return(NULL)
+      }
+      episodic_ui_in_side(m, lang = lang)
+    })
+
+    output$institution_pane_label <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      id <- selected_institution_id()
+      inst <- institutions_data()$institutions
+      inst$display_name[match(id, inst$institution_id)]
     })
 
     # -- Archive -----------------------------------------------------------

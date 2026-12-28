@@ -199,7 +199,7 @@ episodic_pkg_versions_extended <- function() {
 #' so upgrading an instance is upgrading the package. Set
 #' `database.auto_migrate` to `false` in your configuration where schema
 #' changes go through a DBA instead; the run then refuses such a database
-#' and records why. A database from before schema version 23 was written
+#' and records why. A database from before schema version 24 was written
 #' by a pre-release EpiSODIC and is refused either way: recreate it with
 #' [episodic_db_create()]. See `vignette("deployment")`, "Upgrading
 #' EpiSODIC".

@@ -30,6 +30,8 @@
 - An epidemic opens on a headline that states its latest week, its intensity band, the season onset against the usual one and the length of earlier epidemics, with its weekly cases against the real MEM thresholds and a strip of each week's intensity
 - The Against earlier seasons tab sets this season over every earlier season MEM used, with the typical season as median and range at the typical onset, and a table of season against season in which a row highlights its line
 - The assessment pane of an epidemic offers its five classifications and, apart from them, a season declaration with the MEM onset as evidence; when both are chosen, both are recorded, each as an event of its own
+- A new Institutions screen shows, per hospital, nursing home or general practice, every outbreak it had, open and closed, with its classification and rationale, against the other institutions of the same kind and against its positive cases per pathogen; its headline states only the open outbreaks and, with at least three of a kind, how the past twelve months compare
+- Each run stores the positive cases per institution, pathogen and month of the five years before it, so that the Institutions screen reads no case table
 
 ## Changed
 
@@ -40,7 +42,7 @@
 - The default configuration file holds example settings, as comments, for the improved and the original Farrington method
 - The published validation results are those of this version, measured on newly generated outbreaks: 89.8% of outbreaks found, 79% precision and F2 0.87, no measurable difference from version 0.28.0
 - The validation study compares EpiSODIC with eight methods at 30 settings in all, from lenient to strict, and reports every one; F2 is its main overall measure and F1 stands beside it
-- The database schema starts again at version 23, as the stream keys on file change, cases carry a marker and each run stores summaries for the dashboard; a database from before it is refused as pre-release and must be recreated with `episodic_db_create(overwrite = TRUE)`
+- The database schema starts again at version 24, as the stream keys on file change, cases carry a marker and each run stores summaries for the dashboard, among them positives per institution, pathogen and month; a database from before it is refused as pre-release and must be recreated with `episodic_db_create(overwrite = TRUE)`
 - One event is one dossier, under its most specific name: a cluster of a broader pathogen (*S. aureus*) is filed behind the more specific one (MRSA) that explains it, and stands beside it only when it rises beyond that event
 - A pathogen with a resistance or toxin marker, or one on the rare-trigger list, is never filed behind a broader pathogen
 - An export file carries the `marker` column by default (`export.fields`) and is of payload version 2; files of version 1 are still read

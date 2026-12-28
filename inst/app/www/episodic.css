@@ -127,6 +127,7 @@ body {
 .episodic-shell[data-nav="outbreaks"] .episodic-nav-link[data-view="outbreaks"],
 .episodic-shell[data-nav="epidemics"] .episodic-nav-link[data-view="epidemics"],
 .episodic-shell[data-nav="pathogens"] .episodic-nav-link[data-view="pathogens"],
+.episodic-shell[data-nav="institutions"] .episodic-nav-link[data-view="institutions"],
 .episodic-shell[data-nav="instance"] .episodic-nav-link[data-view="instance"] {
   background: color-mix(in srgb, var(--episodic-header-navbar-on) 16%, transparent);
   color: var(--episodic-header-navbar-on);
@@ -286,6 +287,7 @@ body {
 .episodic-shell[data-view="outbreaks"] .episodic-screen[data-screen="outbreaks"],
 .episodic-shell[data-view="epidemics"] .episodic-screen[data-screen="epidemics"],
 .episodic-shell[data-view="pathogens"] .episodic-screen[data-screen="pathogens"],
+.episodic-shell[data-view="institutions"] .episodic-screen[data-screen="institutions"],
 .episodic-shell[data-view="archive"] .episodic-screen[data-screen="archive"],
 .episodic-shell[data-view="instance"] .episodic-screen[data-screen="instance"],
 .episodic-shell[data-view="streams"] .episodic-screen[data-screen="streams"],
@@ -4429,4 +4431,168 @@ dl.episodic-settings dd { margin: 0; }
   .episodic-ev-meter-bar {
     justify-content: flex-start;
   }
+}
+
+/* -- Institutions screen ------------------------------------------------
+   The Outbreaks screen's classes throughout; these are only what that
+   screen has no equivalent for. */
+.episodic-in-find {
+  inline-size: 100%;
+  margin-block-start: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--episodic-border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.96rem;
+}
+.episodic-body-institutions .episodic-ov-filters {
+  margin-block-start: 10px;
+}
+.episodic-in-score-none {
+  background: var(--episodic-bg-subtle);
+  color: var(--episodic-muted);
+}
+.episodic-in-spark rect {
+  fill: var(--episodic-primary-soft);
+}
+.episodic-in-period {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.episodic-in-range {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.episodic-in-range input {
+  font: inherit;
+  font-size: 0.92rem;
+  padding: 3px 6px;
+  border: 1px solid var(--episodic-border);
+  border-radius: 6px;
+}
+.episodic-in-kpi-of {
+  font-size: 0.55em;
+  font-weight: 500;
+  margin-inline-start: 4px;
+}
+.episodic-in-legend {
+  margin-block-end: 8px;
+}
+.episodic-in-swatch {
+  border-radius: 50%;
+}
+.episodic-in-timeline,
+.episodic-in-peers {
+  inline-size: 100%;
+  block-size: auto;
+  font-family: inherit;
+}
+.episodic-in-grid {
+  stroke: var(--episodic-border);
+}
+.episodic-in-track {
+  stroke: var(--episodic-bg-subtle);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+.episodic-in-axis {
+  font-size: 11px;
+  fill: var(--episodic-muted);
+}
+.episodic-in-lane {
+  font-size: 12.5px;
+  fill: var(--episodic-ink);
+}
+.episodic-in-dot {
+  stroke: var(--episodic-surface);
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+.episodic-in-dot:hover,
+.episodic-in-dot:focus-visible {
+  stroke: var(--episodic-ink);
+  outline: none;
+}
+.episodic-in-dot-open {
+  stroke: var(--episodic-ink);
+  stroke-width: 2;
+}
+span.episodic-in-dot-open {
+  outline: 2px solid var(--episodic-ink);
+  outline-offset: 1px;
+}
+.episodic-in-peer {
+  fill: var(--episodic-muted);
+  opacity: 0.35;
+}
+.episodic-in-peer-me {
+  fill: var(--episodic-primary);
+  opacity: 1;
+}
+.episodic-in-peer-label {
+  font-size: 11px;
+  fill: var(--episodic-primary-text);
+}
+.episodic-in-elsewhere {
+  font-size: 0.96rem;
+  line-height: 1.6;
+}
+.episodic-in-table td.episodic-in-num,
+.episodic-in-table th.episodic-in-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.episodic-in-section {
+  padding: 22px 24px;
+  border-block-end: 1px solid var(--episodic-border);
+}
+.episodic-in-section:last-child {
+  border-block-end: none;
+}
+.episodic-in-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-block-end: 10px;
+}
+.episodic-in-section-head .episodic-ov-hint {
+  margin-inline-start: auto;
+}
+.episodic-in-item {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 10px;
+  padding-block: 9px;
+  font-size: 0.96rem;
+  line-height: 1.45;
+}
+.episodic-in-item .episodic-ov-dot {
+  margin-block-start: 5px;
+}
+.episodic-in-item-when {
+  color: var(--episodic-muted);
+}
+.episodic-in-item-status {
+  font-weight: 600;
+}
+.episodic-in-all {
+  margin-block-start: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.episodic-in-kv {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  gap: 10px;
+  font-size: 0.96rem;
+  padding-block: 4px;
+}
+.episodic-in-kv-key {
+  color: var(--episodic-muted);
 }

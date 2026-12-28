@@ -38,6 +38,10 @@
 #'   place (its institution, or its area for an area outbreak), of its
 #'   pathogen and of all others.
 #'
+#' And for every institution, whether or not it has an open outbreak,
+#' its positives per pathogen and month over the same five years
+#' (`episodic_view_cache_institutions()`), for the Institutions screen.
+#'
 #' @param con A [DBI::DBIConnection-class], inside the run's transaction.
 #' @param run_id The run writing them.
 #' @param run_date The run's date.
@@ -54,6 +58,7 @@ episodic_view_cache_run <- function(con,
     episodic_db_execute(con, paste0("DELETE FROM ", table))
   }
   episodic_view_cache_epidemics(con, run_id, geography)
+  episodic_view_cache_institutions(con, run_id, run_date)
   open <- episodic_db_clusters_not_closed(con, "outbreak")
   if (nrow(open) == 0) {
     episodic_trace("Dashboard summaries: no open outbreak")
@@ -185,10 +190,56 @@ episodic_view_cache_epidemics <- function(con, run_id, geography) {
   invisible(nrow(open))
 }
 
+#' Write every institution's positives per pathogen and month
+#'
+#' What the Institutions screen counts: the positives of each institution
+#' over the five years before the run, per pathogen and month, counted in
+#' the database in one grouped query. A month without positives has no
+#' row, so the table holds no more rows than there are institution,
+#' pathogen and month combinations that occurred.
+#'
+#' @inheritParams episodic_view_cache_run
+#' @return The number of rows written, invisibly.
+#' @keywords internal
+#' @noRd
+episodic_view_cache_institutions <- function(con, run_id, run_date) {
+  run_date <- as.Date(run_date)
+  from <- episodic_view_month_start(seq(run_date, by = "-5 years", length.out = 2)[2])
+  counts <- episodic_db_get_query(
+    con,
+    "SELECT institution_id, pathogen_id, pathogen,
+            SUBSTR(sample_date, 1, 7) AS month_start, COUNT(*) AS n_cases
+       FROM episodic_case
+      WHERE institution_id IS NOT NULL AND sample_date >= ? AND sample_date <= ?
+      GROUP BY institution_id, pathogen_id, pathogen, SUBSTR(sample_date, 1, 7)",
+    params = list(episodic_sql_date(from), episodic_sql_date(run_date))
+  )
+  if (nrow(counts) == 0) {
+    return(invisible(0L))
+  }
+  k <- nrow(counts)
+  episodic_db_write_many(
+    con,
+    table = "episodic_cache_institution_month",
+    cols = c("institution_id", "run_id", "pathogen_id", "pathogen", "month_start", "n_cases"),
+    values = list(
+      institution_id = as.integer(counts$institution_id),
+      run_id = rep(as.integer(run_id), k),
+      pathogen_id = as.character(counts$pathogen_id),
+      pathogen = as.character(counts$pathogen),
+      month_start = as.character(counts$month_start),
+      n_cases = as.integer(counts$n_cases)
+    )
+  )
+  episodic_trace("Dashboard summaries: ", k, " institution month(s) counted")
+  invisible(k)
+}
+
 #' The dashboard summary tables, in the order they are emptied
 #' @keywords internal
 #' @noRd
 episodic_view_cache_tables <- c(
+  "episodic_cache_institution_month",
   "episodic_cache_epidemic",
   "episodic_cache_stream_day",
   "episodic_cache_cluster_place_month",

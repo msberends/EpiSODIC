@@ -173,9 +173,48 @@ test_that("with no open outbreak, a run leaves the summaries empty", {
   episodic_view_cache_run(s$con, s$cache_run_id, "2025-01-20", geography)
   DBI::dbExecute(s$con, "UPDATE episodic_cluster SET suppressed_by = cluster_id")
   episodic_view_cache_run(s$con, s$cache_run_id, "2025-01-20", geography)
-  for (table in episodic_view_cache_tables) {
+  for (table in setdiff(episodic_view_cache_tables, "episodic_cache_institution_month")) {
     expect_equal(DBI::dbGetQuery(s$con, paste0("SELECT COUNT(*) AS n FROM ", table))$n, 0L)
   }
+  # The institutions' positives do not depend on any outbreak being open.
+  expect_gt(DBI::dbGetQuery(s$con, "SELECT COUNT(*) AS n FROM episodic_cache_institution_month")$n, 0L)
+})
+
+test_that("an institution's positives per pathogen and month agree with the case table", {
+  s <- view_cache_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  geography <- episodic_geography_config(episodic_test_config())
+  episodic_view_cache_run(s$con, s$cache_run_id, "2025-01-20", geography)
+  episodic_view_cache_run(s$con, s$cache_run_id, "2025-01-20", geography)
+  cached <- DBI::dbGetQuery(
+    s$con,
+    "SELECT institution_id, pathogen, month_start, n_cases FROM episodic_cache_institution_month"
+  )
+  cases <- DBI::dbGetQuery(
+    s$con,
+    "SELECT institution_id, pathogen, sample_date FROM episodic_case
+      WHERE institution_id IS NOT NULL AND sample_date <= '2025-01-20'"
+  )
+  direct <- stats::aggregate(
+    list(n_cases = rep(1L, nrow(cases))),
+    by = list(
+      institution_id = cases$institution_id,
+      pathogen = cases$pathogen,
+      month_start = substr(cases$sample_date, 1, 7)
+    ),
+    FUN = length
+  )
+  key <- function(d) paste(d$institution_id, d$pathogen, d$month_start)
+  # Written once per run, never added to: the second run left one row per
+  # institution, pathogen and month.
+  expect_false(anyDuplicated(key(cached)) > 0)
+  expect_setequal(key(cached), key(direct))
+  expect_equal(cached$n_cases[order(key(cached))], direct$n_cases[order(key(direct))])
+  # B7, sampled after the run date, is not counted.
+  expect_equal(
+    sum(cached$n_cases[cached$institution_id == s$institution_id & cached$month_start == "2025-01" & cached$pathogen == "Norovirus"]),
+    sum(cases$institution_id == s$institution_id & substr(cases$sample_date, 1, 7) == "2025-01" & cases$pathogen == "Norovirus")
+  )
 })
 
 test_that("an open epidemic's stream is kept as cases per day, and read back as the same dates", {

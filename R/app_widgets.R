@@ -301,17 +301,19 @@ episodic_ui_picker <- function(input_id, options, selected = NULL) {
 #' Hidden by CSS at 768px and above, where all three panes are on screen
 #' together and there is nothing to switch between.
 #'
-#' @param scale Which screen this switcher belongs to: `"outbreak"` or
-#'   `"epidemic"`. It decides the first segment's label and which
-#'   `uiOutput()` names the open object, since the two screens hold
-#'   separate selections and each has to name its own.
+#' @param scale Which screen this switcher belongs to: `"outbreak"`,
+#'   `"epidemic"` or `"institution"`. It decides the first segment's
+#'   label, which `uiOutput()` names the open object, since the screens
+#'   hold separate selections and each has to name its own, and the third
+#'   segment's label: nothing is assessed on the Institutions screen.
 #' @param lang Session language.
 #' @return A `shiny::tags$div`.
 #' @keywords internal
 #' @noRd
 episodic_ui_pane_switcher <- function(scale = "outbreak",
                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  is_epidemic <- identical(scale, "epidemic")
+  label_output <- c(outbreak = "pane_label", epidemic = "epidemic_pane_label", institution = "institution_pane_label")[[scale]]
+  rail_label <- c(outbreak = "nav.outbreaks", epidemic = "nav.epidemics", institution = "nav.institutions")[[scale]]
   shiny::tags$div(
     class = "episodic-pane-switcher",
     role = "group",
@@ -323,7 +325,7 @@ episodic_ui_pane_switcher <- function(scale = "outbreak",
     # and reading the label off a row that is not there leaves it blank -
     # which says "nothing is open" about a cluster that is.
     shiny::uiOutput(
-      if (is_epidemic) "epidemic_pane_label" else "pane_label",
+      label_output,
       container = shiny::tags$div,
       class = "episodic-pane-switcher-label"
     ),
@@ -331,10 +333,7 @@ episodic_ui_pane_switcher <- function(scale = "outbreak",
       class = "episodic-pane-switcher-tabs",
       episodic_ui_pane_tab(
         "rail",
-        episodic_tr(
-          if (is_epidemic) "nav.epidemics" else "nav.outbreaks",
-          lang = lang
-        )
+        episodic_tr(rail_label, lang = lang)
       ),
       episodic_ui_pane_tab(
         "dossier",
@@ -342,7 +341,10 @@ episodic_ui_pane_switcher <- function(scale = "outbreak",
       ),
       episodic_ui_pane_tab(
         "assessment",
-        episodic_tr("assessment.verdict_label", lang = lang)
+        episodic_tr(
+          if (identical(scale, "institution")) "in.side.outbreaks" else "assessment.verdict_label",
+          lang = lang
+        )
       )
     )
   )
@@ -1064,11 +1066,11 @@ episodic_verdict_outbreak_levels <- function(config = episodic_config_resolve())
 #' level string (resolved via `episodic_scale_for_level()`), so callers
 #' with a level but no scale column can use it directly.
 #'
-#' @param id The cluster id (integer).
+#' @param id The cluster id (integer), or several of one scale.
 #' @param scale_or_level `"outbreak"`, `"epidemic"`, or a lattice level
 #'   string such as `"pathogen_ward"`.
 #' @param lang Session language.
-#' @return A single string, e.g. `"O-42"` or `"E-7"`.
+#' @return One string per id, e.g. `"O-42"` or `"E-7"`.
 #' @keywords internal
 #' @noRd
 episodic_object_ref <- function(id,
@@ -1083,6 +1085,10 @@ episodic_object_ref <- function(id,
     "dossier.epidemic_ref"
   } else {
     "dossier.outbreak_ref"
+  }
+  if (length(id) != 1) {
+    # Many identifiers of one scale, the template read once.
+    return(episodic_in_tr_vec(key, id = as.character(id), lang = lang))
   }
   episodic_tr(key, id = id, lang = lang)
 }

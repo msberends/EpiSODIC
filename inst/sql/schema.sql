@@ -1271,6 +1271,10 @@ CREATE TABLE episodic_plugin_run_event (
 -- cases were selected under, so the dashboard uses the day counts only
 -- under the same one, and how many of its own cases that selection did
 -- not hold.
+-- episodic_cache_institution_month: per institution, its positives per
+-- pathogen and month over the five years before the run, for the
+-- Institutions screen. A month with none has no row. `month_start` is
+-- the month as 'YYYY-MM'.
 -- ---------------------------------------------------------------------
 CREATE TABLE episodic_cache_stream_age (
   stream_id INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
@@ -1324,6 +1328,17 @@ CREATE TABLE episodic_cache_epidemic (
   area_pc_characters INTEGER NOT NULL,
   n_missing          INTEGER NOT NULL CHECK (n_missing >= 0)
 );
+
+CREATE TABLE episodic_cache_institution_month (
+  institution_id INTEGER NOT NULL REFERENCES episodic_institution(institution_id),
+  run_id         INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  pathogen_id    TEXT NOT NULL,
+  pathogen       TEXT NOT NULL,
+  month_start    TEXT NOT NULL,
+  n_cases        INTEGER NOT NULL CHECK (n_cases > 0)
+);
+
+CREATE INDEX idx_episodic_cache_institution_month_institution ON episodic_cache_institution_month(institution_id);
 
 -- ---------------------------------------------------------------------
 -- 5.12 Schema version (created by episodic_db_create(), advanced by
