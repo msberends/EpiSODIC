@@ -23,15 +23,13 @@
 # component library. Styling lives in inst/app/www/episodic.css; these
 # functions only assign class names and content.
 
-# The one-word taxon names AMR leaves upright: orders, classes and phyla,
-# and the virus genera in EpiSODIC's catalogue. Built once per session.
-episodic_ui_upper_taxa <- function() {
+# The virus genera in EpiSODIC's catalogue, which AMR does not know.
+# Built once per session.
+episodic_ui_virus_genera <- function() {
   if (is.null(episodic_ui_taxa_memo$words)) {
     catalogue <- episodic_pathogen_catalogue()$pathogens
     genera <- catalogue$name[catalogue$rank == "genus" & catalogue$name %in% catalogue$ictv_genus]
-    mo <- AMR::microorganisms
-    higher <- mo$fullname[mo$rank %in% c("order", "class", "phylum")]
-    episodic_ui_taxa_memo$words <- unique(c(setdiff(genera, mo$fullname), higher))
+    episodic_ui_taxa_memo$words <- setdiff(genera, AMR::microorganisms$fullname)
   }
   episodic_ui_taxa_memo$words
 }
@@ -48,11 +46,11 @@ episodic_ui_taxa_memo <- new.env(parent = emptyenv())
 #'
 #' `episodic_ui_italicise_taxon()` italicises every formal taxon name in a
 #' pathogen name, by [AMR::italicise_taxonomy()]: a family, genus, species
-#' or subspecies, and also an order, class or phylum (*Enterobacterales*),
-#' abbreviated or inside a longer name
+#' or subspecies, abbreviated or inside a longer name
 #' ("Methicillin-resistant *Staphylococcus aureus*", *C. difficile*).
 #' A *Salmonella* serovar keeps its serovar upright (*Salmonella*
-#' Typhimurium), as AMR has it. Resistance markers in front stay upright
+#' Typhimurium), as AMR has it. Ranks above family stay upright
+#' (Enterobacterales). Resistance markers in front stay upright
 #' (NDM-*Klebsiella pneumoniae*). A virus genus in EpiSODIC's catalogue is
 #' italicised too, by ICTV convention (*Norovirus*). A virus name
 #' (e.g. "Influenza A virus") is not a taxon name and is left as it is.
@@ -89,10 +87,10 @@ episodic_ui_italicise_taxon <- function(pathogen) {
   # AMR's matching is the slow part, so each distinct name goes once.
   distinct <- unique(rest[ok])
   rest[ok] <- AMR::italicise_taxonomy(distinct, type = "html")[match(rest[ok], distinct)]
-  # AMR italicises from family down; an order, class or phylum
-  # (Enterobacterales) is a taxon name too, as is a virus genus.
+  # AMR italicises from family down, which is where italics stop; a
+  # virus genus is set in italics too, by ICTV convention.
   tokens <- unique(unlist(regmatches(rest[ok], gregexpr("[A-Z][a-z]+", rest[ok]))))
-  words <- intersect(tokens, episodic_ui_upper_taxa())
+  words <- intersect(tokens, episodic_ui_virus_genera())
   if (length(words) > 0L) {
     rest[ok] <- gsub(
       paste0("(?<![\\w>])(", paste(words, collapse = "|"), ")(?![\\w<])"),

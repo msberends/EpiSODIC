@@ -493,7 +493,8 @@ test_that("a dossier names what else its cases are counted as, and shows species
   expect_match(panel, "NDM-<i>Escherichia coli</i>", fixed = TRUE)
 
   related <- as.character(episodic_ui_related_panel(con, id, lang = "en"))
-  expect_match(related, "<i>Enterobacterales</i>", fixed = TRUE)
+  expect_match(related, "Enterobacterales", fixed = TRUE)
+  expect_no_match(related, "<i>Enterobacterales</i>", fixed = TRUE)
 })
 
 test_that("an epidemic's dossier names what else its cases are counted as too", {
@@ -514,7 +515,7 @@ test_that("only the species in a combined name is set in italics", {
     )),
     c(
       "NDM+ESBL-<i>Klebsiella pneumoniae</i>", "OXA-48-<i>Escherichia coli</i>",
-      "ESBL-producing <i>Enterobacterales</i>"
+      "ESBL-producing Enterobacterales"
     )
   )
 })
