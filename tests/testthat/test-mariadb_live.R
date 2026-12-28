@@ -51,11 +51,14 @@ mariadb_fresh <- function() {
   dsn
 }
 
+# With outbreaks still going on at the end, so that some are open.
 mariadb_cases <- function(end_date = as.Date("2025-06-29")) {
   episodic_test_cases(
     start_date = end_date - 400,
     end_date = end_date,
-    seed = 3
+    seed = 3,
+    n_outbreaks = 10,
+    onset_window = c(end_date - 35, end_date - 7)
   )
 }
 

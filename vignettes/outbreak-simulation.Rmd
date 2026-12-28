@@ -91,7 +91,7 @@ episodic_simulate_cases(n_rows = 5000, parameters = parameters)
 
 ### The background
 
-`n_rows` fixes the number of cases. With `n_rows = NULL` the background has the volume of the synthetic region itself, about four cases a day over all pathogens, which is what a longer history needs. It can depart from a plain seasonal background, one assumption at a time or several together:
+`n_rows` fixes the number of cases. With `n_rows = NULL` the background has the volume of the synthetic region itself, about two cases a day over all pathogens, which is what a longer history needs. It can depart from a plain seasonal background, one assumption at a time or several together:
 
 ```{r}
 episodic_simulate_cases(
