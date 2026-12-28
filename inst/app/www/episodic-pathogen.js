@@ -25,7 +25,7 @@
 (function () {
   "use strict";
 
-  var rail = { sort: "activity", filter: "all", find: "" };
+  var rail = { sort: "az", filter: "all", find: "" };
   var tab = "overview";
   var selected = null;
   var shown = null;

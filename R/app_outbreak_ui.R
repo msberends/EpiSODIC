@@ -110,10 +110,13 @@ episodic_ov_taxa <- function() {
   if (is.null(episodic_ov_cache$taxa)) {
     catalogue <- episodic_pathogen_catalogue()$pathogens
     keep <- !is.na(catalogue$short_name) & nzchar(catalogue$short_name)
+    virus <- catalogue$kind == "virus"
+    abbreviation <- ifelse(keep, catalogue$short_name, catalogue$ictv_abbreviation)
     episodic_ov_cache$taxa <- list(
       amr = AMR::microorganisms$fullname,
       genera = catalogue$name[catalogue$rank == "genus" & catalogue$name %in% catalogue$ictv_genus],
-      short = stats::setNames(catalogue$short_name[keep], catalogue$name[keep])
+      short = stats::setNames(catalogue$short_name[keep], catalogue$name[keep]),
+      virus = stats::setNames(abbreviation[virus], catalogue$name[virus])
     )
   }
   episodic_ov_cache$taxa

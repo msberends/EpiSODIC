@@ -35,8 +35,9 @@ or subspecies, abbreviated or inside a longer name
 A \emph{Salmonella} serovar keeps its serovar upright (\emph{Salmonella}
 Typhimurium), as AMR has it. Ranks above family stay upright
 (Enterobacterales). Resistance markers in front stay upright
-(NDM-\emph{Klebsiella pneumoniae}). Virus names stay upright (Norovirus,
-Influenza A virus).
+(NDM-\emph{Klebsiella pneumoniae}). Virus names stay upright and are shown
+in title case, without a leading "Human" that their abbreviation drops
+(Norovirus, Influenza A Virus, Respiratory Syncytial Virus).
 
 \code{episodic_ui_code_join()} renders technical identifiers (environment
 variables, package names) as inline \verb{<code>}, joined into one string.

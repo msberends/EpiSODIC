@@ -205,7 +205,22 @@ test_that("the shipped pathogen configuration and rare-trigger list resolve in f
 test_that("a virus name stays upright, a bacterial species not", {
   expect_equal(
     episodic_ui_italicise_taxon(c("Norovirus", "Influenza A virus", "Escherichia coli")),
-    c("Norovirus", "Influenza A virus", "<i>Escherichia coli</i>")
+    c("Norovirus", "Influenza A Virus", "<i>Escherichia coli</i>")
+  )
+})
+
+test_that("a virus is shown in title case, without a Human its abbreviation drops", {
+  expect_equal(
+    episodic_pathogen_display_name(c(
+      "Human respiratory syncytial virus", "Human metapneumovirus", "Human parainfluenza virus 3",
+      "Human immunodeficiency virus 1", "Varicella-zoster virus", "Rhinovirus/enterovirus",
+      "Methicillin-resistant Staphylococcus aureus", "Escherichia coli", NA
+    )),
+    c(
+      "Respiratory Syncytial Virus", "Human Metapneumovirus", "Parainfluenza Virus 3",
+      "Human Immunodeficiency Virus 1", "Varicella-Zoster Virus", "Rhinovirus/Enterovirus",
+      "Methicillin-resistant Staphylococcus aureus", "Escherichia coli", NA
+    )
   )
 })
 

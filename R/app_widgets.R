@@ -38,8 +38,9 @@
 #' A *Salmonella* serovar keeps its serovar upright (*Salmonella*
 #' Typhimurium), as AMR has it. Ranks above family stay upright
 #' (Enterobacterales). Resistance markers in front stay upright
-#' (NDM-*Klebsiella pneumoniae*). Virus names stay upright (Norovirus,
-#' Influenza A virus).
+#' (NDM-*Klebsiella pneumoniae*). Virus names stay upright and are shown
+#' in title case, without a leading "Human" that their abbreviation drops
+#' (Norovirus, Influenza A Virus, Respiratory Syncytial Virus).
 #'
 #' `episodic_ui_code_join()` renders technical identifiers (environment
 #' variables, package names) as inline `<code>`, joined into one string.
@@ -55,7 +56,7 @@
 #' episodic_ui_code_join(c("EPISODIC_CONFIG", "EPISODIC_LANGUAGE"))
 #' @export
 episodic_ui_italicise_taxon <- function(pathogen) {
-  pathogen <- as.character(pathogen)
+  pathogen <- episodic_pathogen_display_name(as.character(pathogen))
   escaped <- gsub("&", "&amp;", pathogen, fixed = TRUE)
   escaped <- gsub("<", "&lt;", escaped, fixed = TRUE)
   escaped <- gsub(">", "&gt;", escaped, fixed = TRUE)
@@ -75,6 +76,34 @@ episodic_ui_italicise_taxon <- function(pathogen) {
   rest[ok] <- AMR::italicise_taxonomy(distinct, type = "html")[match(rest[ok], distinct)]
   out <- paste0(front, rest)
   out[!ok] <- escaped[!ok]
+  out
+}
+
+#' A pathogen's name as the dashboard shows it
+#'
+#' Virus names from the pathogen catalogue are shown in title case
+#' ("Respiratory Syncytial Virus"), without a leading "Human" unless the
+#' virus's abbreviation keeps it (hMPV, HIV, HCoV-229E): the field writes
+#' RSV, not HRSV. The stored name is not changed; it is what cases,
+#' streams and the pathogen configuration are matched on. Every other
+#' name is returned as it is.
+#'
+#' @param pathogen A character vector of pathogen names.
+#' @return A character vector of the same length.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_display_name <- function(pathogen) {
+  out <- pathogen
+  virus <- episodic_ov_taxa()$virus
+  is_virus <- !is.na(pathogen) & pathogen %in% names(virus)
+  if (!any(is_virus)) {
+    return(out)
+  }
+  name <- pathogen[is_virus]
+  abbreviation <- unname(virus[name])
+  drop <- startsWith(name, "Human ") & !is.na(abbreviation) & !grepl("^[Hh]", abbreviation)
+  name[drop] <- substring(name[drop], 7L)
+  out[is_virus] <- gsub("(^|[ /-])([a-z])", "\\1\\U\\2", name, perl = TRUE)
   out
 }
 

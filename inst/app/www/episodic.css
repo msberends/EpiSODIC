@@ -4646,7 +4646,8 @@ span.episodic-in-dot-open {
   color: var(--episodic-ink);
 }
 .episodic-pv-change {
-  margin-inline-start: auto;
+  min-inline-size: 3.2em;
+  text-align: end;
   font-variant-numeric: tabular-nums;
   color: var(--episodic-muted);
 }
@@ -4687,4 +4688,15 @@ span.episodic-in-dot-open {
 .episodic-body-pathogens:has(.episodic-pv-legacy) .episodic-pane-rail,
 .episodic-body-pathogens:has(.episodic-pv-legacy) .episodic-pane-assessment {
   display: none !important;
+}
+.episodic-pv-sep,
+.episodic-pv-full {
+  font-weight: 600;
+}
+.episodic-pv-sep {
+  color: var(--episodic-muted);
+}
+.episodic-pv-headline-signals {
+  color: var(--episodic-ink);
+  margin-block-end: 2px;
 }

@@ -40,6 +40,27 @@ episodic_pv_name_html <- function(name) {
   shiny::HTML(episodic_ui_italicise_taxon(name))
 }
 
+#' The screen's title: the abbreviation in front of the full name where
+#' the pathogen has one ("RSV \u2022 Respiratory Syncytial Virus",
+#' "MRSA \u2022 Methicillin-resistant *Staphylococcus aureus*"), the
+#' name alone otherwise. A shortened species ("C. difficile") is no
+#' abbreviation and is not repeated.
+#' @keywords internal
+#' @noRd
+episodic_pv_title <- function(short, pathogen) {
+  name <- episodic_ui_italicise_taxon(pathogen)
+  abbreviated <- !is.na(short) && !grepl(" ", short, fixed = TRUE) &&
+    !identical(tolower(short), tolower(episodic_pathogen_display_name(pathogen)))
+  if (!abbreviated) {
+    return(shiny::HTML(name))
+  }
+  shiny::HTML(paste0(
+    '<span class="episodic-pv-abbr">', htmltools::htmlEscape(short), "</span>",
+    '<span class="episodic-pv-sep" aria-hidden="true"> \u2022 </span>',
+    '<span class="episodic-pv-full">', name, "</span>"
+  ))
+}
+
 #' The headline's sentences, by the approved rules
 #'
 #' @param m `episodic_pv_model()`'s result.
@@ -50,7 +71,13 @@ episodic_pv_name_html <- function(name) {
 #' @noRd
 episodic_pv_headline <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   out <- list()
-  add <- function(x) out[[length(out) + 1L]] <<- x
+  sub <- logical(0)
+  # `below`: a sentence for the grey line beneath the headline rather than
+  # the headline itself (the open signals and how many are unassessed).
+  add <- function(x, below = FALSE) {
+    out[[length(out) + 1L]] <<- x
+    sub[length(sub) + 1L] <<- below
+  }
   w <- m$weekly
   num <- function(x) episodic_ov_num(x, lang = lang)
   if (m$n_period == 0) {
@@ -168,7 +195,7 @@ episodic_pv_headline <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       if (!any(open$level == "pathogen_region")) {
         parts <- episodic_tr("pv.h.open_no_region", list = parts, lang = lang)
       }
-      add(episodic_tr("pv.h.open", list = parts, lang = lang))
+      add(episodic_tr("pv.h.open", list = parts, lang = lang), below = TRUE)
       k <- sum(is.na(open$verdict))
       if (k > 0) {
         add(if (nrow(open) == 1) {
@@ -177,7 +204,7 @@ episodic_pv_headline <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
           episodic_tr("pv.h.unassessed_all", n = episodic_format_number(nrow(open), lang = lang), lang = lang)
         } else {
           episodic_tr("pv.h.unassessed", done = episodic_format_number(k, lang = lang), n = episodic_format_number(nrow(open), lang = lang), lang = lang)
-        })
+        }, below = TRUE)
       }
     } else if (nrow(m$signals) == 0) {
       add(episodic_tr("pv.h.no_signals", lang = lang))
@@ -197,7 +224,7 @@ episodic_pv_headline <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   } else {
     add(episodic_tr("pv.h.no_signals", lang = lang))
   }
-  out
+  structure(out, below = sub)
 }
 
 # -- Rail ----------------------------------------------------------------------
@@ -219,6 +246,10 @@ episodic_ui_pv_rail <- function(data, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   p <- data$pathogens
   shown <- p[p$active, , drop = FALSE]
   n_hidden <- sum(!p$active)
+  # Sent in alphabetical order, the rail's default; `data-pv-top` keeps
+  # the activity order for the other sort.
+  shown$activity_rank <- nrow(shown) - seq_len(nrow(shown))
+  shown <- shown[order(tolower(shown$short)), , drop = FALSE]
   rows <- lapply(seq_len(nrow(shown)), function(i) {
     r <- shown[i, , drop = FALSE]
     chip <- if (!is.na(r$band)) {
@@ -245,10 +276,10 @@ episodic_ui_pv_rail <- function(data, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       tabindex = "0",
       `data-pv-row` = r$stream_id,
       `data-pv-name` = tolower(r$short),
-      `data-pv-top` = nrow(shown) - i,
+      `data-pv-top` = r$activity_rank,
       `data-pv-seasonal` = if (isTRUE(r$seasonal)) "1" else "0",
       `data-pv-signals` = if (r$n_open_outbreaks + r$n_open_epidemics > 0) "1" else "0",
-      `data-pv-find` = tolower(paste(r$short, r$pathogen)),
+      `data-pv-find` = tolower(paste(r$short, r$pathogen, episodic_pathogen_display_name(r$pathogen))),
       shiny::tags$div(
         class = "episodic-ov-row-body",
         shiny::tags$div(
@@ -260,15 +291,21 @@ episodic_ui_pv_rail <- function(data, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
           class = "episodic-ov-row-line episodic-ov-row-sub",
           shiny::tags$span(class = "episodic-ov-row-n", episodic_ov_count(r$n_8w, "case", lang = lang)),
           episodic_ui_in_spark(r$spark[[1]], w = 72, h = 18),
-          shiny::tags$span(
-            class = paste(
-              "episodic-pv-change",
-              if (!is.na(r$change) && round(r$change) > 0) "episodic-pv-up",
-              if (!is.na(r$change) && round(r$change) < 0) "episodic-pv-down"
-            ),
-            title = episodic_tr("pv.rail.change_title", lang = lang),
-            if (is.na(change)) episodic_tr("misc.dash", lang = lang) else change
-          )
+          # A year-on-year change says something only of a seasonal
+          # pathogen; the others show their eight weeks alone.
+          if (isTRUE(r$seasonal)) {
+            shiny::tags$span(
+              class = paste(
+                "episodic-pv-change",
+                if (!is.na(r$change) && round(r$change) > 0) "episodic-pv-up",
+                if (!is.na(r$change) && round(r$change) < 0) "episodic-pv-down"
+              ),
+              title = episodic_tr("pv.rail.change_title", lang = lang),
+              if (is.na(change)) episodic_tr("misc.dash", lang = lang) else change
+            )
+          } else {
+            shiny::tags$span(class = "episodic-pv-change", `aria-hidden` = "true")
+          }
         ),
         if (r$n_open_outbreaks + r$n_open_epidemics > 0) {
           shiny::tags$div(class = "episodic-ov-row-line episodic-pv-signals", signals)
@@ -288,8 +325,8 @@ episodic_ui_pv_rail <- function(data, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
           class = "episodic-ov-seg",
           role = "group",
           `data-pv-seg` = "sort",
-          shiny::tags$button(type = "button", `data-value` = "activity", `aria-pressed` = "true", episodic_tr("pv.rail.sort_activity", lang = lang)),
-          shiny::tags$button(type = "button", `data-value` = "az", `aria-pressed` = "false", episodic_tr("pv.rail.sort_az", lang = lang))
+          shiny::tags$button(type = "button", `data-value` = "activity", `aria-pressed` = "false", episodic_tr("pv.rail.sort_activity", lang = lang)),
+          shiny::tags$button(type = "button", `data-value` = "az", `aria-pressed` = "true", episodic_tr("pv.rail.sort_az", lang = lang))
         )
       ),
       if (nrow(p) > 12) {
@@ -467,7 +504,7 @@ episodic_ui_pv_header <- function(m, lang) {
       class = "episodic-ov-header-text",
       shiny::tags$div(
         class = "episodic-ov-title-row",
-        shiny::tags$h1(class = "episodic-ov-title", episodic_pv_name_html(p$pathogen)),
+        shiny::tags$h1(class = "episodic-ov-title", episodic_pv_title(p$short, p$pathogen)),
         chips
       ),
       season,
@@ -498,7 +535,10 @@ episodic_ui_pv_header <- function(m, lang) {
 #' @keywords internal
 #' @noRd
 episodic_ui_pv_headline <- function(m, lang) {
-  sentences <- episodic_pv_headline(m, lang)
+  all <- episodic_pv_headline(m, lang)
+  below <- attr(all, "below")
+  sentences <- all[!below]
+  signals <- all[below]
   parts <- m$parts
   care <- parts$care_line[parts$care_line$part_key != "unknown", , drop = FALSE]
   care_text <- if (nrow(care) > 0) {
@@ -542,7 +582,16 @@ episodic_ui_pv_headline <- function(m, lang) {
       ),
       meter
     ),
-    shiny::tags$div(class = "episodic-ov-headline-sub", paste(sub, collapse = " \u00b7 "))
+    shiny::tags$div(
+      class = "episodic-ov-headline-sub",
+      if (length(signals) > 0) {
+        shiny::tags$div(
+          class = "episodic-pv-headline-signals",
+          lapply(seq_along(signals), function(i) shiny::tagList(if (i > 1) " ", signals[[i]]))
+        )
+      },
+      paste(sub, collapse = " \u00b7 ")
+    )
   )
 }
 
@@ -899,7 +948,8 @@ episodic_ui_pv_signal_table <- function(m, lang) {
 #' @noRd
 episodic_ui_pv_unavailable <- function(m, lang) {
   items <- c(
-    if (!is.na(m$mem$unavailable) && m$mem$unavailable != "not_seasonal") episodic_tr(paste0("pv.na.mem.", m$mem$unavailable), lang = lang),
+    # MEM is only said to be missing where the pathogen has a season.
+    if (m$seasonal && !is.na(m$mem$unavailable)) episodic_tr(paste0("pv.na.mem.", m$mem$unavailable), lang = lang),
     if (!m$has_tests) episodic_tr("pv.na.tests", lang = lang),
     if (is.null(m$rt)) {
       reason <- m$rt_unavailable
@@ -1020,7 +1070,7 @@ episodic_ui_pv_side <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
         episodic_ui_in_kv(season_rows),
         aside = episodic_tr("pv.side.season_aside", season = p$season_label %||% "", lang = lang)
       )
-    } else if (!is.na(m$mem$unavailable)) {
+    } else if (m$seasonal && !is.na(m$mem$unavailable)) {
       episodic_ui_in_section(
         episodic_tr("pv.side.season", lang = lang),
         shiny::tags$p(class = "episodic-ov-muted", episodic_tr(paste0("pv.na.mem.", m$mem$unavailable), lang = lang)),
