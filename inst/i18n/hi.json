@@ -1419,6 +1419,7 @@
   "plugins.result.link": "परिणाम खोलें",
   "plugins.result.title": "{name}",
   "plugins.run.refused": "यह प्लगइन अभी यहाँ नहीं चल सकता: इसे अक्षम किया गया हो सकता है, या आपके पास इसे चलाने की भूमिका नहीं है।",
+  "plugins.run.running": "चल रहा है। पूरा होने पर परिणाम यहाँ दिखेगा; इस बीच आप काम जारी रख सकते हैं।",
   "plugins.run_status.error": "प्लगइन ने एक त्रुटि बताई",
   "plugins.run_status.failed": "विफल",
   "plugins.run_status.success": "सफल",

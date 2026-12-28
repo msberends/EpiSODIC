@@ -37,6 +37,12 @@
 #'   `"de"`, `"hi"`, `"zh"`, or `"es"`, or a regional variant of
 #'   one (`"en-US"`, `"es-419"`). Defaults to the `EPISODIC_LANGUAGE`
 #'   environment variable, falling back to `"en"` if that is unset.
+#' @param workers Number of worker processes for the work that takes
+#'   seconds: rendering an outbreak report and running a plugin from its
+#'   button. Each runs in a worker while the dashboard keeps serving every
+#'   session. Workers need the suggested package mirai; without it, or with
+#'   `workers = 0`, that work runs in the dashboard's own process, and
+#'   other sessions wait until it is done.
 #' @param ... Passed on to [shiny::runApp()], e.g. `port` or `host`.
 #' @return Invisible; called for its side effect of starting the app. This
 #'   call blocks until the app is stopped.
@@ -49,6 +55,7 @@
 #' @export
 episodic_run_app <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
                              lang = Sys.getenv("EPISODIC_LANGUAGE"),
+                             workers = 2L,
                              ...) {
   rlang::check_installed(c("shiny", "bslib"))
   if (is.na(db_path) || !nzchar(db_path)) {
@@ -66,5 +73,8 @@ episodic_run_app <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
     ui = episodic_app_ui(lang = lang),
     server = episodic_app_server_factory(db_path, lang = lang)
   )
+  if (episodic_app_workers_start(workers)) {
+    on.exit(episodic_app_workers_stop(), add = TRUE)
+  }
   shiny::runApp(app, ...)
 }

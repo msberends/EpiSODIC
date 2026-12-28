@@ -1419,6 +1419,7 @@
   "plugins.result.link": "Das Ergebnis öffnen",
   "plugins.result.title": "{name}",
   "plugins.run.refused": "Dieses Plugin kann hier gerade nicht laufen: Es wurde möglicherweise deaktiviert, oder Sie haben nicht die Rolle, um es zu starten.",
+  "plugins.run.running": "Läuft. Das Ergebnis erscheint hier, sobald es fertig ist; Sie können inzwischen weiterarbeiten.",
   "plugins.run_status.error": "Das Plugin meldete einen Fehler",
   "plugins.run_status.failed": "Fehlgeschlagen",
   "plugins.run_status.success": "Erfolgreich",

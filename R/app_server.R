@@ -588,6 +588,9 @@ episodic_app_server_factory <- function(db_path,
         return(NULL)
       }
       user <- current_user()
+      # A finished report render touches the database version: the
+      # report tab then redraws with the new version listed.
+      if (identical(tab, "report")) db_version()
       switch(tab,
         linelist = if (is.null(user)) {
           episodic_ui_linelist_locked_panel(lang = lang)
@@ -801,6 +804,7 @@ episodic_app_server_factory <- function(db_path,
         return(NULL)
       }
       m <- ev_model()
+      if (identical(tab, "report")) db_version()
       switch(tab,
         rt = shiny::tagList(
           episodic_ui_epidemic_rt_panel(m, lang = lang),
@@ -1017,7 +1021,7 @@ episodic_app_server_factory <- function(db_path,
       db_path = db_path,
       lang = lang,
       current_user = current_user,
-      selected_cluster_id = selected_cluster_id
+      db_touch = db_touch
     )
     episodic_app_server_notes(
       input,
@@ -1063,6 +1067,7 @@ episodic_app_server_factory <- function(db_path,
       lang = lang,
       current_user = current_user,
       access_granted = access_granted,
+      db_path = db_path,
       selected_cluster_id = selected_cluster_id,
       selected_epidemic_id = selected_epidemic_id
     )

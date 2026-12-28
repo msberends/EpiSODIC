@@ -7,6 +7,7 @@
 episodic_run_app(
   db_path = Sys.getenv("EPISODIC_DB", unset = NA),
   lang = Sys.getenv("EPISODIC_LANGUAGE"),
+  workers = 2L,
   ...
 )
 }
@@ -20,6 +21,13 @@ is no in-app language switcher. One of \code{"en"}, \code{"ar"}, \code{"nl"}, \c
 \code{"de"}, \code{"hi"}, \code{"zh"}, or \code{"es"}, or a regional variant of
 one (\code{"en-US"}, \code{"es-419"}). Defaults to the \code{EPISODIC_LANGUAGE}
 environment variable, falling back to \code{"en"} if that is unset.}
+
+\item{workers}{Number of worker processes for the work that takes
+seconds: rendering an outbreak report and running a plugin from its
+button. Each runs in a worker while the dashboard keeps serving every
+session. Workers need the suggested package mirai; without it, or with
+\code{workers = 0}, that work runs in the dashboard's own process, and
+other sessions wait until it is done.}
 
 \item{...}{Passed on to \code{\link[shiny:runApp]{shiny::runApp()}}, e.g. \code{port} or \code{host}.}
 }

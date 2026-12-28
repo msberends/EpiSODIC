@@ -58,6 +58,7 @@ Suggests:
     jsonlite,
     knitr,
     Microsoft365R,
+    mirai,
     pkgdown,
     processx,
     quarto,

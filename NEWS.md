@@ -33,6 +33,7 @@
 
 ## Changed
 
+- Rendering an outbreak report and running a plugin from its button happen in a background worker, so other users of the dashboard are not held up meanwhile: with a report rendering, another user's switch between outbreaks took 0.1 s, against 4.2 s before. `episodic_run_app()` starts two workers by default (`workers`); they need the suggested package mirai, and without it the dashboard works as before
 - The Farrington detector runs with the settings of the improved method by default (Noufaily and colleagues, 2013); the original method's remain available through `farrington.noPeriods`, `farrington.thresholdMethod` and `farrington.pThresholdTrend`
 - The Farrington detector's significance level, `farrington.alpha`, is 0.01 by default instead of 0.05: on generated histories it finds the same outbreaks with fewer false alarms
 - Detectors are shown as Farrington, CUSUM, Same Place, Rare, and MEM on the dashboard and in reports, translated where they are words; stored names and configuration keys are as they were

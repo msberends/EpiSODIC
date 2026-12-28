@@ -1632,12 +1632,12 @@ episodic_ui_report_panel <- function(con,
           id = "report-render-button",
           class = "episodic-btn",
           # Disabling the button and showing the "generating" text happens
-          # here, client-side, at click time - the render itself is a
-          # long, synchronous server call that blocks the whole session,
-          # so nothing pushed from a Shiny observer could appear on
-          # screen before it finishes. episodic_app_server_report() clears
-          # both again once it is done (a fresh dossier pane on success,
-          # a small reset script alongside the error message on failure).
+          # here, client-side, at click time: without background workers
+          # the render blocks the session, so nothing pushed from a Shiny
+          # observer could appear before it finishes. With workers it runs
+          # as a task. episodic_app_server_report() clears both again once
+          # it is done (a fresh dossier pane on success, a small reset
+          # script alongside the error message on failure).
           onclick = sprintf(
             "this.disabled=true; document.getElementById('report-render-pending').style.display='block'; Shiny.setInputValue('report_render_submit', %d, {priority: 'event'})",
             cluster_id

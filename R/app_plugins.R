@@ -487,10 +487,28 @@ episodic_ui_plugin_result_modal <- function(plugin, outcome, lang = Sys.getenv("
   )
 }
 
+#' The dialog shown while a plugin runs as a background task
+#' @keywords internal
+#' @noRd
+episodic_ui_plugin_running_modal <- function(plugin, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  shiny::modalDialog(
+    title = episodic_tr("plugins.result.title", name = episodic_plugin_label(plugin, lang = lang), lang = lang),
+    easyClose = TRUE,
+    footer = shiny::tags$button(
+      type = "button", class = "episodic-btn", `data-bs-dismiss` = "modal",
+      episodic_tr("misc.close", lang = lang)
+    ),
+    shiny::tags$p(class = "episodic-form-hint", role = "status", episodic_tr("plugins.run.running", lang = lang))
+  )
+}
+
 #' Wire the Plugins screen and the dossier buttons
 #'
 #' @param input,output,session The Shiny server function's own arguments.
 #' @param con A [DBI::DBIConnection-class].
+#' @param db_path Path to the database, or a MariaDB DSN: a plugin run
+#'   from its button runs as a background task on a connection of its own
+#'   (see `episodic_app_task()`). `NULL` runs it on `con`, in the session.
 #' @param lang Session language.
 #' @param current_user A `shiny::reactiveVal` holding the signed-in
 #'   user's account row, or `NULL`.
@@ -508,6 +526,7 @@ episodic_app_server_plugins <- function(input,
                                         lang = Sys.getenv("EPISODIC_LANGUAGE"),
                                         current_user,
                                         access_granted,
+                                        db_path = NULL,
                                         selected_cluster_id,
                                         selected_epidemic_id) {
   notice <- shiny::reactiveVal(NULL)
@@ -650,20 +669,38 @@ episodic_app_server_plugins <- function(input,
     }
     list(user = user, plugin = plugin, cluster_id = cluster_id)
   }
+  failed <- function(message) {
+    list(status = "failed", message = NA_character_, link = NA_character_, step = NA_character_, detail = message)
+  }
+  # The plugin the running task is for, to title its result.
+  running <- NULL
+  invoke <- if (is.null(db_path)) {
+    NULL
+  } else {
+    episodic_app_task("episodic_app_task_plugin", function(result) {
+      outcome <- if (isTRUE(result$ok)) result$value else failed(result$message)
+      shiny::showModal(episodic_ui_plugin_result_modal(running, outcome, lang = lang))
+      touch()
+    })
+  }
   run_plugin <- function(target) {
+    context <- list(cluster_id = target$cluster_id, user = list(username = target$user$username, role = target$user$role))
+    if (!is.null(invoke)) {
+      running <<- target$plugin
+      shiny::showModal(episodic_ui_plugin_running_modal(target$plugin, lang = lang))
+      invoke(list(
+        db_path = db_path, plugin = target$plugin, context = context,
+        config = episodic_config_resolve(), lang = lang, user_id = target$user$user_id
+      ))
+      return(invisible(NULL))
+    }
     outcome <- tryCatch(
       episodic_plugin_invoke(
-        con, target$plugin,
-        list(cluster_id = target$cluster_id, user = list(username = target$user$username, role = target$user$role)),
+        con, target$plugin, context,
         "dashboard", episodic_config_resolve(),
         lang = lang, user_id = target$user$user_id
       ),
-      error = function(e) {
-        list(
-          status = "failed", message = NA_character_, link = NA_character_,
-          step = NA_character_, detail = conditionMessage(e)
-        )
-      }
+      error = function(e) failed(conditionMessage(e))
     )
     shiny::showModal(episodic_ui_plugin_result_modal(target$plugin, outcome, lang = lang))
     touch()

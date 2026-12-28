@@ -1419,6 +1419,7 @@
   "plugins.result.link": "打开结果",
   "plugins.result.title": "{name}",
   "plugins.run.refused": "此插件目前无法在此运行：它可能已被停用，或者您没有运行它的角色。",
+  "plugins.run.running": "正在运行。完成后结果将显示在此处；在此期间您可以继续工作。",
   "plugins.run_status.error": "插件报告了错误",
   "plugins.run_status.failed": "失败",
   "plugins.run_status.success": "成功",

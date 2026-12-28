@@ -1419,6 +1419,7 @@
   "plugins.result.link": "Abrir el resultado",
   "plugins.result.title": "{name}",
   "plugins.run.refused": "Este plugin no puede ejecutarse aquí ahora: puede que se haya desactivado, o que usted no tenga el rol para ejecutarlo.",
+  "plugins.run.running": "En curso. El resultado aparecerá aquí cuando termine; mientras tanto puede seguir trabajando.",
   "plugins.run_status.error": "El plugin informó de un error",
   "plugins.run_status.failed": "Fallido",
   "plugins.run_status.success": "Correcto",

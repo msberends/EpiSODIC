@@ -1419,6 +1419,7 @@
   "plugins.result.link": "فتح النتيجة",
   "plugins.result.title": "{name}",
   "plugins.run.refused": "لا يمكن لهذا المكوّن الإضافي أن يعمل هنا الآن: ربما عُطّل، أو ليس لديك الدور اللازم لتشغيله.",
+  "plugins.run.running": "قيد التشغيل. ستظهر النتيجة هنا عند الانتهاء؛ ويمكنك متابعة العمل في هذه الأثناء.",
   "plugins.run_status.error": "أبلغ المكوّن الإضافي عن خطأ",
   "plugins.run_status.failed": "فشل",
   "plugins.run_status.success": "نجح",

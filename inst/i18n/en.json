@@ -1419,6 +1419,7 @@
   "plugins.result.link": "Open the result",
   "plugins.result.title": "{name}",
   "plugins.run.refused": "This plugin cannot run here now: it may have been disabled, or you may not have the role to run it.",
+  "plugins.run.running": "Running. The result shows here when it is done; you can carry on meanwhile.",
   "plugins.run_status.error": "The plugin reported an error",
   "plugins.run_status.failed": "Failed",
   "plugins.run_status.success": "Succeeded",
