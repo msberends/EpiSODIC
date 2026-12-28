@@ -937,6 +937,35 @@ episodic_ui_ev_season_table <- function(m, lang) {
 #' The values the browser draws the epidemic's charts from
 #' @keywords internal
 #' @noRd
+#' The y axis of a chart of weekly counts: its breaks, from 0 to the top
+#'
+#' Round breaks from the scales package, the axis top being the last. Of
+#' the candidate sets (pretty and extended breaks, whole numbers, 4 to 7
+#' breaks) the one with the lowest top that still clears the highest
+#' value with room for its label is taken, so that the headroom stays
+#' within about a quarter (106 cases: 0, 40, 80, 120).
+#' @param max The highest value on the chart.
+#' @return An integer vector of breaks.
+#' @keywords internal
+#' @noRd
+episodic_ui_axis_breaks <- function(max) {
+  max <- suppressWarnings(max(c(max, 0), na.rm = TRUE))
+  v <- max(max * 1.08, 4)
+  candidates <- c(
+    lapply(3:8, function(n) scales::breaks_pretty(n = n)(c(0, v))),
+    lapply(3:6, function(n) scales::breaks_extended(n = n, only.loose = TRUE, Q = c(1, 5, 2, 2.5))(c(0, v)))
+  )
+  candidates <- Filter(function(b) min(b) == 0 && max(b) >= v && all(b == round(b)), candidates)
+  top <- vapply(candidates, max, numeric(1))
+  k <- lengths(candidates)
+  ok <- top <= max(max * 1.25, 5) & k >= 4 & k <= 7
+  if (!any(ok)) {
+    ok <- top == min(top)
+  }
+  i <- which(ok)[order(top[ok], k[ok])][1]
+  as.integer(candidates[[i]])
+}
+
 episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   w <- m$weekly
   th <- m$thresholds
@@ -977,6 +1006,14 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       colours = colours,
       levels = level_names,
       overlay = overlay,
+      axis = list(
+        weekly = episodic_ui_axis_breaks(max(w$n_cases, 0, na.rm = TRUE)),
+        overlay = if (!is.null(s)) {
+          shown <- Filter(function(r) isTRUE(r$used) || isTRUE(r$current), s$rows)
+          values <- suppressWarnings(as.numeric(unlist(c(lapply(shown, function(r) r$n), s$typical$upper))))
+          episodic_ui_axis_breaks(max(c(values, 0), na.rm = TRUE))
+        }
+      ),
       months = unname(months),
       t = list(
         tip = episodic_tr("ev.weekly.tip", ref = m$ref, lang = lang),

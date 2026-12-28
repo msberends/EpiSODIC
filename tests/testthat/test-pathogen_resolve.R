@@ -209,16 +209,18 @@ test_that("a virus name stays upright, a bacterial species not", {
   )
 })
 
-test_that("a virus is shown in title case, without a Human its abbreviation drops", {
+test_that("a virus is shown in title case, without Human but for hMPV", {
   expect_equal(
     episodic_pathogen_display_name(c(
       "Human respiratory syncytial virus", "Human metapneumovirus", "Human parainfluenza virus 3",
       "Human immunodeficiency virus 1", "Varicella-zoster virus", "Rhinovirus/enterovirus",
+      "Human adenovirus", "Seasonal human coronavirus", "Human coronavirus 229E",
       "Methicillin-resistant Staphylococcus aureus", "Escherichia coli", NA
     )),
     c(
       "Respiratory Syncytial Virus", "Human Metapneumovirus", "Parainfluenza Virus 3",
-      "Human Immunodeficiency Virus 1", "Varicella-Zoster Virus", "Rhinovirus/Enterovirus",
+      "Immunodeficiency Virus 1", "Varicella-Zoster Virus", "Rhinovirus/Enterovirus",
+      "Adenovirus", "Seasonal Coronavirus", "Coronavirus 229E",
       "Methicillin-resistant Staphylococcus aureus", "Escherichia coli", NA
     )
   )
@@ -244,4 +246,17 @@ test_that("the former-name line is shown only for a pathogen that has one, in th
   expect_match(html, "episodic-dossier-formerly", fixed = TRUE)
   expect_null(episodic_ui_pathogen_formerly("Staphylococcus aureus", lang = "en"))
   expect_null(episodic_ui_pathogen_formerly("Influenza A virus", lang = "en"))
+})
+
+test_that("a chart's y axis ends on a round number at most a quarter above its highest week", {
+  for (max in c(1, 5, 9, 20, 63, 77, 106, 146, 1000)) {
+    b <- episodic_ui_axis_breaks(max)
+    expect_equal(b[1], 0L)
+    expect_gte(b[length(b)], max)
+    expect_lte(b[length(b)], max(max * 1.25, 5))
+    expect_true(length(unique(diff(b))) == 1)
+  }
+  expect_equal(episodic_ui_axis_breaks(106), c(0L, 40L, 80L, 120L))
+  expect_equal(episodic_ui_axis_breaks(63), c(0L, 25L, 50L, 75L))
+  expect_equal(episodic_ui_axis_breaks(0), 0:4)
 })

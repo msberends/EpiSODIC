@@ -37,6 +37,7 @@ Imports:
     mem,
     rlang,
     RSQLite,
+    scales,
     shiny (>= 1.14.0),
     sodium,
     surveillance,

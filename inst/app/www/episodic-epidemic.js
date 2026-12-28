@@ -63,24 +63,13 @@
     return v || fallback;
   }
 
-  /* The axis top: `v` (the highest value with its margin) rounded up on
-     the coarsest round step that keeps it within 12% of `v`, so that the
-     top is never more than about a quarter above the highest week (106
-     cases give 125, not 200). Steps are whole numbers: these are counts. */
-  function niceTop(v) {
-    if (!(v > 0)) { return 4; }
-    var limit = v * 1.12 + 1e-9;
-    var k = Math.floor(Math.log10(v));
-    var best = Math.ceil(v), bestStep = 0;
-    [Math.pow(10, k - 1), Math.pow(10, k)].forEach(function (e) {
-      [1, 2, 2.5, 5].forEach(function (m) {
-        var st = m * e;
-        if (st < 1) { return; }
-        var top = Math.ceil(v / st - 1e-9) * st;
-        if (top <= limit && st > bestStep && top === Math.round(top)) { best = top; bestStep = st; }
-      });
-    });
-    return best;
+  /* The y axis breaks, computed in R with the scales package; the top
+     is the last. Without them (an older page), five even breaks. */
+  function axisBreaks(which, max) {
+    var b = data.axis && data.axis[which];
+    if (b && b.length > 1) { return b; }
+    var top = Math.max(4, Math.ceil(max * 1.12));
+    return [0, 1, 2, 3, 4].map(function (k) { return Math.round(top * k / 4); });
   }
 
   function day(iso) {
@@ -147,12 +136,13 @@
     var max = 0;
     weeks.forEach(function (w) { max = Math.max(max, w.n); });
     var th = data.thresholds;
-    var top = niceTop(Math.max(max * 1.12, 4));
+    var breaks = axisBreaks("weekly", max);
+    var top = breaks[breaks.length - 1];
     var y = function (v) { return T + ph - Math.min(v, top) / top * ph; };
     var s = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "class": "episodic-ev-svg" });
     s.appendChild(svg("rect", { x: L, y: T, width: pw, height: ph, fill: cssVar("bg-subtle", "#EBEBEB"), "fill-opacity": 0.55 }));
     drawBands(s, y, L, L + pw, top, true);
-    [0, Math.round(top / 2), top].forEach(function (v) {
+    breaks.forEach(function (v) {
       s.appendChild(svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", "class": "episodic-ev-axis" }, Math.round(v * 10) / 10));
     });
     var band = pw / weeks.length;
@@ -207,15 +197,17 @@
     });
     if (ov.typical) { ov.typical.upper.forEach(function (v) { if (v !== null) { max = Math.max(max, v); } }); }
     var th = data.thresholds;
-    var top = niceTop(Math.max(max * 1.12, 4));
+    var breaks = axisBreaks("overlay", max);
+    var top = breaks[breaks.length - 1];
     var f = state.scale === "sqrt" ? Math.sqrt : function (v) { return v; };
     var y = function (v) { return T + ph - f(Math.min(Math.max(v, 0), top)) / f(top) * ph; };
     var s = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "class": "episodic-ev-svg" });
     s.appendChild(svg("rect", { x: L, y: T, width: pw, height: ph, fill: cssVar("bg-subtle", "#EBEBEB"), "fill-opacity": 0.55 }));
     drawBands(s, y, L, L + pw, top, true);
-    /* Whole counts only: a tick that would fall between two is placed on
-       the nearer one. */
-    var ticks = (state.scale === "sqrt" ? [0, top / 4, top] : [0, top / 4, top / 2, top * 3 / 4, top]).map(Math.round);
+    /* On the square-root scale the low breaks crowd together: every
+       other one is labelled, the top always. */
+    var ticks = state.scale === "sqrt" && breaks.length > 4 ?
+      breaks.filter(function (v, i) { return i % 2 === 0 || i === breaks.length - 1; }) : breaks;
     ticks.forEach(function (v) {
       s.appendChild(svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", "class": "episodic-ev-axis" }, Math.round(v * 10) / 10));
     });

@@ -39,8 +39,9 @@
 #' Typhimurium), as AMR has it. Ranks above family stay upright
 #' (Enterobacterales). Resistance markers in front stay upright
 #' (NDM-*Klebsiella pneumoniae*). Virus names stay upright and are shown
-#' in title case, without a leading "Human" that their abbreviation drops
-#' (Norovirus, Influenza A Virus, Respiratory Syncytial Virus).
+#' in title case and without "Human" (Norovirus, Influenza A Virus,
+#' Respiratory Syncytial Virus, Adenovirus), Human Metapneumovirus
+#' excepted.
 #'
 #' `episodic_ui_code_join()` renders technical identifiers (environment
 #' variables, package names) as inline `<code>`, joined into one string.
@@ -82,9 +83,9 @@ episodic_ui_italicise_taxon <- function(pathogen) {
 #' A pathogen's name as the dashboard shows it
 #'
 #' Virus names from the pathogen catalogue are shown in title case
-#' ("Respiratory Syncytial Virus"), without a leading "Human" unless the
-#' virus's abbreviation keeps it (hMPV, HIV, HCoV-229E): the field writes
-#' RSV, not HRSV. The stored name is not changed; it is what cases,
+#' ("Respiratory Syncytial Virus"), without "Human" unless the
+#' abbreviation the field writes keeps it in lower case (hMPV): RSV, not
+#' HRSV; Adenovirus, not Human adenovirus. The stored name is not changed; it is what cases,
 #' streams and the pathogen configuration are matched on. Every other
 #' name is returned as it is.
 #'
@@ -101,8 +102,10 @@ episodic_pathogen_display_name <- function(pathogen) {
   }
   name <- pathogen[is_virus]
   abbreviation <- unname(virus[name])
-  drop <- startsWith(name, "Human ") & !is.na(abbreviation) & !grepl("^[Hh]", abbreviation)
-  name[drop] <- substring(name[drop], 7L)
+  # "Human" goes, wherever it stands, except where the abbreviation the
+  # field writes keeps it in lower case (hMPV).
+  keep <- !is.na(abbreviation) & grepl("^h", abbreviation)
+  name[!keep] <- gsub("^Human |(?<= )human ", "", name[!keep], perl = TRUE)
   out[is_virus] <- gsub("(^|[ /-])([a-z])", "\\1\\U\\2", name, perl = TRUE)
   out
 }
