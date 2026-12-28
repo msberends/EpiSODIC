@@ -1032,6 +1032,40 @@ test:
 4. *MEM and the effect-size floor.* MEM is not held to it. Where MEM and an
    outbreak detector flag the same stream and their merged signal does not
    clear the floor, the epidemic opens on MEM's detection alone.
+5. *One season is one epidemic* (commit `3dc771d5` and the one after it). Without the floor, a
+   count that dipped below MEM's threshold and crossed it again opened a
+   second or third epidemic in the same season. The crossing is now
+   linked to the epidemic the season already has
+   (`episodic_reconcile_find_season()`), and nothing else about that
+   epidemic changes. Do not extend it: two earlier versions did, the
+   first always and the second only where no outbreak detector had
+   signalled in it, and lost 2 of 86 and 1 of 285 outbreaks, which
+   drowned in the cases of the weeks between.
+
+**Considered and not built.** A same-place or rare-pathogen detection that
+clears the floor by itself does not open a cluster when it is merged with
+a weaker Farrington or CUSUM one. Letting it open one changed nothing: on
+68 development histories every entry was the same with and without. The
+rule set beforehand (F2 up, with the interval of the paired difference
+above zero, and precision not down) was not met.
+
+**Measured on development seeds, EpiSODIC alone, outbreaks of 3 or more
+cases.** Not study results, and not to be quoted.
+
+| | Histories | Found | False alarms | Precision | F2 |
+|---|---|---|---|---|---|
+| Before the four changes | 1001 to 1034 | 137 of 175 | 50 | 73.8% | 0.774 |
+| With them | 1001 to 1034 | 137 of 175 | 47 | 74.9% | 0.776 |
+| With them | 1001 to 1068 | 282 of 346 | 78 | 78.7% | 0.809 |
+| The 43 in which a season signal that opened again took up a real outbreak: without one epidemic per season | 43 | 182 of 221 | 48 | 79.5% | 0.818 |
+| The same: with it | 43 | 182 of 221 | 48 | 79.5% | 0.818 |
+
+In those 43 histories the seasons (RSV, influenza A and norovirus, 129 in
+all) with two or more epidemics on the board fell from 61 to 22. In the 22
+an outbreak detector cleared the floor later in the season and opened an
+epidemic of its own, as it should. Seasons without any MEM entry on the
+board rose from 9 to 15: their epidemic is suppressed behind an
+institution's outbreak, and the later crossings no longer show beside it.
 
 #### 0.9.1 The decisions
 

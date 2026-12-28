@@ -1427,7 +1427,7 @@ test_that("a season opens at its threshold, without the outbreak detections that
   expect_equal(linked$detector, "mem")
 })
 
-test_that("a second crossing in the same season extends its epidemic, and the next season opens its own", {
+test_that("a second crossing in the same season is recorded in its epidemic, and the next season opens its own", {
   env <- reconcile_setup()
   on.exit(DBI::dbDisconnect(env$con))
   run_id <- episodic_db_run_start(env$con, "h", "a")
@@ -1461,26 +1461,14 @@ test_that("a second crossing in the same season extends its epidemic, and the ne
   cross("2025-01-06", "2025-01-12", "2024/2025")
   clusters <- cross("2025-03-03", "2025-03-09", "2024/2025")
   expect_equal(nrow(clusters), 1)
-  expect_equal(c(clusters$first_day, clusters$last_day), c("2025-01-06", "2025-03-09"))
-  # It stays a season signal: the weak outbreak detections are not linked.
+  # The epidemic keeps its own days and cases, and stays a season signal:
+  # the weak outbreak detections are not linked.
+  expect_equal(c(clusters$first_day, clusters$last_day), c("2025-01-06", "2025-01-12"))
+  expect_equal(clusters$n_cases, 13)
   linked <- DBI::dbGetQuery(
-    env$con, "SELECT DISTINCT detector FROM episodic_detection WHERE cluster_id IS NOT NULL"
+    env$con, "SELECT detector FROM episodic_detection WHERE cluster_id IS NOT NULL"
   )
-  expect_equal(linked$detector, "mem")
+  expect_equal(linked$detector, c("mem", "mem"))
 
   expect_equal(nrow(cross("2025-12-01", "2025-12-07", "2025/2026")), 2)
-
-  # An epidemic that holds an outbreak keeps its own days and cases.
-  DBI::dbExecute(
-    env$con,
-    "UPDATE episodic_detection SET cluster_id = ? WHERE detector = 'farrington' AND first_day = '2025-12-01'",
-    params = list(max(clusters$cluster_id) + 1L)
-  )
-  clusters <- cross("2026-02-02", "2026-02-08", "2025/2026")
-  expect_equal(clusters$last_day, c("2025-03-09", "2025-12-07"))
-  expect_equal(clusters$n_cases[2], 13)
-  linked <- DBI::dbGetQuery(
-    env$con, "SELECT cluster_id FROM episodic_detection WHERE detector = 'mem' AND first_day = '2026-02-02'"
-  )
-  expect_equal(linked$cluster_id, clusters$cluster_id[2])
 })

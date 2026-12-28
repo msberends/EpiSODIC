@@ -41,7 +41,7 @@
 - The Farrington detector runs with the settings of the improved method by default (Noufaily and colleagues, 2013); the original method's remain available through `farrington.noPeriods`, `farrington.thresholdMethod` and `farrington.pThresholdTrend`
 - The Farrington detector's significance level, `farrington.alpha`, is 0.01 by default instead of 0.05: on generated histories it finds the same outbreaks with fewer false alarms
 - MEM opens an epidemic as soon as its threshold is crossed; the minimum of 3 cases above the threshold (`effect_size_floor`) no longer applies to it
-- One season is one epidemic: when a pathogen falls below its MEM threshold and crosses it again in the same season, it belongs to the epidemic that season already has, and no second one opens. That epidemic is extended, unless an outbreak detector signalled in it too: then it keeps its own days and cases, and returns for reassessment if it was assessed or closed
+- One season is one epidemic: when a pathogen falls below its MEM threshold and crosses it again in the same season, this is recorded in the epidemic that season already has, and no second one opens. That epidemic keeps its own days and cases, and returns for reassessment if it was assessed or closed
 - Detectors are shown as Farrington, CUSUM, Same Place, Rare, and MEM on the dashboard and in reports, translated where they are words; stored names and configuration keys are as they were
 - The default configuration file holds example settings, as comments, for the improved and the original Farrington method
 - The published validation results are those of this version, measured on newly generated outbreaks: 89.8% of outbreaks found, 79% precision and F2 0.87, no measurable difference from version 0.28.0
