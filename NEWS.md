@@ -50,6 +50,9 @@
 - An export file carries the `marker` column by default (`export.fields`) and is of payload version 2; files of version 1 are still read
 - Each run stores summaries for the dashboard in six tables of the same database: the ages in each stream, the cases around each open outbreak, the cases per place and month, and for each open epidemic its stream's cases per day. Opening an outbreak or an epidemic reads them instead of the case table: on a benchmark database of 500,000 cases on MariaDB, switching outbreak takes about 110 ms instead of 650 ms for one user, and about 160 ms instead of 2,000 ms for three users at once, with the browser slowed four times; switching epidemic takes about 190 ms instead of 520 ms for one user, and about 360 ms instead of 1,340 ms for three users at once
 - The line list, map and places, report and detection settings of an outbreak are built only when their tab is opened, and the trend, Rt and positivity panels only when asked for
+- Virus names are shown in title case and without "Human" (Respiratory Syncytial Virus, Adenovirus), except where the field keeps it (Human Metapneumovirus, Human Herpesvirus 6, Human Immunodeficiency Virus, Human T-Lymphotropic Virus); stored names are unchanged. A dossier's title puts the pathogen's abbreviation in front (RSV · Respiratory Syncytial Virus, MRSA · Methicillin-resistant *Staphylococcus aureus*)
+- The y axes of the weekly charts end on a round number at most about a quarter above the highest week, with evenly spaced breaks from the scales package, now among the imports
+- The screenshots in the package are of the four main screens only, compressed; those of the Instance screen are on the website alone, and `vignette("overview")` describes the dashboard as it is now
 
 ## Fixed
 

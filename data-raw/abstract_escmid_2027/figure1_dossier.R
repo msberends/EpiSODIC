@@ -18,7 +18,8 @@ script_dir <- dirname(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), v
 source_png <- if (length(args) >= 1) {
   path.expand(args[[1]])
 } else {
-  file.path(script_dir, "..", "..", "man", "figures", "main_screen.png")
+  # main_screen.png until 0.30.0, which renamed it outbreaks_screen.png.
+  file.path(script_dir, "..", "..", "man", "figures", "outbreaks_screen.png")
 }
 out_png <- if (length(args) >= 2) {
   path.expand(args[[2]])

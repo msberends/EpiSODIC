@@ -103,6 +103,11 @@
   }
 
   function drawBands(g, y, x0, x1, top, label) {
+    /* Labels are drawn top band first, and one that would overlap the
+       label above it is left out (thresholds close together, or a tall
+       axis over low thresholds). */
+    var lastY = -Infinity;
+    var labels = [];
     bands().forEach(function (b) {
       if (b.from >= top) { return; }
       var hi = Math.min(b.to, top);
@@ -115,8 +120,13 @@
       if (label) {
         var text = b.level === "very_high" ? fmt(data.t.very_high_from, { x: Math.round(b.from * 10) / 10 }) : data.levels[b.level];
         var ty = b.level === "very_high" ? y(b.from) - 3 : (y(b.from) + y(hi)) / 2 + 3;
-        g.appendChild(svg("text", { x: x1 + 4, y: ty, "class": "episodic-ev-band-label" }, text));
+        labels.push({ y: ty, text: text });
       }
+    });
+    labels.reverse().forEach(function (l) {
+      if (l.y - lastY < 12) { return; }
+      g.appendChild(svg("text", { x: x1 + 4, y: l.y, "class": "episodic-ev-band-label" }, l.text));
+      lastY = l.y;
     });
   }
 

@@ -12,9 +12,9 @@ Screenshots below live in man/figures/ (ships with the package, so
 they also render on the CRAN page), regenerated against episodic_demo().
 -->
 <p align="center">
-  <img src="man/figures/main_screen.png" alt="A cluster dossier: case stats, status trajectory, an automatically generated plain-language interpretation, the epidemic curve, and the classification panel" width="800">
+  <img src="man/figures/outbreaks_screen.png" alt="An outbreak dossier: its headline, key figures and epidemic curve, between the rail of open outbreaks and the assessment pane" width="800">
   <br>
-  <em>A cluster dossier - case stats, status trajectory, an automatically generated interpretation of the evidence, the epidemic curve, and the classification panel, alongside the rail of open clusters.</em>
+  <em>An outbreak dossier: an automatically generated headline, the key figures and the epidemic curve, between the rail of open outbreaks and the assessment pane.</em>
 </p>
 
 Statistical methods for spotting an unusual rise in infections are not new: the Farrington algorithm and its successors have run at national public health institutes since the early 1990s, and R has a solid reference implementation in the `surveillance` package. Two things have been missing:
@@ -110,14 +110,19 @@ The study's outbreaks come from a literature-informed generator: it encodes no d
 </details>
 
 <p align="center">
-  <img src="man/figures/pathogen_screen.png" alt="The Pathogen screen: weekly numbers of cases, reproduction number, with geographic and demographic distribution" width="800">
+  <img src="man/figures/epidemics_screen.png" alt="The Epidemics screen: an epidemic dossier with its intensity, key figures and the weekly case curve with the MEM intensity bands" width="800">
   <br>
-  <em>The Pathogen screen - weekly numbers of cases, reproduction number, with geographic and demographic distribution.</em>
+  <em>The Epidemics screen: where an epidemic stands, its weekly cases against the MEM intensity bands, and the season declaration beside the classification.</em>
 </p>
 <p align="center">
-  <img src="man/figures/archive_screen.png" alt="The Archive screen: previously detected clusters" width="800">
+  <img src="man/figures/pathogens_screen.png" alt="The Pathogens screen: one pathogen over a season, with its headline, key figures and the weekly cases against the MEM thresholds" width="800">
   <br>
-  <em>The Archive screen - previously detected clusters.</em>
+  <em>The Pathogens screen: one pathogen across the whole catchment over a season or any other period.</em>
+</p>
+<p align="center">
+  <img src="man/figures/institutions_screen.png" alt="The Institutions screen: one hospital with its open outbreaks and every outbreak there on a timeline per pathogen" width="800">
+  <br>
+  <em>The Institutions screen: every outbreak in one hospital or practice, and how it compares with others of its type.</em>
 </p>
 
 ## Installation
@@ -161,7 +166,7 @@ Everything past "what is this and how do I try it" lives in the package's vignet
 
 | Read this... | ...for |
 |---|---|
-| [Overview](https://msberends.github.io/EpiSODIC/articles/overview.html) | What EpiSODIC does: the Clusters and Pathogen screens' two altitudes, and the Performance, Archive, Streams, Activity and Info screens around them. |
+| [Overview](https://msberends.github.io/EpiSODIC/articles/overview.html) | What EpiSODIC does: the Outbreaks, Epidemics, Pathogens and Institutions screens, and the Instance screen with Performance, Archive, Streams, Activity, Info and Settings. |
 | [Getting your data in](https://msberends.github.io/EpiSODIC/articles/data-format.html) | The case data requirements - every column, what's optional, `episodic_check_cases()`/`episodic_check_denominators()`/`episodic_check_institution_activity()` to check your extract before anything runs, and `episodic_add_manual_cluster()` for clusters detected by another system entirely. |
 | [Deployment](https://msberends.github.io/EpiSODIC/articles/deployment.html) | Standing up a real instance: scheduling, accounts, the database backend, custom report templates. |
 | [Environment variables](https://msberends.github.io/EpiSODIC/articles/environment-variables.html) | The full `EPISODIC_*` reference table. |
