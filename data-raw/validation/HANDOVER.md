@@ -834,6 +834,236 @@ the change to suppression above.
 
 ---
 
+### 0.9 One generator: the study moves to `episodic_simulate_cases()` (decided 28 December 2026, not started)
+
+Decided by the maintainer on 28 December 2026, in a session working on
+the dashboard (branch `app-performance`, commit `e798fa24`). That
+branch is for the user interface, so the work was deferred to this
+section and nothing below has been built. Everything a session needs
+to start is here; the line numbers are those of commit `e798fa24`.
+
+**Why.** The study has always generated its histories with
+`episodic_synthetic_cases()`. Its spread over wards, institutions and
+municipalities follows published outbreak studies, but it draws an
+outbreak's size log-uniformly from 2 to 60 cases and its duration
+log-uniformly from 3 to 84 days, whatever the pathogen and setting
+(`episodic_synthetic_generated_outbreaks()`, `R/cases_synthetic.R`
+l. 1961 to 2041). `episodic_simulate_cases()` (`R/simulate_outbreaks.R`)
+uses the same spread model and draws size and duration per setting and
+pathogen from surveillance studies (`inst/extdata/outbreak_parameters.csv`,
+`episodic_simulation_parameters()`). The manuscript describes the
+generator as drawing "sizes, durations and spread by setting and
+pathogen" from the literature: that is the second, not the one every
+result was measured with. The 0.28.0 study (seeds 1 to 34) and both
+0.30.0 runs (seeds 35 to 68 and 69 to 102, `study_seeds.csv`) were on
+`episodic_synthetic_cases()`; section 0.8 states it.
+
+#### 0.9.1 The decisions
+
+1. **One generator in the package.** `episodic_simulate_cases()` (with
+   `episodic_simulate_outbreaks()`) is the only one.
+   `episodic_synthetic_cases()` is removed, with everything that serves
+   only it. The demo already uses the new one (`episodic_demo_cases()`,
+   `R/demo.R`, commit `e798fa24`).
+2. **The validation study is run again on it, for 0.30.0**, before the
+   external validation at the two sites: a full study on seeds no
+   version was measured or developed on, against all seven comparators.
+   Every number and figure of the manuscript is derived again from it.
+3. **What the study needs from the generator goes in as optional
+   arguments** of `episodic_simulate_cases()`, with defaults that leave
+   its present behaviour unchanged (see 0.9.3).
+4. **Recall by size, reported separately for 3 to 4 cases and for 5 or
+   more** in the manuscript. `table_results.R` already breaks outbreaks
+   down at these boundaries (`size_bins`, l. 126: 2, 3 to 4, 5 or more).
+5. **No rare-pathogen scenario in the generator.** One case is never an
+   outbreak. The rare-pathogen trigger exists to show one case of a
+   curated organism (*N. meningitidis*, Ebola virus, West Nile virus
+   and the like); a case that is there is found, so there is nothing
+   to measure. Several cases are detected by the trend detectors. The
+   trigger stays as it is.
+6. **The 0.28.0 baseline lapses, and no new baseline is set.** The rule
+   that a new version must fall within EpiSODIC's 0.28.0 intervals
+   assumed the same generator, and does not apply to a study on another.
+   The maintainer's words: "No new baseline". As read here: the new
+   study's results stand on their own, and EpiSODIC is compared with
+   the seven comparators on the same histories, as before. Confirm with
+   the maintainer before writing this into the repository's `CLAUDE.md`
+   or the validation README.
+
+#### 0.9.2 The two generators as they are
+
+| | `episodic_synthetic_cases()` (to go) | `episodic_simulate_cases()` (stays) |
+|---|---|---|
+| File | `R/cases_synthetic.R` l. 277 | `R/simulate_outbreaks.R` l. 155 |
+| Arguments | `start_date`, `end_date`, `seed`, `outbreaks`, `outbreak_offsets`, `pathogen_copies`, `generated_outbreaks`, `generated_window`, `baseline`, `geography` | `n_rows`, `n_outbreaks`, `start_date`, `end_date`, `pathogens`, `settings`, `confirmed`, `geography`, `parameters`, `seed` |
+| Background volume | Absolute: each pathogen's daily mean from `episodic_synthetic_pathogen_profiles()` and its season, drawn by `episodic_synthetic_baseline_cases()` (l. 965). The number of rows follows from the period. | Fixed total: `n_rows` minus the outbreak cases, spread over the days and pathogens by their season curves (`episodic_simulation_background_cases()`, l. 682); the expected count per day is `curves * n_background / sum(curves)`. |
+| Baseline variants | `baseline = list(overdispersion, trend, holidays, season)` (`episodic_synthetic_baseline_options()`, l. 1086; `episodic_synthetic_baseline_multiplier()`, l. 1150) | None |
+| Copies of pathogens | `pathogen_copies` (`episodic_synthetic_pathogen_copies()`, l. 779), background only, drawn after everything else | None |
+| Scripted outbreaks | `outbreaks`: six shapes, `RARE`, `WARD`, `LTC`, `PS`, `PROP`, `WAVE` (`episodic_synthetic_outbreak_catalogue()`, l. 1184, one function each at l. 1636 to 1818), anchored to `end_date`, moved back by `outbreak_offsets` | None |
+| Generated outbreaks | `generated_outbreaks` per history. Setting hospital/LTC/community at 0.4/0.3/0.3; pathogen evenly from `episodic_synthetic_setting_pathogens()`; size and duration log-uniform 2 to 60 and 3 to 84; onset uniform in `generated_window` (default the last 182 to 14 days, `episodic_synthetic_generated_window()`, l. 1842); days within the outbreak `onset + floor(duration * rbeta(n, a, b))` with `a, b ~ U(1, 3)` | `n_outbreaks`. Setting by `episodic_simulation_setting_weights` (0.4/0.3/0.3, l. 418), shared evenly over that setting's pathogens in `parameters`; size a truncated log-normal fitted to the quartiles (`episodic_simulation_fit_size()`, cut at 1.5 and `size_max + 0.5`, so at least 2 patients); duration log-normal from the quartiles, shifted by `duration_size_slope * log(n / size_median)`; onset over the whole period, weighted by the pathogen's season curve; same Beta placement of days; `confirmed` thins the cases, keeping at least one |
+| Spread | `episodic_synthetic_generated_spread()` (l. 2098) | the same function |
+| Random streams | Generated outbreaks on a stream of their own, `set.seed(seed + 7919)`, so one seed gives the same outbreaks whatever the baseline options and copies: the robustness scenarios are paired on this | One stream: outbreaks are drawn first, then the background, then the shuffle and the keys |
+| Keys | `SYN-`, `LABSYN-`; outbreak ids `G001` and the six names | `SIM-`, `LABSIM-`, patients `PT-`; outbreak ids `OB001` |
+| Ground truth | `attr(cases, "episodic_ground_truth")` from `episodic_synthetic_truth()` (l. 1430); `outbreak_id` column dropped | the same attribute and function, plus `n_patients`; the `outbreak_id` column is kept as the last column |
+
+Shared internals that stay (used by the new generator): 
+`episodic_synthetic_pathogen_profiles`, `_geography`, `_geography_name`,
+`_seasonal_mean`, `_places`, `_provinces`, `_generated_spread`,
+`_case_rows`, `_ltc_pc`, `_ward_draw`, `_truth`, `_truth_single`,
+`_truth_empty`, `_truth_setting`, `_truth_excess`, and the geography
+helpers `_institutions`, `_municipalities`, `_wards`, `_specialism`,
+`_pc_pool`, `_geographies`, `_week_end`. `episodic_synthetic_ground_truth()`
+only reads the attribute and works on either output. No code outside
+`R/cases_synthetic.R` matches on the old keys or outbreak ids (checked
+with `git grep`; the committed raw results do, which is history).
+
+#### 0.9.3 What the single generator needs, as optional arguments
+
+Each with a default that keeps today's output of `episodic_simulate_cases()`
+for the same seed, so the demo and its tests do not change.
+
+- **Background at the profiles' own volume.** The study's false alarms
+  per stream-week and its PPV depend on the background's volume, which
+  in every earlier study came from the pathogen profiles, not from a
+  row count. Suggested: `n_rows = NULL` meaning the profiles' absolute
+  daily means over the period (port of `episodic_synthetic_baseline_cases()`).
+- **`baseline`**: overdispersion, trend, holidays, double season, as
+  now (the robustness scenarios `baseline_overdispersed`,
+  `baseline_trend`, `baseline_holidays`, `baseline_double_season`,
+  `run_study.R` l. 332 to 335).
+- **`pathogen_copies`**: independent background copies of the endemic
+  pathogens, for the alarm-burden scenarios (`run_study.R` l. 122 and
+  381 to 384).
+- **An onset window** (as `generated_window`): the study puts every
+  outbreak's onset in the 26-week evaluation window after 4 years of
+  history (`run_study.R` l. 112 and 113). Inside the window the new
+  generator weights onset by the pathogen's season; the old one drew it
+  evenly. Which of the two the study uses is a design choice for the
+  maintainer: the seasonal weighting is more realistic and puts more of
+  the seasonal pathogens' outbreaks in winter, on a higher background.
+- **Separate random streams** for the outbreaks and the background, so
+  that one seed gives the same outbreaks under every baseline variant,
+  copy count and geography: the robustness scenarios are paired
+  contrasts and depend on it (comment at `run_study.R` l. 98 to 102).
+  With `n_rows` the outbreak draws come first, so this holds already for
+  the background; it must hold for every new option.
+- **`geography`** exists already (northern, metropolitan).
+
+Not needed: the six scripted outbreaks (decision 5 for `RARE`; the
+others served only the `reference_shapes` scenario, below).
+
+#### 0.9.4 The study script
+
+- `run_study.R` l. 209 to 270: a probe history from
+  `episodic_synthetic_cases()` computes `outbreak_offsets` to spread the
+  six scripted outbreaks over the window. Goes.
+- l. 297: `declare("reference_shapes", ...)`, and l. 1021, which reports
+  it beside `main`. With the scripted shapes gone this scenario goes.
+  It was never the basis of a pooled figure. Ask the maintainer whether
+  any shape-by-shape result is wanted in its place before removing it.
+- l. 287 (`main`), l. 323 (densities), l. 332 to 345 (robustness and the
+  metropolitan control), l. 381 to 384 (copies), and the negative control
+  (`outbreaks = FALSE` with no generated outbreaks): all pass
+  `episodic_synthetic_cases()` arguments through
+  `episodic_validate_detection()` (`R/validate_detection.R` l. 551) and
+  `episodic_validate_comparator()` (`R/validate_comparator.R` l. 413).
+  Both functions take the generator's arguments by name and must be
+  changed to call `episodic_simulate_cases()` with the new ones; their
+  Rd pages (`man/episodic_validate_detection.Rd`,
+  `man/episodic_validate_comparator.Rd`) describe the old ones.
+- Density: `c(half = 3, single = 6, double = 12)` outbreaks per history
+  (l. 108). With realistic sizes most outbreaks are small. Before the
+  study, compute from `episodic_simulation_parameters()` the expected
+  share of outbreaks of 5 or more cases, and from it the number of
+  histories or the density that gives the 5-or-more group a usable
+  interval (decision 4). How many is the maintainer's choice.
+- `table_results.R`, `strategies.R`, `headline.R`, `level_results.R`,
+  `size_filter.R`: read the results, not the generator; check them for
+  assumptions about the old outbreak ids or the `reference_shapes`
+  scenario (`table_results.R` reads both `main` and `reference_shapes`).
+
+#### 0.9.5 Version discipline for the new study
+
+- Detection code and shipped configuration are not changed; record the
+  code hash at the start, as before.
+- Pipeline checks on development seeds only (1001 and up), EpiSODIC
+  alone; nothing is tuned.
+- Spent: seeds 1 to 102 (`study_seeds.csv`). The next unused is 103.
+  The seed check in `run_study.R` is never worked around.
+- All seven comparators, on the same histories.
+- **File names.** The results of the old-generator 0.30.0 study are
+  committed as `table_results_0.30.0.*`, `table_results_2plus_0.30.0.*`,
+  `table_results_full_0.30.0.*` and the `results/raw/` files, and the
+  package version stays 0.30.0. The new results must not overwrite or be
+  confused with them: agree a label with the maintainer (for instance
+  a generator tag in the file names) before the first run.
+- Known gaps of the new generator, which will now affect the headline
+  (`vignette("outbreak-simulation")`, "Sources that were not used";
+  `data-raw/abstract_escmid_2027/generator_results.md`): norovirus
+  outbreaks in hospitals a median of 9 patients against 17 reported
+  (Lopman 2003); *Salmonella* 6 against 14 (Marus 2019); 66% of
+  norovirus outbreaks beginning November to April, against 82% (Wikswo
+  2022). Whether any is corrected before the study is the maintainer's
+  decision. A correction is a change to `outbreak_parameters.csv` or the
+  season curves, made and documented before any study seed is used.
+
+#### 0.9.6 Everything else that uses `episodic_synthetic_cases()`
+
+At commit `e798fa24` (`git grep -c`):
+
+- **Exports**: `NAMESPACE` l. 50 and 51 (`episodic_synthetic_cases`,
+  `episodic_synthetic_cases_calibration`); `_pkgdown.yml` l. 92 and 93.
+  `episodic_synthetic_cases_calibration()` (l. 2204) builds its own
+  history from the old internals for tuning a configuration; it is old
+  generation too. Ask the maintainer whether it goes or becomes an
+  option of the single generator. Keep `episodic_synthetic_denominators()`
+  and `episodic_synthetic_institution_activity()` (they draw on the
+  shared geography) and `episodic_synthetic_ground_truth()`.
+- **Roxygen examples and text**: `R/run_cron.R` l. 307 and 1147,
+  `R/cases_check.R` l. 78, `R/import_export_export.R` l. 489,
+  `R/cases.R` l. 41, `R/cases_load.R` l. 41, `R/denominators.R` l. 524,
+  `R/institution_activity.R` l. 482 and 493, `R/simulate_outbreaks.R`
+  (six mentions, including the "Two generators" paragraph).
+- **Vignettes and front matter**: `vignettes/detection-validation.Rmd`
+  l. 29 and 40 (describes the old design: rewrite with the new
+  study); `vignettes/outbreak-simulation.Rmd`, section "Two generators"
+  (goes); `README.md` l. 50 and 106; the repository `CLAUDE.md`
+  (one mention); `data-raw/validation/README.md` (one).
+- **Scripts**: `data-raw/run_test.R` l. 30 and 53;
+  `data-raw/abstract_escmid_2027/chance_reference.R` l. 86 and
+  `generator_results.R` l. 117 (the latter compares the generated
+  outbreaks with the literature and should compare the single
+  generator's).
+- **Tests** (uses per file): `test-cases_synthetic.R` 18,
+  `test-cases_synthetic_truth.R` 16, `test-run_cron.R` 15,
+  `test-run_throughput.R` 4, and one each in `test-stale_data.R`,
+  `test-shipping_readiness.R`, `test-schema_auto_migrate.R`,
+  `test-reconcile.R`, `test-plugin_lifecycle.R`, `test-notify.R`,
+  `test-mariadb_live.R`, `test-institution_activity.R`,
+  `test-geo_data.R`, `test-forecast_epidemic_outlook.R`,
+  `test-cases_synthetic_design.R`, `test-baseline_feedback.R`. Many
+  assert on what the detectors find in the six scripted outbreaks
+  (a ward cluster, a long-term-care outbreak, the regional wave), so
+  they are rewritten, not switched: against the new generator with a
+  fixed seed and its ground truth, or against small hand-built case
+  frames where a test needs one exact shape. The tests of the old
+  generator itself are replaced by tests of the new options (each
+  option's default leaves the output unchanged for a given seed; the
+  outbreaks are identical across baseline variants for a given seed).
+  Run only the affected files; ask before a full run.
+- **NEWS**: older entries name `episodic_synthetic_cases()` and stay as
+  history; add one under 0.30.0 for the removal and the new study.
+- Leave `data-raw/validation.old_0.17.0/` as it is.
+
+#### 0.9.7 For the manuscript
+
+`notes/argument.md` M2.2 ("size and duration designed log-uniform to
+span thresholds"), `notes/knowledge/outbreak_generator.md`,
+`notes/knowledge/validation_design.md`,
+`notes/knowledge/validation_results.md` and `notes/numbers.md` describe
+the old design and its numbers. All are rewritten from the new study's
+results, never patched.
+
 ## 1. The question, and why the obvious answer is circular
 
 EpiSODIC's dashboard has a Performance screen. It computes positive
