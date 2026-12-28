@@ -40,23 +40,31 @@
 #'
 #' And for every institution, whether or not it has an open outbreak,
 #' its positives per pathogen and month over the same five years
-#' (`episodic_view_cache_institutions()`), for the Institutions screen.
+#' (`episodic_view_cache_institutions()`), for the Institutions screen;
+#' and for every pathogen, its cases per day, per week by care line, age
+#' and sex, area and institution, and its MEM status
+#' (`episodic_view_cache_pathogens()`), for the Pathogens screen.
 #'
 #' @param con A [DBI::DBIConnection-class], inside the run's transaction.
 #' @param run_id The run writing them.
 #' @param run_date The run's date.
 #' @param geography The run's geography, from `episodic_geography_config()`.
+#' @param config The run's resolved configuration, for MEM.
 #' @return The number of open outbreaks summarised, invisibly.
 #' @keywords internal
 #' @noRd
 episodic_view_cache_run <- function(con,
                                     run_id,
                                     run_date,
-                                    geography = episodic_geography_config()) {
+                                    geography = episodic_geography_config(),
+                                    config = episodic_config_resolve()) {
   run_date <- as.Date(run_date)
   for (table in episodic_view_cache_tables) {
     episodic_db_execute(con, paste0("DELETE FROM ", table))
   }
+  # Before the epidemics: an epidemic on a region stream finds that
+  # stream's day counts already written.
+  episodic_view_cache_pathogens(con, run_id, run_date, geography, config)
   episodic_view_cache_epidemics(con, run_id, geography)
   episodic_view_cache_institutions(con, run_id, run_date)
   open <- episodic_db_clusters_not_closed(con, "outbreak")
@@ -133,6 +141,7 @@ episodic_view_cache_epidemics <- function(con, run_id, geography) {
     "SELECT cluster_id, case_id FROM episodic_cluster_case WHERE cluster_id IN (%s)",
     open$cluster_id
   )
+  written <- episodic_db_get_query(con, "SELECT DISTINCT stream_id FROM episodic_cache_stream_day")$stream_id
   for (stream_id in unique(open$stream_id)) {
     history <- episodic_db_cases_for_stream_id(
       con,
@@ -145,7 +154,7 @@ episodic_view_cache_epidemics <- function(con, run_id, geography) {
       first_seen_run = as.integer(history$first_seen_run)
     )
     days <- days[!is.na(days$sample_day) & !is.na(days$first_seen_run), , drop = FALSE]
-    if (nrow(days) > 0) {
+    if (nrow(days) > 0 && !stream_id %in% written) {
       counts <- stats::aggregate(
         list(n_cases = rep(1L, nrow(days))),
         by = days,
@@ -188,6 +197,244 @@ episodic_view_cache_epidemics <- function(con, run_id, geography) {
   }
   episodic_trace("Dashboard summaries: ", nrow(open), " open epidemic(s) summarised")
   invisible(nrow(open))
+}
+
+#' Write every pathogen's summaries for the Pathogens screen
+#'
+#' One pass over each pathogen's region (L5) stream, the pathogen across
+#' the whole catchment as the run counts it, with its family, markers and
+#' geography: its cases per day and per run that first saw them
+#' (`episodic_cache_stream_day`, the whole history, for the curve, MEM
+#' and Rt), its cases per ISO week over six years by care line, by age
+#' band and sex, by area and by institution
+#' (`episodic_cache_pathogen_week`, for any period the screen offers),
+#' and one row with its MEM status as of the last complete week
+#' (`episodic_cache_pathogen`). The MEM fit is the one the run's
+#' detector stored when its input is unchanged; otherwise it is fitted
+#' here and not stored, so this never changes what the detector reuses.
+#'
+#' @inheritParams episodic_view_cache_run
+#' @return The number of pathogens summarised, invisibly.
+#' @keywords internal
+#' @noRd
+episodic_view_cache_pathogens <- function(con, run_id, run_date, geography, config) {
+  streams <- episodic_db_get_query(
+    con,
+    "SELECT stream_id, pathogen, pathogen_id FROM episodic_stream WHERE level = 'pathogen_region'"
+  )
+  if (nrow(streams) == 0) {
+    return(invisible(0L))
+  }
+  pathogen_config <- episodic_db_pathogen_config(con)
+  cached <- episodic_db_detector_cache(con, "mem")
+  mem_on <- episodic_detector_enabled(config, "mem")
+  has_mem <- requireNamespace("mem", quietly = TRUE)
+  week_from <- as.integer(run_date - 6L * 364L)
+  rows <- vector("list", nrow(streams))
+  for (i in seq_len(nrow(streams))) {
+    stream_id <- streams$stream_id[i]
+    history <- episodic_db_cases_for_stream_id(
+      con,
+      stream_id,
+      columns = c("case_id", "sample_date", "first_seen_run", "care_line", "age", "sex", "pc", "institution_id"),
+      geography = geography
+    )
+    history <- history[!duplicated(history$case_id), , drop = FALSE]
+    history$sample_date <- as.Date(history$sample_date)
+    history <- history[!is.na(history$sample_date), , drop = FALSE]
+    # The days are kept whole, as for an open epidemic's stream, which
+    # reads the same rows; what the screen counts stops at the run date.
+    all_day <- as.integer(history$sample_date)
+    all_first_seen <- as.integer(history$first_seen_run)
+    history <- history[history$sample_date <= run_date, , drop = FALSE]
+    n <- nrow(history)
+    day <- as.integer(history$sample_date)
+    if (length(all_day) > 0) {
+      ok <- !is.na(all_first_seen)
+      key <- paste(all_day[ok], all_first_seen[ok])
+      counts <- table(key)
+      parts <- do.call(rbind, strsplit(names(counts), " ", fixed = TRUE))
+      episodic_db_write_many(
+        con,
+        table = "episodic_cache_stream_day",
+        cols = c("stream_id", "run_id", "sample_day", "first_seen_run", "n_cases"),
+        values = list(
+          stream_id = rep(as.integer(stream_id), length(counts)),
+          run_id = rep(as.integer(run_id), length(counts)),
+          sample_day = as.integer(parts[, 1]),
+          first_seen_run = as.integer(parts[, 2]),
+          n_cases = as.integer(counts)
+        )
+      )
+      recent <- day >= week_from
+      if (any(recent)) {
+        r <- history[recent, , drop = FALSE]
+        monday <- day[recent] - (as.integer(format(r$sample_date, "%u")) - 1L)
+        age <- suppressWarnings(as.numeric(r$age))
+        band <- ifelse(is.na(age), "NA", as.character(pmin(80L, 20L * (as.integer(age) %/% 20L))))
+        sex <- ifelse(is.na(r$sex) | !nzchar(r$sex), "U", as.character(r$sex))
+        area <- episodic_case_region_code(r, "pathogen_area", geography)
+        long <- data.frame(
+          week_day = rep(monday, 4),
+          part = rep(c("care_line", "age_sex", "area", "institution"), each = nrow(r)),
+          part_key = c(
+            ifelse(is.na(r$care_line) | !nzchar(r$care_line), "unknown", as.character(r$care_line)),
+            paste0(band, ":", sex),
+            as.character(area),
+            as.character(r$institution_id)
+          ),
+          stringsAsFactors = FALSE
+        )
+        long <- long[!is.na(long$part_key) & long$part_key != "NA", , drop = FALSE]
+        key <- paste(long$week_day, long$part, long$part_key, sep = "\u0001")
+        counts <- table(key)
+        parts <- do.call(rbind, strsplit(names(counts), "\u0001", fixed = TRUE))
+        episodic_db_write_many(
+          con,
+          table = "episodic_cache_pathogen_week",
+          cols = c("stream_id", "run_id", "week_day", "part", "part_key", "n_cases"),
+          values = list(
+            stream_id = rep(as.integer(stream_id), length(counts)),
+            run_id = rep(as.integer(run_id), length(counts)),
+            week_day = as.integer(parts[, 1]),
+            part = parts[, 2],
+            part_key = parts[, 3],
+            n_cases = as.integer(counts)
+          )
+        )
+      }
+    }
+    pc <- pathogen_config[pathogen_config$pathogen == streams$pathogen[i], , drop = FALSE]
+    mem_mode <- if (nrow(pc) > 0 && !is.na(pc$mem_mode[1])) as.character(pc$mem_mode[1]) else "auto"
+    own <- cached[cached$stream_id == stream_id, , drop = FALSE]
+    rows[[i]] <- episodic_view_pathogen_mem(
+      history, run_date, config, mem_mode,
+      cached = if (nrow(own) > 0) own[1, , drop = FALSE] else NULL,
+      mem_on = mem_on, has_mem = has_mem
+    )
+    rows[[i]]$stream_id <- as.integer(stream_id)
+    rows[[i]]$pathogen_id <- streams$pathogen_id[i]
+    rows[[i]]$pathogen <- streams$pathogen[i]
+    rows[[i]]$region_code <- as.character(geography$region_code)
+    rows[[i]]$area_code_prefix <- as.character(geography$area_code_prefix)
+    rows[[i]]$area_pc_characters <- as.integer(geography$area_pc_characters)
+    rows[[i]]$n_cases <- n
+    rows[[i]]$first_day <- if (n > 0) as.character(min(history$sample_date)) else NA_character_
+    rows[[i]]$last_day <- if (n > 0) as.character(max(history$sample_date)) else NA_character_
+  }
+  cols <- c(
+    "stream_id", "run_id", "pathogen_id", "pathogen", "region_code", "area_code_prefix",
+    "area_pc_characters", "n_cases", "first_day", "last_day",
+    "seasonal", "anchor_week", "season_label", "week_start", "week_count",
+    "pre_epidemic_threshold", "post_epidemic_threshold", "intensity_medium",
+    "intensity_high", "intensity_very_high", "intensity_level", "typical_onset_week",
+    "typical_length_weeks", "typical_length_lower", "typical_length_upper",
+    "seasons_used", "mem_unavailable"
+  )
+  values <- lapply(stats::setNames(cols, cols), function(col) {
+    if (col == "run_id") {
+      return(rep(as.integer(run_id), length(rows)))
+    }
+    unlist(lapply(rows, function(r) r[[col]]))
+  })
+  episodic_db_write_many(con, table = "episodic_cache_pathogen", cols = cols, values = values)
+  episodic_trace("Dashboard summaries: ", nrow(streams), " pathogen(s) summarised")
+  invisible(nrow(streams))
+}
+
+#' A pathogen's MEM status as the Pathogens screen shows it
+#'
+#' The same decisions, in the same order, as the MEM detector
+#' (`episodic_detect_mem()`): whether MEM runs at all, whether there is
+#' enough history for a climatology and the seasonality test, whether the
+#' pathogen is seasonal, and whether enough completed seasons fit.
+#'
+#' @param history The region stream's cases, with `sample_date`.
+#' @param cached This stream's row of `episodic_db_detector_cache()`, or
+#'   `NULL`.
+#' @param mem_on,has_mem Whether the MEM detector is enabled, and the
+#'   `mem` package installed.
+#' @return A named list of the `episodic_cache_pathogen` MEM columns.
+#' @keywords internal
+#' @noRd
+episodic_view_pathogen_mem <- function(history, run_date, config, mem_mode, cached = NULL, mem_on = TRUE, has_mem = TRUE) {
+  out <- list(
+    seasonal = 0L, anchor_week = NA_integer_, season_label = NA_character_,
+    week_start = NA_character_, week_count = NA_integer_,
+    pre_epidemic_threshold = NA_real_, post_epidemic_threshold = NA_real_,
+    intensity_medium = NA_real_, intensity_high = NA_real_, intensity_very_high = NA_real_,
+    intensity_level = NA_character_, typical_onset_week = NA_integer_,
+    typical_length_weeks = NA_real_, typical_length_lower = NA_real_, typical_length_upper = NA_real_,
+    seasons_used = NA_character_, mem_unavailable = NA_character_
+  )
+  unavailable <- function(reason) {
+    out$mem_unavailable <- reason
+    out
+  }
+  if (!mem_on) {
+    return(unavailable("mem_off"))
+  }
+  if (identical(mem_mode, "no")) {
+    return(unavailable("mode_no"))
+  }
+  if (!has_mem) {
+    return(unavailable("no_package"))
+  }
+  if (nrow(history) == 0) {
+    return(unavailable("short_history"))
+  }
+  anchor <- episodic_mem_season_anchor(history, config)
+  if (is.null(anchor)) {
+    return(unavailable("short_history"))
+  }
+  out$anchor_week <- as.integer(anchor$anchor_week)
+  if (identical(mem_mode, "auto")) {
+    seas <- episodic_mem_seasonality(history, config)
+    if (is.null(seas)) {
+      return(unavailable("short_history"))
+    }
+    if (!isTRUE(seas$seasonal)) {
+      return(unavailable("not_seasonal"))
+    }
+  }
+  out$seasonal <- 1L
+  fit <- function(historical) {
+    if (!is.null(cached)) {
+      hash <- episodic_mem_fit_input_hash(historical, config, mem_mode)
+      if (identical(cached$input_hash, hash)) {
+        decoded <- episodic_mem_fit_decode(cached$result)
+        if (!is.null(decoded)) {
+          return(decoded)
+        }
+      }
+    }
+    episodic_mem_fit(historical, typical_curve = episodic_mem_typical_curve(config))
+  }
+  status <- episodic_mem_status(history, run_date, config, anchor, fit = fit)
+  if (is.null(status)) {
+    return(unavailable("too_few_seasons"))
+  }
+  intensity <- status$intensity_thresholds
+  typical <- status$typical
+  out$season_label <- status$season
+  out$week_start <- as.character(status$week_start)
+  out$week_count <- as.integer(status$current_week_count)
+  out$pre_epidemic_threshold <- as.numeric(status$pre_epidemic_threshold)
+  out$post_epidemic_threshold <- as.numeric(status$post_epidemic_threshold)
+  if (!is.null(intensity)) {
+    out$intensity_medium <- as.numeric(intensity[["medium"]])
+    out$intensity_high <- as.numeric(intensity[["high"]])
+    out$intensity_very_high <- as.numeric(intensity[["very_high"]])
+  }
+  out$intensity_level <- as.character(status$intensity_level %||% NA_character_)
+  if (!is.null(typical)) {
+    out$typical_onset_week <- as.integer(episodic_mem_week_order(anchor$anchor_week)[typical$start])
+    out$typical_length_weeks <- as.numeric(typical$length)
+    out$typical_length_lower <- as.numeric(typical$length_lower)
+    out$typical_length_upper <- as.numeric(typical$length_upper)
+  }
+  out$seasons_used <- paste(status$seasons_used, collapse = ", ")
+  out
 }
 
 #' Write every institution's positives per pathogen and month
@@ -239,6 +486,8 @@ episodic_view_cache_institutions <- function(con, run_id, run_date) {
 #' @keywords internal
 #' @noRd
 episodic_view_cache_tables <- c(
+  "episodic_cache_pathogen_week",
+  "episodic_cache_pathogen",
   "episodic_cache_institution_month",
   "episodic_cache_epidemic",
   "episodic_cache_stream_day",

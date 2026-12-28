@@ -255,3 +255,52 @@ test_that("an open epidemic's stream is kept as cases per day, and read back as 
   other$region_code <- "ELSEWHERE"
   expect_null(episodic_epidemic_cached_history(s$con, epidemic_id, stream_id, geography = other))
 })
+
+test_that("each pathogen's region stream is summarised as its cases, per day and per week part", {
+  s <- view_cache_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  geography <- episodic_geography_config(episodic_test_config())
+  stream_id <- episodic_db_stream_upsert(
+    s$con,
+    stream_key = episodic_stream_key("pathogen_region", "Norovirus", region_code = geography$region_code),
+    level = "pathogen_region",
+    pathogen = "Norovirus",
+    region_code = geography$region_code,
+    observed_date = "2025-01-15",
+    pathogen_id = test_pathogen_id("Norovirus")
+  )
+  episodic_view_cache_run(s$con, s$cache_run_id, "2025-01-20", geography, config = episodic_test_config())
+
+  all <- episodic_db_cases_for_stream_id(s$con, stream_id, columns = c("case_id", "sample_date", "age", "institution_id"), geography = geography)
+  all <- all[!duplicated(all$case_id), ]
+  live <- all[as.Date(all$sample_date) <= as.Date("2025-01-20"), ]
+  p <- DBI::dbGetQuery(s$con, "SELECT * FROM episodic_cache_pathogen WHERE stream_id = ?", params = list(stream_id))
+  expect_equal(nrow(p), 1L)
+  expect_equal(p$n_cases, nrow(live))
+  expect_equal(p$region_code, geography$region_code)
+  expect_equal(p$seasonal, 0L)
+  expect_false(is.na(p$mem_unavailable))
+
+  days <- DBI::dbGetQuery(s$con, "SELECT sample_day, n_cases FROM episodic_cache_stream_day WHERE stream_id = ?", params = list(stream_id))
+  # The days are kept whole, as an open epidemic reads them; the counts
+  # stop at the run date.
+  expect_equal(sum(days$n_cases), nrow(all))
+  expect_setequal(as.Date(days$sample_day, origin = "1970-01-01"), unique(as.Date(all$sample_date)))
+  expect_lt(nrow(live), nrow(all))
+
+  parts <- DBI::dbGetQuery(s$con, "SELECT part, part_key, SUM(n_cases) AS n FROM episodic_cache_pathogen_week WHERE stream_id = ? GROUP BY part, part_key", params = list(stream_id))
+  for (part in c("care_line", "age_sex", "institution")) {
+    expect_equal(sum(parts$n[parts$part == part]), nrow(live), info = part)
+  }
+  expect_equal(parts$n[parts$part == "care_line" & parts$part_key == "second"], nrow(live))
+  ages <- parts[parts$part == "age_sex", ]
+  expect_equal(sum(ages$n[startsWith(ages$part_key, "80:")]), sum(live$age >= 80, na.rm = TRUE))
+  inst <- parts[parts$part == "institution", ]
+  expect_equal(inst$n[inst$part_key == as.character(s$institution_id)], sum(live$institution_id == s$institution_id))
+
+  # A second run replaces the summary rather than adding to it.
+  episodic_view_cache_run(s$con, s$cache_run_id, "2025-01-20", geography, config = episodic_test_config())
+  expect_equal(DBI::dbGetQuery(s$con, "SELECT COUNT(*) AS n FROM episodic_cache_pathogen WHERE stream_id = ?", params = list(stream_id))$n, 1L)
+  days2 <- DBI::dbGetQuery(s$con, "SELECT SUM(n_cases) AS n FROM episodic_cache_stream_day WHERE stream_id = ?", params = list(stream_id))
+  expect_equal(days2$n, nrow(all))
+})

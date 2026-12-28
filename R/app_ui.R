@@ -213,6 +213,11 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       shiny::tags$script(src = paste0(
         "www/episodic-institution.js?v=",
         episodic_app_asset_version("episodic-institution.js")
+      )),
+      # The Pathogens screen's rail, tabs and period.
+      shiny::tags$script(src = paste0(
+        "www/episodic-pathogen.js?v=",
+        episodic_app_asset_version("episodic-pathogen.js")
       ))
     ),
     shiny::tags$div(
@@ -369,7 +374,42 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
             episodic_ui_pane_switcher(scale = "epidemic", lang = lang)
           )
         ),
-        episodic_ui_screen("pathogens", shiny::uiOutput("pathogen_screen")),
+        # One pathogen across the whole catchment, in the same three panes.
+        # Before the first run has summarised the pathogens the main pane
+        # holds the earlier Pathogen screen instead, read from the cases.
+        episodic_ui_screen(
+          "pathogens",
+          shiny::tags$div(
+            class = "episodic-body episodic-body-pathogens",
+            shiny::tags$button(
+              type = "button",
+              class = "episodic-rail-toggle",
+              `data-episodic-pane` = "rail",
+              episodic_tr("nav.pathogens", lang = lang)
+            ),
+            shiny::tags$div(
+              class = "episodic-pane-backdrop",
+              `data-episodic-pane` = "dossier"
+            ),
+            shiny::uiOutput(
+              "pathogen_rail_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-rail",
+              `data-episodic-rail` = "pathogens"
+            ),
+            shiny::uiOutput(
+              "pathogen_main_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-dossier"
+            ),
+            shiny::uiOutput(
+              "pathogen_side_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-assessment"
+            ),
+            episodic_ui_pane_switcher(scale = "pathogen", lang = lang)
+          )
+        ),
         # The same three panes again, for one institution at a time.
         episodic_ui_screen(
           "institutions",

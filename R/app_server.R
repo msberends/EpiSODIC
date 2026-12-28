@@ -452,6 +452,8 @@ episodic_app_server_factory <- function(db_path,
       )
     })
 
+    # The earlier Pathogen screen, read from the cases: shown in the main
+    # pane until a run has summarised the pathogens.
     output$pathogen_screen <- shiny::renderUI({
       if (!access_granted()) {
         return(NULL)
@@ -460,6 +462,138 @@ episodic_app_server_factory <- function(db_path,
         pathogen_screen_data(),
         lang = lang,
         curve_scale = pathogen_curve_scale()
+      )
+    })
+
+    # -- Pathogens screen ---------------------------------------------------
+
+    # Every pathogen the last run summarised, read once per database
+    # change; `NULL` until a run has written the summaries, or when they
+    # were written under another geography.
+    pv_config <- tryCatch(episodic_config_resolve(), error = function(e) NULL)
+    pathogens_data <- shiny::reactive({
+      db_version()
+      shiny::req(access_granted())
+      episodic_app_pathogens(con, geography = episodic_geography_config(pv_config))
+    })
+
+    selected_pathogen_id <- shiny::reactiveVal(NULL)
+    pathogen_view_period <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(pathogens_data(), {
+      ids <- pathogens_data()$pathogens$stream_id
+      if (!isTRUE(selected_pathogen_id() %in% ids)) {
+        selected_pathogen_id(episodic_pv_default(pathogens_data()))
+        pathogen_view_period(NULL)
+      }
+    })
+    shiny::observeEvent(input$pathogen_view_select, {
+      requested <- suppressWarnings(as.integer(input$pathogen_view_select))
+      # Any client can send any value: only a summarised pathogen is
+      # opened, and it opens on its own default period.
+      if (isTRUE(requested %in% pathogens_data()$pathogens$stream_id) &&
+        !identical(requested, selected_pathogen_id())) {
+        selected_pathogen_id(requested)
+        pathogen_view_period(NULL)
+      }
+    })
+    shiny::observeEvent(
+      selected_pathogen_id(),
+      session$sendCustomMessage(
+        "episodic_pathogen_view",
+        list(pathogen = selected_pathogen_id())
+      ),
+      ignoreNULL = FALSE
+    )
+    shiny::observeEvent(input$pathogen_view_period, {
+      p <- input$pathogen_view_period
+      if (isTRUE(p$kind %in% names(episodic_pv_periods))) {
+        pathogen_view_period(p)
+      }
+    })
+
+    pv_model <- shiny::reactive({
+      shiny::req(access_granted())
+      id <- selected_pathogen_id()
+      shiny::req(!is.null(id))
+      episodic_pv_model(con, id, pathogens_data(), pathogen_view_period(), lang = lang, config = pv_config %||% episodic_config_resolve())
+    })
+
+    output$pathogen_rail_pane <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      data <- pathogens_data()
+      if (is.null(data)) {
+        return(NULL)
+      }
+      episodic_ui_pv_rail(data, lang = lang)
+    })
+
+    output$pathogen_main_pane <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      if (is.null(pathogens_data())) {
+        return(shiny::tags$div(class = "episodic-pv-legacy", shiny::uiOutput("pathogen_screen")))
+      }
+      m <- pv_model()
+      if (is.null(m)) {
+        return(shiny::tags$p(class = "episodic-panel-empty", episodic_tr("pv.rail.empty", lang = lang)))
+      }
+      episodic_ui_pv_main(m, lang = lang)
+    })
+
+    output$pathogen_side_pane <- shiny::renderUI({
+      if (!access_granted() || is.null(pathogens_data())) {
+        return(NULL)
+      }
+      m <- pv_model()
+      if (is.null(m)) {
+        return(NULL)
+      }
+      episodic_ui_pv_side(m, lang = lang)
+    })
+
+    output$pathogen_pane_label <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      p <- pathogens_data()$pathogens
+      if (is.null(p)) {
+        return(NULL)
+      }
+      episodic_pv_name_html(p$short[match(selected_pathogen_id(), p$stream_id)])
+    })
+
+    # Rt, the map, the tests and the detection settings are the earlier
+    # screen's panels, read from the cases, so only when one is opened.
+    pathogen_tab <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$pathogen_tab, {
+      if (isTRUE(input$pathogen_tab %in% c("rt", "map", "tests", "settings"))) {
+        pathogen_tab(input$pathogen_tab)
+      }
+    })
+    pv_legacy <- shiny::reactive({
+      m <- pv_model()
+      shiny::req(!is.null(m))
+      episodic_app_pathogen_screen(
+        con,
+        pathogen = m$pathogen$pathogen,
+        period = m$period$id,
+        from = m$period$from,
+        to = m$period$to,
+        lang = lang
+      )
+    })
+    output$pathogen_tab_panel <- shiny::renderUI({
+      tab <- pathogen_tab()
+      shiny::req(!is.null(tab))
+      screen <- pv_legacy()
+      switch(tab,
+        rt = episodic_ui_pathogen_rt_panel(screen, lang = lang),
+        map = episodic_ui_pathogen_geo_panel(screen, lang = lang),
+        tests = episodic_ui_pathogen_denominator_panel(screen, lang = lang),
+        settings = episodic_ui_pathogen_config_panel(screen, lang = lang)
       )
     })
 

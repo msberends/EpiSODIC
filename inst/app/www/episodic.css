@@ -4596,3 +4596,95 @@ span.episodic-in-dot-open {
 .episodic-in-kv-key {
   color: var(--episodic-muted);
 }
+
+/* -- Pathogens screen ---------------------------------------------------
+   The Outbreaks, Epidemics and Institutions screens' classes throughout;
+   these are only what those screens have no equivalent for. */
+.episodic-body-pathogens .episodic-ov-filters {
+  margin-block-start: 10px;
+}
+.episodic-body-pathogens .episodic-ov-header {
+  flex-direction: column;
+  gap: 12px;
+}
+.episodic-body-pathogens .episodic-ov-header-text {
+  flex: none;
+}
+.episodic-body-pathogens .episodic-in-period {
+  align-items: flex-start;
+}
+.episodic-body-pathogens .episodic-ov-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.episodic-body-pathogens .episodic-ov-tabs button {
+  white-space: nowrap;
+}
+.episodic-pv-season-chip {
+  margin-block-start: 6px;
+  background: var(--episodic-bg-subtle);
+  color: var(--episodic-ink);
+  font-weight: 600;
+}
+.episodic-pv-row .episodic-ov-row-line {
+  justify-content: space-between;
+  gap: 8px;
+}
+.episodic-pv-name {
+  font-weight: 600;
+}
+.episodic-pv-band {
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.846rem;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+}
+.episodic-pv-band-below {
+  background: var(--episodic-bg-subtle);
+  color: var(--episodic-ink);
+}
+.episodic-pv-change {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--episodic-muted);
+}
+.episodic-pv-change.episodic-pv-down {
+  color: var(--episodic-success-text);
+}
+.episodic-pv-change.episodic-pv-up {
+  color: var(--episodic-danger-text);
+}
+.episodic-pv-row .episodic-ov-row-line.episodic-pv-signals {
+  display: block;
+}
+.episodic-pv-signals {
+  font-size: 0.923rem;
+  color: var(--episodic-muted);
+}
+.episodic-pv-hidden {
+  padding: 12px 16px;
+}
+.episodic-pv-season-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.episodic-pv-season-table th {
+  font-weight: 400;
+  color: var(--episodic-muted);
+  text-align: start;
+  padding-block: 4px;
+}
+.episodic-pv-season-table td {
+  padding-block: 5px;
+}
+.episodic-pv-season-table .episodic-in-num {
+  text-align: end;
+}
+/* Before a run has summarised the pathogens, the earlier screen fills
+   the whole width. */
+.episodic-body-pathogens:has(.episodic-pv-legacy) .episodic-pane-rail,
+.episodic-body-pathogens:has(.episodic-pv-legacy) .episodic-pane-assessment {
+  display: none !important;
+}

@@ -302,18 +302,19 @@ episodic_ui_picker <- function(input_id, options, selected = NULL) {
 #' together and there is nothing to switch between.
 #'
 #' @param scale Which screen this switcher belongs to: `"outbreak"`,
-#'   `"epidemic"` or `"institution"`. It decides the first segment's
+#'   `"epidemic"`, `"institution"` or `"pathogen"`. It decides the first segment's
 #'   label, which `uiOutput()` names the open object, since the screens
 #'   hold separate selections and each has to name its own, and the third
-#'   segment's label: nothing is assessed on the Institutions screen.
+#'   segment's label: nothing is assessed on the Institutions and
+#'   Pathogens screens.
 #' @param lang Session language.
 #' @return A `shiny::tags$div`.
 #' @keywords internal
 #' @noRd
 episodic_ui_pane_switcher <- function(scale = "outbreak",
                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  label_output <- c(outbreak = "pane_label", epidemic = "epidemic_pane_label", institution = "institution_pane_label")[[scale]]
-  rail_label <- c(outbreak = "nav.outbreaks", epidemic = "nav.epidemics", institution = "nav.institutions")[[scale]]
+  label_output <- c(outbreak = "pane_label", epidemic = "epidemic_pane_label", institution = "institution_pane_label", pathogen = "pathogen_pane_label")[[scale]]
+  rail_label <- c(outbreak = "nav.outbreaks", epidemic = "nav.epidemics", institution = "nav.institutions", pathogen = "nav.pathogens")[[scale]]
   shiny::tags$div(
     class = "episodic-pane-switcher",
     role = "group",
@@ -342,7 +343,7 @@ episodic_ui_pane_switcher <- function(scale = "outbreak",
       episodic_ui_pane_tab(
         "assessment",
         episodic_tr(
-          if (identical(scale, "institution")) "in.side.outbreaks" else "assessment.verdict_label",
+          switch(scale, institution = "in.side.outbreaks", pathogen = "pv.side.season", "assessment.verdict_label"),
           lang = lang
         )
       )

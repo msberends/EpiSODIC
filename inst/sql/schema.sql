@@ -1261,10 +1261,11 @@ CREATE TABLE episodic_plugin_run_event (
 -- its place (its institution, or its area for an area outbreak) per
 -- month over the preceding five years, of its own pathogen and of all
 -- others.
--- episodic_cache_stream_day: per stream with an open epidemic, its
--- cases per day and per run that first saw them, over its whole
--- history: the only part of that history an epidemic's panels read (its
--- curve, MEM seasons, Rt and how complete its last days are).
+-- episodic_cache_stream_day: per stream with an open epidemic, and per
+-- pathogen's region (L5) stream, its cases per day and per run that
+-- first saw them, over its whole history: the only part of that history
+-- an epidemic's panels and the Pathogens screen read (the curve, MEM
+-- seasons, Rt and how complete the last days are).
 -- `sample_day` is the day as a number, days since 1970-01-01, so the key
 -- stays an integer.
 -- episodic_cache_epidemic: per open epidemic, the geography its stream's
@@ -1275,6 +1276,18 @@ CREATE TABLE episodic_plugin_run_event (
 -- pathogen and month over the five years before the run, for the
 -- Institutions screen. A month with none has no row. `month_start` is
 -- the month as 'YYYY-MM'.
+-- episodic_cache_pathogen: per pathogen's region (L5) stream, its case
+-- count and dates, and its MEM status as of the run's last complete
+-- week: whether it is seasonal, its thresholds, intensity band and
+-- typical season, or why MEM has none (mem_unavailable), and the
+-- geography its cases were selected under, so the dashboard uses these
+-- summaries only under the same one. The fit is the one the run's own
+-- MEM detector stored when its input is unchanged.
+-- episodic_cache_pathogen_week: per pathogen's region stream, its cases
+-- per ISO week over the six years before the run, broken down one way
+-- per row: by care line, by age band and sex ('60:F'), by area and by
+-- institution. `week_day` is the week's Monday as a number, as
+-- `sample_day` above. A week without cases of a kind has no row.
 -- ---------------------------------------------------------------------
 CREATE TABLE episodic_cache_stream_age (
   stream_id INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
@@ -1339,6 +1352,50 @@ CREATE TABLE episodic_cache_institution_month (
 );
 
 CREATE INDEX idx_episodic_cache_institution_month_institution ON episodic_cache_institution_month(institution_id);
+
+CREATE TABLE episodic_cache_pathogen (
+  stream_id               INTEGER PRIMARY KEY REFERENCES episodic_stream(stream_id),
+  run_id                  INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  pathogen_id             TEXT NOT NULL,
+  pathogen                TEXT NOT NULL,
+  region_code             TEXT NOT NULL,
+  area_code_prefix        TEXT NOT NULL,
+  area_pc_characters      INTEGER NOT NULL,
+  n_cases                 INTEGER NOT NULL CHECK (n_cases >= 0),
+  first_day               TEXT,
+  last_day                TEXT,
+  seasonal                INTEGER NOT NULL CHECK (seasonal IN (0, 1)),
+  anchor_week             INTEGER CHECK (anchor_week IS NULL OR (anchor_week >= 1 AND anchor_week <= 53)),
+  season_label            TEXT,
+  week_start              TEXT,
+  week_count              INTEGER,
+  pre_epidemic_threshold  REAL,
+  post_epidemic_threshold REAL,
+  intensity_medium        REAL,
+  intensity_high          REAL,
+  intensity_very_high     REAL,
+  intensity_level         TEXT CHECK (intensity_level IS NULL OR intensity_level IN (
+                            'baseline', 'low', 'medium', 'high', 'very_high')),
+  typical_onset_week      INTEGER,
+  typical_length_weeks    REAL,
+  typical_length_lower    REAL,
+  typical_length_upper    REAL,
+  seasons_used            TEXT,
+  mem_unavailable         TEXT CHECK (mem_unavailable IS NULL OR mem_unavailable IN (
+                            'mem_off', 'mode_no', 'no_package', 'short_history',
+                            'not_seasonal', 'too_few_seasons'))
+);
+
+CREATE TABLE episodic_cache_pathogen_week (
+  stream_id INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
+  run_id    INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  week_day  INTEGER NOT NULL,
+  part      TEXT NOT NULL CHECK (part IN ('care_line', 'age_sex', 'area', 'institution')),
+  part_key  TEXT NOT NULL,
+  n_cases   INTEGER NOT NULL CHECK (n_cases > 0)
+);
+
+CREATE INDEX idx_episodic_cache_pathogen_week_stream ON episodic_cache_pathogen_week(stream_id);
 
 -- ---------------------------------------------------------------------
 -- 5.12 Schema version (created by episodic_db_create(), advanced by

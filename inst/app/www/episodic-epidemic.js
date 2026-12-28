@@ -29,10 +29,17 @@
   "use strict";
 
   var SVGNS = "http://www.w3.org/2000/svg";
+
+  /* One set of charts per screen: the Epidemics screen's, and the
+     Pathogens screen's, which draws the same weekly cases against the
+     same MEM bands. Each reads only the data and the controls inside its
+     own screen. */
+  function make(screen) {
   var data = null;
   var state = { scale: "linear", highlight: null, id: null };
 
-  function root() { return document.querySelector('.episodic-screen[data-screen="epidemics"]') || document; }
+  function root() { return document.querySelector('.episodic-screen[data-screen="' + screen + '"]') || document; }
+  function inside(node) { var r = root(); return r !== document && r.contains(node); }
   function $(sel, r) { return (r || root()).querySelector(sel); }
   function $$(sel, r) { return Array.prototype.slice.call((r || root()).querySelectorAll(sel)); }
 
@@ -283,7 +290,7 @@
 
   document.addEventListener("click", function (ev) {
     var t = ev.target;
-    if (!t || !t.closest) { return; }
+    if (!t || !t.closest || !inside(t)) { return; }
     var b = t.closest('[data-ov-seg="ev-scale"] button');
     if (b) {
       state.scale = b.getAttribute("data-value");
@@ -301,7 +308,7 @@
   });
 
   document.addEventListener("keydown", function (ev) {
-    if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.matches && ev.target.matches("tr[data-ev-season]")) {
+    if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.matches && ev.target.matches("tr[data-ev-season]") && inside(ev.target)) {
       ev.preventDefault();
       ev.target.click();
     }
@@ -313,5 +320,9 @@
     pending = setTimeout(function () { if (data) { drawWeekly(); drawOverlay(); } }, 150);
   });
 
-  window.episodicEpidemic = { draw: draw, state: state, data: function () { return data; } };
+  return { draw: draw, state: state, data: function () { return data; } };
+  }
+
+  window.episodicEpidemic = make("epidemics");
+  window.episodicPathogenCharts = make("pathogens");
 })();
