@@ -62,7 +62,7 @@ Both rule-based detectors and Farrington are bounded by configured lookback wind
 
 All bounds are lifted for exactly one run: the first against a database (`episodic_run_is_backfill()`). A backfilled cluster carries `opened_in_backfill` as a flag, deliberately not a third `origin`, because `episodic_db_clusters_for_stream()` and `episodic_db_clusters_for_suppression()` select on `origin = 'detected'` and a third value would exclude them from reconciliation and suppression.
 
-MEM derives its season anchor and seasonality eligibility from each stream's own data rather than from per-pathogen configuration. Seasons are full-year (52 or 53 weeks) with no off-season gap. MEM runs at L4 and L5 (configurable via `mem.levels`).
+MEM derives its season anchor and seasonality eligibility from each stream's own data rather than from per-pathogen configuration. Seasons are full-year (52 or 53 weeks) with no off-season gap. MEM runs at L4 and L5 (configurable via `mem.levels`). MEM is not held to the effect-size floor: a season opens at its threshold.
 
 The names in the table are stored names and configuration keys. A reader sees Farrington, CUSUM, Same Place, Rare, and MEM, the two rules translated: a detector reaches a screen or a report only through `R/app_detectors.R`, on the dashboard as a link that opens the modal explaining all of them (`episodic_ui_detector_links()`), in a report as text (`episodic_ui_detector_names()`). A new detector needs an entry in `episodic_detector_register()`, its `info.algorithms.*` and `detectors.*` keys, and its case in `episodic_ui_detector_fires()`.
 
@@ -114,7 +114,7 @@ The same palette styles everything: dashboard, reports, emails. A colour written
 
 The palette file is layered (`swatches`, `neutral`, `brand`, `status`, `severity`, `components`), and a colour may name another. Code reads what a thing *is*: a new place where a colour carries a meaning gets its own `components` key (read as `pal$<group>_<key>`), never a borrowed `pal$secondary`. Text colours are never configured: write a colour as text through `episodic_ui_text_in()` or a `*_text` variant, and text on a fill through `episodic_ui_text_on()` or a `*_on` variant.
 
-Pathogen-specific parameters live in `inst/config/episodic_default_pathogen_config.csv`. An operator's CSV (`EPISODIC_PATHOGEN_CONFIG`) overlays row-by-row: non-NA values override, unlisted pathogens keep shipped defaults.
+Pathogen-specific parameters live in `inst/config/episodic_default_pathogen_config.csv`. An operator's CSV (`EPISODIC_PATHOGEN_CONFIG`) overlays row-by-row: non-NA values override, unlisted pathogens keep shipped defaults. A pathogen in the case data that is not listed takes the settings, and the `same_place` rule, of the nearest listed one it lies within: complex, genus or the catalogue's `parent`, never family or order (`episodic_pathogen_within()`).
 
 ### Internationalisation
 

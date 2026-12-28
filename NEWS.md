@@ -40,6 +40,7 @@
 - Rendering an outbreak report and running a plugin from its button happen in a background worker, so other users of the dashboard are not held up meanwhile: with a report rendering, another user's switch between outbreaks took 0.1 s, against 4.2 s before. `episodic_run_app()` starts two workers by default (`workers`); they need the suggested package mirai, and without it the dashboard works as before
 - The Farrington detector runs with the settings of the improved method by default (Noufaily and colleagues, 2013); the original method's remain available through `farrington.noPeriods`, `farrington.thresholdMethod` and `farrington.pThresholdTrend`
 - The Farrington detector's significance level, `farrington.alpha`, is 0.01 by default instead of 0.05: on generated histories it finds the same outbreaks with fewer false alarms
+- MEM opens an epidemic as soon as its threshold is crossed; the minimum of 3 cases above the threshold (`effect_size_floor`) no longer applies to it
 - Detectors are shown as Farrington, CUSUM, Same Place, Rare, and MEM on the dashboard and in reports, translated where they are words; stored names and configuration keys are as they were
 - The default configuration file holds example settings, as comments, for the improved and the original Farrington method
 - The published validation results are those of this version, measured on newly generated outbreaks: 89.8% of outbreaks found, 79% precision and F2 0.87, no measurable difference from version 0.28.0
@@ -65,14 +66,17 @@
 
 - Every taxon name in the dashboard, the report and the new-cluster email is set in italics, also abbreviated (*C. difficile*) or inside a longer name (Methicillin-resistant *Staphylococcus aureus*), from family down, as taxonomy has it; a *Salmonella* serovar keeps its serovar upright (*Salmonella* Typhimurium), and virus names are never italicised (Norovirus)
 - The weeks of a confirmed epidemic are missing from the baseline Farrington and CUSUM fit, instead of counted as weeks without any cases, which lowered what they expected of the next season
+- A season declared after an epidemic was confirmed no longer returns the weeks of that epidemic to the baseline, nor hides a classification from the cool-down period
 - Weeks under test, and the weekly counts recorded for a stream, keep their real number of cases when they fall inside a confirmed epidemic
 - A run says how many weeks Farrington could not judge because the confirmed epidemics left too little baseline
 - An MRSA outbreak no longer stands on the board twice, as MRSA and as *S. aureus*, when each had other clusters filed behind it, nor only as *S. aureus* when it was spread over several wards
+- An outbreak no longer stands on the board under two names (MRSA and *S. aureus*) because of a rise elsewhere in the region
 - A patient delivered in two rows, under a species and under its resistant name, no longer gives two dossiers
 - A patient with MRSA who is positive again after the shorter *S. aureus* episode counts as a new *S. aureus* case, while MRSA keeps its own episode; the same holds for VRE, CPE and every other pathogen that belongs to one with a shorter episode
 - A pathogen can belong to more than one other pathogen, so a single case of a CPE species raises the rare-pathogen alarm of CPE and counts towards its species as well
 - A rare-pathogen case is filed on the same institution stream as every other detector's alarms, instead of on a second stream without a care line, so one event is one dossier
 - An institution that reports under several care lines is always one stream; its care line describes the stream (the one most of its cases came from) and no longer identifies it
+- The settings of a genus or complex hold for its species too, and those of a virus for its types: *Legionella pneumophila* gets the episode length, periods and same-place rule of *Legionella*, unless it is listed itself
 - A cluster whose cases have no postcode, or that was recorded without its cases, is no longer ranked lower for it: a concentration or growth that was not measured drops out of the priority score instead of counting as zero
 - The question that confirms an assessment names the classification as the screen does, such as "Not yet an outbreak", instead of by its internal name `cluster_not_yet`
 - The box that closes an outbreak, ticked by the form for a classification such as "Artefact", is unticked again when another classification is chosen; a tick set by the assessor stays

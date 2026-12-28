@@ -811,7 +811,8 @@ cluster. For the same reason the regional MRSA cluster is not filed behind
 that of the institution. A rise limited to what the cluster itself can
 hold, as `episodic_suppression_still_stands()` already reckons, would
 settle it. That changes what the board shows and so needs a study of its
-own; it is left for the next change to detection.
+own; it is left for the next change to detection. (Built on 28 December
+2026, between names only: section 0.9.0b.)
 
 **A season declaration can hide a confirmed epidemic from the baseline.**
 Found on 27 December 2026 while rebuilding the Epidemics screen; left for
@@ -830,7 +831,8 @@ its own later is not. A replay records no verdicts, so no number in this
 round depends on it. The fix is to ignore declarations when the latest
 verdict is read. It changes which weeks Farrington leaves out on an
 instance with assessments, and so needs a study of its own, together with
-the change to suppression above.
+the change to suppression above. (Built on 28 December 2026: section
+0.9.0b.)
 
 ---
 
@@ -1007,6 +1009,31 @@ pathogen" from the literature: that is the second, not the one every
 result was measured with. The 0.28.0 study (seeds 1 to 34) and both
 0.30.0 runs (seeds 35 to 68 and 69 to 102, `study_seeds.csv`) were on
 `episodic_synthetic_cases()`; section 0.8 states it.
+
+#### 0.9.0b Changes to detection before the study (28 December 2026)
+
+The maintainer decided that every change to detection still open goes in
+before the one study of 0.30.0. Built in commit `fd6be61a`, each with a
+test:
+
+1. *Settings reach what lies within a listed pathogen.* A pathogen in the
+   case data that the pathogen configuration or `same_place.overrides` does
+   not name takes the settings of the nearest one it lies within that is
+   named: species, complex, genus, or the catalogue's `parent`
+   (`episodic_pathogen_within()`). Family and order are left out. The
+   rare-trigger list is not taken over.
+2. *One outbreak under two names.* Between names, a cluster's rise is at
+   most the cases it holds itself. Between levels the rise is measured as
+   before: a regional cluster can hold one hospital's cases while the rest
+   of the region rises too, and must not be filed behind that hospital
+   (`test-reconcile_suppress.R`, "a diffuse regional rise").
+3. *Season declarations.* They no longer count as the latest
+   classification, in `episodic_baseline_excluded_windows_many()` and in
+   the run's cool-down check. A declaration alone still keeps a cluster
+   from closing by itself, as before.
+4. *MEM and the effect-size floor.* MEM is not held to it. Where MEM and an
+   outbreak detector flag the same stream and their merged signal does not
+   clear the floor, the epidemic opens on MEM's detection alone.
 
 #### 0.9.1 The decisions
 
