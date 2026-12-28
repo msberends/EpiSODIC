@@ -872,14 +872,16 @@ control) in place of `outbreaks`, `outbreak_offsets` and
 
 1. *Separate random streams are asked for with `paired`.* The default
    had to stay as it was, and draws from one stream.
-2. *An outbreak begins inside the window but may outlast the data.* Its
-   cases after the last run are left out, as in the old study; one that
-   would keep fewer than 2 is drawn again to end in time. Its size is then
-   the size reached by the last run. Of 20,000 outbreaks on development
-   seeds this cut 8.4%, and 42% of those of MRSA. Requiring every
-   outbreak to end in time was not chosen: 3.5% (19% of MRSA) last too
-   long to fit at all, and a third of the MRSA outbreaks would begin in
-   the first four weeks.
+2. *Every outbreak ends before the data do*, decided by the maintainer on
+   28 December 2026: the study does not measure on outbreaks that are
+   still running at the last run. The length of an outbreak is drawn up
+   to what the window leaves room for (176 days), and its first day so
+   that it ends in time. Two consequences, from 20,000 outbreaks on
+   development seeds. The longest outbreaks are not in the study: 3.5%,
+   and 19% of those of MRSA, would have lasted longer. And 29% of the
+   outbreaks begin in the first four weeks of the window (33% of MRSA),
+   where an even spread would give 19%. The rehearsal below ran before
+   this change, with outbreaks that could outlast the data.
 3. *No result by setting.* The maintainer's rule that no table is split
    by setting also removed the setting rows of `sensitivity_curves.csv`
    and the setting columns of `drop_one.csv`. `outbreaks.csv` still holds
@@ -962,13 +964,9 @@ first stopped on a comparator that had raised no alarm at all (EARS C3
 per ward, on two histories): its precision is now NA in the tables, as
 everywhere else, and figure 2 leaves it out and says so.
 
-**Still to be decided by the maintainer, before the study.**
-
-- Whether every patient is a confirmed case. The study leaves
-  `confirmed` at 1, so an outbreak's size is its number of patients. A
-  laboratory confirms fewer, and a lower share makes outbreaks smaller
-  and harder to find.
-- Point 2 above: outbreaks cut by the end of the data.
+**Decided by the maintainer on 28 December 2026, before the study.** 68
+histories; every patient is a confirmed case (`confirmed` stays at 1);
+and point 2 above. Nothing about the generator is left open.
 
 **Texts that still quote the old study**, left as they were, to be filled
 from the new one:

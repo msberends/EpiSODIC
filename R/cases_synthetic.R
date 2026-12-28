@@ -719,7 +719,7 @@ episodic_synthetic_ground_truth <- function(cases) {
 #' Describe the injected outbreaks present in a generated case set
 #'
 #' Built from the cases in the data, never from what was drawn for the
-#' outbreak, so an outbreak still going on at the end of the period is
+#' outbreak, so an outbreak of which not every patient was confirmed is
 #' described by the part that is actually there.
 #' @param cases The assembled case data, still carrying its
 #'   `outbreak_id` column and with `source_key` already assigned.

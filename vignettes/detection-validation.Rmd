@@ -59,7 +59,7 @@ size <- cut(seeded$outbreaks$n_cases, c(2, 3, 5, 10, 20, Inf), right = FALSE)
 tapply(seeded$outbreaks$detected, size, mean)
 ```
 
-An outbreak begins inside the evaluation window, no later than four weeks before the last run. One that is still going on at the end of the data has its later cases left out, as it would in a laboratory; the study counts it at the size it had reached by then.
+An outbreak begins inside the evaluation window, no later than four weeks before the last run. Every outbreak has ended by the last run, so each is measured whole. The weekly runs before that see it grow, as a laboratory would. Outbreaks that last longer than the evaluation window, half a year in the study, are therefore not in it.
 
 ## What the generated outbreaks are based on
 

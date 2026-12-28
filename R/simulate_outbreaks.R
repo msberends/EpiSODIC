@@ -72,9 +72,9 @@
 #'
 #' An outbreak falls wholly within the period, so a period shorter than a
 #' year holds fewer of the long outbreaks MRSA causes. With an
-#' `onset_window` it may still be going on at the end of the period, as
-#' outbreaks are at the moment a laboratory looks: it then has the cases
-#' sampled so far, at least two.
+#' `onset_window` it begins within the window and still ends within the
+#' period, so what is left of the period after the window opens limits how
+#' long an outbreak can last.
 #'
 #' @section What it shares with what the detectors assume:
 #'
@@ -996,7 +996,6 @@ episodic_simulation_outbreak_cases <- function(n, design) {
     confirm <- stats::runif(n_patients)
     cases <- draw("places", episodic_synthetic_case_rows(
       patient_key = sprintf("outbreak %d patient %d", i, seq_len(n_patients)),
-      # Days past the period are left out below.
       sample_date = design$dates[1] + day - 1,
       pathogen = pair$pathogen,
       institution = at,
@@ -1008,10 +1007,9 @@ episodic_simulation_outbreak_cases <- function(n, design) {
     cases$outbreak_id <- rep(sprintf("OB%0*d", max(3L, nchar(n)), i), n_patients)
     cases$n_patients <- n_patients
     cases$began_in <- pair$setting
-    within <- day <= length(design$dates)
-    keep <- within & confirm < design$confirmed[[pair$pathogen]]
+    keep <- confirm < design$confirmed[[pair$pathogen]]
     if (!any(keep)) {
-      keep[within][which.min(confirm[within])] <- TRUE
+      keep[which.min(confirm)] <- TRUE
     }
     cases[keep, , drop = FALSE]
   }))
@@ -1027,48 +1025,33 @@ episodic_simulation_outbreak_cases <- function(n, design) {
 
 #' The day of every case of one outbreak
 #'
-#' Without an onset window an outbreak falls wholly within the period: its
-#' length is cut at the period's, and it begins early enough to end in
-#' time. Within a window it begins when the season says, and what falls
-#' after the period is still to come. Of an outbreak the period would hold
-#' only one case of, nothing can be seen that is an outbreak: its days are
-#' drawn once more, to fall wholly within the period.
+#' An outbreak falls wholly within the period: its length is cut at what
+#' is left of the period from the first day it may begin on, and it begins
+#' early enough to end in time.
 #'
 #' @param n_patients The outbreak's size.
 #' @param pair Its row of `design$pairs`.
 #' @param design From `episodic_simulation_design()`.
-#' @return Days as positions in `design$dates`, the first case first; past
-#'   its length for a case after the period.
+#' @return Days as positions in `design$dates`, the first case first.
 #' @keywords internal
 #' @noRd
 episodic_simulation_outbreak_days <- function(n_patients, pair, design) {
   last <- length(design$dates)
-  draw_days <- function(starts, whole) {
-    longest <- if (whole) last - starts[1] + 1 else last
-    # Days from the first case to the last.
-    span <- as.integer(round(episodic_simulation_cut_lognormal(
-      stats::runif(1),
-      pair$duration_meanlog + pair$duration_size_slope * log(n_patients / pair$size_median),
-      pair$duration_sdlog, 0, longest - 0.5
-    )))
-    if (whole) {
-      starts <- starts[starts <= last - span]
-    }
-    onset <- starts[sample.int(length(starts), 1, prob = design$curves[starts, pair$pathogen])]
-    shape <- stats::runif(2, 1, 3)
-    between <- floor((span + 1) * stats::rbeta(n_patients - 2L, shape[1], shape[2]))
-    # The first row is where the outbreak begins, so it has the first day.
-    later <- c(span, between)
-    onset + c(0, later[sample.int(length(later))])
-  }
-  if (is.null(design$onsets)) {
-    return(draw_days(seq_len(last), whole = TRUE))
-  }
-  day <- draw_days(design$onsets, whole = FALSE)
-  if (sum(day <= last) < 2) {
-    day <- draw_days(design$onsets, whole = TRUE)
-  }
-  day
+  starts <- if (is.null(design$onsets)) seq_len(last) else design$onsets
+  longest <- last - starts[1] + 1
+  # Days from the first case to the last.
+  span <- as.integer(round(episodic_simulation_cut_lognormal(
+    stats::runif(1),
+    pair$duration_meanlog + pair$duration_size_slope * log(n_patients / pair$size_median),
+    pair$duration_sdlog, 0, longest - 0.5
+  )))
+  starts <- starts[starts <= last - span]
+  onset <- starts[sample.int(length(starts), 1, prob = design$curves[starts, pair$pathogen])]
+  shape <- stats::runif(2, 1, 3)
+  between <- floor((span + 1) * stats::rbeta(n_patients - 2L, shape[1], shape[2]))
+  # The first row is where the outbreak begins, so it has the first day.
+  later <- c(span, between)
+  onset + c(0, later[sample.int(length(later))])
 }
 
 #' The endemic cases around the outbreaks

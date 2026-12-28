@@ -360,7 +360,7 @@ test_that("without `n_rows` the background has the region's own volume", {
   expect_equal(mean(drawn), expected, tolerance = 0.08)
 })
 
-test_that("within an onset window outbreaks begin in season, and may still be going on", {
+test_that("within an onset window outbreaks begin in season, and end within the period", {
   outbreaks <- episodic_simulate_outbreaks(
     n_outbreaks = 600, start_date = period$start_date, end_date = period$end_date,
     onset_window = as.Date(c("2025-06-01", "2025-12-03")), seed = 2
@@ -368,10 +368,8 @@ test_that("within an onset window outbreaks begin in season, and may still be go
   expect_true(all(outbreaks$first_day >= as.Date("2025-06-01") & outbreaks$first_day <= as.Date("2025-12-03")))
   expect_true(all(outbreaks$last_day <= period$end_date))
   expect_true(all(outbreaks$n_cases >= 2))
-  # Some have cases still to come; most are complete.
-  cut <- outbreaks$n_cases < outbreaks$n_patients
-  expect_gt(sum(cut), 0)
-  expect_lt(mean(cut), 0.3)
+  # None has cases still to come.
+  expect_equal(outbreaks$n_cases, outbreaks$n_patients)
   # A quarter of the window's days hold about half of the influenza.
   influenza <- outbreaks$first_day[outbreaks$pathogen == "Influenza A"]
   expect_gt(mean(influenza >= as.Date("2025-10-15")), 0.38)

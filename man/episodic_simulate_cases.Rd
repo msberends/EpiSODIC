@@ -197,9 +197,9 @@ counts per day around each pathogen's season.
 
 An outbreak falls wholly within the period, so a period shorter than a
 year holds fewer of the long outbreaks MRSA causes. With an
-\code{onset_window} it may still be going on at the end of the period, as
-outbreaks are at the moment a laboratory looks: it then has the cases
-sampled so far, at least two.
+\code{onset_window} it begins within the window and still ends within the
+period, so what is left of the period after the window opens limits how
+long an outbreak can last.
 }
 
 \section{What it shares with what the detectors assume}{

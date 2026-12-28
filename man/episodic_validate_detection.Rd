@@ -220,8 +220,8 @@ baseline requirement is met measures the warm-up rather than the
 method: keep \code{history_years} at 4 or more if the statistical detectors
 are meant to be running. And outbreaks begin inside the evaluation
 window and, when that is long enough, at least four weeks before its
-last run, so each is watched from its first case; one still going on at
-the last run is judged on the cases sampled by then.
+last run, and every one has ended by that run, so each is watched from
+its first case to its last.
 }
 
 \section{Cost}{

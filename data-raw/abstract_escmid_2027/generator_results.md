@@ -14,7 +14,8 @@ and pathogen, 28,000 in all, over a ten-year period, from development
 seeds (1001 to 1014).
 
 This is the generator of the validation study as well, which draws its
-outbreaks at the default settings.
+outbreaks at the default settings: every patient is a confirmed case
+(decided on 28 December 2026, before the study).
 
 ## Main findings
 
@@ -99,13 +100,6 @@ was not fitted to data.
   being independent for every pathogen but MRSA.
 - **No detector was run on these outbreaks.** Nothing here says how well
   EpiSODIC or any other method detects them.
-
-## Open
-
-The next run of the validation study uses this generator, and as it
-stands every patient of an outbreak is a laboratory-confirmed case in
-it. Whether another share is to be confirmed must be decided before that
-run and not after its results.
 
 ## References
 

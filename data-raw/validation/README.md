@@ -211,7 +211,7 @@ first run. A shorter history measures the warm-up instead of the method.
 
 **Where the outbreaks sit.** An outbreak begins inside the evaluation
 window, up to four weeks before its last run, on a day drawn from its
-pathogen's season. One that is still going on at the last run has its
-later cases left out, and counts at the size it had reached: long
-outbreaks, most often of MRSA, are therefore measured on their first
-part. Of 20,000 outbreaks on development seeds 8% were cut this way.
+pathogen's season, and every outbreak has ended by the last run.
+Outbreaks that last longer than the window, 3.5% of all and 19% of those
+of MRSA as the surveillance figures have them, are therefore not in the
+study.
