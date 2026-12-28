@@ -205,6 +205,62 @@ episodic_reconcile_stream <- function(con,
       NULL
     }
 
+    opened_by <- detections
+    # The effect-size floor applies here and only here: to a candidate
+    # about to become a cluster somebody has to assess. A candidate that
+    # matches a cluster already open goes on extending it either way -
+    # an outbreak that keeps producing weeks near its own baseline is
+    # still the same outbreak, and freezing its dossier mid-course would
+    # tell the board something untrue.
+    if (length(matches) == 0 && is.null(cooldown_match) &&
+      !episodic_reconcile_clears_floor(
+        episodic_reconcile_candidate_metrics(candidate),
+        min_excess_over_upperbound,
+        min_ratio_observed_expected
+      )) {
+      # A season detector's threshold is the whole of its rule: a season
+      # starts when it is crossed, by however little. Its detection opens
+      # the cluster on its own window, without the outbreak detections
+      # that did not clear the floor.
+      opened_by <- episodic_reconcile_candidate_detections(detections, candidate)
+      opened_by <- opened_by[opened_by$detector %in% episodic_season_detectors, , drop = FALSE]
+      if (nrow(opened_by) == 0) {
+        next
+      }
+      candidate <- utils::tail(episodic_reconcile_merge_detections(opened_by), 1)
+      # One season is one epidemic: a count that falls below the threshold
+      # and crosses it again belongs to the epidemic the season already has.
+      season <- episodic_reconcile_find_season(con, open_clusters, opened_by)
+      if (season$holds_outbreak) {
+        # That epidemic keeps its days and its cases: stretched over the
+        # weeks since, the outbreak in it would drown in unrelated cases.
+        # Assessed or closed, it goes back to a person.
+        existing <- open_clusters[season$match, ]
+        cluster_id <- existing$cluster_id
+        seen <- has_assessment_fn(cluster_id) ||
+          episodic_reconcile_is_closed(con, cluster_id, events_fn(cluster_id))
+        episodic_db_cluster_update(
+          con,
+          cluster_id = cluster_id,
+          first_day = existing$first_day,
+          last_day = existing$last_day,
+          n_cases = existing$n_cases,
+          expected = existing$expected,
+          excess = existing$excess,
+          ratio = existing$ratio,
+          priority_score = existing$priority_score,
+          detector_agreement = existing$detector_agreement,
+          run_id = run_id,
+          changed_since_assessment = if (seen) TRUE else NULL
+        )
+        n_updated <- n_updated + 1L
+        matched_cluster_ids <- c(matched_cluster_ids, as.character(cluster_id))
+        episodic_reconcile_link_detections(con, opened_by, candidate, cluster_id)
+        next
+      }
+      matches <- season$match
+    }
+
     if (length(matches) == 0 && !is.null(cooldown_match)) {
       cluster_id <- cooldown_match$cluster_id
       existing <- open_clusters[open_clusters$cluster_id == cluster_id, ]
@@ -269,31 +325,6 @@ episodic_reconcile_stream <- function(con,
       )
     } else if (length(matches) == 0) {
       metrics <- episodic_reconcile_candidate_metrics(candidate)
-      # The effect-size floor applies here and only here: to a candidate
-      # about to become a cluster somebody has to assess. A candidate that
-      # matches a cluster already open goes on extending it either way -
-      # an outbreak that keeps producing weeks near its own baseline is
-      # still the same outbreak, and freezing its dossier mid-course would
-      # tell the board something untrue.
-      clears_floor <- episodic_reconcile_clears_floor(
-        metrics,
-        min_excess_over_upperbound,
-        min_ratio_observed_expected
-      )
-      opened_by <- detections
-      if (!clears_floor) {
-        # A season detector's threshold is the whole of its rule: a season
-        # starts when it is crossed, by however little. Its detection opens
-        # the cluster on its own window, without the outbreak detections
-        # that did not clear the floor.
-        opened_by <- episodic_reconcile_candidate_detections(detections, candidate)
-        opened_by <- opened_by[opened_by$detector %in% episodic_season_detectors, , drop = FALSE]
-        if (nrow(opened_by) == 0) {
-          next
-        }
-        candidate <- utils::tail(episodic_reconcile_merge_detections(opened_by), 1)
-        metrics <- episodic_reconcile_candidate_metrics(candidate)
-      }
       # Forced before the write opens a statement, never inline - see the
       # cool-down branch above for why.
       priority_score <- priority_score_fn(candidate)
@@ -393,7 +424,7 @@ episodic_reconcile_stream <- function(con,
       )
       n_updated <- n_updated + 1L
       matched_cluster_ids <- c(matched_cluster_ids, as.character(cluster_id))
-      episodic_reconcile_link_detections(con, detections, candidate, cluster_id)
+      episodic_reconcile_link_detections(con, opened_by, candidate, cluster_id)
       episodic_reconcile_link_cases(
         con,
         stream_id,
@@ -813,6 +844,38 @@ episodic_reconcile_link_detections <- function(con,
     episodic_db_detection_set_cluster(con, id, cluster_id)
   }
   invisible(NULL)
+}
+
+#' Find the epidemic a season already has
+#'
+#' @param con A DBI connection.
+#' @param open_clusters A data frame from `episodic_db_clusters_for_stream()`.
+#' @param season_detections The season detector's rows of this candidate,
+#'   whose `params` name the season.
+#' @return A list: `match`, the row index into `open_clusters` of the latest
+#'   cluster holding a season detection of the same season, or `integer(0)`;
+#'   `holds_outbreak`, whether an outbreak detector signalled in it too.
+#' @keywords internal
+#' @noRd
+episodic_reconcile_find_season <- function(con, open_clusters, season_detections) {
+  season_of <- function(params) {
+    vapply(params, function(x) {
+      as.character(jsonlite::fromJSON(x)$season %||% NA_character_)[1]
+    }, character(1), USE.NAMES = FALSE)
+  }
+  current <- stats::na.omit(season_of(season_detections$params))
+  if (nrow(open_clusters) == 0 || length(current) == 0) {
+    return(list(match = integer(0), holds_outbreak = FALSE))
+  }
+  held <- episodic_db_cluster_detection_windows(con, open_clusters$cluster_id)
+  by_season <- held$detector %in% episodic_season_detectors
+  in_season <- held$cluster_id[by_season][season_of(held$params[by_season]) %in% current]
+  match <- which(open_clusters$cluster_id %in% in_season)
+  match <- match[which.max(as.Date(open_clusters$last_day[match]))]
+  list(
+    match = match,
+    holds_outbreak = any(open_clusters$cluster_id[match] %in% held$cluster_id[!by_season])
+  )
 }
 
 #' Find open clusters overlapping a candidate, or within case_free_days of it

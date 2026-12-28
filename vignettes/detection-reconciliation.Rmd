@@ -70,7 +70,8 @@ The names below are those of the configuration file. The dashboard and the repor
   pre-/post-epidemic thresholds derived from historical seasons. A week
   above the first opens an epidemic; a week back at or below the second
   closes it, as does, in the pathogen's own trough weeks, a week at or
-  below the first. The season anchor is
+  below the first. When the first is crossed again later in the same
+  season, it belongs to the epidemic already there. The season anchor is
   derived from a 52-week climatology, so it works in either hemisphere
   with no configuration. MEM runs at province (L4) and region (L5) by
   default, configurable via `mem.levels`.

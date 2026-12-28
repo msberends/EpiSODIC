@@ -1426,3 +1426,61 @@ test_that("a season opens at its threshold, without the outbreak detections that
   )
   expect_equal(linked$detector, "mem")
 })
+
+test_that("a second crossing in the same season extends its epidemic, and the next season opens its own", {
+  env <- reconcile_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  run_id <- episodic_db_run_start(env$con, "h", "a")
+  cross <- function(first_day, last_day, season) {
+    params <- sprintf('{"season":"%s"}', season)
+    detections <- reconcile_detect(env, run_id, first_day, last_day, 13, detector = "mem")[c(1, 1), ]
+    detections$detector[2] <- "farrington"
+    detections$upperbound <- 12
+    detections$expected <- c(NA, 10)
+    detections$params <- params
+    for (i in 1:2) {
+      episodic_db_detection_insert(
+        env$con, run_id, env$stream_id, detections$detector[i],
+        first_day, last_day, 13,
+        params_json = params
+      )
+    }
+    detections$detection_id <- utils::tail(DBI::dbGetQuery(
+      env$con, "SELECT detection_id FROM episodic_detection ORDER BY detection_id"
+    )$detection_id, 2)
+    episodic_reconcile_stream(
+      env$con, env$stream_id, detections,
+      case_free_days = 14, run_id = run_id, close_after_runs = 14,
+      priority_score_fn = noop_priority_score,
+      has_assessment_fn = noop_has_assessment,
+      verdict_fn = noop_verdict,
+      min_excess_over_upperbound = 3, min_ratio_observed_expected = 1.5
+    )
+    episodic_db_clusters_for_stream(env$con, env$stream_id)
+  }
+  cross("2025-01-06", "2025-01-12", "2024/2025")
+  clusters <- cross("2025-03-03", "2025-03-09", "2024/2025")
+  expect_equal(nrow(clusters), 1)
+  expect_equal(c(clusters$first_day, clusters$last_day), c("2025-01-06", "2025-03-09"))
+  # It stays a season signal: the weak outbreak detections are not linked.
+  linked <- DBI::dbGetQuery(
+    env$con, "SELECT DISTINCT detector FROM episodic_detection WHERE cluster_id IS NOT NULL"
+  )
+  expect_equal(linked$detector, "mem")
+
+  expect_equal(nrow(cross("2025-12-01", "2025-12-07", "2025/2026")), 2)
+
+  # An epidemic that holds an outbreak keeps its own days and cases.
+  DBI::dbExecute(
+    env$con,
+    "UPDATE episodic_detection SET cluster_id = ? WHERE detector = 'farrington' AND first_day = '2025-12-01'",
+    params = list(max(clusters$cluster_id) + 1L)
+  )
+  clusters <- cross("2026-02-02", "2026-02-08", "2025/2026")
+  expect_equal(clusters$last_day, c("2025-03-09", "2025-12-07"))
+  expect_equal(clusters$n_cases[2], 13)
+  linked <- DBI::dbGetQuery(
+    env$con, "SELECT cluster_id FROM episodic_detection WHERE detector = 'mem' AND first_day = '2026-02-02'"
+  )
+  expect_equal(linked$cluster_id, clusters$cluster_id[2])
+})
