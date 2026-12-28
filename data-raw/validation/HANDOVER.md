@@ -890,6 +890,51 @@ result was measured with. The 0.28.0 study (seeds 1 to 34) and both
    the maintainer before writing this into the repository's `CLAUDE.md`
    or the validation README.
 
+#### 0.9.1a The open points, answered (28 December 2026)
+
+The maintainer answered the open points of this section the same day.
+These answers override anything below that says "ask" or "the
+maintainer's choice".
+
+1. **Baseline.** Confirmed: no baseline. The new results stand on their
+   own, compared with the seven comparators on the same histories.
+   Write this into the repository's `CLAUDE.md` and the validation
+   README in place of the 0.28.0 interval rule.
+2. **`reference_shapes` is replaced by something an epidemiologist
+   would want.** Designing it is part of this work; propose it to the
+   maintainer before it runs. Suggested, from the main scenario's own
+   histories so that nothing extra is generated: recall, timeliness and
+   precision **by setting** (hospital ward, long-term care, community)
+   and **by pathogen**, the questions an infection preventionist asks
+   ("would it find a norovirus outbreak in a care home, and how soon?"),
+   each with its denominator and exact interval, and "not available"
+   where a cell holds no outbreaks. Any shape-specific contrast still
+   wanted comes from the single generator with `settings` and
+   `pathogens` restricted, not from scripted outbreaks.
+3. **`episodic_synthetic_cases_calibration()` is replaced** by an option
+   of the single generator (a history to tune a configuration against),
+   and removed.
+4. **Onset is weighted by the pathogen's season** inside the evaluation
+   window, as `episodic_simulate_cases()` does now.
+5. **Many outbreaks.** The intervals narrow as more outbreaks are
+   included, the 5-or-more group's in particular. Size the number of
+   histories or the density for a narrow interval in that group, and
+   state the number in the protocol before the run.
+6. **The three realism gaps are reported** as limitations, not corrected
+   before the study.
+7. **File names.** The current 0.30.0 results (old generator) are
+   renamed to `*_0.30.0.old.*` (for instance
+   `table_results_0.30.0.old.html`), with the raw files and figures of
+   that run likewise. On 28 December this was not yet done on any
+   branch: do it first, as a commit of its own, and update every script
+   and note that reads those names. The new study's results then take
+   the plain `_0.30.0` names.
+
+**Where.** The dashboard branch (`app-performance`) is pushed and, once
+its checks pass, merged into `v0.30.0-improved-farrington-default`. The
+generator rebuild and the new study are done there, in a session of
+their own.
+
 #### 0.9.2 The two generators as they are
 
 | | `episodic_synthetic_cases()` (to go) | `episodic_simulate_cases()` (stays) |
