@@ -30,8 +30,8 @@
 #' @param con A [DBI::DBIConnection-class].
 #' @param stream_id A stream id.
 #' @return A data frame with `first_day`, `last_day` (character, ISO
-#'   dates), one row per cluster in this stream whose latest verdict is
-#'   `confirmed_epidemic`. Zero rows if none.
+#'   dates), one row per cluster in this stream whose latest verdict,
+#'   season declarations aside, is `confirmed_epidemic`. Zero rows if none.
 #' @keywords internal
 #' @noRd
 episodic_baseline_excluded_windows <- function(con, stream_id) {
@@ -68,7 +68,11 @@ episodic_baseline_excluded_windows_many <- function(con, stream_ids) {
     con,
     clusters_all$cluster_id
   )
-  classified <- events_all[!is.na(events_all$verdict), ]
+  # A season declaration is stored as a verdict too and says nothing about
+  # whether the epidemic was confirmed.
+  classified <- events_all[
+    !is.na(events_all$verdict) & !events_all$verdict %in% episodic_ev_declarations,
+  ]
   # The latest verdict per cluster: the batch reader orders by
   # cluster_id, created_at, event_id, so that is each cluster's last row.
   latest <- classified[!duplicated(classified$cluster_id, fromLast = TRUE), ]

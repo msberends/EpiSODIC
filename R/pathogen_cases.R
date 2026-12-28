@@ -466,14 +466,24 @@ episodic_pathogen_first_run_refusal <- function(names, first_run) {
 #' rare-trigger list is not taken over, since that list says itself which
 #' pathogens are on it.
 #'
+#' In the same way a pathogen in the case data that the configuration does
+#' not name takes the settings of the nearest pathogen it lies within that
+#' it does name (`episodic_pathogen_within()`): *Legionella pneumophila*
+#' those of *Legionella*, Norovirus genogroup II those of Norovirus. Its
+#' `same_place` rule is looked up apart from its row, as either may be
+#' given without the other.
+#'
 #' @param config The resolved configuration.
 #' @param pathogen_config From `episodic_pathogen_config_resolve()`.
 #' @param con A [DBI::DBIConnection-class], or `NULL`.
+#' @param present The pathogens in the case data: a data frame with
+#'   `pathogen_id` and `pathogen`, as `episodic_pathogen_resolve()` returns
+#'   it, or `NULL`.
 #' @return A list with `config` and `pathogen_config`, the latter with a
 #'   column `combined_id`.
 #' @keywords internal
 #' @noRd
-episodic_pathogen_config_apply <- function(config, pathogen_config, con = NULL) {
+episodic_pathogen_config_apply <- function(config, pathogen_config, con = NULL, present = NULL) {
   twice <- function(original, formal, where) {
     dup <- formal[duplicated(formal)]
     if (length(dup) > 0) {
@@ -520,7 +530,10 @@ episodic_pathogen_config_apply <- function(config, pathogen_config, con = NULL) 
     # Whose settings stand in for the ones not given, first one first.
     parents <- episodic_combined_parents(followed$pathogen_id[i], con = con)
     species <- episodic_combined_parse(followed$pathogen_id[i])$taxon
-    from <- episodic_pathogen_canonical(c(setdiff(parents, species), species), con = con)$pathogen
+    from <- episodic_pathogen_canonical(
+      unique(c(setdiff(parents, species), species, episodic_pathogen_within(species, con = con)[[1]])),
+      con = con
+    )$pathogen
     if (!is.null(pathogen_config)) {
       pathogen_config <- episodic_combined_config_row(pathogen_config, followed[i, ], from)
     }
@@ -530,7 +543,51 @@ episodic_pathogen_config_apply <- function(config, pathogen_config, con = NULL) 
         config$same_place$overrides[[from[from %in% given][1]]]
     }
   }
+  present <- unique(present[!is.na(present$pathogen_id), c("pathogen_id", "pathogen")])
+  if (NROW(present) > 0) {
+    present <- present[!episodic_is_combined(present$pathogen_id), , drop = FALSE]
+    within <- episodic_pathogen_within(present$pathogen_id, con = con)
+    wider <- episodic_pathogen_canonical(unique(unlist(within)), con = con)
+    listed <- pathogen_config$pathogen
+    given <- names(config$same_place$overrides)
+    for (i in seq_len(nrow(present))) {
+      name <- present$pathogen[i]
+      from <- wider$pathogen[match(within[[i]], wider$id)]
+      row <- match(from[from %in% listed][1], listed)
+      if (!name %in% listed && !is.na(row)) {
+        taken <- pathogen_config[row, , drop = FALSE]
+        taken$pathogen <- name
+        taken$combined_id <- NA_character_
+        pathogen_config <- rbind(pathogen_config, taken)
+        rownames(pathogen_config) <- NULL
+      }
+      if (!name %in% given && any(from %in% given)) {
+        config$same_place$overrides[[name]] <-
+          config$same_place$overrides[[from[from %in% given][1]]]
+      }
+    }
+  }
   list(config = config, pathogen_config = pathogen_config)
+}
+
+#' The pathogens whose settings a pathogen can take
+#'
+#' What each lies within (`episodic_taxon_lineage()`), nearest first,
+#' without itself and without the family and order: settings are given for
+#' an organism, its complex or its genus, and those of an order such as
+#' Enterobacterales say nothing of one species in it.
+#'
+#' @param pathogen_id Pathogen ids.
+#' @param con A [DBI::DBIConnection-class], or `NULL`.
+#' @return A list of character vectors of ids, one per element.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_within <- function(pathogen_id, con = NULL) {
+  lineage <- lapply(pathogen_id, function(id) episodic_taxon_lineage(id, con = con)[-1])
+  mo <- AMR::microorganisms
+  at <- match(unique(unlist(lineage)), as.character(mo$mo))
+  broad <- as.character(mo$mo[at[mo$rank[at] %in% c("family", "order")]])
+  lapply(lineage, setdiff, broad)
 }
 
 #' Complete a followed combined pathogen's row of the configuration

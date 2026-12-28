@@ -47,6 +47,20 @@ test_that("MRSA on one ward is one dossier, on the ward", {
   expect_equal(standing$level, "pathogen_ward")
 })
 
+test_that("a rise elsewhere in the region does not keep an MRSA outbreak under two names", {
+  con <- marker_mrsa_board(4)
+  on.exit(DBI::dbDisconnect(con))
+  # The detection counted 20 cases, of which the cluster holds these four.
+  DBI::dbExecute(
+    con,
+    "UPDATE episodic_detection SET n_cases = 20, expected = 7
+      WHERE detector = 'cusum' AND stream_id IN
+        (SELECT stream_id FROM episodic_stream WHERE pathogen_id = 'B_STPHY_AURS')"
+  )
+  board <- marker_board_of(con)
+  expect_equal(board$pathogen_id[is.na(board$suppressed_by)], mrsa)
+})
+
 test_that("MRSA on three wards is never hidden behind the S. aureus it makes up", {
   # Only S. aureus has a cluster for the hospital as a whole.
   con <- marker_mrsa_board(c(3, 3, 3), hospital = aureus)
@@ -179,6 +193,9 @@ test_that("what is left of a detection decides whether a broader cluster still s
   expect_false(stands("farrington", 12, 9, days = 1:3, expected = 2, upperbound = 4))
   expect_false(stands("farrington", 12, 6, days = 1:6, expected = 2, upperbound = 4))
   expect_true(stands("cusum", 20, 5, days = 1:15, expected = 5))
+  # A season detector has no floor, only its threshold.
+  expect_true(stands("mem", 12, 6, days = 1:6, upperbound = 5))
+  expect_false(stands("mem", 12, 8, days = 1:4, upperbound = 5))
   # The background of other places does not keep a regional cluster up.
   expect_false(stands("cusum", 33, 28, days = integer(0), expected = 4))
   # No baseline to measure against: nothing says the rise is explained.

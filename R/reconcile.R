@@ -280,8 +280,19 @@ episodic_reconcile_stream <- function(con,
         min_excess_over_upperbound,
         min_ratio_observed_expected
       )
+      opened_by <- detections
       if (!clears_floor) {
-        next
+        # A season detector's threshold is the whole of its rule: a season
+        # starts when it is crossed, by however little. Its detection opens
+        # the cluster on its own window, without the outbreak detections
+        # that did not clear the floor.
+        opened_by <- episodic_reconcile_candidate_detections(detections, candidate)
+        opened_by <- opened_by[opened_by$detector %in% episodic_season_detectors, , drop = FALSE]
+        if (nrow(opened_by) == 0) {
+          next
+        }
+        candidate <- utils::tail(episodic_reconcile_merge_detections(opened_by), 1)
+        metrics <- episodic_reconcile_candidate_metrics(candidate)
       }
       # Forced before the write opens a statement, never inline - see the
       # cool-down branch above for why.
@@ -314,7 +325,7 @@ episodic_reconcile_stream <- function(con,
       n_new <- n_new + 1L
       new_cluster_ids <- c(new_cluster_ids, cluster_id)
       matched_cluster_ids <- c(matched_cluster_ids, as.character(cluster_id))
-      episodic_reconcile_link_detections(con, detections, candidate, cluster_id)
+      episodic_reconcile_link_detections(con, opened_by, candidate, cluster_id)
       episodic_reconcile_link_cases(
         con,
         stream_id,
@@ -724,9 +735,10 @@ episodic_reconcile_merge_detections <- function(detections) {
 #' four, which is a true alarm and not an outbreak worth a board's evening.
 #'
 #' A candidate with nothing to measure against passes: `same_place` and
-#' `rare_trigger` carry no expected or upperbound at all, and a Farrington
+#' `rare_trigger` need carry no expected or upperbound, and a Farrington
 #' week whose expected is zero has no ratio (that stream's signal is
-#' `rare_trigger`'s business anyway). A floor left `NA` is no floor.
+#' `rare_trigger`'s business anyway). A floor left `NA` is no floor. A
+#' season detector's signal is not held to it (`episodic_reconcile_stream()`).
 #'
 #' @param metrics From `episodic_reconcile_candidate_metrics()`.
 #' @param min_excess_over_upperbound,min_ratio_observed_expected The two
@@ -779,15 +791,24 @@ episodic_reconcile_candidate_metrics <- function(candidate) {
   )
 }
 
+#' The run's detections that lie in a candidate's days
+#' @keywords internal
+#' @noRd
+episodic_reconcile_candidate_detections <- function(detections, candidate) {
+  detections[
+    as.Date(detections$first_day) <= as.Date(candidate$last_day) &
+      as.Date(detections$last_day) >= as.Date(candidate$first_day), ,
+    drop = FALSE
+  ]
+}
+
 #' @keywords internal
 #' @noRd
 episodic_reconcile_link_detections <- function(con,
                                                detections,
                                                candidate,
                                                cluster_id) {
-  in_candidate <- as.Date(detections$first_day) <= as.Date(candidate$last_day) &
-    as.Date(detections$last_day) >= as.Date(candidate$first_day)
-  ids <- detections$detection_id[in_candidate]
+  ids <- episodic_reconcile_candidate_detections(detections, candidate)$detection_id
   for (id in ids) {
     episodic_db_detection_set_cluster(con, id, cluster_id)
   }

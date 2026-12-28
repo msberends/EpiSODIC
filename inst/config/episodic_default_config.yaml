@@ -35,7 +35,8 @@ eligibility:
   min_median_weekly_count: 1
   min_nonzero_week_share: 0.2
 
-# Effect-size floor.
+# Effect-size floor: what a detection needs before it opens a new outbreak
+# or epidemic. MEM is not held to it.
 effect_size_floor:
   min_excess_over_upperbound: 3
   min_ratio_observed_expected: 1.5
@@ -59,9 +60,10 @@ same_place:
     baseline_days: 365
     guard_days: 28
     alpha: 0.001
-  # Per pathogen, by any name that resolves to it. A species with a marker
-  # in front (`NDM-Klebsiella pneumoniae`) is followed as a pathogen of its
-  # own because it is named here.
+  # Per pathogen, by any name that resolves to it. A rule for a genus or
+  # complex holds for its species too, unless they are named themselves.
+  # A species with a marker in front (`NDM-Klebsiella pneumoniae`) is
+  # followed as a pathogen of its own because it is named here.
   overrides:
     Clostridioides difficile: {n_cases: 3, k_days: 14}
     MRSA: {n_cases: 3, k_days: 14}

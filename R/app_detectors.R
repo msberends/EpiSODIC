@@ -184,8 +184,8 @@ episodic_farrington_improved_diff <- function(config) {
 #' new outbreak or epidemic (`episodic_reconcile_clears_floor()`), and it
 #' weighs only the figures a detector records: Farrington an expected
 #' number and a threshold, CUSUM an expected number, Same Place an expected
-#' number where the place's history gives one, MEM the start threshold, and
-#' Rare neither.
+#' number where the place's history gives one, and Rare neither. MEM is not
+#' held to it.
 #'
 #' @param detector A stored detector name.
 #' @param config The resolved configuration.
@@ -217,9 +217,6 @@ episodic_ui_detector_floor <- function(detector,
       if (measured && !is.null(times)) {
         return(tr("detectors.floor_same_place", ratio = times))
       }
-    },
-    mem = if (!is.null(cases)) {
-      return(tr("detectors.floor_mem", cases = cases))
     }
   )
   if (length(conditions) == 0) {

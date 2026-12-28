@@ -173,7 +173,6 @@
   "detectors.fires.same_place_rules": "Abweichend für: {rules}.",
   "detectors.floor": "Für einen neuen Ausbruch oder eine neue Epidemie müssen zudem {conditions} vorliegen.",
   "detectors.floor_excess": "mindestens {cases} über dem Schwellenwert",
-  "detectors.floor_mem": "Eine neue Epidemie wird erst eröffnet, wenn eine Woche mindestens {cases} über dem Beginnniveau liegt.",
   "detectors.floor_ratio": "mindestens das {ratio}-Fache der erwarteten Fallzahl",
   "detectors.floor_same_place": "Mit einer solchen Vorgeschichte wird ein neuer Ausbruch erst ab dem {ratio}-Fachen der erwarteten Fallzahl eröffnet.",
   "detectors.levels": "Läuft auf: {levels}.",

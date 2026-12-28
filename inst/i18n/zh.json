@@ -173,7 +173,6 @@
   "detectors.fires.same_place_rules": "以下病原体的规则不同：{rules}。",
   "detectors.floor": "开启新的暴发或流行还须满足：{conditions}。",
   "detectors.floor_excess": "比阈值至少多 {cases}",
-  "detectors.floor_mem": "只有当某周比开始水平至少多 {cases}时，才会开启新的流行。",
   "detectors.floor_ratio": "至少为预期病例数的 {ratio} 倍",
   "detectors.floor_same_place": "具备此类历史数据时，病例数须至少达到预期的 {ratio} 倍，才会开启新的暴发。",
   "detectors.levels": "运行级别：{levels}。",

@@ -48,6 +48,13 @@ test_that("episodic_baseline_excluded_windows() returns the window of a confirme
   )
   expect_equal(windows$first_day, cluster$first_day)
   expect_equal(windows$last_day, cluster$last_day)
+
+  # A season declared afterwards is not another verdict on the epidemic.
+  episodic_db_assessment_event_insert(
+    env$con, env$cluster_id, user_id,
+    verdict = "season_ended", rationale = "test"
+  )
+  expect_equal(episodic_baseline_excluded_windows(env$con, env$stream_id), windows)
 })
 
 test_that("a later verdict supersedes an earlier confirmed_epidemic one - only the latest counts", {

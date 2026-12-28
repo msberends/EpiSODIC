@@ -1381,3 +1381,48 @@ test_that("a season detector's window does not become an outbreak's, but a seaso
   expect_equal(season$last_day, "2025-03-30")
   expect_equal(season$n_cases, 140)
 })
+
+test_that("a season opens at its threshold, without the outbreak detections that do not clear the floor", {
+  env <- reconcile_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  run_id <- episodic_db_run_start(env$con, "h", "a")
+  detections <- rbind(
+    reconcile_detect(env, run_id, "2025-01-06", "2025-01-12", 13, detector = "mem"),
+    reconcile_detect(env, run_id, "2024-12-30", "2025-01-12", 13, detector = "farrington")
+  )
+  detections$upperbound <- 12
+  detections$expected <- c(NA, 10)
+  for (i in 1:2) {
+    episodic_db_detection_insert(
+      env$con, run_id, env$stream_id, detections$detector[i],
+      detections$first_day[i], detections$last_day[i], detections$n_cases[i],
+      params_json = "{}"
+    )
+  }
+  detections$detection_id <- DBI::dbGetQuery(
+    env$con, "SELECT detection_id FROM episodic_detection ORDER BY detection_id"
+  )$detection_id
+  reconcile <- function(detections) {
+    episodic_reconcile_stream(
+      env$con, env$stream_id, detections,
+      case_free_days = 14, run_id = run_id, close_after_runs = 14,
+      priority_score_fn = noop_priority_score,
+      has_assessment_fn = noop_has_assessment,
+      verdict_fn = noop_verdict,
+      min_excess_over_upperbound = 3, min_ratio_observed_expected = 1.5
+    )
+  }
+  # The weak outbreak detection alone opens nothing.
+  reconcile(detections[2, ])
+  expect_equal(nrow(episodic_db_clusters_for_stream(env$con, env$stream_id)), 0)
+
+  reconcile(detections)
+  cluster <- episodic_db_clusters_for_stream(env$con, env$stream_id)
+  expect_equal(nrow(cluster), 1)
+  expect_equal(cluster$first_day, "2025-01-06")
+  linked <- DBI::dbGetQuery(
+    env$con, "SELECT detector FROM episodic_detection WHERE cluster_id = ?",
+    params = list(cluster$cluster_id)
+  )
+  expect_equal(linked$detector, "mem")
+})

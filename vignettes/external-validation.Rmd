@@ -73,7 +73,7 @@ Do not leave out anything else. A selection on care line, institution, region, a
 
 **Resistant bacteria.** Deliver the species with its marker (`Klebsiella pneumoniae` with `NDM` in the column `marker`), or the name of the group (`MRSA`, `VRE`, `CPE`). Susceptible isolates of those species are not used.
 
-**Names.** A species or serovar that belongs to a listed genus is counted under the listed name: *Legionella pneumophila* under *Legionella*, *Salmonella* Enteritidis under *Salmonella*. This way the settings of the listed pathogen apply at every site, however its laboratory reports.
+**Names.** A species or serovar that belongs to a listed genus is counted under the listed name: *Legionella pneumophila* under *Legionella*, *Salmonella* Enteritidis under *Salmonella*. This way a listed pathogen is one pathogen at every site, however its laboratory reports it.
 
 ## 3. Prepare
 

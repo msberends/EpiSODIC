@@ -173,7 +173,6 @@
   "detectors.fires.same_place_rules": "Différent pour : {rules}.",
   "detectors.floor": "Pour ouvrir une nouvelle flambée ou épidémie, il faut en outre {conditions}.",
   "detectors.floor_excess": "au moins {cases} au-dessus du seuil",
-  "detectors.floor_mem": "Une nouvelle épidémie ne s'ouvre que lorsqu'une semaine compte au moins {cases} au-dessus du niveau de début.",
   "detectors.floor_ratio": "au moins {ratio} fois le nombre de cas attendu",
   "detectors.floor_same_place": "Avec un tel historique, une nouvelle flambée ne s'ouvre qu'à partir de {ratio} fois le nombre de cas attendu.",
   "detectors.levels": "Fonctionne aux niveaux : {levels}.",

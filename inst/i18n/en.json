@@ -173,7 +173,6 @@
   "detectors.fires.same_place_rules": "Different for: {rules}.",
   "detectors.floor": "To open a new outbreak or epidemic, there must also be {conditions}.",
   "detectors.floor_excess": "at least {cases} above the threshold",
-  "detectors.floor_mem": "A new epidemic opens only from a week at least {cases} above the start level.",
   "detectors.floor_ratio": "at least {ratio} times the expected number of cases",
   "detectors.floor_same_place": "With such a history, a new outbreak opens only from {ratio} times the expected number of cases.",
   "detectors.levels": "Runs at: {levels}.",

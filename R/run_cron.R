@@ -1192,7 +1192,10 @@ episodic_run_cron_body <- function(con,
   pathogen_config <- episodic_pathogen_config_resolve(pathogen_config_path)
   # The configuration names pathogens the way a laboratory might; every
   # one is resolved to the formal name the cases carry, or the run stops.
-  named <- episodic_pathogen_config_apply(config, pathogen_config, con = con)
+  named <- episodic_pathogen_config_apply(
+    config, pathogen_config,
+    con = con, present = pathogens$names
+  )
   config <- named$config
   pathogen_config <- named$pathogen_config
   if (!is.na(pathogen_config_path) && nzchar(pathogen_config_path)) {
@@ -1975,13 +1978,12 @@ episodic_run_cron_body <- function(con,
         nrow(events_for(cluster_id)) > 0
       },
       verdict_fn = function(cluster_id) {
-        events <- events_for(cluster_id)
-        classified <- events[!is.na(events$verdict), ]
-        if (nrow(classified) == 0) {
-          NA_character_
-        } else {
-          classified$verdict[nrow(classified)]
-        }
+        verdicts <- events_for(cluster_id)$verdict
+        verdicts <- verdicts[!is.na(verdicts)]
+        # A season declaration never replaces the classification; on its own
+        # it is still an epidemiologist's assessment of the cluster.
+        classified <- verdicts[!verdicts %in% episodic_ev_declarations]
+        utils::tail(if (length(classified) > 0) classified else c(NA_character_, verdicts), 1)
       }
     )
     n_new_total <- n_new_total + reconcile_result$n_new

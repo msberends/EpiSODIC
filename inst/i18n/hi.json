@@ -173,7 +173,6 @@
   "detectors.fires.same_place_rules": "इनके लिए भिन्न: {rules}।",
   "detectors.floor": "नया प्रकोप या महामारी खोलने के लिए {conditions} भी होने चाहिए।",
   "detectors.floor_excess": "सीमा से कम से कम {cases} अधिक",
-  "detectors.floor_mem": "नई महामारी तभी खुलती है जब किसी सप्ताह में आरंभ-स्तर से कम से कम {cases} अधिक हों।",
   "detectors.floor_ratio": "अपेक्षित संख्या के कम से कम {ratio} गुना मामले",
   "detectors.floor_same_place": "ऐसा इतिहास होने पर नया प्रकोप तभी खुलता है जब मामले अपेक्षित संख्या के कम से कम {ratio} गुना हों।",
   "detectors.levels": "इन स्तरों पर चलता है: {levels}।",

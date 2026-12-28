@@ -173,7 +173,6 @@
   "detectors.fires.same_place_rules": "Afwijkend voor: {rules}.",
   "detectors.floor": "Voor een nieuwe uitbraak of epidemie moeten er bovendien {conditions} zijn.",
   "detectors.floor_excess": "ten minste {cases} boven de signaalgrens",
-  "detectors.floor_mem": "Een nieuwe epidemie opent pas bij een week met ten minste {cases} boven het beginniveau.",
   "detectors.floor_ratio": "ten minste {ratio} keer het verwachte aantal casussen",
   "detectors.floor_same_place": "Met zo'n historie opent een nieuwe uitbraak pas vanaf {ratio} keer het verwachte aantal casussen.",
   "detectors.levels": "Draait op: {levels}.",

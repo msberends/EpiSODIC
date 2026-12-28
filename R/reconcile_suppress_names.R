@@ -146,10 +146,10 @@ episodic_suppression_pairs_by_patient <- function(cases,
 #' explains taken out: what is left is judged by the detector's own rule,
 #' as this run's configuration has it. For `same_place` that is its count
 #' within its window; for `rare_trigger` its number of cases; for the
-#' statistical detectors the threshold the detection was raised over and
-#' the effect-size floor every one of their signals has to clear. CUSUM
-#' keeps no weekly threshold, so its floor is measured from what it
-#' expected.
+#' statistical detectors the threshold the detection was raised over and,
+#' for all but a season detector, the effect-size floor their signals have
+#' to clear. CUSUM keeps no weekly threshold, so its floor is measured from
+#' what it expected.
 #'
 #' A detection whose threshold is not on file is taken to stand while it
 #' has a case left: what cannot be measured is not explained away.
@@ -190,7 +190,10 @@ episodic_suppression_still_stands <- function(detection, days_left, n_removed, f
   # without the explained cases is at most the cluster's own unexplained
   # ones: the rest is the background of other places.
   left <- min(left, threshold + length(days_left))
-  left > threshold && episodic_reconcile_clears_floor(
+  if (left <= threshold || detection$detector %in% episodic_season_detectors) {
+    return(left > threshold)
+  }
+  episodic_reconcile_clears_floor(
     episodic_reconcile_candidate_metrics(list(
       n_cases = left, expected = detection$expected, upperbound = threshold
     )),
@@ -207,8 +210,9 @@ episodic_suppression_still_stands <- function(detection, days_left, n_removed, f
 #' patients they share (`episodic_suppression_pairs_by_patient()`):
 #'
 #' - It is filed behind the more specific cluster that explains it: one
-#'   that holds at least `child_dominance_threshold` of its rise, where
-#'   without those patients none of its detections would stand
+#'   that holds at least `child_dominance_threshold` of its rise (at most
+#'   the cases it holds itself in that window), where without those
+#'   patients none of its detections would stand
 #'   (`episodic_suppression_still_stands()`). Several protected clusters of
 #'   the same scale can explain it together (MRSA on three wards, each its
 #'   own dossier); it is then filed behind the one holding most of it, and
@@ -355,6 +359,10 @@ episodic_suppression_across_names <- function(clusters,
       basis <- episodic_suppression_basis(
         own$case_id, windows[windows$cluster_id == id, , drop = FALSE], case_dates
       )
+      # A regional cluster holds the cases of the places carrying the rise,
+      # while its detection counted the whole region: the rise elsewhere is
+      # no part of this cluster, as in episodic_suppression_still_stands().
+      basis$rise <- max(1, min(basis$rise, length(basis$cases)))
       own_detections <- detections_of[[as.character(id)]]
       share_of <- function(ids) length(intersect(basis$cases, ids)) / basis$rise
       explained_by <- function(ids) {

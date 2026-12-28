@@ -229,7 +229,6 @@ test_that("each detector says what its own detections must reach to open a dossi
   expect_match(floor("farrington"), "at least 3 cases above the threshold and at least 1.5 times", fixed = TRUE)
   expect_match(floor("cusum"), "must also be at least 1.5 times the expected", fixed = TRUE)
   expect_match(floor("same_place"), "With such a history, a new outbreak opens only from 1.5 times", fixed = TRUE)
-  expect_match(floor("mem"), "at least 3 cases above the start level", fixed = TRUE)
   expect_null(floor("rare_trigger"))
 
   # What is said follows what each detector records.
@@ -240,7 +239,7 @@ test_that("each detector says what its own detections must reach to open a dossi
     rare_trigger = c(expected = NA, upperbound = NA)
   )
   for (detector in names(records)) {
-    held <- !all(is.na(records[[detector]]))
+    held <- !all(is.na(records[[detector]])) && !detector %in% episodic_season_detectors
     expect_equal(!is.null(floor(detector)), held, info = detector)
   }
 
@@ -251,5 +250,4 @@ test_that("each detector says what its own detections must reach to open a dossi
   expect_null(floor("cusum"))
   config$effect_size_floor$min_excess_over_upperbound <- NA
   expect_null(floor("farrington"))
-  expect_null(floor("mem"))
 })

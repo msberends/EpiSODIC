@@ -71,8 +71,8 @@ ev_say <- function(...) message(format(Sys.time(), "%H:%M:%S"), "  ", ...)
 # the name its cases are counted under. A case EpiSODIC already counts
 # towards the listed pathogen (norovirus genogroup II, Klebsiella
 # pneumoniae with NDM) stays as delivered. A species or serovar it would
-# count on its own (Legionella pneumophila) goes under the listed name,
-# since the settings of the listed pathogen apply to that name only.
+# count on its own (Legionella pneumophila) goes under the listed name, so
+# that a listed pathogen is one pathogen however a laboratory reports it.
 ev_match_names <- function(pathogen, marker, listed = ev_pathogens()) {
   names <- ev_ns$episodic_pathogen_resolve(pathogen)
   at <- match(ev_ns$episodic_pathogen_key(pathogen), names$name_key)

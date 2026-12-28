@@ -43,7 +43,7 @@ If Farrington fires on modest rises that are within normal variation for your ca
 
 `farrington.alpha` is the significance level for the upper bound. Lowering it from the default of 0.01 to 0.005 widens the bound, so a run needs a larger exceedance before it reports one. This is a sensitivity-specificity trade-off: fewer false alarms, but genuine small outbreaks take longer to appear or are missed entirely.
 
-`effect_size_floor.min_excess_over_upperbound` (default: 3) requires at least this many cases above the bound before a *new* cluster is opened. Raising it filters out borderline exceedances. A match against an already-open cluster is always merged, regardless of this floor.
+`effect_size_floor.min_excess_over_upperbound` (default: 3) requires at least this many cases above the bound before a *new* cluster is opened. Raising it filters out borderline exceedances. A match against an already-open cluster is always merged, regardless of this floor. MEM is not held to it: a season starts when its threshold is crossed.
 
 `effect_size_floor.min_ratio_observed_expected` (default: 1.5) requires the observed/expected ratio to reach this level. Together with the excess floor, it means a signal must be both statistically and practically notable. Either can be set to `~` (null) to disable it.
 
@@ -265,7 +265,7 @@ The columns and what they control:
 
 | Column                             | Effect                                                                                                         |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `pathogen`                         | The pathogen, by any name that resolves to it. A species with a marker in front (`ESBL-Klebsiella pneumoniae`) is followed as a pathogen of its own because it is listed here |
+| `pathogen`                         | The pathogen, by any name that resolves to it. A species with a marker in front (`ESBL-Klebsiella pneumoniae`) is followed as a pathogen of its own because it is listed here. The settings of a genus or complex hold for its species too, and those of Norovirus for its genogroups, unless they are listed themselves |
 | `episode_days`                     | Deduplication window for repeated isolates from the same patient (via `AMR::get_episode()`)                    |
 | `incub_min_days`, `incub_max_days` | Incubation period bounds, shown on the dossier timeline                                                        |
 | `case_free_days`                   | Days without a new case before a cluster's episode boundary, overrides <code style="white-space: nowrap;">reconciliation:<br>&nbsp;&nbsp;case_free_days_default</code> |
@@ -355,7 +355,7 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 
 | Key                                             | Default | Effect                                                                            |
 | ----------------------------------------------- | ------: | --------------------------------------------------------------------------------- |
-| <code style="white-space: nowrap;">effect_size_floor:<br>&nbsp;&nbsp;min_excess_over_upperbound</code>  | 3       | Cases above Farrington's upper bound required to open a new cluster; `~` disables |
+| <code style="white-space: nowrap;">effect_size_floor:<br>&nbsp;&nbsp;min_excess_over_upperbound</code>  | 3       | Cases above Farrington's upper bound required to open a new cluster; not for MEM; `~` disables |
 | <code style="white-space: nowrap;">effect_size_floor:<br>&nbsp;&nbsp;min_ratio_observed_expected</code> | 1.5     | Observed/expected ratio required to open a new cluster; `~` disables              |
 
 ### same_place detector

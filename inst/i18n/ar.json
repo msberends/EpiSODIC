@@ -173,7 +173,6 @@
   "detectors.fires.same_place_rules": "يختلف ذلك بالنسبة إلى: {rules}.",
   "detectors.floor": "ولفتح تفشٍّ أو وباء جديد يلزم أيضًا {conditions}.",
   "detectors.floor_excess": "ما لا يقل عن {cases} فوق العتبة",
-  "detectors.floor_mem": "ولا يُفتح وباء جديد إلا عندما يكون أسبوع أعلى من مستوى البدء بما لا يقل عن {cases}.",
   "detectors.floor_ratio": "ما لا يقل عن {ratio} أضعاف عدد الحالات المتوقع",
   "detectors.floor_same_place": "ومع وجود سجل كهذا، لا يُفتح تفشٍّ جديد إلا ابتداءً من {ratio} أضعاف عدد الحالات المتوقع.",
   "detectors.levels": "يعمل على: {levels}.",

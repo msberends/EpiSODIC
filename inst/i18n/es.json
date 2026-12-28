@@ -173,7 +173,6 @@
   "detectors.fires.same_place_rules": "Distinto para: {rules}.",
   "detectors.floor": "Para abrir un nuevo brote o epidemia, además debe haber {conditions}.",
   "detectors.floor_excess": "al menos {cases} por encima del umbral",
-  "detectors.floor_mem": "Una nueva epidemia solo se abre cuando una semana tiene al menos {cases} por encima del nivel de inicio.",
   "detectors.floor_ratio": "al menos {ratio} veces el número de casos esperado",
   "detectors.floor_same_place": "Con un historial así, un nuevo brote solo se abre a partir de {ratio} veces el número de casos esperado.",
   "detectors.levels": "Funciona en: {levels}.",

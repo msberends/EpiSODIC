@@ -202,6 +202,41 @@ test_that("the shipped pathogen configuration and rare-trigger list resolve in f
   expect_false(anyNA(applied$config$rare_trigger$pathogens))
 })
 
+test_that("the settings of a genus, complex or virus reach what lies within it, unless it has its own", {
+  config <- episodic_config_resolve(NA)
+  pathogen_config <- episodic_pathogen_config_resolve(NA)
+  present <- episodic_pathogen_resolve(c(
+    "Legionella pneumophila", "Mycobacterium tuberculosis", "Norovirus GII",
+    "Klebsiella pneumoniae", "MRSA", "Some bug"
+  ))
+  applied <- episodic_pathogen_config_apply(config, pathogen_config, present = present)
+  settings <- applied$pathogen_config
+  rules <- applied$config$same_place$overrides
+  row <- function(name) {
+    out <- settings[settings$pathogen == name, setdiff(names(settings), "pathogen")]
+    rownames(out) <- NULL
+    out
+  }
+  expect_equal(row("Legionella pneumophila"), row("Legionella"))
+  expect_equal(row("Mycobacterium tuberculosis"), row("Mycobacterium tuberculosis complex"))
+  expect_equal(row("Norovirus genogroup II"), row("Norovirus"))
+  expect_equal(rules[["Legionella pneumophila"]], rules[["Legionella"]])
+  expect_equal(rules[["Norovirus genogroup II"]], rules[["Norovirus"]])
+  # One that lies within nothing listed gets no settings, one listed keeps its own.
+  expect_equal(nrow(settings), nrow(pathogen_config) + 3)
+  expect_false("Klebsiella pneumoniae" %in% names(rules))
+
+  own <- pathogen_config[pathogen_config$pathogen == "Legionella", ]
+  own$pathogen <- "Legionella pneumophila"
+  own$episode_days <- 99
+  applied <- episodic_pathogen_config_apply(
+    config, rbind(pathogen_config, own),
+    present = present
+  )
+  settings <- applied$pathogen_config
+  expect_equal(settings$episode_days[settings$pathogen == "Legionella pneumophila"], 99)
+})
+
 test_that("a virus name stays upright, a bacterial species not", {
   expect_equal(
     episodic_ui_italicise_taxon(c("Norovirus", "Influenza A virus", "Escherichia coli")),
