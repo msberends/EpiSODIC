@@ -29,7 +29,7 @@ figure_strategies <- function(results_dir, study_version) {
   if (!file.exists(path)) stop("missing ", path, "; run table_results.R first", call. = FALSE)
   rows <- utils::read.csv(path, stringsAsFactors = FALSE)
   if (!identical(unique(rows$min_cases), 3L)) stop(path, " is not the main analysis (3 or more cases)", call. = FALSE)
-  if (anyNA(rows$f2)) stop("a setting has no F2 in ", path, call. = FALSE)
+  # A setting that raised no alarm has no F2, and is never a method's best.
   best <- do.call(rbind, lapply(split(rows, rows$strategy), function(x) x[which.max(x$f2), , drop = FALSE]))
   best <- best[order(-best$f2), ]
   own <- best$strategy == "EpiSODIC"

@@ -834,7 +834,157 @@ the change to suppression above.
 
 ---
 
-### 0.9 One generator: the study moves to `episodic_simulate_cases()` (decided 28 December 2026, not started)
+### 0.9 One generator: the study moves to `episodic_simulate_cases()` (decided 28 December 2026; built the same day, study not run)
+
+#### 0.9.0 What was built, and what is left
+
+Sections 0.9.1 to 0.9.7 are the plan as it was written before the work,
+with the line numbers of commit `e798fa24`. This section says what came
+of it. No study seed was used and no detection code or shipped
+configuration was changed.
+
+**The generator.** `episodic_simulate_cases()` is the only one. With its
+defaults it returns for a seed exactly what it did before (outputs of
+eight calls hashed before and after). New, all optional:
+
+- `n_rows = NULL`: the region's own volume, a Poisson or negative
+  binomial count per pathogen per day, about two cases a day in all.
+- `baseline` and `pathogen_copies`, as the old generator had them.
+- `onset_window`: outbreaks begin within it, weighted by the pathogen's
+  season.
+- `outbreaks_per_month`: a rate instead of a number, over all pathogens
+  or per pathogen. It replaces `episodic_synthetic_cases_calibration()`.
+- `paired`: the outbreaks and each part of the background on random
+  streams of their own. One seed then has the same outbreaks (pathogen,
+  size, days) under every baseline, copy count and geography, the same
+  background whatever the number of outbreaks, and with 3 outbreaks the
+  first 3 of its 6.
+
+**The harness.** `episodic_validate_detection()` and
+`episodic_validate_comparator()` take `n_outbreaks` (6; 0 is the negative
+control) in place of `outbreaks`, `outbreak_offsets` and
+`generated_outbreaks`. Both draw their histories from
+`episodic_validation_history()`, so every method sees the same.
+
+**Where it differs from the plan, or fills it in.**
+
+1. *Separate random streams are asked for with `paired`.* The default
+   had to stay as it was, and draws from one stream.
+2. *An outbreak begins inside the window but may outlast the data.* Its
+   cases after the last run are left out, as in the old study; one that
+   would keep fewer than 2 is drawn again to end in time. Its size is then
+   the size reached by the last run. Of 20,000 outbreaks on development
+   seeds this cut 8.4%, and 42% of those of MRSA. Requiring every
+   outbreak to end in time was not chosen: 3.5% (19% of MRSA) last too
+   long to fit at all, and a third of the MRSA outbreaks would begin in
+   the first four weeks.
+3. *No result by setting.* The maintainer's rule that no table is split
+   by setting also removed the setting rows of `sensitivity_curves.csv`
+   and the setting columns of `drop_one.csv`. `outbreaks.csv` still holds
+   the setting of every outbreak.
+4. *Rows per outbreak shape* and the functional checks are gone from the
+   validation summary: they existed for the scripted outbreaks.
+5. *The ground truth keeps five columns that now have one value*
+   (`expected_channel`, `expected_level`, `design`, `functional_check`
+   and `label`), because the default output had to stay the same to the
+   byte. They can go when that no longer matters.
+6. *The last size bin is open* (20 or more cases): the new generator has
+   no upper limit of 60.
+7. *The background differs in detail from the old one*: ages follow the
+   kind of institution, and care-home residents live at its postcode, as
+   in the outbreaks.
+8. *The scripts keep "development seeds" also for `generator_results.R`*
+   (1001 to 1014), so its numbers moved slightly.
+
+**The study script.**
+
+- Seeds 103 to 170: `n_histories <- 68L` near the top of `run_study.R`,
+  confirmed by the maintainer on 28 December 2026, before the study. The
+  main design, the negative
+  control, the drop-one scenarios, and all comparators with their
+  controls use all of them.
+- `n_secondary <- 10L`: the other baselines, the reporting delay, the
+  second region and the seeding densities use the first 10.
+- `n_curve <- 5L`: the operating points and the alarm burden use the
+  first 5.
+- At its start it names every missing package at once and stops. It logs
+  to `results/run_study.log`, resumes from its cache, and refuses a cache
+  of other code or of a rehearsal.
+- `clusters.csv` is written as `clusters.csv.gz`; the scripts that read
+  it follow.
+
+**On the server.** From a clone on this branch:
+
+```bash
+git pull
+EPISODIC_VALIDATION_WORKERS=15 nohup Rscript data-raw/validation/run_study.R &
+tail -f data-raw/validation/results/run_study.log
+```
+
+Or on a computing cluster with Slurm, which has more cores:
+`data-raw/validation/run_study_slurm.sh`, whose first lines give the
+commands. It asks for one node with 64 cores, and has not been tried on
+a cluster yet: submit its `rehearsal`, in a clone of its own, first. Run
+the whole study on one machine.
+
+After an interruption, give the same command again. When the log ends
+with `done. Results in ...`:
+
+```bash
+Rscript data-raw/abstract_escmid_2027/chance_reference.R data-raw/validation/results 50
+Rscript data-raw/validation/table_results.R
+Rscript data-raw/validation/table_results.R 3 full
+Rscript data-raw/validation/table_results.R 2
+Rscript data-raw/validation/headline.R
+Rscript data-raw/abstract_escmid_2027/figure2_precision.R
+Rscript data-raw/abstract_escmid_2027/figure3_coverage.R
+Rscript data-raw/abstract_escmid_2027/figure_recall.R
+Rscript data-raw/abstract_escmid_2027/figure_board.R
+```
+
+**Running time.** The rehearsal (28 December, 221 replicates of 121
+scenarios on development seeds 1001 and 1002, 8 workers on an Apple M4
+that was also in other use) took 69 minutes and ran to the end. Each
+scenario's mean time per replicate, times its number of histories in the
+study, adds up to about 181 hours of one core: 94 for the comparators
+(6,324 replicates, most of the time in the Improved Farrington per
+institution and ward), 58 for the main design, control and drop-one
+(476), 13 for the secondary scenarios (90) and 16 for the curves (60).
+Divided over 15 workers that is about 12 hours at the speed of that
+machine. The server was not measured: up to a day would not be a
+surprise. The slowest replicate, eight copies of the pathogens, took 48
+minutes, below which no number of workers brings the study.
+
+After it, every table, headline and figure script ran on its output. Two
+first stopped on a comparator that had raised no alarm at all (EARS C3
+per ward, on two histories): its precision is now NA in the tables, as
+everywhere else, and figure 2 leaves it out and says so.
+
+**Still to be decided by the maintainer, before the study.**
+
+- Whether every patient is a confirmed case. The study leaves
+  `confirmed` at 1, so an outbreak's size is its number of patients. A
+  laboratory confirms fewer, and a lower share makes outbreaks smaller
+  and harder to find.
+- Point 2 above: outbreaks cut by the end of the data.
+
+**Texts that still quote the old study**, left as they were, to be filled
+from the new one:
+
+- `index.md`: the opening claim, the results table, the notes under it.
+- `NEWS.md`, 0.30.0: "The published validation results are those of this
+  version".
+- `vignettes/detection-validation.Rmd`, "What the study found", which is
+  filled from `vignettes/validation_headline.csv` and
+  `validation_headline_all_levels.csv` (written by `headline.R`). Its
+  sentences are guarded by a `stopifnot()`: if the new study does not
+  bear them out, the vignette stops, and the text has to be rewritten,
+  not the guard.
+- `README.md`: the list of results files (`*_0.30.0.old.*`).
+- `data-raw/validation/outbreak_realism_literature.md`: describes the
+  study of 0.27.1, as history.
+- The description of pull request 104: its study results, and the
+  statement that the study's generator is unchanged.
 
 Decided by the maintainer on 28 December 2026, in a session working on
 the dashboard (branch `app-performance`, commit `e798fa24`). That

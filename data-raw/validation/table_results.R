@@ -299,7 +299,12 @@ tests <- do.call(rbind, lapply(seq_along(per_strategy), function(i) {
   p_time <- stats::pchisq(logrank$chisq, df = 1, lower.tail = FALSE)
   a <- ep$row
   b <- other$row
-  p_precision <- stats::fisher.test(matrix(c(a$reached, a$false_alarms, b$reached, b$false_alarms), nrow = 2))$p.value
+  # No alarm, no precision to compare.
+  p_precision <- if (b$reached + b$false_alarms == 0) {
+    NA_real_
+  } else {
+    stats::fisher.test(matrix(c(a$reached, a$false_alarms, b$reached, b$false_alarms), nrow = 2))$p.value
+  }
   p_false_alarms <- stats::poisson.test(c(a$false_alarms, b$false_alarms), c(a$runs, b$runs))$p.value
   data.frame(scenario = entries$scenario[[i]], p_found = p_found, p_time = p_time, p_precision = p_precision, p_false_alarms = p_false_alarms)
 }))

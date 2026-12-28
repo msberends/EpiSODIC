@@ -150,6 +150,10 @@ facet_data <- function(cut_cases) {
     methods$outbreaks[i] <- nrow(d)
   }
   if (length(unique(methods$outbreaks)) != 1) stop("methods were measured on different outbreaks", call. = FALSE)
+  # A method that raised no alarm has no precision, and so no place here.
+  silent <- is.na(methods$ppv)
+  if (any(silent)) message("Not drawn, no alarm raised: ", paste(methods$name[silent], collapse = "; "))
+  methods <- methods[!silent, , drop = FALSE]
   main <- methods$scenario == "main"
   methods$role <- ifelse(
     main, "EpiSODIC",
