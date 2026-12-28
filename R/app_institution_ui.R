@@ -786,7 +786,10 @@ episodic_ui_in_peers_card <- function(m, lang) {
     return(episodic_ui_in_card(title, hint, shiny::tags$p(class = "episodic-ov-hint", episodic_tr("in.peers.too_few", kind = kind, lang = lang))))
   }
   top <- max(peers$n_12m)
-  width <- max(1L, as.integer(ceiling((top + 1) / 8)))
+  # Bins of a round width (1, 2, 5, 10, 20, 25, 50, ...), at most eight.
+  widths <- outer(c(1, 2, 2.5, 5), 10^(0:5))
+  widths <- as.integer(widths[widths == round(widths)])
+  width <- min(widths[(top + 1) / widths <= 8])
   bin <- peers$n_12m %/% width
   bins <- 0:max(bin)
   step <- if (length(bins) > 1) 188 / (length(bins) - 1) else 0
@@ -805,14 +808,22 @@ episodic_ui_in_peers_card <- function(m, lang) {
         if (mine) " episodic-in-peer-me" else "", cx, cy
       ))
       if (mine) {
+        # Kept inside the chart at either end.
+        anchor <- if (cx > 180) "end" else if (cx < 40) "start" else "middle"
         svg <- c(svg, sprintf(
-          '<text class="episodic-in-peer-label" x="%.1f" y="%.1f" text-anchor="middle">%s</text>',
-          cx, cy - 11, htmltools::htmlEscape(episodic_tr("in.peers.this", lang = lang))
+          '<text class="episodic-in-peer-label" x="%.1f" y="%.1f" text-anchor="%s">%s</text>',
+          if (anchor == "end") cx + 6 else if (anchor == "start") cx - 6 else cx,
+          cy - 11, anchor, htmltools::htmlEscape(episodic_tr("in.peers.this", lang = lang))
         ))
       }
     }
-    label <- if (width == 1) b else paste0(b * width, "-", b * width + width - 1)
-    svg <- c(svg, sprintf('<text class="episodic-in-axis" x="%.1f" y="112" text-anchor="middle">%s</text>', cx, label))
+    # Labels far enough apart not to run into each other: a range label
+    # needs about 34 units, a single number 16.
+    every <- max(1L, as.integer(ceiling((if (width == 1) 16 else 34) / max(step, 1))))
+    if (b %% every == 0 || (b == max(bins) && b %% every >= every / 2)) {
+      label <- if (width == 1) b else paste0(b * width, "\u2013", b * width + width - 1)
+      svg <- c(svg, sprintf('<text class="episodic-in-axis" x="%.1f" y="112" text-anchor="middle">%s</text>', cx, label))
+    }
   }
   note <- c(
     episodic_tr("in.peers.note", count = episodic_format_number(nrow(peers), lang = lang), kind = kind, lang = lang),

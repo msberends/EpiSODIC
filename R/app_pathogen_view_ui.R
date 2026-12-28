@@ -40,27 +40,6 @@ episodic_pv_name_html <- function(name) {
   shiny::HTML(episodic_ui_italicise_taxon(name))
 }
 
-#' The screen's title: the abbreviation in front of the full name where
-#' the pathogen has one ("RSV \u2022 Respiratory Syncytial Virus",
-#' "MRSA \u2022 Methicillin-resistant *Staphylococcus aureus*"), the
-#' name alone otherwise. A shortened species ("C. difficile") is no
-#' abbreviation and is not repeated.
-#' @keywords internal
-#' @noRd
-episodic_pv_title <- function(short, pathogen) {
-  name <- episodic_ui_italicise_taxon(pathogen)
-  abbreviated <- !is.na(short) && !grepl(" ", short, fixed = TRUE) &&
-    !identical(tolower(short), tolower(episodic_pathogen_display_name(pathogen)))
-  if (!abbreviated) {
-    return(shiny::HTML(name))
-  }
-  shiny::HTML(paste0(
-    '<span class="episodic-pv-abbr">', htmltools::htmlEscape(short), "</span>",
-    '<span class="episodic-pv-sep" aria-hidden="true"> \u2022 </span>',
-    '<span class="episodic-pv-full">', name, "</span>"
-  ))
-}
-
 #' The headline's sentences, by the approved rules
 #'
 #' @param m `episodic_pv_model()`'s result.
@@ -504,7 +483,7 @@ episodic_ui_pv_header <- function(m, lang) {
       class = "episodic-ov-header-text",
       shiny::tags$div(
         class = "episodic-ov-title-row",
-        shiny::tags$h1(class = "episodic-ov-title", episodic_pv_title(p$short, p$pathogen)),
+        shiny::tags$h1(class = "episodic-ov-title", episodic_ui_pathogen_title(p$pathogen, p$short)),
         chips
       ),
       season,

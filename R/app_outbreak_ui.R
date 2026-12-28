@@ -557,7 +557,7 @@ episodic_ui_ov_header <- function(m, lang, can_report = TRUE) {
         class = "episodic-ov-title-row",
         shiny::tags$h1(
           class = "episodic-ov-title",
-          episodic_ov_taxon(m$pathogen),
+          episodic_ui_pathogen_title(m$pathogen),
           " ",
           shiny::tags$span(class = "episodic-ov-ref", m$ref)
         ),
@@ -1365,6 +1365,7 @@ episodic_ov_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
         NULL
       },
       history = if (nrow(m$history) > 0) m$history else NULL,
+      historyAxis = if (nrow(m$history) > 0) episodic_ui_axis_breaks(max(m$history$n_pathogen + m$history$n_other)),
       scopes = episodic_ov_scopes(m, lang)$options,
       months = unname(months),
       dayMonth = episodic_tr("ov.date.day_month", lang = lang),

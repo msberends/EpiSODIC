@@ -40,8 +40,9 @@
 #' (Enterobacterales). Resistance markers in front stay upright
 #' (NDM-*Klebsiella pneumoniae*). Virus names stay upright and are shown
 #' in title case and without "Human" (Norovirus, Influenza A Virus,
-#' Respiratory Syncytial Virus, Adenovirus), Human Metapneumovirus
-#' excepted.
+#' Respiratory Syncytial Virus, Adenovirus), except where the field keeps
+#' it (Human Metapneumovirus, Human Herpesvirus 6, Human Immunodeficiency
+#' Virus).
 #'
 #' `episodic_ui_code_join()` renders technical identifiers (environment
 #' variables, package names) as inline `<code>`, joined into one string.
@@ -83,9 +84,10 @@ episodic_ui_italicise_taxon <- function(pathogen) {
 #' A pathogen's name as the dashboard shows it
 #'
 #' Virus names from the pathogen catalogue are shown in title case
-#' ("Respiratory Syncytial Virus"), without "Human" unless the
-#' abbreviation the field writes keeps it in lower case (hMPV): RSV, not
-#' HRSV; Adenovirus, not Human adenovirus. The stored name is not changed; it is what cases,
+#' ("Respiratory Syncytial Virus"), without "Human" except where the
+#' field keeps it (Human Metapneumovirus, Human Herpesvirus 6, Human
+#' Immunodeficiency Virus, Human T-Lymphotropic Virus): RSV, not HRSV;
+#' Adenovirus, not Human adenovirus. The stored name is not changed; it is what cases,
 #' streams and the pathogen configuration are matched on. Every other
 #' name is returned as it is.
 #'
@@ -102,12 +104,34 @@ episodic_pathogen_display_name <- function(pathogen) {
   }
   name <- pathogen[is_virus]
   abbreviation <- unname(virus[name])
-  # "Human" goes, wherever it stands, except where the abbreviation the
-  # field writes keeps it in lower case (hMPV).
-  keep <- !is.na(abbreviation) & grepl("^h", abbreviation)
+  # "Human" goes, wherever it stands, except where the field keeps it:
+  # hMPV, and the HHV, HIV and HTLV viruses.
+  keep <- (!is.na(abbreviation) & grepl("^h", abbreviation)) |
+    grepl("^Human (metapneumovirus|herpesvirus|immunodeficiency virus|T-lymphotropic virus)", name)
   name[!keep] <- gsub("^Human |(?<= )human ", "", name[!keep], perl = TRUE)
   out[is_virus] <- gsub("(^|[ /-])([a-z])", "\\1\\U\\2", name, perl = TRUE)
   out
+}
+
+#' A screen's title for a pathogen: the abbreviation in front of the full name where
+#' the pathogen has one ("RSV \u00b7 Respiratory Syncytial Virus",
+#' "MRSA \u00b7 Methicillin-resistant *Staphylococcus aureus*"), the
+#' name alone otherwise. A shortened species ("C. difficile") is no
+#' abbreviation and is not repeated.
+#' @keywords internal
+#' @noRd
+episodic_ui_pathogen_title <- function(pathogen, short = episodic_ov_short_name(pathogen)) {
+  name <- episodic_ui_italicise_taxon(pathogen)
+  abbreviated <- !is.na(short) && !grepl(" ", short, fixed = TRUE) &&
+    !identical(tolower(short), tolower(episodic_pathogen_display_name(pathogen)))
+  if (!abbreviated) {
+    return(shiny::HTML(name))
+  }
+  shiny::HTML(paste0(
+    '<span class="episodic-pv-abbr">', htmltools::htmlEscape(short), "</span>",
+    '<span class="episodic-pv-sep" aria-hidden="true"> \u00b7 </span>',
+    '<span class="episodic-pv-full">', name, "</span>"
+  ))
 }
 
 #' A translated sentence with some placeholders filled with markup

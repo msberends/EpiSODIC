@@ -513,8 +513,10 @@
     var bw = (x1 - x0) / n;
     var max = 1;
     h.forEach(function (r) { max = Math.max(max, r.n_pathogen + r.n_other); });
-    var step = Math.max(1, Math.ceil(max / 2));
-    var top = step * 2;
+    /* The y axis breaks come from R (the scales package); the top is the
+       last. */
+    var breaks = data.historyAxis && data.historyAxis.length > 1 ? data.historyAxis : [0, Math.ceil(max / 2), Math.ceil(max / 2) * 2];
+    var top = breaks[breaks.length - 1];
     var y = function (v) { return 160 - v / top * 140; };
     var firstMonth = data.first.slice(0, 7);
     var lastMonth = data.last.slice(0, 7);
@@ -532,7 +534,7 @@
       root.appendChild(svg("rect", { x: wx, y: 10, width: ww, height: 150, "class": "episodic-ov-hist-window" }));
       root.appendChild(svg("text", { x: wx - 4, y: 22, "font-size": 11, "text-anchor": "end", "class": "episodic-ov-hist-window-label", text: data.ref }));
     }
-    [0, step, top].forEach(function (v) {
+    breaks.forEach(function (v) {
       root.appendChild(svg("line", { x1: x0, x2: x1, y1: y(v), y2: y(v), "class": "episodic-ov-hist-grid" }));
       root.appendChild(svg("text", { x: 32, y: y(v), "font-size": 11, "text-anchor": "end", "dominant-baseline": "middle", "class": "episodic-ov-hist-label", text: v }));
     });

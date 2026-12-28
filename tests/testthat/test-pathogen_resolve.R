@@ -209,18 +209,20 @@ test_that("a virus name stays upright, a bacterial species not", {
   )
 })
 
-test_that("a virus is shown in title case, without Human but for hMPV", {
+test_that("a virus is shown in title case, without Human but where the field keeps it", {
   expect_equal(
     episodic_pathogen_display_name(c(
       "Human respiratory syncytial virus", "Human metapneumovirus", "Human parainfluenza virus 3",
       "Human immunodeficiency virus 1", "Varicella-zoster virus", "Rhinovirus/enterovirus",
       "Human adenovirus", "Seasonal human coronavirus", "Human coronavirus 229E",
+      "Human herpesvirus 6", "Human T-lymphotropic virus 1", "Human cytomegalovirus",
       "Methicillin-resistant Staphylococcus aureus", "Escherichia coli", NA
     )),
     c(
       "Respiratory Syncytial Virus", "Human Metapneumovirus", "Parainfluenza Virus 3",
-      "Immunodeficiency Virus 1", "Varicella-Zoster Virus", "Rhinovirus/Enterovirus",
+      "Human Immunodeficiency Virus 1", "Varicella-Zoster Virus", "Rhinovirus/Enterovirus",
       "Adenovirus", "Seasonal Coronavirus", "Coronavirus 229E",
+      "Human Herpesvirus 6", "Human T-Lymphotropic Virus 1", "Cytomegalovirus",
       "Methicillin-resistant Staphylococcus aureus", "Escherichia coli", NA
     )
   )
