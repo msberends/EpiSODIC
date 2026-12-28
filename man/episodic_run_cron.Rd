@@ -135,7 +135,7 @@ to date before the run starts, the way \code{\link[=episodic_db_migrate]{episodi
 so upgrading an instance is upgrading the package. Set
 \code{database.auto_migrate} to \code{false} in your configuration where schema
 changes go through a DBA instead; the run then refuses such a database
-and records why. A database from before schema version 21 was written
+and records why. A database from before schema version 25 was written
 by a pre-release EpiSODIC and is refused either way: recreate it with
 \code{\link[=episodic_db_create]{episodic_db_create()}}. See \code{vignette("deployment")}, "Upgrading
 EpiSODIC".
@@ -184,9 +184,11 @@ run, and refuses to start on data it cannot use, naming what to fix.
 \examples{
 \donttest{
 db_path <- tempfile(fileext = ".sqlite")
-cases <- episodic_synthetic_cases(
+cases <- episodic_simulate_cases(
+  n_rows = 250, n_outbreaks = 2,
   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
 )
+cases$outbreak_id <- NULL # the answer, which no detector may see
 run_id <- episodic_run_cron(db_path = db_path, cases = cases)
 file.remove(db_path)
 }

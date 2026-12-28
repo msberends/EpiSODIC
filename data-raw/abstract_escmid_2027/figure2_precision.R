@@ -85,7 +85,7 @@ comparators <- read_required("comparators.csv")
 summary_df <- read_required("summary.csv")
 outbreaks_df <- read_required("outbreaks.csv")
 chance_all <- read_required("chance_reference.csv")
-clusters_df <- read_required("clusters.csv")
+clusters_df <- read_required("clusters.csv.gz")
 sizes <- study_outbreak_sizes(results_dir)
 
 one_row <- function(metric, group) {

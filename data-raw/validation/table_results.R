@@ -68,7 +68,7 @@ summary_df <- read_required("summary.csv")
 outbreaks <- read_required("outbreaks.csv")
 comparators <- read_required("comparators.csv")
 chance <- read_required("chance_reference.csv")
-clusters <- read_required("clusters.csv")
+clusters <- read_required("clusters.csv.gz")
 sizes <- study_outbreak_sizes(results_dir)
 
 args <- commandArgs(trailingOnly = TRUE)

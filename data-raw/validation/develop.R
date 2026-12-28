@@ -34,8 +34,8 @@
 #   Rscript data-raw/validation/develop.R
 #
 # Each (variant, seed) replicate is cached under develop/raw/<code>/,
-# where <code> is a digest of every file under R/, inst/config and
-# inst/sql, so a change to the package's code or shipped configuration
+# where <code> is a digest of every file under R/, inst/config,
+# inst/pathogens and inst/sql and of the outbreak parameters, so a change to the package's code or shipped configuration
 # is never answered from a replay of the state before it.
 
 suppressMessages(pkgload::load_all(quiet = TRUE))
@@ -48,7 +48,7 @@ develop <- list(
   )[[1]]),
   history_years = 4,
   evaluation_weeks = 26,
-  generated_outbreaks = 6,
+  n_outbreaks = 6,
   min_recall = 0.5,
   min_precision = 0.5
 )
@@ -191,7 +191,8 @@ say <- function(...) {
 # and built from.
 r_files <- sort(c(
   list.files("R", pattern = "[.]R$", full.names = TRUE),
-  list.files(file.path("inst", c("config", "pathogens", "sql")), full.names = TRUE)
+  list.files(file.path("inst", c("config", "pathogens", "sql")), full.names = TRUE),
+  file.path("inst", "extdata", "outbreak_parameters.csv")
 ))
 listing <- tempfile()
 writeLines(unname(tools::md5sum(r_files)), listing)
@@ -210,7 +211,8 @@ raw_dir <- file.path(develop_dir, "raw", code)
 # cases: its replicates are kept under a digest of those alone, so they
 # survive a change to detection and never one to how they are measured.
 harness_files <- sort(c(
-  list.files("R", pattern = "^(validate_|cases_synthetic).*[.]R$", full.names = TRUE)
+  list.files("R", pattern = "^(validate_|cases_synthetic|simulate_outbreaks).*[.]R$", full.names = TRUE),
+  file.path("inst", "extdata", "outbreak_parameters.csv")
 ))
 listing <- tempfile()
 writeLines(unname(tools::md5sum(harness_files)), listing)
@@ -254,8 +256,7 @@ run_unit <- function(u) {
     evaluation_weeks = develop$evaluation_weeks,
     min_recall = develop$min_recall,
     min_precision = develop$min_precision,
-    outbreaks = FALSE,
-    generated_outbreaks = develop$generated_outbreaks
+    n_outbreaks = develop$n_outbreaks
   )
   fun <- if (isTRUE(spec$comparator)) episodic_validate_comparator else episodic_validate_detection
   spec$comparator <- NULL

@@ -485,10 +485,13 @@ episodic_db_export_record <- function(con,
 #' @examples
 #' \donttest{
 #' db_path <- tempfile(fileext = ".sqlite")
+#' cases <- episodic_simulate_cases(
+#'   n_rows = 250, n_outbreaks = 2,
+#'   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
+#' )
+#' cases$outbreak_id <- NULL # the answer, which no detector may see
 #' episodic_run_cron(
-#'   cases = episodic_synthetic_cases(
-#'     start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
-#'   ),
+#'   cases = cases,
 #'   db_path = db_path,
 #'   run_date = as.Date("2025-03-31")
 #' )

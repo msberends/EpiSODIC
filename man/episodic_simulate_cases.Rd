@@ -15,7 +15,12 @@ episodic_simulate_cases(
   confirmed = 1,
   geography = "northern",
   parameters = episodic_simulation_parameters(),
-  seed = NULL
+  seed = NULL,
+  onset_window = NULL,
+  outbreaks_per_month = NULL,
+  baseline = list(),
+  pathogen_copies = 1,
+  paired = FALSE
 )
 
 episodic_simulate_outbreaks(
@@ -27,11 +32,15 @@ episodic_simulate_outbreaks(
   confirmed = 1,
   geography = "northern",
   parameters = episodic_simulation_parameters(),
-  seed = NULL
+  seed = NULL,
+  onset_window = NULL,
+  outbreaks_per_month = NULL,
+  paired = FALSE
 )
 }
 \arguments{
-\item{n_rows}{Number of rows, that is cases, to return.}
+\item{n_rows}{Number of rows, that is cases, to return, or \code{NULL} for
+the volume of the synthetic region itself.}
 
 \item{n_outbreaks}{Number of outbreaks among them; 0 for a background
 without any, on which every alarm is a false one.}
@@ -57,8 +66,13 @@ Wales a median of 21 people were affected and 2 confirmed (Lopman
 patients were confirmed (McGeoch 2026). Every outbreak keeps at least
 one case.}
 
-\item{geography}{The synthetic region, \code{"northern"} or
-\code{"metropolitan"}; see \code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}.}
+\item{geography}{The synthetic region: \code{"northern"} (the default),
+modelled on the northern Netherlands, with eight hospitals, twenty
+long-term care institutions and thirty-six municipalities, or
+\code{"metropolitan"}, one city and its hinterland with three large
+hospitals, forty-five long-term care institutions, twelve
+municipalities dominated by one, and about ten postcode areas instead
+of thirty.}
 
 \item{parameters}{The size and duration of outbreaks by setting and
 pathogen, as \code{\link[=episodic_simulation_parameters]{episodic_simulation_parameters()}} returns them. Change
@@ -67,6 +81,38 @@ its quartiles to simulate outbreaks of other sizes or durations.}
 \item{seed}{A whole number for the same data every time. \code{NULL} (the
 default) draws from the session's own random stream. One seed gives
 the same outbreaks whatever \code{n_rows} is, and in both functions.}
+
+\item{onset_window}{The first and last day an outbreak may begin on, as
+two dates within the period; the season of its pathogen decides on
+which of them it does. \code{NULL} (the default) for the whole period.}
+
+\item{outbreaks_per_month}{How many outbreaks to expect in a month,
+instead of a fixed \code{n_outbreaks}: one number over all pathogens, or a
+vector named by pathogen, for those alone. The number drawn follows a
+Poisson distribution. High rates give many clusters to tune a
+configuration on.}
+
+\item{baseline}{Departures of the background from a plain seasonal
+Poisson process, as a named list: \code{overdispersion} (a negative
+binomial size, \code{NULL} for Poisson), \code{trend} (relative change per
+year), \code{holidays} (\code{TRUE} for fewer cases over a stylised Christmas
+and summer) and \code{season} (\code{"unimodal"}, or \code{"double"} for a second
+winter wave). The default, an empty list, has none.}
+
+\item{pathogen_copies}{How many independent copies of the background to
+draw, 1 (the default) for the pathogens alone. Copy \code{j} of a pathogen
+is named \code{"<pathogen> #j"}, has the same season and no outbreaks. This
+is for measuring how false alarms grow with the number of pathogens
+watched. Needs \code{n_rows = NULL}.}
+
+\item{paired}{\code{TRUE} to draw the outbreaks and each part of the
+background from random streams of their own, all from \code{seed}. One seed
+then gives the same outbreaks (pathogen, size and days) whatever
+\code{baseline}, \code{pathogen_copies} and \code{geography} are, the same background
+whatever the number of outbreaks, and, of two numbers of outbreaks,
+the smaller as the first of the larger, so that simulations differing
+in one of these can be compared in pairs. \code{FALSE} (the default) draws
+everything from one stream.}
 }
 \value{
 \code{episodic_simulate_cases()}: a data frame of \code{n_rows} rows
@@ -108,8 +154,15 @@ per outbreak.
 
 
 Where an outbreak happens and how it spreads over wards, institutions
-and municipalities follows published outbreak reports, as described at
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}. Its size and duration follow surveillance
+and municipalities follows published outbreak reports (see References):
+a healthcare-associated outbreak stays at one institution, begins on one
+ward and spans more wards as it grows, and reaches another institution
+only by patient transfer, which grows likelier with size; a community
+outbreak is a point source in one area, or, in one of five, dispersed
+over the region. The rates of that spread are modelling choices, because
+no source gives them as a distribution, and no part of the model encodes
+the trigger condition of a detector; \code{vignette("detection-validation")}
+gives each element against its sources. Its size and duration follow surveillance
 figures for its own pathogen and setting, and
 \code{\link[=episodic_simulation_parameters]{episodic_simulation_parameters()}} gives each figure with its source,
 and says which are reported, derived or assumed. It begins on a day
@@ -138,19 +191,29 @@ already in the data.
 the background is whatever the outbreaks leave of \code{n_rows}, spread over
 the period by each pathogen's season.
 
+\code{n_rows = NULL} draws the background at the volume of the synthetic
+region instead, about 1.8 cases a day over the eight pathogens, as
+counts per day around each pathogen's season.
+
 An outbreak falls wholly within the period, so a period shorter than a
-year holds fewer of the long outbreaks MRSA causes.
+year holds fewer of the long outbreaks MRSA causes. With an
+\code{onset_window} it may still be going on at the end of the period, as
+outbreaks are at the moment a laboratory looks: it then has the cases
+sampled so far, at least two.
 }
 
-\section{How this differs from \code{episodic_synthetic_cases()}}{
+\section{What it shares with what the detectors assume}{
 
 
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}} serves the validation study, and is kept
-for it alone; \code{\link[=episodic_demo]{episodic_demo()}} draws its data from this function.
-Its generated outbreaks have sizes and durations drawn evenly over a
-wide range, whatever the pathogen, so that sensitivity can be measured
-along that range. The outbreaks here are sized as outbreaks are
-reported.
+A detector measured on data built the way it expects measures partly
+that. The background is a Poisson process around a season that repeats
+smoothly from year to year, which is close to Farrington's quasi-Poisson
+comparison with the same weeks of earlier years, and gives influenza A
+and RSV one winter wave a year, which is the single epidemic per season
+the Moving Epidemic Method fits. Places are independent of one another
+and report every case at once. \code{baseline} breaks those assumptions one
+at a time, and \code{\link[=episodic_validate_detection]{episodic_validate_detection()}} simulates reporting
+delay.
 }
 
 \examples{
@@ -170,6 +233,44 @@ episodic_simulate_outbreaks(
 )
 }
 \references{
+The sources of size and duration are at
+\code{\link[=episodic_simulation_parameters]{episodic_simulation_parameters()}}. Those of spread and confirmation:
+
+ARHAI Scotland. Annual Report 2024, chapter Incidents and outbreaks.
+NHS National Services Scotland; 2025.
+
+Calderwood LE, Wikswo ME, Mattison CP, et al. Norovirus outbreaks in
+long-term care facilities in the United States, 2009-2018: a decade of
+surveillance. Clin Infect Dis 2022;74(1):113-9.
+\doi{10.1093/cid/ciab808}
+
+European Centre for Disease Prevention and Control. Legionnaires'
+disease outbreak investigation toolbox. ECDC. \url{https://legionnaires.ecdc.europa.eu/}
+
+European Food Safety Authority, European Centre for Disease Prevention
+and Control. The European Union One Health 2024 Zoonoses Report. EFSA J
+2025;23(12):e9759. \doi{10.2903/j.efsa.2025.9759}
+
+Engelen DLHH, Murk JL, Weterings VATC, et al. Regional VRE surveillance
+using routine centralised, multicentre whole genome sequencing. PLoS One
+2026;21(6):e0334734. \doi{10.1371/journal.pone.0334734}
+
+Friesema IHM, et al. Registratie voedselgerelateerde uitbraken in
+Nederland, 2023. RIVM-rapport 2024-0098. Bilthoven: RIVM; 2024.
+
+Harris JP, Adams NL, Lopman BA, Allen DJ, Adak GK. The development of
+web-based surveillance provides new insights into the burden of
+norovirus outbreaks in hospitals in England. Epidemiol Infect
+2014;142(8):1590-8. \doi{10.1017/S0950268813002896}
+
+Huang SS, Yokoe DS, Stelling J, et al. Automated detection of
+infectious disease outbreaks in hospitals: a retrospective cohort study.
+PLoS Med 2010;7(2):e1000238. \doi{10.1371/journal.pmed.1000238}
+
+Hurford A, Lin AL, Wu J. Determinants of the final size and case rate
+of nosocomial outbreaks. PLoS One 2015;10(9):e0138216.
+\doi{10.1371/journal.pone.0138216}
+
 Lopman BA, Adak GK, Reacher MH, Brown DWG. Two epidemiologic patterns
 of norovirus outbreaks: surveillance in England and Wales, 1992-2000.
 Emerg Infect Dis 2003;9(1):71-7. \doi{10.3201/eid0901.020175}
@@ -179,11 +280,64 @@ syncytial virus outbreaks in care homes? An enhanced surveillance study
 in England, winter 2024/25. Epidemiol Infect 2026;154:e99.
 \doi{10.1017/S0950268826101770}
 
-The sources of size and duration are at
-\code{\link[=episodic_simulation_parameters]{episodic_simulation_parameters()}}, those of spread at
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}.
+Merrick R, McKerr C, Song J, et al. Transferring inpatients between
+wards drives large nosocomial COVID-19 outbreaks, Wales, 2020-22: a
+matched case-control study using routine and enhanced surveillance
+data. J Hosp Infect 2024;145:1-10.
+\doi{10.1016/j.jhin.2023.11.014}
+
+Mook P, Gardiner D, Verlander NQ, et al. Operational burden of implementing Salmonella
+Enteritidis and Typhimurium cluster detection using whole genome
+sequencing surveillance data in England: a retrospective assessment.
+Epidemiol Infect 2018;146(11):1452-60.
+\doi{10.1017/S0950268818001589}
+
+Pijnacker R, van den Beld M, van der Zwaluw K, et al. Comparing multiple locus variable-number tandem
+repeat analyses with whole-genome sequencing as typing method for
+Salmonella Enteritidis surveillance in the Netherlands, January 2019 to
+March 2020. Microbiol Spectr 2022;10(5):e0137522.
+\doi{10.1128/spectrum.01375-22}
+
+Rounds JM, Taylor AJ, Eikmeier D, et al. Prospective Salmonella Enteritidis surveillance and
+outbreak detection using whole genome sequencing, Minnesota 2015-2017.
+Epidemiol Infect 2020;148:e254. \doi{10.1017/S0950268820001272}
+
+Snitkin ES, Won S, Pirani A, et al. Integrated genomic and interfacility patient-transfer
+data reveal the transmission pathways of multidrug-resistant Klebsiella
+pneumoniae in a regional outbreak. Sci Transl Med 2017;9(417):eaan0093.
+\doi{10.1126/scitranslmed.aan0093}
+
+Sundermann AJ, Miller JK, Marsh JW, et al. Automated data mining of the
+electronic health record for investigation of healthcare-associated
+outbreaks. Infect Control Hosp Epidemiol 2019;40(3):314-9.
+\doi{10.1017/ice.2018.343}
+
+Sundermann AJ, Chen J, Kumar P, et al. Whole-genome sequencing
+surveillance and machine learning of the electronic health record for
+enhanced healthcare outbreak detection. Clin Infect Dis
+2022;75(3):476-82. \doi{10.1093/cid/ciab946}
+
+UK Health Security Agency. Legionnaires' disease: case definitions.
+UKHSA. \url{https://www.gov.uk/government/publications/legionnaires-disease-clinical-case-definitions/legionnaires-disease-case-definitions}
+
+Wan T, McNamara S, Brennan B, Pirani A, et al. Genomic inference of
+sites of transmission during regional spread of blaNDM Klebsiella
+pneumoniae in Michigan. Nat Commun 2026;17:4154.
+\doi{10.1038/s41467-026-70839-9}
+
+Weterings V, Zhou K, Rossen JW, et al. An outbreak of colistin-resistant
+Klebsiella pneumoniae carbapenemase-producing Klebsiella pneumoniae in
+the Netherlands (July to December 2013), with inter-institutional
+spread. Eur J Clin Microbiol Infect Dis 2015;34(8):1647-55.
+\doi{10.1007/s10096-015-2401-2}
+
+Woudt SHS, Schoffelen AF, Frakking FNJ, et al. Description of a
+nationwide structure for monitoring nosocomial outbreaks of (highly
+resistant) microorganisms in the Netherlands: characteristics of
+outbreaks in 2012-2021. Antimicrob Resist Infect Control 2023;12:143.
+\doi{10.1186/s13756-023-01350-9}
 }
 \seealso{
-\code{\link[=episodic_simulation_parameters]{episodic_simulation_parameters()}}, \code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}},
+\code{\link[=episodic_simulation_parameters]{episodic_simulation_parameters()}}, \code{\link[=episodic_synthetic_ground_truth]{episodic_synthetic_ground_truth()}},
 \code{\link[=episodic_validate_detection]{episodic_validate_detection()}}
 }

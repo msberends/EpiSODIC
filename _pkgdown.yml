@@ -89,8 +89,6 @@ reference:
   - episodic_check_cases
   - episodic_check_denominators
   - episodic_check_institution_activity
-  - episodic_synthetic_cases
-  - episodic_synthetic_cases_calibration
   - episodic_synthetic_denominators
   - episodic_synthetic_institution_activity
   - episodic_synthetic_ground_truth

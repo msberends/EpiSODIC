@@ -156,9 +156,11 @@ episodic_demo()
 
 \donttest{
 # non-interactive: populate a database and stop there, e.g. for scripting
-cases <- episodic_synthetic_cases(
+cases <- episodic_simulate_cases(
+  n_rows = 250, n_outbreaks = 2,
   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
 )
+cases$outbreak_id <- NULL # the answer, which no detector may see
 db_path <- episodic_demo(launch = FALSE, cases = cases, denominators = NULL)
 file.remove(db_path)
 }

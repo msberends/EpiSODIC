@@ -15,7 +15,7 @@ episodic_synthetic_institution_activity(
 \item{institutions}{A data frame (or tibble) of institutions from
 \strong{your own} registry, with \code{institution_key}, \code{institution_type}
 and \code{n_beds}; filtered internally to hospitals only. Defaults to the
-synthetic registry \code{episodic_synthetic_cases()} draws on, so the two
+synthetic registry \code{episodic_simulate_cases()} draws on, so the two
 feeds line up with no arguments at all.
 
 \code{institution_key} must be the same identifier your case feed uses,
@@ -26,8 +26,7 @@ produces a feed whose keys are already hashed, and none of it will
 match.}
 
 \item{start_date, end_date}{The period to generate weekly rows for.
-Defaults to the five years up to today, matching
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}.}
+Defaults to the five years up to today.}
 
 \item{seed}{RNG seed, for reproducible demo data.}
 }

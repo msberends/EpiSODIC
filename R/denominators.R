@@ -520,8 +520,7 @@ episodic_check_denominators_advice <- function(denominators) {
 #' `area_code` (may be `NA`), and `n_tests`.
 #'
 #' @param start_date,end_date The period to generate weekly rows for.
-#'   Defaults to the five years up to today, matching
-#'   [episodic_synthetic_cases()].
+#'   Defaults to the five years up to today.
 #' @param seed RNG seed, for reproducible demo data.
 #' @return A data frame with `pathogen`, `sample_date` (week start),
 #'   `care_line`, `area_code`, `n_tests`.

@@ -52,7 +52,7 @@ out_png <- if (length(args) >= 2 && nzchar(args[[2]])) {
 source(file.path(script_dir, "strategies.R"))
 strategies <- every_strategy(file.path(script_dir, "..", "validation", "comparator_settings.R"))
 source(file.path(script_dir, "..", "validation", "size_filter.R"))
-clusters <- read_required("clusters.csv")
+clusters <- read_required("clusters.csv.gz")
 sizes <- study_outbreak_sizes(results_dir)
 
 outbreaks <- read_required("outbreaks.csv")
@@ -63,10 +63,9 @@ if (length(missing)) stop("results hold no scenario called: ", paste(missing, co
 
 # Columns are outbreak sizes, from the smallest the generator draws to
 # the largest, so the row reads from below every rule's threshold to well
-# past it, and the total closes the row. Functional checks are not in the
-# generated design, but are excluded by name should one appear.
-size_breaks <- c(2, 3, 5, 10, 20, 61)
-size_labels <- c("2 cases", "3-4 cases", "5-9 cases", "10-19 cases", "20-60 cases")
+# past it, and the total closes the row.
+size_breaks <- c(2, 3, 5, 10, 20, Inf)
+size_labels <- c("2 cases", "3-4 cases", "5-9 cases", "10-19 cases", "20+ cases")
 if (length(min_cases) != 1 || is.na(min_cases) || !min_cases %in% head(size_breaks, -1)) {
   stop("min_cases must be one of the size boundaries: ", paste(head(size_breaks, -1), collapse = ", "), call. = FALSE)
 }
@@ -75,7 +74,6 @@ size_labels <- size_labels[kept_bins]
 size_breaks <- size_breaks[c(kept_bins, TRUE)]
 
 d <- outbreaks[outbreaks$scenario %in% strategies$scenario, ]
-d <- d[!(as.logical(d$functional_check) %in% TRUE), ]
 d$detected <- as.logical(d$detected)
 d <- d[d$n_cases >= min_cases, ]
 d$size <- cut(d$n_cases, size_breaks, labels = size_labels, right = FALSE)

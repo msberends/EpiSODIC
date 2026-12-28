@@ -95,42 +95,6 @@ episodic_validation_summarise <- function(outbreaks,
       per_seed(outbreaks, nrow)
     ))
   }
-  # An outbreak a rule finds by definition (one case of an organism it
-  # alarms on at one case) is a check that the rule works, not a trial
-  # of whether detection does: the pooled proportion is given without
-  # it too, so it can be quoted without it.
-  checks <- outbreaks$functional_check %in% TRUE
-  if (any(checks)) {
-    trials <- outbreaks[!checks, , drop = FALSE]
-    add(episodic_validation_proportion_row(
-      "sensitivity",
-      "overall",
-      "all outbreaks except functional checks",
-      per_seed(trials, function(d) sum(d$detected)),
-      per_seed(trials, nrow)
-    ))
-  }
-  for (id in sort(unique(outbreaks$outbreak_id))) {
-    mine <- outbreaks[outbreaks$outbreak_id == id, , drop = FALSE]
-    add(episodic_validation_proportion_row(
-      "sensitivity",
-      "outbreak_shape",
-      id,
-      per_seed(mine, function(d) sum(d$detected)),
-      per_seed(mine, nrow)
-    ))
-  }
-  for (channel in sort(unique(outbreaks$expected_channel))) {
-    mine <- outbreaks[outbreaks$expected_channel == channel, , drop = FALSE]
-    add(episodic_validation_proportion_row(
-      "sensitivity",
-      "design_channel",
-      channel,
-      per_seed(mine, function(d) sum(d$detected)),
-      per_seed(mine, nrow)
-    ))
-  }
-
   add(episodic_validation_proportion_row(
     "ppv",
     "overall",
@@ -285,17 +249,6 @@ episodic_validation_summarise <- function(outbreaks,
     outbreaks$recall_full,
     unit = "share of the outbreak"
   ))
-  for (id in sort(unique(outbreaks$outbreak_id))) {
-    mine <- outbreaks[outbreaks$outbreak_id == id, , drop = FALSE]
-    add(episodic_validation_value_row(
-      "case_recall",
-      "outbreak_shape",
-      id,
-      mine$seed,
-      mine$recall_full,
-      unit = "share of the outbreak"
-    ))
-  }
   add(episodic_validation_value_row(
     "case_precision",
     "overall",
@@ -313,27 +266,17 @@ episodic_validation_summarise <- function(outbreaks,
     unit = "clusters"
   ))
 
-  # Which channel found each shape. Not the same question as PPV per
-  # detector, and not answerable by it: this is what actually got there
-  # first for an outbreak that is known to be real, per seed, so a
-  # detector that wins in half the realisations is visible as half.
-  detected_outbreaks <- outbreaks[outbreaks$detected, , drop = FALSE]
-  for (id in sort(unique(detected_outbreaks$outbreak_id))) {
-    mine <- detected_outbreaks[
-      detected_outbreaks$outbreak_id == id, ,
-      drop = FALSE
-    ]
-    for (detector in episodic_validation_detector_groups(mine$first_detector)) {
-      add(episodic_validation_proportion_row(
-        "found_first_by",
-        "outbreak_shape",
-        paste(id, detector, sep = ": "),
-        per_seed(mine, function(d) {
-          sum(!is.na(d$first_detector) & d$first_detector == detector)
-        }),
-        per_seed(mine, function(d) sum(!is.na(d$first_detector)))
-      ))
-    }
+  # What got there first for the outbreaks found. Not the same question
+  # as PPV per detector, and not answerable by it.
+  first <- outbreaks[outbreaks$detected & !is.na(outbreaks$first_detector), , drop = FALSE]
+  for (detector in episodic_validation_detector_groups(first$first_detector)) {
+    add(episodic_validation_proportion_row(
+      "found_first_by",
+      "detector",
+      detector,
+      per_seed(first, function(d) sum(d$first_detector == detector)),
+      per_seed(first, nrow)
+    ))
   }
 
   # ------------------------------------------------------------------
@@ -378,17 +321,6 @@ episodic_validation_summarise <- function(outbreaks,
     timeliness$delay_from_third,
     unit = "days"
   ))
-  for (id in sort(unique(timeliness$outbreak_id))) {
-    mine <- timeliness[timeliness$outbreak_id == id, , drop = FALSE]
-    add(episodic_validation_value_row(
-      "delay_from_first_case",
-      "outbreak_shape",
-      id,
-      mine$seed,
-      mine$delay_from_first,
-      unit = "days"
-    ))
-  }
   add(episodic_validation_proportion_row(
     "never_detected",
     "overall",

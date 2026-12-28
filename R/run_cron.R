@@ -304,9 +304,11 @@ episodic_pkg_versions_extended <- function() {
 #' @examples
 #' \donttest{
 #' db_path <- tempfile(fileext = ".sqlite")
-#' cases <- episodic_synthetic_cases(
+#' cases <- episodic_simulate_cases(
+#'   n_rows = 250, n_outbreaks = 2,
 #'   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
 #' )
+#' cases$outbreak_id <- NULL # the answer, which no detector may see
 #' run_id <- episodic_run_cron(db_path = db_path, cases = cases)
 #' file.remove(db_path)
 #' }
@@ -1144,9 +1146,9 @@ episodic_run_statuses_complete <- c("success", "partial")
 #'
 #' # what a live query would look like, and how to check what it returns
 #' my_extract <- function() {
-#'   episodic_synthetic_cases(
-#'     start_date = as.Date("2025-01-01"), end_date = as.Date("2025-01-31")
-#'   )
+#'   cases <- episodic_simulate_cases(n_rows = 200, n_outbreaks = 2)
+#'   cases$outbreak_id <- NULL
+#'   cases
 #' }
 #' episodic_check_cases(episodic_resolve_data(my_extract))
 #' @keywords internal

@@ -19,15 +19,22 @@ Sys.setenv(
   )
 )
 
+simulated_cases <- function() {
+  cases <- episodic_simulate_cases(
+    n_rows = NULL, n_outbreaks = 60, start_date = Sys.Date() - 5 * 365, seed = 42
+  )
+  cases$outbreak_id <- NULL # the answer, which no detector may see
+  cases
+}
+
 if (!file.exists(db_path)) {
-  # First run only: a representative synthetic dataset - the full
-  # default 2021-2025 window, several years of seasonal baseline across
-  # every institution/pathogen/PC combination, plus two injected
-  # outbreaks (one point-source, one propagated) - and one epidemiologist
-  # account to sign in with.
+  # First run only: a representative synthetic dataset - five years of
+  # seasonal baseline across every institution/pathogen/PC combination,
+  # with simulated outbreaks in it - and one epidemiologist account to
+  # sign in with.
   episodic_run_cron(
     db_path,
-    cases = episodic_synthetic_cases,
+    cases = simulated_cases,
     denominators = episodic_synthetic_denominators
   )
 
@@ -50,7 +57,7 @@ if (!file.exists(db_path)) {
 # reconciliation across runs, the Activiteit log with more than one run
 # recorded, and the Prestatie screen's timeliness figures once a few
 # clusters have been assessed:
-# episodic_run_cron(db_path, cases = episodic_synthetic_cases,
+# episodic_run_cron(db_path, cases = simulated_cases,
 #                   denominators = episodic_synthetic_denominators)
 
 # review the simulated data

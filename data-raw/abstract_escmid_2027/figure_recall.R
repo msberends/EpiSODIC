@@ -78,7 +78,7 @@ outbreaks <- read_required("outbreaks.csv")
 missing <- setdiff(strategies$scenario, outbreaks$scenario)
 if (length(missing)) stop("results hold no scenario called: ", paste(missing, collapse = ", "), call. = FALSE)
 d <- outbreaks[outbreaks$scenario %in% strategies$scenario, ]
-d <- d[!(as.logical(d$functional_check) %in% TRUE) & d$n_cases >= min_cases, ]
+d <- d[d$n_cases >= min_cases, ]
 for (column in c("detected", "detected_recall_only")) {
   d[[column]] <- as.logical(d[[column]])
   if (anyNA(d[[column]])) stop("outbreaks.csv holds an outbreak without ", column, call. = FALSE)

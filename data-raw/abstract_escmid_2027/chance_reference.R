@@ -83,14 +83,13 @@ delivered_names <- function(delivered, on_board) {
 }
 
 one_seed <- function(seed) {
-  cases <- episodic_synthetic_cases(
+  # The very history the study replayed for this seed.
+  cases <- episodic_validation_history(
+    seed = seed,
     start_date = meta$generated_from,
     end_date = meta$generated_to,
-    seed = seed,
-    outbreaks = meta$outbreaks_injected,
-    outbreak_offsets = meta$outbreak_offsets,
-    generated_outbreaks = meta$generated_outbreaks,
-    generated_window = meta$generated_window,
+    n_outbreaks = meta$outbreaks_per_history,
+    onset_window = meta$onset_window,
     baseline = meta$baseline,
     geography = meta$geography
   )

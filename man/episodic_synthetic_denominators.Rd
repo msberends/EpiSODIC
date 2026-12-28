@@ -12,8 +12,7 @@ episodic_synthetic_denominators(
 }
 \arguments{
 \item{start_date, end_date}{The period to generate weekly rows for.
-Defaults to the five years up to today, matching
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}.}
+Defaults to the five years up to today.}
 
 \item{seed}{RNG seed, for reproducible demo data.}
 }

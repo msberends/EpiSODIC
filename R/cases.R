@@ -38,7 +38,7 @@
 #' separately as pre-aggregated counts; see [episodic_synthetic_denominators()].
 #'
 #' The only case data shipped with the package is what the synthetic
-#' generator ([episodic_synthetic_cases()]) returns for the bundled
+#' generator ([episodic_simulate_cases()]) returns for the bundled
 #' demo - a useful template for the shape your own data should have.
 #'
 #' @section Required columns:

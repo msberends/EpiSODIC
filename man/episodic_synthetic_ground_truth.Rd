@@ -7,25 +7,23 @@
 episodic_synthetic_ground_truth(cases)
 }
 \arguments{
-\item{cases}{A data frame from \code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}.}
+\item{cases}{A data frame from \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}.}
 }
 \value{
 A list of two data frames:
 \describe{
-\item{\code{outbreaks}}{One row per injected outbreak: \code{outbreak_id},
-\code{label}, \code{pathogen}, \code{institution_key} and \code{ward} (both \code{NA}
-where the outbreak was not confined to one), \code{first_day},
-\code{peak_day}, \code{last_day}, \code{n_cases}, the \code{expected_channel} and
-\code{expected_level} a reference shape was designed to exercise (\code{NA}
-for a generated outbreak, which was designed for none), \code{design}
-(\code{"reference"} or \code{"generated"}), \code{functional_check} (\code{TRUE} for
-an outbreak a rule finds by definition, such as one case of an
-organism alarmed on at one case), \code{setting} (\code{"hospital"},
-\code{"ltc"}, \code{"community"} or \code{"mixed"}), \code{n_places},
-\code{n_institutions}, \code{duration_days}, and \code{excess_catchment} and
-\code{excess_local}: its cases over the endemic cases expected over the
-same days across the catchment and at its own places, \code{NA} for a
-pathogen with no endemic baseline.}
+\item{\code{outbreaks}}{One row per outbreak: \code{outbreak_id}, \code{label},
+\code{pathogen}, \code{institution_key} and \code{ward} (both \code{NA} where the
+outbreak was not confined to one), \code{first_day}, \code{peak_day},
+\code{last_day}, \code{n_cases}, \code{setting} (\code{"hospital"}, \code{"ltc"},
+\code{"community"}, or \code{"mixed"} for an outbreak with cases in more
+than one of them), \code{n_places}, \code{n_institutions},
+\code{duration_days}, \code{excess_catchment} and \code{excess_local} (its cases
+over the endemic cases expected over the same days, across the
+catchment and at its own places), and \code{n_patients}, its size
+before confirmation. \code{expected_channel}, \code{expected_level},
+\code{design} and \code{functional_check} have the same value for every
+outbreak, because none is written for a detector.}
 \item{\code{cases}}{One row per injected case: \code{outbreak_id} and the
 \code{source_key} it carries in the case data, which is what joins it
 to \code{episodic_case} once a run has loaded it.}
@@ -33,28 +31,22 @@ to \code{episodic_case} once a run has loaded it.}
 Both are empty (zero rows, same columns) when nothing was injected.
 }
 \description{
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}} injects outbreaks into an otherwise
-endemic history. This reads back exactly what it injected: one row per
+\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}} hides outbreaks in an otherwise endemic
+history. This reads back exactly what it put there: one row per
 outbreak saying where and when it ran and how large it was, and the
 case-level membership that goes with it. It is what makes a detection
 result measurable against known truth rather than against an
 epidemiologist's verdict on it - see \code{\link[=episodic_validate_detection]{episodic_validate_detection()}}.
 }
 \details{
-Injected cases also carry a recognisable \verb{PT-OUTBREAK-*} patient key,
-and it is tempting to recover membership by matching on it. Do not:
-that couples whatever does the matching to a naming convention nobody
-has undertaken to keep, and it fails silently, as a smaller set of
-outbreak cases rather than an error, the first time the convention
-changes.
+It is kept as an attribute of the data, so it is still there once the
+\code{outbreak_id} column, which no detector may see, has been removed.
 }
 \examples{
-cases <- episodic_synthetic_cases(
-  start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
-)
+cases <- episodic_simulate_cases(n_rows = 500, n_outbreaks = 5, seed = 1)
 truth <- episodic_synthetic_ground_truth(cases)
 truth$outbreaks[, c("outbreak_id", "pathogen", "n_cases")]
 }
 \seealso{
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}, \code{\link[=episodic_validate_detection]{episodic_validate_detection()}}
+\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}, \code{\link[=episodic_validate_detection]{episodic_validate_detection()}}
 }

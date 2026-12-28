@@ -28,7 +28,7 @@
 #'
 #' This measures the detectors against outbreaks that are known to be
 #' there because they were put there. It generates synthetic history with
-#' [episodic_synthetic_cases()], replays it week by week through
+#' [episodic_simulate_cases()], replays it week by week through
 #' [episodic_run_cron()] against a throwaway database, and compares the
 #' clusters that came out against the ground truth that went in.
 #'
@@ -73,9 +73,10 @@
 #' needs two seasons, so an evaluation window that starts before the
 #' baseline requirement is met measures the warm-up rather than the
 #' method: keep `history_years` at 4 or more if the statistical detectors
-#' are meant to be running. And all six seeded outbreaks are anchored to
-#' the end of the generated window unless `outbreak_offsets` disperses
-#' them, so a prospective evaluation wants them dispersed.
+#' are meant to be running. And outbreaks begin inside the evaluation
+#' window and, when that is long enough, at least four weeks before its
+#' last run, so each is watched from its first case; one still going on at
+#' the last run is judged on the cases sampled by then.
 #'
 #' @section Cost:
 #'
@@ -119,16 +120,17 @@
 #'   the weeks before. The default, 13 weeks, covers the longest lookback
 #'   the shipped configuration uses (90 days). A cluster opened during
 #'   the warm-up is not counted as an alarm
-#'   (`episodic_validation_cluster_rows()`); no seeded or generated
-#'   outbreak begins in it. Weekly whatever `run_interval_days` is: the
+#'   (`episodic_validation_cluster_rows()`); no seeded outbreak begins in
+#'   it. Weekly whatever `run_interval_days` is: the
 #'   warm-up exists to bring the state up to date, not to be measured.
 #'   The generated history is the same whatever the warm-up.
 #' @param min_recall,min_precision The matching thresholds described
 #'   above.
-#' @param outbreaks,outbreak_offsets Passed to
-#'   [episodic_synthetic_cases()]. `outbreaks = FALSE` generates history
-#'   with nothing seeded in it, which is the negative control: every
-#'   alarm raised on it is a false one.
+#' @param n_outbreaks How many outbreaks to seed in each history. 0
+#'   generates history with nothing seeded in it, which is the negative
+#'   control: every alarm raised on it is a false one. A seed has the same
+#'   endemic history whatever the number, and the first outbreaks of a
+#'   larger number are those of a smaller one.
 #' @param detectors Which detectors to switch on, for a drop-one
 #'   analysis. Any of `"farrington"`, `"mem"`, `"same_place"` and
 #'   `"rare_trigger"`; the rest are switched off in the instance
@@ -144,11 +146,11 @@
 #'   columns from `inst/config/episodic_default_pathogen_config.csv`.
 #'   Merged row-by-row over the shipped defaults the same way
 #'   `EPISODIC_PATHOGEN_CONFIG` is.
-#' @param pathogen_copies Passed to [episodic_synthetic_cases()]: how
+#' @param pathogen_copies Passed to [episodic_simulate_cases()]: how
 #'   many independent copies of the endemic pathogens to watch. Each copy
 #'   inherits its original's per-pathogen configuration and `same_place`
 #'   rule, so it is watched exactly as the original is. With
-#'   `outbreaks = FALSE` this measures how the false-alarm burden grows
+#'   `n_outbreaks = 0` this measures how the false-alarm burden grows
 #'   with the number of pathogens an instance watches.
 #' @param run_interval_days Days between runs: 7 (the default) replays
 #'   one run a week, 1 replays a nightly schedule, on which the last
@@ -161,12 +163,10 @@
 #'   in by its date. 0 (the default) hands every run every case sampled on
 #'   or before it. With a delay and a nightly `run_interval_days`, a week
 #'   is retested as its late results arrive, which is what this measures.
-#' @param generated_outbreaks,baseline,geography Passed to
-#'   [episodic_synthetic_cases()]: how many outbreaks to draw from the
-#'   generative model that encodes no detector's trigger condition, the
-#'   baseline's departures from a seasonal Poisson process, and the
-#'   synthetic region. Generated outbreaks begin inside the evaluation
-#'   window and at least four weeks before its last run.
+#' @param baseline,geography Passed to [episodic_simulate_cases()]: the
+#'   background's departures from a seasonal Poisson process, and the
+#'   synthetic region. A seed has the same outbreaks (pathogen, size and
+#'   days) under every value of either.
 #' @param quiet If `TRUE` (the default), the per-run progress
 #'   [episodic_run_cron()] writes is suppressed; a replay is hundreds of
 #'   lines of it. Warnings and errors are not suppressed.
@@ -226,21 +226,20 @@ episodic_validate_detection <- function(seeds = 1,
                                         warmup_weeks = 13,
                                         min_recall = 0.5,
                                         min_precision = 0.5,
-                                        outbreaks = TRUE,
-                                        outbreak_offsets = NULL,
+                                        n_outbreaks = 6,
                                         detectors = episodic_validation_detectors(),
                                         config = NULL,
                                         pathogen_config = NULL,
                                         pathogen_copies = 1L,
                                         run_interval_days = 7L,
                                         reporting_delay_days = 0,
-                                        generated_outbreaks = 0L,
                                         baseline = list(),
                                         geography = "northern",
                                         quiet = TRUE) {
   seeds <- episodic_validation_check_seeds(seeds)
   baseline <- episodic_synthetic_baseline_options(baseline)
   geography <- episodic_synthetic_geography_name(geography)
+  n_outbreaks <- episodic_simulation_whole_number(n_outbreaks, "n_outbreaks", at_least = 0)
   if (!is.numeric(pathogen_copies) || length(pathogen_copies) != 1 ||
     is.na(pathogen_copies) || pathogen_copies < 1 ||
     pathogen_copies != round(pathogen_copies)) {
@@ -299,7 +298,7 @@ episodic_validate_detection <- function(seeds = 1,
     by = as.integer(run_interval_days)
   )
   generate_from <- min(run_dates) - round(history_years * 365)
-  generated_window <- episodic_validation_generated_window(run_dates)
+  onset_window <- episodic_validation_onset_window(run_dates)
   warmup_dates <- episodic_validation_warmup_dates(run_dates, warmup_weeks)
   if (length(warmup_dates) > 0 && min(warmup_dates) <= generate_from) {
     stop(
@@ -316,8 +315,8 @@ episodic_validate_detection <- function(seeds = 1,
       generate_to = last_run,
       run_dates = run_dates,
       warmup_dates = warmup_dates,
-      outbreaks = outbreaks,
-      outbreak_offsets = outbreak_offsets,
+      n_outbreaks = n_outbreaks,
+      onset_window = onset_window,
       config_path = config_path,
       pathogen_config_path = pc_path,
       min_recall = min_recall,
@@ -326,8 +325,6 @@ episodic_validate_detection <- function(seeds = 1,
       pathogen_copies = pathogen_copies,
       run_interval_days = run_interval_days,
       reporting_delay_days = reporting_delay_days,
-      generated_outbreaks = generated_outbreaks,
-      generated_window = generated_window,
       baseline = baseline,
       geography = geography,
       region = region
@@ -380,19 +377,13 @@ episodic_validate_detection <- function(seeds = 1,
         history_years = history_years,
         min_recall = min_recall,
         min_precision = min_precision,
-        outbreaks_injected = outbreaks,
-        outbreak_offsets = outbreak_offsets,
+        outbreaks_per_history = n_outbreaks,
+        onset_window = onset_window,
         pathogen_copies = pathogen_copies,
         run_interval_days = run_interval_days,
         reporting_delay_days = reporting_delay_days,
-        generated_outbreaks = generated_outbreaks,
-        generated_window = generated_window,
         baseline = baseline,
         geography = geography,
-        outbreaks_per_history = episodic_validation_outbreaks_per_history(
-          outbreaks,
-          generated_outbreaks
-        ),
         n_stream_weeks = sum(run_rows$stream_weeks),
         generated_at = Sys.time()
       )
@@ -531,8 +522,8 @@ episodic_validation_replicate <- function(seed,
                                           generate_to,
                                           run_dates,
                                           warmup_dates = as.Date(character(0)),
-                                          outbreaks,
-                                          outbreak_offsets,
+                                          n_outbreaks,
+                                          onset_window,
                                           config_path,
                                           pathogen_config_path = NA,
                                           min_recall,
@@ -541,22 +532,18 @@ episodic_validation_replicate <- function(seed,
                                           pathogen_copies = 1L,
                                           run_interval_days = 7L,
                                           reporting_delay_days = 0,
-                                          generated_outbreaks = 0L,
-                                          generated_window = NULL,
                                           baseline = list(),
                                           geography = "northern",
                                           region = episodic_geography_config(
                                             episodic_config_resolve(config_path)
                                           )) {
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_validation_history(
+    seed = seed,
     start_date = generate_from,
     end_date = generate_to,
-    seed = seed,
-    outbreaks = outbreaks,
-    outbreak_offsets = outbreak_offsets,
+    n_outbreaks = n_outbreaks,
+    onset_window = onset_window,
     pathogen_copies = pathogen_copies,
-    generated_outbreaks = generated_outbreaks,
-    generated_window = generated_window,
     baseline = baseline,
     geography = geography
   )
@@ -716,33 +703,56 @@ episodic_validation_replicate <- function(seed,
   )
 }
 
-#' Where generated outbreaks may begin in a replay
+#' The history one replicate is measured on
 #'
-#' Inside the evaluation window, and at least four weeks before its last
-#' run, so every generated outbreak is watched from its first case and for
-#' long enough to have a chance of being found. A window shorter than four
-#' weeks puts every onset on the first run.
-#' @param run_dates The replay's run dates.
-#' @return Two `Date`s, as `episodic_synthetic_cases()` takes them.
+#' At the volume of the synthetic region, and paired: a seed has the same
+#' outbreaks and the same endemic cases for every method, and as far as
+#' they can be under every variant of the baseline, the region and the
+#' number of outbreaks. Without the `outbreak_id` column: no method may see
+#' which cases belong to an outbreak.
+#' @param seed,start_date,end_date,n_outbreaks,onset_window,pathogen_copies,baseline,geography
+#'   As in [episodic_simulate_cases()].
+#' @return Case data, carrying its ground truth.
 #' @keywords internal
 #' @noRd
-episodic_validation_generated_window <- function(run_dates) {
+episodic_validation_history <- function(seed,
+                                        start_date,
+                                        end_date,
+                                        n_outbreaks,
+                                        onset_window,
+                                        pathogen_copies = 1L,
+                                        baseline = list(),
+                                        geography = "northern") {
+  cases <- episodic_simulate_cases(
+    n_rows = NULL,
+    n_outbreaks = n_outbreaks,
+    start_date = start_date,
+    end_date = end_date,
+    geography = geography,
+    seed = seed,
+    onset_window = onset_window,
+    baseline = baseline,
+    pathogen_copies = pathogen_copies,
+    paired = TRUE
+  )
+  cases$outbreak_id <- NULL
+  cases
+}
+
+#' Where outbreaks may begin in a replay
+#'
+#' Inside the evaluation window, and at least four weeks before its last
+#' run, so every outbreak is watched from its first case and for long
+#' enough to have a chance of being found. A window shorter than four
+#' weeks puts every onset on the first run.
+#' @param run_dates The replay's run dates.
+#' @return Two `Date`s, as `episodic_simulate_cases()` takes them.
+#' @keywords internal
+#' @noRd
+episodic_validation_onset_window <- function(run_dates) {
   first <- min(run_dates)
   last <- max(max(run_dates) - 28, first)
   c(first, last)
-}
-
-#' How many outbreaks a history was seeded with
-#'
-#' The seeding density, which predictive value depends on and which is
-#' therefore reported beside it.
-#' @param outbreaks The `outbreaks` argument: `TRUE`, `FALSE` or ids.
-#' @param generated_outbreaks How many generated ones.
-#' @return A whole number.
-#' @keywords internal
-#' @noRd
-episodic_validation_outbreaks_per_history <- function(outbreaks, generated_outbreaks) {
-  length(episodic_synthetic_outbreak_ids(outbreaks)) + as.integer(generated_outbreaks)
 }
 
 #' Days from sampling until each result is in the extract

@@ -73,7 +73,7 @@ strategies <- figure_strategies(results_dir, study_version)
 summary_df <- read_required("summary.csv")
 source(file.path(script_dir, "..", "validation", "size_filter.R"))
 outbreaks <- read_required("outbreaks.csv")
-clusters <- read_required("clusters.csv")
+clusters <- read_required("clusters.csv.gz")
 sizes <- study_outbreak_sizes(results_dir)
 
 overall <- function(scenario, metric, group) {

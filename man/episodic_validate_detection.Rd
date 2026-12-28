@@ -13,15 +13,13 @@ episodic_validate_detection(
   warmup_weeks = 13,
   min_recall = 0.5,
   min_precision = 0.5,
-  outbreaks = TRUE,
-  outbreak_offsets = NULL,
+  n_outbreaks = 6,
   detectors = episodic_validation_detectors(),
   config = NULL,
   pathogen_config = NULL,
   pathogen_copies = 1L,
   run_interval_days = 7L,
   reporting_delay_days = 0,
-  generated_outbreaks = 0L,
   baseline = list(),
   geography = "northern",
   quiet = TRUE
@@ -51,18 +49,19 @@ raising at once what would have been raised, and dealt with, over
 the weeks before. The default, 13 weeks, covers the longest lookback
 the shipped configuration uses (90 days). A cluster opened during
 the warm-up is not counted as an alarm
-(\code{episodic_validation_cluster_rows()}); no seeded or generated
-outbreak begins in it. Weekly whatever \code{run_interval_days} is: the
+(\code{episodic_validation_cluster_rows()}); no seeded outbreak begins in
+it. Weekly whatever \code{run_interval_days} is: the
 warm-up exists to bring the state up to date, not to be measured.
 The generated history is the same whatever the warm-up.}
 
 \item{min_recall, min_precision}{The matching thresholds described
 above.}
 
-\item{outbreaks, outbreak_offsets}{Passed to
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}. \code{outbreaks = FALSE} generates history
-with nothing seeded in it, which is the negative control: every
-alarm raised on it is a false one.}
+\item{n_outbreaks}{How many outbreaks to seed in each history. 0
+generates history with nothing seeded in it, which is the negative
+control: every alarm raised on it is a false one. A seed has the same
+endemic history whatever the number, and the first outbreaks of a
+larger number are those of a smaller one.}
 
 \item{detectors}{Which detectors to switch on, for a drop-one
 analysis. Any of \code{"farrington"}, \code{"mem"}, \code{"same_place"} and
@@ -82,11 +81,11 @@ columns from \code{inst/config/episodic_default_pathogen_config.csv}.
 Merged row-by-row over the shipped defaults the same way
 \code{EPISODIC_PATHOGEN_CONFIG} is.}
 
-\item{pathogen_copies}{Passed to \code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}: how
+\item{pathogen_copies}{Passed to \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}: how
 many independent copies of the endemic pathogens to watch. Each copy
 inherits its original's per-pathogen configuration and \code{same_place}
 rule, so it is watched exactly as the original is. With
-\code{outbreaks = FALSE} this measures how the false-alarm burden grows
+\code{n_outbreaks = 0} this measures how the false-alarm burden grows
 with the number of pathogens an instance watches.}
 
 \item{run_interval_days}{Days between runs: 7 (the default) replays
@@ -102,12 +101,10 @@ in by its date. 0 (the default) hands every run every case sampled on
 or before it. With a delay and a nightly \code{run_interval_days}, a week
 is retested as its late results arrive, which is what this measures.}
 
-\item{generated_outbreaks, baseline, geography}{Passed to
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}: how many outbreaks to draw from the
-generative model that encodes no detector's trigger condition, the
-baseline's departures from a seasonal Poisson process, and the
-synthetic region. Generated outbreaks begin inside the evaluation
-window and at least four weeks before its last run.}
+\item{baseline, geography}{Passed to \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}: the
+background's departures from a seasonal Poisson process, and the
+synthetic region. A seed has the same outbreaks (pathogen, size and
+days) under every value of either.}
 
 \item{quiet}{If \code{TRUE} (the default), the per-run progress
 \code{\link[=episodic_run_cron]{episodic_run_cron()}} writes is suppressed; a replay is hundreds of
@@ -170,7 +167,7 @@ about, so sensitivity cannot be measured that way at all.
 \details{
 This measures the detectors against outbreaks that are known to be
 there because they were put there. It generates synthetic history with
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}, replays it week by week through
+\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}, replays it week by week through
 \code{\link[=episodic_run_cron]{episodic_run_cron()}} against a throwaway database, and compares the
 clusters that came out against the ground truth that went in.
 }
@@ -221,9 +218,10 @@ Farrington needs \code{(farrington$b + 1) * 52} weeks of history and MEM
 needs two seasons, so an evaluation window that starts before the
 baseline requirement is met measures the warm-up rather than the
 method: keep \code{history_years} at 4 or more if the statistical detectors
-are meant to be running. And all six seeded outbreaks are anchored to
-the end of the generated window unless \code{outbreak_offsets} disperses
-them, so a prospective evaluation wants them dispersed.
+are meant to be running. And outbreaks begin inside the evaluation
+window and, when that is long enough, at least four weeks before its
+last run, so each is watched from its first case; one still going on at
+the last run is judged on the cases sampled by then.
 }
 
 \section{Cost}{

@@ -58,7 +58,7 @@ read_required <- function(file) {
 source(file.path("data-raw", "validation", "size_filter.R"))
 summary_df <- read_required("summary.csv")
 outbreaks <- read_required("outbreaks.csv")
-clusters <- read_required("clusters.csv")
+clusters <- read_required("clusters.csv.gz")
 sizes <- study_outbreak_sizes(results_dir)
 
 version <- unique(summary_df$package_version[summary_df$scenario == "main"])

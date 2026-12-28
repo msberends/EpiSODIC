@@ -256,8 +256,23 @@ components:
     positivity: danger                # test positivity
     current_period: primary           # the period being read, among earlier ones
     earlier_periods: muted            # earlier periods, fading with age
-    male: primary                     # the age pyramid
-    female: secondary
+    male: primary                     # the age pyramid, and cases by sex
+    female: "#E8590C"
+    detection: "#7048E8"              # a detector firing, on the epicurve and the detections track
+    this_lane: "#E8590C"              # this outbreak's own row among the outbreaks around it
+    other_outbreak: "#9775FA"         # cases of another outbreak, on this one's epicurve
+    no_outbreak: faint                # cases in no outbreak, on an epicurve
+    wider_signal: primary_strong      # cases also in a signal at a coarser level
+    this_only: "#9FD3E6"              # cases in this outbreak only
+  backdrop:                           # fills that stay behind the marks, so not lifted to 3:1
+    other_pathogens: "#CED4DA"        # the other pathogens of a place, behind its history
+    window: "#FFF4E6"                 # the outbreak's own period, behind a longer history
+  verdict:
+    artefact: "#868E96"               # an epidemiologist's classification, closing to escalating
+    expected_variation: primary_soft
+    cluster_not_yet: warning
+    possible_epidemic: "#E8590C"
+    confirmed_epidemic: "#E03131"
 }\if{html}{\out{</div>}}
 }
 

@@ -479,7 +479,7 @@ episodic_check_institution_activity_advice <- function(activity) {
 #' @param institutions A data frame (or tibble) of institutions from
 #'   **your own** registry, with `institution_key`, `institution_type`
 #'   and `n_beds`; filtered internally to hospitals only. Defaults to the
-#'   synthetic registry `episodic_synthetic_cases()` draws on, so the two
+#'   synthetic registry `episodic_simulate_cases()` draws on, so the two
 #'   feeds line up with no arguments at all.
 #'
 #'   `institution_key` must be the same identifier your case feed uses,
@@ -489,8 +489,7 @@ episodic_check_institution_activity_advice <- function(activity) {
 #'   produces a feed whose keys are already hashed, and none of it will
 #'   match.
 #' @param start_date,end_date The period to generate weekly rows for.
-#'   Defaults to the five years up to today, matching
-#'   [episodic_synthetic_cases()].
+#'   Defaults to the five years up to today.
 #' @param seed RNG seed, for reproducible demo data.
 #' @return A data frame with `institution_key`, `period_start`,
 #'   `period_end`, `patient_days`, `n_beds`, `source`.
