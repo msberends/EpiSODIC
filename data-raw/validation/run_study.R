@@ -113,8 +113,8 @@ fresh <- tolower(Sys.getenv("EPISODIC_VALIDATION_FRESH")) %in% c("true", "1", "y
 first_seed <- 103L
 
 # The histories of the main design, and so of every comparator and of the
-# drop-one scenarios. TO BE CONFIRMED BY THE MAINTAINER BEFORE THE STUDY.
-# At six outbreaks each, 68 histories hold 408 outbreaks, of which about
+# drop-one scenarios. Set by the maintainer on 28 December 2026, before
+# the study. At six outbreaks each, 68 histories hold 408 outbreaks, of which about
 # 64% have 5 or more cases; the exact 95% interval of the share found is
 # then about 6 percentage points wide in that group (HANDOVER.md, 0.9.1a).
 n_histories <- 68L

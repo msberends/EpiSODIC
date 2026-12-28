@@ -50,7 +50,7 @@ Three constants near the top of `run_study.R` set the size of the study:
 
 | Constant | Histories | Scenarios |
 |---|---|---|
-| `n_histories` | 68 (to be confirmed before the study), seeds 103 to 170 | the main design, the negative control, each drop-one scenario, and every comparator with its own control |
+| `n_histories` | 68, seeds 103 to 170 | the main design, the negative control, each drop-one scenario, and every comparator with its own control |
 | `n_secondary` | the first 10 of these | the other baselines, the reporting delay, the second region, and the seeding densities |
 | `n_curve` | the first 5 of these | the operating points and the alarm burden |
 
