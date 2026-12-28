@@ -23,19 +23,6 @@
 # component library. Styling lives in inst/app/www/episodic.css; these
 # functions only assign class names and content.
 
-# The virus genera in EpiSODIC's catalogue, which AMR does not know.
-# Built once per session.
-episodic_ui_virus_genera <- function() {
-  if (is.null(episodic_ui_taxa_memo$words)) {
-    catalogue <- episodic_pathogen_catalogue()$pathogens
-    genera <- catalogue$name[catalogue$rank == "genus" & catalogue$name %in% catalogue$ictv_genus]
-    episodic_ui_taxa_memo$words <- setdiff(genera, AMR::microorganisms$fullname)
-  }
-  episodic_ui_taxa_memo$words
-}
-episodic_ui_taxa_memo <- new.env(parent = emptyenv())
-
-
 #' Format Text for Outbreak Reports and the Dashboard
 #'
 #' Small HTML formatting helpers used when building dossier text, both in
@@ -51,9 +38,8 @@ episodic_ui_taxa_memo <- new.env(parent = emptyenv())
 #' A *Salmonella* serovar keeps its serovar upright (*Salmonella*
 #' Typhimurium), as AMR has it. Ranks above family stay upright
 #' (Enterobacterales). Resistance markers in front stay upright
-#' (NDM-*Klebsiella pneumoniae*). A virus genus in EpiSODIC's catalogue is
-#' italicised too, by ICTV convention (*Norovirus*). A virus name
-#' (e.g. "Influenza A virus") is not a taxon name and is left as it is.
+#' (NDM-*Klebsiella pneumoniae*). Virus names stay upright (Norovirus,
+#' Influenza A virus).
 #'
 #' `episodic_ui_code_join()` renders technical identifiers (environment
 #' variables, package names) as inline `<code>`, joined into one string.
@@ -87,16 +73,6 @@ episodic_ui_italicise_taxon <- function(pathogen) {
   # AMR's matching is the slow part, so each distinct name goes once.
   distinct <- unique(rest[ok])
   rest[ok] <- AMR::italicise_taxonomy(distinct, type = "html")[match(rest[ok], distinct)]
-  # AMR italicises from family down, which is where italics stop; a
-  # virus genus is set in italics too, by ICTV convention.
-  tokens <- unique(unlist(regmatches(rest[ok], gregexpr("[A-Z][a-z]+", rest[ok]))))
-  words <- intersect(tokens, episodic_ui_virus_genera())
-  if (length(words) > 0L) {
-    rest[ok] <- gsub(
-      paste0("(?<![\\w>])(", paste(words, collapse = "|"), ")(?![\\w<])"),
-      "<i>\\1</i>", rest[ok], perl = TRUE
-    )
-  }
   out <- paste0(front, rest)
   out[!ok] <- escaped[!ok]
   out

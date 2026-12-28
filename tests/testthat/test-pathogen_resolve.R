@@ -202,10 +202,10 @@ test_that("the shipped pathogen configuration and rare-trigger list resolve in f
   expect_false(anyNA(applied$config$rare_trigger$pathogens))
 })
 
-test_that("a virus genus is italicised as a taxon, and a virus name is not", {
+test_that("a virus name stays upright, a bacterial species not", {
   expect_equal(
     episodic_ui_italicise_taxon(c("Norovirus", "Influenza A virus", "Escherichia coli")),
-    c("<i>Norovirus</i>", "Influenza A virus", "<i>Escherichia coli</i>")
+    c("Norovirus", "Influenza A virus", "<i>Escherichia coli</i>")
   )
 })
 

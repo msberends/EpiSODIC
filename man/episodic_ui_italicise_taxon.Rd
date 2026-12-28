@@ -35,9 +35,8 @@ or subspecies, abbreviated or inside a longer name
 A \emph{Salmonella} serovar keeps its serovar upright (\emph{Salmonella}
 Typhimurium), as AMR has it. Ranks above family stay upright
 (Enterobacterales). Resistance markers in front stay upright
-(NDM-\emph{Klebsiella pneumoniae}). A virus genus in EpiSODIC's catalogue is
-italicised too, by ICTV convention (\emph{Norovirus}). A virus name
-(e.g. "Influenza A virus") is not a taxon name and is left as it is.
+(NDM-\emph{Klebsiella pneumoniae}). Virus names stay upright (Norovirus,
+Influenza A virus).
 
 \code{episodic_ui_code_join()} renders technical identifiers (environment
 variables, package names) as inline \verb{<code>}, joined into one string.

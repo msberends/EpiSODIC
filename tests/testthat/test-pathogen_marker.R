@@ -559,7 +559,7 @@ test_that("every taxon name is set in italics, a serovar not", {
     )),
     c(
       "<i>Salmonella</i> Typhimurium", "<i>C. difficile</i>",
-      "Methicillin-resistant <i>Staphylococcus aureus</i>", "<i>Norovirus</i>",
+      "Methicillin-resistant <i>Staphylococcus aureus</i>", "Norovirus",
       "Influenza A virus", "<i>Streptococcus</i> group A", NA
     )
   )
