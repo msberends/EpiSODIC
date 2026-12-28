@@ -4,7 +4,7 @@ EpiSODIC stands for: Epidemiological Signal Observation, Detection, Identificati
 
 This is an R package that detects aberrations in laboratory-confirmed infections, reconciles them into persistent outbreaks and epidemics, and gives epidemiologists a Shiny dashboard to assess each one, with a full audit trail and outbreak reports.
 
-**Status: not released, and not in production anywhere.** EpiSODIC is in development. It has not been shipped to any laboratory, no epidemiologist relies on it, and no outbreak decision is taken on its output. The instances that exist are development and test instances, filled by the outbreak generator (`episodic_synthetic_cases()`). No real case data has been used in its development. So:
+**Status: not released, and not in production anywhere.** EpiSODIC is in development. It has not been shipped to any laboratory, no epidemiologist relies on it, and no outbreak decision is taken on its output. The instances that exist are development and test instances, filled by the outbreak generator (`episodic_simulate_cases()`). No real case data has been used in its development. So:
 
 - A change in what the dashboard shows affects nobody's work. Do not frame changes in terms of users, colleagues or deployments that would be affected; there are none.
 - Until the first release, the schema is redesigned in place in `inst/sql/schema.sql`, and the baseline (`episodic_schema_baseline`) may be reset: databases below it are refused as pre-release and recreated, never migrated. From the first release onwards the baseline is frozen, and every schema change needs a working migration in `episodic_db_migrations()`, because the product is built for the day it is released and every instance after it.

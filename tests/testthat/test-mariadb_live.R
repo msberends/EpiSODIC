@@ -52,7 +52,7 @@ mariadb_fresh <- function() {
 }
 
 mariadb_cases <- function(end_date = as.Date("2025-06-29")) {
-  episodic_synthetic_cases(
+  episodic_test_cases(
     start_date = end_date - 400,
     end_date = end_date,
     seed = 3

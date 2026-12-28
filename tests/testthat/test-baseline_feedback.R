@@ -287,7 +287,7 @@ test_that("a week left out of a stream's baseline is left out of its share of th
 
 test_that("a run after an epidemic is confirmed expects a usual season, and records real counts", {
   season <- excluded_season()
-  one <- episodic_synthetic_cases(
+  one <- episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 3

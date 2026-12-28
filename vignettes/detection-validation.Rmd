@@ -26,7 +26,7 @@ result
 
 Four things happen inside that call.
 
-**It generates history.** `episodic_synthetic_cases()` produces years of endemic laboratory data for a fictional region and injects outbreaks into it. By default these are six reference shapes, each written for a different detection channel: a single case of an always-notable pathogen, a three-case ward cluster, a nursing-home outbreak, a tight point source, a propagated outbreak over four generations, and a regional wave deliberately spread so thin that no single place ever sees enough of it for a rule to notice. With `generated_outbreaks` it instead draws outbreaks from a generative model that encodes no detector's trigger condition (see below).
+**It generates history.** `episodic_simulate_cases()` produces years of endemic laboratory data for a fictional region with outbreaks among them, six per history by default (`n_outbreaks`). Each is sized, timed and spread as outbreak surveillance reports outbreaks of its pathogen in its setting, and none of it is drawn with a detector's trigger condition in mind (see [below](#what-the-generated-outbreaks-are-based-on)). `vignette("outbreak-simulation")` describes the generator for other uses.
 
 **It replays that history one week at a time.** Each run gets only the cases sampled on or before its own date - what a laboratory extract taken that day would actually have contained. A single run over the whole history would see an outbreak's last case at the same moment as its first, which says nothing at all about timeliness.
 
@@ -37,7 +37,8 @@ Four things happen inside that call.
 ## The ground truth is data
 
 ```{r}
-cases <- episodic_synthetic_cases(
+cases <- episodic_simulate_cases(
+  n_rows = NULL, n_outbreaks = 6,
   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-12-31")
 )
 truth <- episodic_synthetic_ground_truth(cases)
@@ -46,28 +47,27 @@ truth$outbreaks[, c("outbreak_id", "pathogen", "n_cases", "first_day")]
 head(truth$cases)
 ```
 
-Every injected case also carries a `PT-OUTBREAK-*` patient key, and it is tempting to recover membership by matching on it. Do not. That couples whatever is doing the matching to a naming convention nobody has undertaken to keep, and it fails quietly - as a smaller set of outbreak cases, not as an error - the first time the convention changes.
+Read the truth with `episodic_synthetic_ground_truth()` and not from how a row looks: nothing in the row's keys, order or patient tells an outbreak's case from the background, and a detector is given the data without the `outbreak_id` column.
 
 ## Outbreaks that were not written for a detector
 
-Six shapes each built for one detector measure, in part, their own design: a rule that alarms on any single case of an organism will detect the single case of it it was handed. So the generator can also draw outbreaks whose every parameter comes from a distribution that knows nothing of any detector: 2 to 60 cases over 3 to 84 days, in a hospital, a long-term care facility or the community, of a pathogen that causes outbreaks in that setting, spread over wards, institutions and municipalities as published outbreaks spread (see [below](#what-the-generated-outbreaks-are-based-on)), with an epidemic curve of random shape. The ranges run deliberately below and well past every rule's threshold, and the ground truth describes each outbreak along each of those axes, plus its excess over the endemic cases expected over the same days, so sensitivity can be read as a curve rather than a ceiling:
+A shape written for one detector measures, in part, its own design: a rule that alarms on three cases in a week will find the three cases in a week it was handed. Every parameter of an outbreak here comes from a distribution that knows nothing of any detector: a hospital, a long-term care facility or the community, a pathogen that causes outbreaks in that setting, the size and duration surveillance reports for that combination, an onset in the pathogen's own season, and spread over wards, institutions and municipalities as published outbreaks spread, with an epidemic curve of random shape. The sizes run from 2 cases to well past every rule's threshold, and the ground truth describes each outbreak by its size, duration, spread and excess over the endemic cases expected over the same days, so sensitivity can be read as a curve:
 
 ```{r}
-seeded <- episodic_validate_detection(
-  outbreaks = FALSE, generated_outbreaks = 6
-)
-size <- cut(seeded$outbreaks$n_cases, c(2, 3, 5, 10, 20, 61), right = FALSE)
+seeded <- episodic_validate_detection(seeds = 1:3)
+size <- cut(seeded$outbreaks$n_cases, c(2, 3, 5, 10, 20, Inf), right = FALSE)
 tapply(seeded$outbreaks$detected, size, mean)
 ```
 
-The reference shapes remain as reference points, reported shape by shape. The single meningococcal case is a functional check of `rare_trigger`, not a sensitivity estimate, and the summary gives every pooled sensitivity without it as well (`"all outbreaks except functional checks"`).
+An outbreak begins inside the evaluation window, no later than four weeks before the last run. One that is still going on at the end of the data has its later cases left out, as it would in a laboratory; the study counts it at the size it had reached by then.
 
 ## What the generated outbreaks are based on
 
-The generator is literature-informed: where a generated outbreak happens and how far it spreads follows published outbreak reports, collected for version 0.28.0 from 20 sources: national registries and surveillance systems of hospital, long-term care and food-related outbreaks, a database of 1,430 published hospital outbreaks, genomic surveillance within single hospitals and across regions, and case definitions for community clusters. The table gives each element of the model, what the sources report, and which part is a modelling choice. Every element can be traced to its evidence, and every assumption beyond it is stated, so the generator can serve other validation studies of outbreak detection as well as this one.
+The generator is literature-informed. The size and duration of an outbreak follow its setting and pathogen, from the surveillance reports named per figure in `episodic_simulation_parameters()`, which also says whether each figure is reported by its source, derived from it or assumed. Where an outbreak happens and how far it spreads follows published outbreak reports from 20 sources: national registries and surveillance systems of hospital, long-term care and food-related outbreaks, a database of 1,430 published hospital outbreaks, genomic surveillance within single hospitals and across regions, and case definitions for community clusters. The table gives each element of the model, what the sources report, and which part is a modelling choice. Every element can be traced to its evidence, and every assumption beyond it is stated, so the generator can serve other validation studies of outbreak detection as well as this one.
 
 | Element | Model | What the sources report | Sources |
 |---|---|---|---|
+| Size and duration | Lognormal per setting and pathogen, at least 2 patients | Quartiles, medians or means of outbreaks notified to surveillance | `episodic_simulation_parameters()`, per figure |
 | Healthcare outbreak at one institution | A hospital or care-home outbreak is drawn at one institution, by weight | Registries and surveillance systems report hospital and long-term care outbreaks per institution; spread to another institution is reported as individual transfer events, not as a characteristic of outbreaks | Woudt 2023; Harris 2014; Calderwood 2022; ARHAI Scotland 2025 |
 | Wards within a hospital | One ward first, `1 + Poisson((cases - 1) / 8)` wards in all | Genomic surveillance in single hospitals finds mostly small clusters; clusters that cross wards do so through shared patients, services and devices; norovirus is reported per ward; wards with more inter-ward transfers have larger outbreaks; in a regional study, two clusters of 6 patients stayed in one hospital and one of 26 spanned six wards in three hospitals | Huang 2010; Sundermann 2019; Sundermann 2022; Harris 2014; Merrick 2024; Engelen 2026 |
 | A second institution | By patient transfer, with probability `min(0.5, (cases - 1) / 50)`, receiving 10 to 35% of the cases | Spread between hospitals and care homes goes by patient transfer; in the regional study it was found in 3 of 38 clustered cases | Engelen 2026; Weterings 2015; Snitkin 2017; Wan 2026 |
@@ -77,9 +77,7 @@ The generator is literature-informed: where a generated outbreak happens and how
 
 No source found gives the number of wards or institutions per outbreak, or the share of dispersed community outbreaks, as a distribution, so the rates in the second column are modelling choices that follow what the sources report qualitatively: small outbreaks stay on one ward, spread over wards and institutions comes with larger outbreaks and goes by transfer, and the small outbreaks that are scattered are point-source ones. The equal weights within a setting are a modelling choice too. Influenza A, RSV and *Giardia* are among the region's endemic pathogens, but the sources collected do not report their outbreaks.
 
-Two elements are not taken from these sources. Size (2 to 60 cases) and duration (3 to 84 days) are drawn log-uniformly so that they run below and well past every detector's threshold, not to match a reported distribution, and the sources show where they differ. Outbreaks of 2 cases are 6.4% of the outbreaks in the 0.30.0 study, against 1.6% (23 of 1,430) of published hospital outbreaks (Hurford 2015), which is why the study's main analysis is over outbreaks of 3 or more cases; national registries report smaller outbreaks than published series do, for *S. aureus* a median of 3 patients in Dutch hospitals (Woudt 2023) against 15 in published outbreaks. Published healthcare-associated bacterial outbreaks last months (median 153 days, recorded to the month; Hurford 2015), longer than the generator draws, while norovirus outbreaks last a median 6 days on English hospital wards and 10 in US long-term care (Harris 2014; Calderwood 2022).
-
-To simulate outbreaks sized as surveillance reports them, for other purposes than this study, see `vignette("outbreak-simulation")`.
+The season an outbreak begins in is that of its pathogen in the synthetic region, which was not fitted to data. How the simulated outbreaks compare with sources the generator does not draw from, and where they differ (hospital norovirus and *Salmonella* outbreaks are smaller than some report, and the norovirus season is too flat), is in `vignette("outbreak-simulation")`. By default every patient has a laboratory result, where a laboratory confirms fewer, so an outbreak is more visible here than it may be in practice.
 
 What was extracted from each source, and what was not, is recorded source by source in [`data-raw/validation/outbreak_realism_literature.md`](https://github.com/msberends/EpiSODIC/blob/main/data-raw/validation/outbreak_realism_literature.md).
 
@@ -167,7 +165,7 @@ The scan's zones are the lattice's own nesting - each place, and each hospital's
 And a negative control - the same endemic history with nothing seeded in it - is the only clean specificity measurement available, because on seeded data every "false" alarm might be a real cluster the generator produced by chance:
 
 ```{r}
-control <- episodic_validate_detection(outbreaks = FALSE)
+control <- episodic_validate_detection(n_outbreaks = 0)
 control$summary[control$summary$metric == "alarms", ]
 ```
 
@@ -314,6 +312,6 @@ The board's own verdicts (the Performance screen) do not fill this gap. They mea
 
 The defaults above are deliberately small - one seed, a short window, a single year of history - so that this returns in seconds and can be run from an example. They are a demonstration of the machinery and not a study: at one year of history the statistical detectors have no baseline to fit against, and one seed is one realisation.
 
-The study itself is `data-raw/validation/run_study.R`: thirty-four seeds of six generated outbreaks by twenty-six weekly runs, four years of history, the reference shapes, a negative control, a drop-one analysis for each of the five detectors, the reconciliation ablation, every comparator at several settings and the weekly-count ones at every lattice level, seeding density at half and double, the alternative baselines, the second region, and an operating-point sweep. It takes hours on one core and minutes over many (it runs every replicate in a pool of forked workers), it writes its results to `data-raw/validation/results/` as CSV with the package version and `config_hash` on every row, and it ships with nothing but the few numbers quoted above (`data-raw/validation/headline.R` writes them to `vignettes/validation_headline.csv`) - `data-raw/` is in `.Rbuildignore`, so none of it is in the built package, none of it runs under `R CMD check`, and none of it is reachable from an installed EpiSODIC.
+The study itself is `data-raw/validation/run_study.R`: many generated histories of six outbreaks by twenty-six weekly runs, four years of history, a negative control, a drop-one analysis for each of the five detectors, the reconciliation ablation, every comparator at several settings and the weekly-count ones at every lattice level, seeding density at half and double, the alternative baselines, the second region, and an operating-point sweep. It takes hours on one core and minutes over many (it runs every replicate in a pool of forked workers), it writes its results to `data-raw/validation/results/` as CSV with the package version and `config_hash` on every row, and it ships with nothing but the few numbers quoted above (`data-raw/validation/headline.R` writes them to `vignettes/validation_headline.csv`) - `data-raw/` is in `.Rbuildignore`, so none of it is in the built package, none of it runs under `R CMD check`, and none of it is reachable from an installed EpiSODIC.
 
 If a number it produces is unflattering, that is a finding. Tuning the shipped defaults until it looks better and then quoting it would be fitting the evaluation to the answer.

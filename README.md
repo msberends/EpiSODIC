@@ -47,19 +47,17 @@ The main analysis is over outbreaks of 3 or more cases; every script takes a min
 
 ## The outbreak generator
 
-The study measures detection on synthetic case histories with outbreaks of known size, place and time, drawn by `episodic_synthetic_cases()` (`R/cases_synthetic.R`). Its generative model encodes no detector's trigger condition, and it is literature-informed: where an outbreak happens and how far it spreads, over wards, institutions and municipalities, follows 20 published sources on how outbreaks are reported to spread, so that every element can be traced to its evidence and the generator can serve other validation studies as well: national registries and surveillance systems of hospital, long-term care and food-related outbreaks, a database of 1,430 published hospital outbreaks, genomic surveillance within single hospitals and across regions, and case definitions for community clusters. A healthcare-associated outbreak stays at one institution, begins on one ward and spans more as it grows, and reaches another institution only by patient transfer; a community outbreak is a point source in one area, or dispersed over the region as clusters found by typing are. No source gives the rates of that spread as a distribution, so those rates are modelling choices, stated as such. Size and duration are drawn to run past every detector's threshold, not from a reported distribution, and where they differ from the sources is reported.
+The study measures detection on simulated case histories with outbreaks of known size, place and time, drawn by `episodic_simulate_cases()` (`R/simulate_outbreaks.R`), the package's only outbreak generator. Its generative model encodes no detector's trigger condition, and it is literature-informed. The size and duration of an outbreak follow its setting and pathogen, from outbreak surveillance; `episodic_simulation_parameters()` gives the source of every figure and marks the assumed ones. An outbreak begins in its pathogen's season. Where it happens and how far it spreads, over wards, institutions and municipalities, follows 20 published sources on how outbreaks are reported to spread: national registries and surveillance systems of hospital, long-term care and food-related outbreaks, a database of 1,430 published hospital outbreaks, genomic surveillance within single hospitals and across regions, and case definitions for community clusters. A healthcare-associated outbreak stays at one institution, begins on one ward and spans more as it grows, and reaches another institution only by patient transfer; a community outbreak is a point source in one area, or dispersed over the region as clusters found by typing are. No source gives the rates of that spread as a distribution, so those rates are modelling choices, stated as such.
 
-Every parameter is documented with the model itself (`episodic_synthetic_generated_outbreaks()` in `R/cases_synthetic.R`). Each element of the model against its sources is in [What the generated outbreaks are based on](https://msberends.github.io/EpiSODIC/articles/detection-validation.html#what-the-generated-outbreaks-are-based-on); what was extracted from each source, and what was not, in `data-raw/validation/outbreak_realism_literature.md`. One seed always gives the same history.
+Every parameter is documented with the function (`?episodic_simulate_cases`). Each element of the model against its sources is in [What the generated outbreaks are based on](https://msberends.github.io/EpiSODIC/articles/detection-validation.html#what-the-generated-outbreaks-are-based-on); what was extracted from each source, and what was not, in `data-raw/validation/outbreak_realism_literature.md`. One seed always gives the same history.
 
-### Simulating outbreaks for other purposes
-
-`episodic_simulate_cases()` and `episodic_simulate_outbreaks()` (`R/simulate_outbreaks.R`) return simulated cases, or outbreaks, as one data frame. They share the model of spread above, but size, duration and season follow each pathogen and setting. The study does not use them.
+The generator serves other purposes as well, such as testing another method, training a model or teaching:
 
 ```r
 cases <- episodic_simulate_cases(n_rows = 2000, n_outbreaks = 10, seed = 1)
 ```
 
-[Simulating outbreaks](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html) describes them, and [`generator_results.md`](data-raw/abstract_escmid_2027/generator_results.md) sets what they return against outbreak surveillance.
+[Simulating outbreaks](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html) describes this, and [`generator_results.md`](data-raw/abstract_escmid_2027/generator_results.md) sets what it returns against outbreak surveillance.
 
 ### References for the outbreak generator
 
@@ -96,20 +94,21 @@ git checkout v0.30.0
 
 ### One history of the study
 
-Version 0.30.0 used seeds 69 to 102, six generated outbreaks per history, four years of history before a 26-week evaluation window, and a last weekly run on 28 June 2026 (all recorded in `data-raw/validation/results/study_meta_0.30.0.old.csv`). From the repository root, the history of any one seed is:
+The study of version 0.30.0 uses six outbreaks per history, four years of history before a 26-week evaluation window, and a last weekly run on 28 June 2026. Its seeds start at 103 (`data-raw/validation/study_seeds.csv` holds every range used). From the repository root, the history of any one seed is:
 
 ```r
 pkgload::load_all()                      # or library(EpiSODIC), installed from the same tag
 
 last_run <- as.Date("2026-06-28")
 first_run <- last_run - 7 * 25           # 26 weekly runs
-cases <- episodic_synthetic_cases(
+cases <- episodic_simulate_cases(
+  n_rows = NULL,                         # the volume of the synthetic region
+  n_outbreaks = 6,
   start_date = first_run - 4 * 365,      # four years of history
   end_date = last_run,
-  seed = 69,                             # the study used 69 to 102
-  outbreaks = FALSE,                     # no hand-written reference outbreaks
-  generated_outbreaks = 6,
-  generated_window = c(first_run, last_run - 28)
+  onset_window = c(first_run, last_run - 28),
+  paired = TRUE,                         # outbreaks and background drawn apart
+  seed = 103
 )
 
 # What every method is measured against: each outbreak, and each case
@@ -118,14 +117,14 @@ truth <- episodic_synthetic_ground_truth(cases)
 truth$outbreaks
 ```
 
-For each of the 34 seeds this gives exactly the outbreaks the study evaluated, and the cases are the input to every method alike, EpiSODIC and comparators.
+For each seed this gives exactly the outbreaks the study evaluates, and the cases, without their `outbreak_id`, are the input to every method alike, EpiSODIC and comparators.
 
 ### The whole study
 
 From the repository root:
 
 ```bash
-EPISODIC_VALIDATION_FRESH=true EPISODIC_VALIDATION_WORKERS=8 Rscript data-raw/validation/run_study.R
+EPISODIC_VALIDATION_WORKERS=8 Rscript data-raw/validation/run_study.R
 Rscript data-raw/abstract_escmid_2027/chance_reference.R data-raw/validation/results 50
 Rscript data-raw/validation/table_results.R        # outbreaks of 3 or more cases
 Rscript data-raw/validation/table_results.R 2      # every outbreak (supplementary)
@@ -136,7 +135,7 @@ Rscript data-raw/abstract_escmid_2027/figure_recall.R
 Rscript data-raw/abstract_escmid_2027/figure_board.R
 ```
 
-`EPISODIC_VALIDATION_WORKERS` sets the number of parallel workers; the results do not depend on it. With 9 workers on an Apple M4 the study takes about four hours. It writes the full result of every scenario to `data-raw/validation/results/raw/`, which the table, the figures and the chance reference read. Those files are committed, so the table and figures can be made again without running the study; the whole folder, with each seed's result separately, is also attached to the [GitHub release](https://github.com/msberends/EpiSODIC/releases) of each study version. The table's PNG needs the `webshot2` package and Chrome or Chromium. Version 0.30.0 was run on R 4.6.2.
+`EPISODIC_VALIDATION_WORKERS` sets the number of parallel workers; the results do not depend on it. It names every missing package before it starts, and started again after an interruption it goes on where it stopped. It writes the full result of every scenario to `data-raw/validation/results/raw/`, which the table, the figures and the chance reference read. Those files are committed, so the table and figures can be made again without running the study; the whole folder, with each seed's result separately, is also attached to the [GitHub release](https://github.com/msberends/EpiSODIC/releases) of each study version. The table's PNG needs the `webshot2` package and Chrome or Chromium. Version 0.30.0 was run on R 4.6.2.
 
 ## Licence
 

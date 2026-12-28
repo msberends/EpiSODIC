@@ -340,7 +340,7 @@ test_that("an outlook is reproducible and leaves the session's random stream alo
 test_that("a run forecasts each open epidemic, stores it by week, and scores it once reported", {
   skip_on_cran()
   skip_if_not_installed("mem")
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = as.Date("2021-01-01"),
     end_date = as.Date("2025-02-16"),
     seed = 2

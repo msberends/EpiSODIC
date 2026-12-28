@@ -18,7 +18,7 @@
 # ===================================================================== #
 
 stale_data_cases <- function() {
-  episodic_synthetic_cases(
+  episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 9

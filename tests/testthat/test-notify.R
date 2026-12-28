@@ -693,7 +693,7 @@ test_that("episodic_reconcile_stream() returns new_cluster_ids", {
     unlink(db_path)
   })
   run_id <- episodic_db_run_start(con, "test", "test", Sys.Date())
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = as.Date("2025-01-01"),
     end_date = as.Date("2025-03-31")
   )

@@ -334,7 +334,7 @@ test_that("a failed run inside the cron transaction leaves no partial state", {
   )$n
 
   bad_source <- function() {
-    raw <- episodic_synthetic_cases(
+    raw <- episodic_test_cases(
       start_date = as.Date("2024-01-01"),
       end_date = as.Date("2024-01-05")
     )

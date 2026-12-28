@@ -127,7 +127,6 @@ test_that("an outbreak is detected when a cluster holds enough of it", {
   )
   truth <- data.frame(
     outbreak_id = "A",
-    label = "Test",
     pathogen = "Norovirus",
     institution_key = "H1",
     ward = "W1",
@@ -135,8 +134,6 @@ test_that("an outbreak is detected when a cluster holds enough of it", {
     peak_day = as.Date("2025-01-02"),
     last_day = as.Date("2025-01-11"),
     n_cases = 4L,
-    expected_channel = "same_place",
-    expected_level = "pathogen_ward",
     stringsAsFactors = FALSE
   )
   own <- truth_cases[truth_cases$outbreak_id == "A", ]
@@ -179,7 +176,6 @@ test_that("the delay is also measured from when the cluster first appeared", {
   )
   truth <- data.frame(
     outbreak_id = "A",
-    label = "Test",
     pathogen = "Norovirus",
     institution_key = "H1",
     ward = "W1",
@@ -187,8 +183,6 @@ test_that("the delay is also measured from when the cluster first appeared", {
     peak_day = as.Date("2025-01-02"),
     last_day = as.Date("2025-01-11"),
     n_cases = 4L,
-    expected_channel = "same_place",
-    expected_level = "pathogen_ward",
     stringsAsFactors = FALSE
   )
   rows <- episodic_validation_outbreak_rows(
@@ -218,7 +212,6 @@ test_that("the delay is also measured from when the cluster first appeared", {
 test_that("an outbreak nothing found is censored, not dropped", {
   truth <- data.frame(
     outbreak_id = "A",
-    label = "Test",
     pathogen = "Norovirus",
     institution_key = "H1",
     ward = "W1",
@@ -226,8 +219,6 @@ test_that("an outbreak nothing found is censored, not dropped", {
     peak_day = as.Date("2025-01-02"),
     last_day = as.Date("2025-01-11"),
     n_cases = 4L,
-    expected_channel = "same_place",
-    expected_level = "pathogen_ward",
     stringsAsFactors = FALSE
   )
   own <- truth_cases[truth_cases$outbreak_id == "A", ]
@@ -252,7 +243,6 @@ test_that("an outbreak nothing found is censored, not dropped", {
 test_that("an outbreak that began before the replay is not fully prospective", {
   truth <- data.frame(
     outbreak_id = "A",
-    label = "Test",
     pathogen = "Norovirus",
     institution_key = "H1",
     ward = "W1",
@@ -260,8 +250,6 @@ test_that("an outbreak that began before the replay is not fully prospective", {
     peak_day = as.Date("2025-01-02"),
     last_day = as.Date("2025-01-11"),
     n_cases = 4L,
-    expected_channel = "same_place",
-    expected_level = "pathogen_ward",
     stringsAsFactors = FALSE
   )
   own <- truth_cases[truth_cases$outbreak_id == "A", ]
@@ -287,7 +275,6 @@ test_that("fragmentation counts the clusters an outbreak was split across", {
   )
   truth <- data.frame(
     outbreak_id = "A",
-    label = "Test",
     pathogen = "Norovirus",
     institution_key = "H1",
     ward = "W1",
@@ -295,8 +282,6 @@ test_that("fragmentation counts the clusters an outbreak was split across", {
     peak_day = as.Date("2025-01-02"),
     last_day = as.Date("2025-01-11"),
     n_cases = 4L,
-    expected_channel = "same_place",
-    expected_level = "pathogen_ward",
     stringsAsFactors = FALSE
   )
   rows <- episodic_validation_outbreak_rows(
@@ -406,10 +391,7 @@ test_that("a cluster mostly made of several outbreaks is real, and finds none of
 
   outbreaks <- data.frame(
     outbreak_id = c("A", "B"),
-    label = "x",
     pathogen = "P",
-    expected_channel = NA,
-    expected_level = NA,
     n_cases = 3L,
     first_day = as.Date(c("2025-01-05", "2025-01-08")),
     peak_day = as.Date(c("2025-01-06", "2025-01-09")),
@@ -463,7 +445,6 @@ test_that("a raw detection is classified on its excess share", {
 
 first_dossier_truth <- data.frame(
   outbreak_id = "A",
-  label = "Test",
   pathogen = "Norovirus",
   institution_key = "H1",
   ward = "W1",
@@ -471,8 +452,6 @@ first_dossier_truth <- data.frame(
   peak_day = as.Date("2025-01-02"),
   last_day = as.Date("2025-01-11"),
   n_cases = 4L,
-  expected_channel = "same_place",
-  expected_level = "pathogen_ward",
   stringsAsFactors = FALSE
 )
 

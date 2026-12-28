@@ -24,7 +24,8 @@
 #
 # `per_pair` (default 2000) outbreaks are simulated for each of the 14
 # combinations of setting and pathogen, over ten years so that no long
-# outbreak is cut short by the period. Runs in under a minute. Writes, in
+# outbreak is cut short by the period. Seeds are `seed` + 1 to 14, by default
+# 1001 to 1014. Runs in under a minute. Writes, in
 # this directory and named after the package version:
 #
 #   generator_results_<version>.csv      size and duration per combination,
@@ -40,7 +41,7 @@ source(file.path(script_dir, "episodic_palette.R"))
 style <- episodic_style(file.path(script_dir, "..", "..", "inst", "config", "episodic_default_style.yaml"))
 args <- commandArgs(trailingOnly = TRUE)
 per_pair <- if (length(args) >= 1) as.integer(args[[1]]) else 2000L
-seed <- if (length(args) >= 2) as.integer(args[[2]]) else 1L
+seed <- if (length(args) >= 2) as.integer(args[[2]]) else 1000L
 version <- as.character(utils::packageVersion("EpiSODIC"))
 out <- function(name, extension) file.path(script_dir, sprintf("%s_%s.%s", name, version, extension))
 
@@ -112,27 +113,6 @@ season <- do.call(rbind, lapply(unique(simulated$pathogen), function(pathogen) {
   )
 }))
 
-# The validation study's generator, for the same two questions.
-study <- do.call(rbind, lapply(1:10, function(s) {
-  cases <- episodic_synthetic_cases(
-    start_date = as.Date("2024-07-01"), end_date = as.Date("2025-09-30"), seed = s,
-    outbreaks = FALSE, generated_outbreaks = 100,
-    generated_window = as.Date(c("2024-07-01", "2025-06-30"))
-  )
-  episodic_synthetic_ground_truth(cases)$outbreaks
-}))
-study_month <- as.integer(format(study$first_day, "%m"))
-season <- rbind(
-  cbind(generator = "episodic_simulate_outbreaks()", season),
-  do.call(rbind, lapply(unique(simulated$pathogen), function(pathogen) {
-    rows <- study$pathogen == pathogen
-    data.frame(
-      generator = "validation study", pathogen = pathogen, n = sum(rows),
-      november_to_april = round(100 * mean(study_month[rows] %in% c(11, 12, 1:4)), 1),
-      june_to_september = round(100 * mean(study_month[rows] %in% 6:9), 1)
-    )
-  }))
-)
 utils::write.csv(season, out("generator_season", "csv"), row.names = FALSE)
 
 cat("\nLargest difference of medians, generated over source:\n")
@@ -140,13 +120,6 @@ ratio <- results$generated_median / results$source_median
 print(cbind(results[c("setting", "pathogen", "measure", "generated_median", "source_median")], ratio = round(ratio, 2))[order(-abs(log(ratio))), ][1:6, ], row.names = FALSE)
 print(comparison, row.names = FALSE)
 print(season, row.names = FALSE)
-study$days <- study$duration_days - 1
-cat("\nValidation study's generator, medians [quartiles] over", nrow(study), "outbreaks:\n")
-print(stats::aggregate(cbind(n_cases, days) ~ pathogen, study, function(v) paste(quartiles(v), collapse = " / ")), row.names = FALSE)
-mrsa <- study$pathogen == "MRSA"
-new_mrsa <- simulated$pathogen == "MRSA"
-cat("\nMRSA outbreaks of 20 or more patients within 14 days: study", sum(study$n_cases[mrsa] >= 20 & study$duration_days[mrsa] <= 14), "of", sum(mrsa),
-  "; simulated", sum(simulated$n_patients[new_mrsa] >= 20 & simulated$duration_days[new_mrsa] <= 14), "of", sum(new_mrsa), "\n")
 
 # The figure.
 names_setting <- c(hospital = "Hospital", ltc = "Long-term care", community = "Community")

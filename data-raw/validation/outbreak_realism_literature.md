@@ -6,8 +6,7 @@ on. Started 12 December 2026, for 0.28.0.
 
 ## Why this exists
 
-The 0.27.1 study's generator (`episodic_synthetic_generated_outbreaks()`
-in `R/cases_synthetic.R`) draws an outbreak's number of places
+The 0.27.1 study's generator draws an outbreak's number of places
 log-uniformly between 1 and 20, capped at its number of cases,
 independently of its size and its pathogen, and draws nursing-home and
 community places by weight from the whole region, without neighbourhood.

@@ -59,7 +59,7 @@ sum(alarm & is.na(cases$outbreak_id))
 #> [1] 1
 ```
 
-Ten outbreaks are too few to judge a method by; repeat it over many seeds. A background without outbreaks (`n_outbreaks = 0`) measures false alarms alone. To compare EpiSODIC with other methods under fixed rules, use `episodic_validate_detection()`, which has a generator of its own (see [below](#two-generators)).
+Ten outbreaks are too few to judge a method by; repeat it over many seeds. A background without outbreaks (`n_outbreaks = 0`) measures false alarms alone. To compare EpiSODIC with other methods under fixed rules, use `episodic_validate_detection()`, which draws its histories from this generator (`vignette("detection-validation")`).
 
 **Running EpiSODIC on it.** Remove the answer first; EpiSODIC refuses a column it does not know.
 
@@ -88,6 +88,19 @@ parameters[mrsa, c("size_q25", "size_median", "size_q75")] <- c(8, 15, 38)
 parameters[mrsa, "size_max"] <- NA
 episodic_simulate_cases(n_rows = 5000, parameters = parameters)
 ```
+
+### The background
+
+`n_rows` fixes the number of cases. With `n_rows = NULL` the background has the volume of the synthetic region itself, about four cases a day over all pathogens, which is what a longer history needs. It can depart from a plain seasonal background, one assumption at a time or several together:
+
+```{r}
+episodic_simulate_cases(
+  n_rows = NULL, start_date = as.Date("2022-01-01"), end_date = as.Date("2025-12-31"),
+  baseline = list(overdispersion = 2, trend = 0.1, holidays = TRUE, season = "double")
+)
+```
+
+`paired = TRUE` keeps the outbreaks of a seed the same under every such change, and the background the same whatever the number of outbreaks, so that two simulations differ in one thing only. `onset_window` limits when outbreaks begin, and `outbreaks_per_month` asks for a rate instead of a number: a high one gives a history with many clusters to tune a configuration on.
 
 ### Patients are not confirmed cases
 
@@ -119,11 +132,7 @@ Where sources differ, surveillance goes before published outbreaks, because the 
 
 Over 28,000 simulated outbreaks, 2,000 for each combination of setting and pathogen, every median of size and duration lies within 15% of the figure it was drawn from. That shows the generator does what it says, not that the outbreaks are realistic.
 
-Sources that were not used say more. Simulated and reported agree on norovirus in long-term care (median 24 patients against 23, and 10 days against 9; Lopman 2003) and influenza in long-term care (mean 14.7 patients against 14.2; Paphitis 2021). They do not agree on norovirus in hospitals (median 9 patients against 17; Lopman 2003) and *Salmonella* (6 against 14; Marus 2019), and 66% of norovirus outbreaks begin in November to April, against 82% in the United States (Wikswo 2022): the simulated season is too flat. The full comparison is in [`generator_results.md`](https://github.com/msberends/EpiSODIC/blob/main/data-raw/abstract_escmid_2027/generator_results.md).
-
-## Two generators
-
-`episodic_synthetic_cases()` is the generator of the [validation study](detection-validation.html), and is kept for it alone; the demo draws its data from the functions described here. It draws the size and duration of an outbreak evenly over a wide range, from 2 to 60 cases and 3 to 84 days, whatever the pathogen, so that sensitivity can be measured along that range. The functions described here draw outbreaks as surveillance reports them. Both spread an outbreak over wards, institutions and municipalities by the same model, and neither knows the trigger of any detector. The results of the validation study were all measured with the first.
+Sources that were not used say more. Simulated and reported agree on norovirus in long-term care (median 23.5 patients against 23, and 10 days against 9; Lopman 2003) and influenza in long-term care (mean 14.2 patients against 14.2; Paphitis 2021). They do not agree on norovirus in hospitals (median 9 patients against 17; Lopman 2003) and *Salmonella* (7 against 14; Marus 2019), and 66% of norovirus outbreaks begin in November to April, against 82% in the United States (Wikswo 2022): the simulated season is too flat. The full comparison is in [`generator_results.md`](https://github.com/msberends/EpiSODIC/blob/main/data-raw/abstract_escmid_2027/generator_results.md).
 
 ## References
 

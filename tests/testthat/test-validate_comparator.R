@@ -270,18 +270,6 @@ test_that("a comparator is reported in the same shape as a real replay", {
   expect_gt(result$meta$n_stream_weeks, 0)
 })
 
-test_that("the Shewhart comparator finds the diffuse wave the rules cannot", {
-  skip_on_cran()
-  result <- episodic_validate_comparator(
-    method = "shewhart",
-    end_date = as.Date("2026-06-28"),
-    history_years = 2,
-    evaluation_weeks = 2
-  )
-  detected <- result$outbreaks$outbreak_id[result$outbreaks$detected]
-  expect_true("WAVE" %in% detected)
-})
-
 test_that("a scan with too few replicates to reach alpha is refused", {
   skip_if_not_installed("scanstatistics")
   expect_error(
@@ -347,8 +335,7 @@ test_that("the Farrington comparator replays like the other weekly-count methods
     end_date = as.Date("2026-06-28"),
     history_years = 4,
     evaluation_weeks = 2,
-    outbreaks = FALSE,
-    generated_outbreaks = 2
+    n_outbreaks = 2
   )
   expect_s3_class(result, "episodic_validation")
   expect_equal(result$meta$method, "farrington")

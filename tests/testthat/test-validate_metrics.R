@@ -139,8 +139,8 @@ test_that("a proportion row carries both the per-seed spread and the pool", {
 test_that("a proportion out of one trial gets no across-seed median", {
   row <- episodic_validation_proportion_row(
     "sensitivity",
-    "outbreak_shape",
-    "WAVE",
+    "overall",
+    "all outbreaks",
     numerator = c(1, 0, 1),
     denominator = c(1, 1, 1)
   )
@@ -183,7 +183,6 @@ test_that("a sensitivity curve bins outbreaks along an axis and keeps empty bins
     detected = c(TRUE, FALSE, TRUE, TRUE, TRUE, FALSE),
     n_cases = c(2, 2, 8, 12, 40, NA),
     setting = c("ltc", "ltc", "hospital", "hospital", "community", "ltc"),
-    functional_check = c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
     stringsAsFactors = FALSE
   )
   curve <- episodic_validation_sensitivity_curve(outbreaks, "n_cases", c(2, 3, 10, 20, 61))
@@ -203,8 +202,6 @@ test_that("a sensitivity curve bins outbreaks along an axis and keeps empty bins
   expect_equal(by_setting$n, c(1L, 2L, 3L))
   expect_true(all(is.na(by_setting$lower)))
 
-  outbreaks$functional_check[3] <- TRUE
-  expect_equal(sum(episodic_validation_sensitivity_curve(outbreaks, "setting")$n), 5L)
   expect_error(episodic_validation_sensitivity_curve(outbreaks, "n_cases", 5), "breaks")
 })
 

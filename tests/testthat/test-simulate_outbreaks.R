@@ -216,10 +216,6 @@ test_that("every parameter has a source, and says how it was had", {
   expect_true(all(grepl("^[A-Z][a-z]+ [0-9]{4}$", c(parameters$size_source, parameters$duration_source))))
   explained <- parameters$size_basis != "reported" | parameters$duration_basis != "reported"
   expect_false(anyNA(parameters$note[explained]))
-  # The pairs are those the validation study's generator draws.
-  pairs <- split(parameters$pathogen, parameters$setting)
-  study <- episodic_synthetic_setting_pathogens()
-  for (setting in names(study)) expect_setequal(pairs[[setting]], study[[setting]])
 })
 
 test_that("a request that cannot be met is refused, saying why", {
@@ -236,6 +232,22 @@ test_that("a request that cannot be met is refused, saying why", {
   expect_error(simulate(parameters = parameters[-3]), "no column size_q25")
   parameters$size_q25 <- 100
   expect_error(simulate(parameters = parameters), "ascending order")
+  # Of the options for a study.
+  window <- as.Date(c("2025-06-01", "2025-05-01"))
+  expect_error(simulate(onset_window = window), "in order")
+  expect_error(simulate(onset_window = as.Date(c("2023-06-01", "2025-05-01"))), "within the period")
+  expect_error(simulate(outbreaks_per_month = 1), "not both")
+  expect_error(simulate_outbreaks(outbreaks_per_month = c(Measles = 1)), "not \"Measles\"")
+  expect_error(simulate_outbreaks(outbreaks_per_month = -1), "0 or more")
+  expect_error(simulate(pathogen_copies = 2), "`n_rows = NULL`")
+  expect_error(do.call(episodic_simulate_cases, c(period, list(paired = TRUE))), "needs a `seed`")
+  expect_error(simulate(geography = "nowhere"), "geography")
+  expect_error(simulate(baseline = list(overdisperson = 2)), "no option called 'overdisperson'")
+  expect_error(simulate(baseline = list(overdispersion = 0)), "overdispersion")
+  expect_error(simulate(baseline = list(trend = -1)), "trend")
+  expect_error(simulate(baseline = list(holidays = NA)), "holidays")
+  expect_error(simulate(baseline = list(season = "triple")), "season")
+  expect_error(simulate(baseline = list(2)), "named list")
 })
 
 test_that("EpiSODIC runs on simulated cases", {
@@ -256,4 +268,213 @@ test_that("EpiSODIC runs on simulated cases", {
   left_out <- !cases$source_key %in% stored
   expect_true(all(duplicated(cases$patient_key)[left_out]))
   expect_lt(mean(left_out), 0.15)
+})
+
+# The options a validation study needs: the region's own volume, onsets in
+# a window, and a random stream for each part.
+
+study <- function(...) {
+  arguments <- utils::modifyList(
+    c(period, list(
+      n_rows = NULL, n_outbreaks = 6, seed = 4, paired = TRUE,
+      onset_window = as.Date(c("2025-06-01", "2025-11-30"))
+    )),
+    list(...),
+    keep.null = TRUE
+  )
+  do.call(episodic_simulate_cases, arguments)
+}
+what_and_when <- function(cases, n = 6) {
+  outbreaks <- episodic_synthetic_ground_truth(cases)$outbreaks
+  utils::head(outbreaks[c("outbreak_id", "pathogen", "n_cases", "first_day", "last_day")], n)
+}
+# The background, without what numbers it among the outbreaks' cases.
+background <- function(cases) {
+  rows <- cases[is.na(cases$outbreak_id) & !grepl("#", cases$pathogen), c(
+    "sample_date", "pathogen", "institution_key", "ward", "pc", "sex", "age"
+  )]
+  rows <- rows[do.call(order, rows), ]
+  data.frame(lapply(rows, as.vector))
+}
+
+test_that("the defaults draw what they drew before the options existed", {
+  # Written down from the generator without them.
+  outbreaks <- simulate_outbreaks(n_outbreaks = 6)
+  expect_equal(outbreaks$pathogen, c("Influenza A", "Norovirus", "Giardia lamblia", "Norovirus", "RSV", "Influenza A"))
+  expect_equal(outbreaks$n_patients, c(8L, 6L, 3L, 15L, 4L, 15L))
+  expect_equal(format(outbreaks$first_day), c("2024-04-21", "2024-03-03", "2025-01-18", "2025-01-05", "2025-10-27", "2024-02-09"))
+  cases <- simulate()
+  expect_equal(utils::head(cases$pathogen, 6), c("Campylobacter", "Norovirus", "RSV", "MRSA", "Influenza A", "Clostridioides difficile"))
+  expect_equal(utils::head(cases$institution_key, 6), c("LTC-03", "GP-30", "LTC-14", "HOSP-01", "HOSP-06", "GP-01"))
+  expect_equal(utils::head(cases$patient_key, 3), c("PT-0000371", "PT-0000284", "PT-0000218"))
+  # And saying so changes nothing.
+  expect_identical(
+    simulate(baseline = list(), pathogen_copies = 1, paired = FALSE),
+    cases
+  )
+})
+
+test_that("a seed has the same outbreaks whatever is around them", {
+  plain <- study()
+  expected <- what_and_when(plain)
+  expect_equal(nrow(expected), 6)
+  variants <- list(
+    list(baseline = list(overdispersion = 2)),
+    list(baseline = list(trend = 0.1)),
+    list(baseline = list(holidays = TRUE)),
+    list(baseline = list(season = "double")),
+    list(pathogen_copies = 2),
+    list(geography = "metropolitan"),
+    list(n_outbreaks = 12)
+  )
+  for (variant in variants) {
+    cases <- do.call(study, variant)
+    expect_equal(what_and_when(cases), expected, info = names(variant))
+    expect_false(identical(cases$pc, plain$pc), info = names(variant))
+  }
+  # At the very same places too, where the region is the same.
+  own <- function(cases) {
+    rows <- cases[!is.na(cases$outbreak_id), c("outbreak_id", "sample_date", "institution_key", "ward", "pc", "age")]
+    data.frame(lapply(rows[do.call(order, rows), ], as.vector))
+  }
+  expect_equal(own(study(baseline = list(overdispersion = 2))), own(plain))
+})
+
+test_that("a seed has the same background whatever the outbreaks and copies", {
+  plain <- background(study())
+  expect_equal(background(study(n_outbreaks = 0)), plain)
+  copies <- study(pathogen_copies = 3)
+  expect_equal(background(copies), plain)
+  names_of <- episodic_synthetic_pathogen_profiles()$pathogen
+  expect_setequal(
+    unique(copies$pathogen),
+    c(names_of, episodic_synthetic_copy_name(rep(names_of, 2), rep(2:3, each = 8)))
+  )
+  expect_true(all(is.na(copies$outbreak_id[grepl("#", copies$pathogen)])))
+})
+
+test_that("without `n_rows` the background has the region's own volume", {
+  days <- as.numeric(diff(as.Date(unlist(period)))) + 1
+  expected <- sum(episodic_synthetic_pathogen_profiles()$mean_daily) * days
+  drawn <- vapply(1:8, function(seed) nrow(study(n_outbreaks = 0, seed = seed)), integer(1))
+  expect_equal(mean(drawn), expected, tolerance = 0.08)
+})
+
+test_that("within an onset window outbreaks begin in season, and may still be going on", {
+  outbreaks <- episodic_simulate_outbreaks(
+    n_outbreaks = 600, start_date = period$start_date, end_date = period$end_date,
+    onset_window = as.Date(c("2025-06-01", "2025-12-03")), seed = 2
+  )
+  expect_true(all(outbreaks$first_day >= as.Date("2025-06-01") & outbreaks$first_day <= as.Date("2025-12-03")))
+  expect_true(all(outbreaks$last_day <= period$end_date))
+  expect_true(all(outbreaks$n_cases >= 2))
+  # Some have cases still to come; most are complete.
+  cut <- outbreaks$n_cases < outbreaks$n_patients
+  expect_gt(sum(cut), 0)
+  expect_lt(mean(cut), 0.3)
+  # A quarter of the window's days hold about half of the influenza.
+  influenza <- outbreaks$first_day[outbreaks$pathogen == "Influenza A"]
+  expect_gt(mean(influenza >= as.Date("2025-10-15")), 0.38)
+})
+
+test_that("outbreaks can be asked for as a rate, over all pathogens or for one", {
+  many <- simulate_outbreaks(outbreaks_per_month = 10)
+  expect_equal(nrow(many), 240, tolerance = 0.25)
+  one <- simulate_outbreaks(outbreaks_per_month = c("Clostridioides difficile" = 4))
+  expect_equal(unique(one$pathogen), "Clostridioides difficile")
+  expect_equal(nrow(one), 96, tolerance = 0.35)
+  expect_equal(nrow(simulate_outbreaks(outbreaks_per_month = 0)), 0)
+})
+
+test_that("each baseline option departs from the plain background the way it says", {
+  plain <- study(n_outbreaks = 0)
+  over <- study(n_outbreaks = 0, baseline = list(overdispersion = 0.5))
+  dispersion <- function(cases) {
+    days <- seq(period$start_date, period$end_date, by = "day")
+    daily <- table(factor(format(cases$sample_date[cases$pathogen == "Norovirus"]), levels = format(days)))
+    stats::var(as.vector(daily)) / mean(daily)
+  }
+  expect_gt(dispersion(over), 1.4 * dispersion(plain))
+
+  trend <- study(n_outbreaks = 0, baseline = list(trend = 1))
+  late <- function(cases) mean(cases$sample_date >= as.Date("2025-01-01"))
+  expect_gt(late(trend), late(plain) + 0.1)
+
+  holiday_days <- function(cases) {
+    md <- format(cases$sample_date, "%m-%d")
+    sum(md >= "12-24" | md <= "01-01")
+  }
+  expect_lt(holiday_days(study(n_outbreaks = 0, baseline = list(holidays = TRUE))), 0.7 * holiday_days(plain))
+
+  # A second winter wave keeps the season's mean and moves part of it later.
+  flu <- episodic_synthetic_pathogen_profiles()
+  flu <- flu[flu$pathogen == "Influenza A", ]
+  days <- seq(as.Date("2020-07-01"), as.Date("2030-06-30"), by = "day")
+  set.seed(1)
+  unimodal <- episodic_synthetic_seasonal_mean(days, flu)
+  set.seed(1)
+  double <- episodic_synthetic_seasonal_mean(days, flu, season = "double")
+  expect_equal(mean(double), mean(unimodal), tolerance = 0.02)
+  spring <- as.integer(format(days, "%m")) %in% 3:4
+  expect_gt(sum(double[spring]), 1.3 * sum(unimodal[spring]))
+})
+
+test_that("the two regions differ in structure", {
+  northern <- study()
+  metropolitan <- study(geography = "metropolitan")
+  hospitals <- function(cases) length(unique(cases$institution_key[cases$institution_type == "hospital"]))
+  areas <- function(cases) length(unique(substr(cases$pc, 1, 2)))
+  expect_equal(hospitals(northern), 8)
+  expect_equal(hospitals(metropolitan), 3)
+  expect_lte(areas(metropolitan), 10)
+  expect_gt(areas(northern), 2 * areas(metropolitan))
+  # The city dominates the community cases in one region and not the other.
+  top_share <- function(cases) {
+    gp <- cases$institution_key[cases$institution_type == "gp_municipality"]
+    max(table(gp)) / length(gp)
+  }
+  expect_gt(top_share(metropolitan), 0.35)
+  expect_lt(top_share(northern), 0.1)
+})
+
+# Where outbreaks happen, and what the ground truth says of them.
+
+test_that("every outbreak's row in the ground truth describes its own cases, and no other", {
+  cases <- simulate(n_rows = 3000, n_outbreaks = 40)
+  truth <- episodic_synthetic_ground_truth(cases)
+  expect_setequal(truth$cases$source_key, cases$source_key[!is.na(cases$outbreak_id)])
+  expect_equal(anyDuplicated(truth$cases$source_key), 0)
+  for (i in seq_len(nrow(truth$outbreaks))) {
+    row <- truth$outbreaks[i, ]
+    mine <- cases[cases$outbreak_id %in% row$outbreak_id, ]
+    expect_equal(row$n_cases, nrow(mine))
+    expect_equal(row$first_day, min(mine$sample_date))
+    expect_equal(row$last_day, max(mine$sample_date))
+    expect_equal(row$pathogen, unique(mine$pathogen))
+    # Named only when it was at one institution.
+    where <- unique(mine$institution_key)
+    expect_equal(row$institution_key, if (length(where) == 1) where else NA_character_)
+  }
+  # Its own places see a smaller share of the background than the region.
+  expect_true(all(truth$outbreaks$excess_local > truth$outbreaks$excess_catchment))
+})
+
+test_that("a healthcare outbreak stays at one institution unless a transfer carries it to one more", {
+  outbreaks <- simulate_outbreaks(n_outbreaks = 300, settings = c("hospital", "ltc"))
+  expect_true(all(outbreaks$n_institutions <= 2))
+  expect_true(any(outbreaks$n_institutions == 2))
+  # Spread over wards and institutions comes with size.
+  expect_gt(mean(outbreaks$n_places[outbreaks$n_patients <= 4] == 1), 0.6)
+})
+
+test_that("most community outbreaks keep to one province, and some do not", {
+  cases <- simulate(n_rows = 6000, n_outbreaks = 100, settings = "community")
+  inside <- cases[!is.na(cases$outbreak_id), ]
+  provinces <- tapply(substr(inside$pc, 1, 1), inside$outbreak_id, function(x) length(unique(x)))
+  expect_gt(mean(provinces == 1), 0.6)
+  expect_true(any(provinces > 1))
+})
+
+test_that("data without a ground truth is refused, not guessed at", {
+  expect_error(episodic_synthetic_ground_truth(data.frame(source_key = "x")), "carries no ground truth")
 })

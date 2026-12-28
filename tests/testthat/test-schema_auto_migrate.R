@@ -68,7 +68,7 @@ auto_migrate_config <- function(auto_migrate) {
 }
 
 auto_migrate_cases <- function() {
-  episodic_synthetic_cases(
+  episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-08-31"),
     seed = 3

@@ -20,7 +20,7 @@
 test_that("episodic_run_cron() completes successfully end to end on a small synthetic window", {
   path <- tempfile(fileext = ".sqlite")
   small_source <- function() {
-    episodic_synthetic_cases(
+    episodic_test_cases(
       start_date = as.Date("2024-06-01"),
       end_date = as.Date("2024-08-31"),
       seed = 3
@@ -63,7 +63,7 @@ test_that("episodic_run_cron() completes successfully end to end on a small synt
 test_that("running the cron twice over the same window is idempotent on case counts", {
   path <- tempfile(fileext = ".sqlite")
   small_source <- function() {
-    episodic_synthetic_cases(
+    episodic_test_cases(
       start_date = as.Date("2024-06-01"),
       end_date = as.Date("2024-06-30"),
       seed = 9
@@ -145,7 +145,7 @@ test_that("a second positive sent in a later, non-overlapping run still joins it
 test_that("episodic_run_cron() writes denominator rows only when a denominators is supplied", {
   path_without <- tempfile(fileext = ".sqlite")
   small_source <- function() {
-    episodic_synthetic_cases(
+    episodic_test_cases(
       start_date = as.Date("2024-06-01"),
       end_date = as.Date("2024-06-30"),
       seed = 11
@@ -190,8 +190,9 @@ test_that("episodic_run_cron() writes denominator rows only when a denominators 
 
 test_that("episodic_run_cron() writes institution activity rows only when institution_activity is supplied", {
   small_source <- function() {
-    episodic_synthetic_cases(
-      start_date = as.Date("2024-06-01"),
+    # Long enough for every hospital to have a case.
+    episodic_test_cases(
+      start_date = as.Date("2024-03-01"),
       end_date = as.Date("2024-06-30"),
       seed = 11
     )
@@ -242,7 +243,7 @@ test_that("a run records what each feed delivered, not just that it succeeded", 
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(path), add = TRUE)
 
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 3
@@ -274,7 +275,7 @@ test_that("a run that skipped activity rows finishes 'partial', not 'success'", 
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(path), add = TRUE)
 
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 4
@@ -311,7 +312,7 @@ test_that("a partial run still counts as the latest usable run", {
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(path), add = TRUE)
 
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 5
@@ -344,7 +345,7 @@ test_that("case data that violates the requirements fails the run out loud, and 
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(path), add = TRUE)
 
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 6
@@ -378,7 +379,7 @@ test_that("a run over an empty extract warns rather than quietly writing nothing
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(path), add = TRUE)
 
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 6
@@ -398,7 +399,7 @@ test_that("an NA care_line is stored as 'unknown', not rejected", {
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(path), add = TRUE)
 
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 7
@@ -427,8 +428,8 @@ test_that("episodic_resolve_data() accepts a data frame, a function, or NULL, an
 })
 
 test_that("episodic_run_cron() accepts a data frame directly for cases/denominators/institution_activity, not only a function", {
-  small_cases <- episodic_synthetic_cases(
-    start_date = as.Date("2024-06-01"),
+  small_cases <- episodic_test_cases(
+    start_date = as.Date("2024-03-01"),
     end_date = as.Date("2024-06-30"),
     seed = 11
   )
@@ -624,7 +625,7 @@ test_that("episodic_case_region_code() places a case the same way at every level
 test_that("muting a stream suppresses its new detections, and unmuting restores them", {
   path <- tempfile(fileext = ".sqlite")
   cases <- function() {
-    episodic_synthetic_cases(
+    episodic_test_cases(
       start_date = as.Date("2024-06-01"),
       end_date = as.Date("2024-08-31"),
       seed = 3
@@ -722,7 +723,7 @@ test_that("a run over case data with advisory findings reports them and proceeds
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(path), add = TRUE)
 
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 6
@@ -904,11 +905,11 @@ test_that("a run records per detector what it tested and reported", {
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(path))
   run_date <- as.Date("2025-06-29")
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = run_date - 4 * 365,
     end_date = run_date,
     seed = 5,
-    outbreaks = FALSE
+    n_outbreaks = 0
   )
   suppressMessages(episodic_run_cron(
     db_path = path,
@@ -957,7 +958,7 @@ test_that("a detector that is switched off leaves no row for the run", {
   writeLines("same_place:\n  enabled: false", config_path)
   suppressMessages(episodic_run_cron(
     db_path = path,
-    cases = episodic_synthetic_cases(
+    cases = episodic_test_cases(
       start_date = as.Date("2024-06-01"),
       end_date = as.Date("2024-08-31"),
       seed = 3

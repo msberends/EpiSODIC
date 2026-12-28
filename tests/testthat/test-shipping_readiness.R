@@ -198,7 +198,7 @@ test_that("a database below the baseline is refused as pre-release by connect, m
   expect_error(episodic_db_migrate(path), "cannot be brought forward")
   expect_error(
     suppressMessages(episodic_run_cron(
-      cases = episodic_synthetic_cases(
+      cases = episodic_test_cases(
         start_date = as.Date("2024-06-01"),
         end_date = as.Date("2024-08-31"),
         seed = 3

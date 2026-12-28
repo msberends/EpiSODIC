@@ -72,8 +72,8 @@ test_that("only replicates of one design combine, each seed once", {
     "min_recall"
   )
   expect_error(
-    episodic_validate_combine(one, tiny(seeds = 2, outbreaks = FALSE)),
-    "outbreaks_injected"
+    episodic_validate_combine(one, tiny(seeds = 2, n_outbreaks = 0)),
+    "outbreaks_per_history"
   )
   expect_error(episodic_validate_combine(one, list(a = 1)), "episodic_validation")
   expect_error(episodic_validate_combine(), "Nothing to combine")
@@ -98,8 +98,7 @@ test_that("the new scenario types give the sequential result in parallel and com
   generated <- function(seeds) {
     tiny(
       seeds = seeds,
-      outbreaks = FALSE,
-      generated_outbreaks = 3,
+      n_outbreaks = 3,
       baseline = list(overdispersion = 2, holidays = TRUE),
       geography = "metropolitan"
     )
@@ -112,8 +111,7 @@ test_that("the new scenario types give the sequential result in parallel and com
       end_date = as.Date("2026-06-28"),
       history_years = 1.2,
       evaluation_weeks = 2,
-      outbreaks = FALSE,
-      generated_outbreaks = 3
+      n_outbreaks = 3
     )
   }
   sequential <- generated(1:2)
