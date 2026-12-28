@@ -106,6 +106,13 @@ instance, and it deliberately does not go through `episodic_demo()`.
 
 ## What it writes
 
+Files named `*_0.30.0.old.*`, and the folder `raw_0.30.0.old/`, are the
+0.30.0 study on the earlier generator (`episodic_synthetic_cases()`,
+seeds 69 to 102). They are kept as history, and no script reads them:
+to redraw a table or figure of that study, check out commit `99a49860`.
+`raw_0.30.0.old/` must keep its own name, since `run_study.R` takes any
+result it finds in `raw/` as its own.
+
 Into `results/`. The CSVs are committed, and so is the full result
 object of every scenario in `results/raw/`, which the results table, the
 figures and the chance reference read. The per-replicate cache in

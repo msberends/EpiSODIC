@@ -739,7 +739,7 @@ their own.
 What the 30 settings showed in that first study, over 191 outbreaks of 3 or more cases:
 
 - EpiSODIC still finds the most outbreaks (90.1%), against at most 73.8% (space-time scan at 0.05), p < 0.001 against every setting. The weekly-count methods watch the region here.
-- Over all lattice levels at once, every alarm counted, that no longer holds: Shewhart finds 179 of 191 (93.7%, p = 0.29) with 22,594 false alarms and EARS C2 171 (89.5%, p = 1) with 16,440, both at a precision of about 1% and both significantly faster. Improved Farrington reaches 157 (82.2%) at a precision of 36%, F2 0.655. EpiSODIC keeps the highest F2 and F1. These rows are in `table_results_full_0.30.0.*`, matched again from the stored clusters by `level_results.R`; only the default settings were measured outside the region.
+- Over all lattice levels at once, every alarm counted, that no longer holds: Shewhart finds 179 of 191 (93.7%, p = 0.29) with 22,594 false alarms and EARS C2 171 (89.5%, p = 1) with 16,440, both at a precision of about 1% and both significantly faster. Improved Farrington reaches 157 (82.2%) at a precision of 36%, F2 0.655. EpiSODIC keeps the highest F2 and F1. These rows are in `table_results_full_0.30.0.old.*`, matched again from the stored clusters by `level_results.R`; only the default settings were measured outside the region.
 - It still has the highest F2 (0.881) and F1 (0.854), but the next is closer than at the defaults: F2 0.692 (space-time scan at 0.01) instead of 0.665, and F1 0.740 (space-time scan at 0.001) instead of 0.716.
 - Five settings are more precise, with fewer false alarms: the same-place rule of 4 in 14 days (100%, none in 884 runs), 3 in 7 (97%) and 3 in 14 (89%), the space-time scan at 0.001 (90%) and Improved Farrington at 0.001 (87%). They find 49.2% to 62.8% of the outbreaks. Of the five, the last three do not differ significantly from EpiSODIC in precision, nor do Improved Farrington at 0.005 and the same-place rule of 3 in 28 days.
 - Time to detection no longer differs significantly from the space-time scan at 1/52 (p = 0.082) and at 0.05 (p = 0.22), since the adjustment is now over 30 comparisons instead of 7. The scan at 0.05 and EARS C1 at 0.05 have a median of 6 days, EpiSODIC 7, at 12 times as many false alarms.
@@ -900,17 +900,14 @@ maintainer's choice".
    own, compared with the seven comparators on the same histories.
    Write this into the repository's `CLAUDE.md` and the validation
    README in place of the 0.28.0 interval rule.
-2. **`reference_shapes` is replaced by something an epidemiologist
-   would want.** Designing it is part of this work; propose it to the
-   maintainer before it runs. Suggested, from the main scenario's own
-   histories so that nothing extra is generated: recall, timeliness and
-   precision **by setting** (hospital ward, long-term care, community)
-   and **by pathogen**, the questions an infection preventionist asks
-   ("would it find a norovirus outbreak in a care home, and how soon?"),
-   each with its denominator and exact interval, and "not available"
-   where a cell holds no outbreaks. Any shape-specific contrast still
-   wanted comes from the single generator with `settings` and
-   `pathogens` restricted, not from scripted outbreaks.
+2. **`reference_shapes` goes, and nothing takes its place.** Decided by
+   the maintainer later the same day, over an earlier wish for results
+   by setting and by pathogen: no table is split by hospital ward,
+   long-term care or community. The tables and figures keep the
+   structure of the 0.30.0 study: the results table with every
+   comparator at its settings, sorted by the detector's name; the full
+   table over all levels for the supplementary material; and the board
+   figure, figure 2 and figure 3.
 3. **`episodic_synthetic_cases_calibration()` is replaced** by an option
    of the single generator (a history to tune a configuration against),
    and removed.
@@ -918,22 +915,32 @@ maintainer's choice".
    window, as `episodic_simulate_cases()` does now.
 5. **Many outbreaks.** The intervals narrow as more outbreaks are
    included, the 5-or-more group's in particular. Size the number of
-   histories or the density for a narrow interval in that group, and
-   state the number in the protocol before the run.
+   histories for a narrow interval in that group, and state the number
+   in the protocol before the run. Of 10,000 outbreaks drawn with
+   `episodic_simulate_outbreaks()` (seeds 1001 to 1010), 16% have 2
+   patients, 20% 3 to 4 and 64% 5 or more; in the old study 9%, 19% and
+   73% of 204. At six outbreaks per history and 94% found, the exact
+   interval of the 5-or-more group is about 9 percentage points wide
+   with 34 histories, 6 with 68, 5 with 102 and 4 with 136. The old
+   study took 236 minutes with 34 histories and 9 workers. More
+   histories, not a higher density: precision depends on the density.
 6. **The three realism gaps are reported** as limitations, not corrected
    before the study.
-7. **File names.** The current 0.30.0 results (old generator) are
-   renamed to `*_0.30.0.old.*` (for instance
-   `table_results_0.30.0.old.html`), with the raw files and figures of
-   that run likewise. On 28 December this was not yet done on any
-   branch: do it first, as a commit of its own, and update every script
-   and note that reads those names. The new study's results then take
-   the plain `_0.30.0` names.
+7. **File names.** Done on 28 December: every file of the 0.30.0 study
+   on the old generator is `*_0.30.0.old.*`, its scenario results are in
+   `results/raw_0.30.0.old/`, and its figures are named likewise. The
+   files of `generator_results.R` keep their name, as they describe
+   `episodic_simulate_outbreaks()`. The new study's results take the
+   plain `_0.30.0` names.
+8. **Size of `clusters.csv`.** It is 66 MB for 34 histories, and GitHub
+   refuses a file above 100 MB. With more histories it has to be written
+   compressed, or left out of git and attached to the release.
 
-**Where.** The dashboard branch (`app-performance`) is pushed and, once
-its checks pass, merged into `v0.30.0-improved-farrington-default`. The
-generator rebuild and the new study are done there, in a session of
-their own.
+**Where.** The dashboard work is in `v0.30.0-improved-farrington-default`.
+The generator is rebuilt there first: 0.9.3, 0.9.4 and 0.9.6, up to and
+including a quick run of the study script on development seeds. The
+study itself is a separate step, after the maintainer has agreed to the
+number of histories.
 
 #### 0.9.2 The two generators as they are
 
@@ -1035,13 +1042,13 @@ others served only the `reference_shapes` scenario, below).
   alone; nothing is tuned.
 - Spent: seeds 1 to 102 (`study_seeds.csv`). The next unused is 103.
   The seed check in `run_study.R` is never worked around.
-- All seven comparators, on the same histories.
-- **File names.** The results of the old-generator 0.30.0 study are
-  committed as `table_results_0.30.0.*`, `table_results_2plus_0.30.0.*`,
-  `table_results_full_0.30.0.*` and the `results/raw/` files, and the
-  package version stays 0.30.0. The new results must not overwrite or be
-  confused with them: agree a label with the maintainer (for instance
-  a generator tag in the file names) before the first run.
+- Every comparator at every setting of `comparator_settings.R` (eight
+  methods, 30 settings), on the same histories.
+- **Everything under `R/` is final before the study starts**, the
+  dashboard included. The code hash covers all of it, and the version
+  the sites install is the version the study measured.
+- **File names.** See 0.9.1a, point 7: the old results are set aside,
+  the new ones take the plain `_0.30.0` names.
 - Known gaps of the new generator, which will now affect the headline
   (`vignette("outbreak-simulation")`, "Sources that were not used";
   `data-raw/abstract_escmid_2027/generator_results.md`): norovirus

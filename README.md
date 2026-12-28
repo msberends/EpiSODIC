@@ -35,7 +35,7 @@ Nothing under `data-raw/` is part of the installed package: to run any of it, cl
 | `data-raw/validation/README.md` | How to run it, every scenario, and every output file |
 | `data-raw/validation/HANDOVER.md` | Methods, decisions, results and limitations, round by round |
 | `data-raw/validation/outbreak_realism_literature.md` | The literature the outbreak generator is based on, source by source |
-| `data-raw/validation/results/*.csv` | The study's results, as committed for the version in `study_meta.csv` |
+| `data-raw/validation/results/*.csv` | The study's results. Those of the 0.30.0 study on the earlier generator are named `*_0.30.0.old.*`; that study is run again on `episodic_simulate_cases()` |
 | `data-raw/validation/table_results.R` | The results table (`results/table_results_<version>.*`: CSV, HTML, Word, PNG) |
 | `data-raw/validation/size_filter.R` | Restricting the evaluation to a minimum outbreak size, shared by the table and the figures |
 | `data-raw/abstract_escmid_2027/figure2_precision.R` | Figure 2: outbreaks found against precision, with F2 contours |
@@ -96,7 +96,7 @@ git checkout v0.30.0
 
 ### One history of the study
 
-Version 0.30.0 used seeds 69 to 102, six generated outbreaks per history, four years of history before a 26-week evaluation window, and a last weekly run on 28 June 2026 (all recorded in `data-raw/validation/results/study_meta.csv`). From the repository root, the history of any one seed is:
+Version 0.30.0 used seeds 69 to 102, six generated outbreaks per history, four years of history before a 26-week evaluation window, and a last weekly run on 28 June 2026 (all recorded in `data-raw/validation/results/study_meta_0.30.0.old.csv`). From the repository root, the history of any one seed is:
 
 ```r
 pkgload::load_all()                      # or library(EpiSODIC), installed from the same tag
