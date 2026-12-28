@@ -23,6 +23,20 @@
 # component library. Styling lives in inst/app/www/episodic.css; these
 # functions only assign class names and content.
 
+# The one-word taxon names AMR leaves upright: orders, classes and phyla,
+# and the virus genera in EpiSODIC's catalogue. Built once per session.
+episodic_ui_upper_taxa <- function() {
+  if (is.null(episodic_ui_taxa_memo$words)) {
+    catalogue <- episodic_pathogen_catalogue()$pathogens
+    genera <- catalogue$name[catalogue$rank == "genus" & catalogue$name %in% catalogue$ictv_genus]
+    mo <- AMR::microorganisms
+    higher <- mo$fullname[mo$rank %in% c("order", "class", "phylum")]
+    episodic_ui_taxa_memo$words <- unique(c(setdiff(genera, mo$fullname), higher))
+  }
+  episodic_ui_taxa_memo$words
+}
+episodic_ui_taxa_memo <- new.env(parent = emptyenv())
+
 
 #' Format Text for Outbreak Reports and the Dashboard
 #'
@@ -32,11 +46,16 @@
 #' the same formatting as the shipped one. Input text is always HTML-escaped
 #' first, so the result is safe to pass on to [shiny::HTML()].
 #'
-#' `episodic_ui_italicise_taxon()` italicises pathogen names that are a
-#' formal taxon name: a name in `AMR::microorganisms` (e.g. *Escherichia
-#' coli*), or a virus genus in EpiSODIC's catalogue (e.g. *Norovirus*),
-#' following microbiological and ICTV convention. A virus name (e.g.
-#' "Influenza A virus") is not a taxon name and is left as it is.
+#' `episodic_ui_italicise_taxon()` italicises every formal taxon name in a
+#' pathogen name, by [AMR::italicise_taxonomy()]: a family, genus, species
+#' or subspecies, and also an order, class or phylum (*Enterobacterales*),
+#' abbreviated or inside a longer name
+#' ("Methicillin-resistant *Staphylococcus aureus*", *C. difficile*).
+#' A *Salmonella* serovar keeps its serovar upright (*Salmonella*
+#' Typhimurium), as AMR has it. Resistance markers in front stay upright
+#' (NDM-*Klebsiella pneumoniae*). A virus genus in EpiSODIC's catalogue is
+#' italicised too, by ICTV convention (*Norovirus*). A virus name
+#' (e.g. "Influenza A virus") is not a taxon name and is left as it is.
 #'
 #' `episodic_ui_code_join()` renders technical identifiers (environment
 #' variables, package names) as inline `<code>`, joined into one string.
@@ -52,25 +71,37 @@
 #' episodic_ui_code_join(c("EPISODIC_CONFIG", "EPISODIC_LANGUAGE"))
 #' @export
 episodic_ui_italicise_taxon <- function(pathogen) {
+  pathogen <- as.character(pathogen)
   escaped <- gsub("&", "&amp;", pathogen, fixed = TRUE)
   escaped <- gsub("<", "&lt;", escaped, fixed = TRUE)
   escaped <- gsub(">", "&gt;", escaped, fixed = TRUE)
-  catalogue <- episodic_pathogen_catalogue()$pathogens
-  genera <- catalogue$name[catalogue$rank == "genus" & catalogue$name %in% catalogue$ictv_genus]
-  is_taxon <- pathogen %in% c(AMR::microorganisms$fullname, genera)
-  escaped[is_taxon] <- paste0("<i>", escaped[is_taxon], "</i>")
-  # A species with its markers in front ("NDM-Klebsiella pneumoniae"):
-  # only the species is a taxon.
+  ok <- !is.na(pathogen) & nzchar(pathogen)
+  if (!any(ok)) {
+    return(escaped)
+  }
+  # Markers in front ("NDM-", "VIM+NDM-") are no part of the taxon and
+  # would hide it from AMR, so they are set aside first.
   labels <- paste(episodic_marker_catalogue()$markers$label, collapse = "|")
-  marked <- !is_taxon & grepl(paste0("^(", labels, ")([+](", labels, "))*-."), pathogen)
-  if (any(marked)) {
-    front <- sub(paste0("^((", labels, ")([+](", labels, "))*-).*$"), "\\1", pathogen[marked])
-    escaped[marked] <- paste0(
-      front,
-      episodic_ui_italicise_taxon(substring(pathogen[marked], nchar(front) + 1L))
+  front <- character(length(pathogen))
+  marked <- ok & grepl(paste0("^(", labels, ")([+](", labels, "))*-."), pathogen)
+  front[marked] <- sub(paste0("^((", labels, ")([+](", labels, "))*-).*$"), "\\1", pathogen[marked])
+  rest <- substring(escaped, nchar(front) + 1L)
+  # AMR's matching is the slow part, so each distinct name goes once.
+  distinct <- unique(rest[ok])
+  rest[ok] <- AMR::italicise_taxonomy(distinct, type = "html")[match(rest[ok], distinct)]
+  # AMR italicises from family down; an order, class or phylum
+  # (Enterobacterales) is a taxon name too, as is a virus genus.
+  tokens <- unique(unlist(regmatches(rest[ok], gregexpr("[A-Z][a-z]+", rest[ok]))))
+  words <- intersect(tokens, episodic_ui_upper_taxa())
+  if (length(words) > 0L) {
+    rest[ok] <- gsub(
+      paste0("(?<![\\w>])(", paste(words, collapse = "|"), ")(?![\\w<])"),
+      "<i>\\1</i>", rest[ok], perl = TRUE
     )
   }
-  escaped
+  out <- paste0(front, rest)
+  out[!ok] <- escaped[!ok]
+  out
 }
 
 #' A translated sentence with some placeholders filled with markup

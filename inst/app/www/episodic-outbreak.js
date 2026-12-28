@@ -68,6 +68,45 @@
     });
   }
 
+  /* A sentence as nodes: like fmt(), but {pathogen} goes in as the
+     server's italicised markup (escaped there), so a taxon is never set
+     upright. Every other value stays text. */
+  function rich(template, values) {
+    var out = [];
+    var last = 0;
+    var re = /\{(\w+)\}/g;
+    var m;
+    template = String(template || "");
+    while ((m = re.exec(template)) !== null) {
+      out.push(template.slice(last, m.index));
+      if (m[1] === "pathogen" && data.pathogenHtml) {
+        var span = document.createElement("span");
+        span.innerHTML = data.pathogenHtml;
+        out.push(span);
+      } else {
+        var v = values ? values[m[1]] : undefined;
+        out.push(v !== undefined && v !== null ? String(v) : m[0]);
+      }
+      last = re.lastIndex;
+    }
+    out.push(template.slice(last));
+    return out;
+  }
+
+  /* The pathogen in the bulk list: the row carries it as escaped markup
+     with the taxon in italics. */
+  function bulkName(row) {
+    var span = el("span", { "class": "episodic-ov-bulk-name" });
+    var html = row.getAttribute("data-ov-pathogen-html");
+    if (html) { span.innerHTML = html; } else { span.textContent = row.getAttribute("data-ov-pathogen") || ""; }
+    return span;
+  }
+
+  function setRich(host, parts) {
+    host.textContent = "";
+    append(host, parts);
+  }
+
   function day(iso) {
     var p = String(iso).slice(0, 10).split("-");
     return Date.UTC(+p[0], +p[1] - 1, +p[2]);
@@ -325,12 +364,13 @@
     var inOther = cases.filter(function (c) { return !c.self && c.o !== null; }).length;
     var none = cases.filter(function (c) { return !c.self && c.o === null; }).length;
     var values = { place: scopeName(), date: dayMonth(windowStart()), pathogen: data.pathogen, n: own, ref: data.ref, total: cases.length, part: inOther, m: none };
-    var text = data.scoped ?
-      fmt(inOther + none === 0 ? data.t["curve.note_alone"] : data.t["curve.note_more"], values) : data.t["curve.no_scope"];
+    var parts = data.scoped ?
+      rich(inOther + none === 0 ? data.t["curve.note_alone"] : data.t["curve.note_more"], values) : [data.t["curve.no_scope"]];
     if (data.expected !== null && data.expected !== undefined) {
-      text += " " + fmt(data.t["curve.expected"], { ref: data.ref, expected: data.expected });
+      parts.push(" " + fmt(data.t["curve.expected"], { ref: data.ref, expected: data.expected }));
     }
-    host.textContent = text + " " + data.t["curve.hover"];
+    parts.push(" " + data.t["curve.hover"]);
+    setRich(host, parts);
   }
 
   /* ------------------------------------------------------------ *
@@ -448,9 +488,13 @@
 
     var note = $('[data-ov-note="lanes"]');
     if (note) {
-      note.textContent = fmt(data.t["lanes.window"], { ref: data.ref, from: dayMonth(day(data.first)), to: dayMonth(day(data.last)) }) +
-        (clusters.length === 0 ? " " + fmt(data.t["lanes.alone"], { place: scopeName(), pathogen: data.pathogen }) : "") +
-        " " + data.t["lanes.note"];
+      var parts = [fmt(data.t["lanes.window"], { ref: data.ref, from: dayMonth(day(data.first)), to: dayMonth(day(data.last)) })];
+      if (clusters.length === 0) {
+        parts.push(" ");
+        parts = parts.concat(rich(data.t["lanes.alone"], { place: scopeName() }));
+      }
+      parts.push(" " + data.t["lanes.note"]);
+      setRich(note, parts);
     }
   }
 
@@ -528,14 +572,14 @@
       return !cl.epidemic && casesInView().some(function (c) { return c.m.indexOf(cl.id) >= 0; });
     }).length;
     var facts = [
-      ["primary", fmt(data.t["hist.fact_before"], { n: sum, pathogen: data.pathogen }), fmt(data.t["hist.fact_before_sub"], { months: before.length, most: most })],
+      ["primary", rich(data.t["hist.fact_before"], { n: sum }), fmt(data.t["hist.fact_before_sub"], { months: before.length, most: most })],
       ["this", fmt(data.t["hist.fact_this"], { n: own, days: days }), fmt(data.t["hist.fact_this_sub"], { ref: data.ref, from: dayMonth(day(data.first)), to: dayMonth(day(data.last)) })],
       ["other", fmt(data.t["hist.fact_others"], { n: other }), fmt(data.t["hist.fact_others_sub"], { months: h.length })],
       ["detection", inScope === 0 ? data.t["hist.fact_alone"] : fmt(data.t["lanes.k_of_n"], { part: inScope, n: inScope }), fmt(data.t["hist.fact_alone_sub"], { place: scopeName(), n: inScope })]
     ];
     facts.forEach(function (f) {
       host.appendChild(el("div", { "class": "episodic-ov-fact episodic-ov-fact-" + f[0] }, [
-        el("div", { "class": "episodic-ov-fact-big", text: f[1] }),
+        el("div", { "class": "episodic-ov-fact-big" }, f[1]),
         el("div", { "class": "episodic-ov-fact-small", text: f[2] })
       ]));
     });
@@ -736,7 +780,7 @@
     boxes.forEach(function (b) {
       var row = b.closest(".episodic-ov-row");
       list.appendChild(el("div", { "class": "episodic-ov-bulk-item" }, [
-        el("span", { "class": "episodic-ov-bulk-name", text: row.getAttribute("data-ov-pathogen") }),
+        bulkName(row),
         el("span", { "class": "episodic-ov-hint", text: row.getAttribute("data-ov-ref") }),
         el("span", { "class": "episodic-ov-bulk-place", text: row.getAttribute("data-ov-place") })
       ]));

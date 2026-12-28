@@ -28,11 +28,16 @@ the same formatting as the shipped one. Input text is always HTML-escaped
 first, so the result is safe to pass on to \code{\link[shiny:HTML]{shiny::HTML()}}.
 }
 \details{
-\code{episodic_ui_italicise_taxon()} italicises pathogen names that are a
-formal taxon name: a name in \code{AMR::microorganisms} (e.g. \emph{Escherichia
-coli}), or a virus genus in EpiSODIC's catalogue (e.g. \emph{Norovirus}),
-following microbiological and ICTV convention. A virus name (e.g.
-"Influenza A virus") is not a taxon name and is left as it is.
+\code{episodic_ui_italicise_taxon()} italicises every formal taxon name in a
+pathogen name, by \code{\link[AMR:italicise_taxonomy]{AMR::italicise_taxonomy()}}: a family, genus, species
+or subspecies, and also an order, class or phylum (\emph{Enterobacterales}),
+abbreviated or inside a longer name
+("Methicillin-resistant \emph{Staphylococcus aureus}", \emph{C. difficile}).
+A \emph{Salmonella} serovar keeps its serovar upright (\emph{Salmonella}
+Typhimurium), as AMR has it. Resistance markers in front stay upright
+(NDM-\emph{Klebsiella pneumoniae}). A virus genus in EpiSODIC's catalogue is
+italicised too, by ICTV convention (\emph{Norovirus}). A virus name
+(e.g. "Influenza A virus") is not a taxon name and is left as it is.
 
 \code{episodic_ui_code_join()} renders technical identifiers (environment
 variables, package names) as inline \verb{<code>}, joined into one string.

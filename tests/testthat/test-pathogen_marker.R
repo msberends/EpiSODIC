@@ -514,7 +514,7 @@ test_that("only the species in a combined name is set in italics", {
     )),
     c(
       "NDM+ESBL-<i>Klebsiella pneumoniae</i>", "OXA-48-<i>Escherichia coli</i>",
-      "ESBL-producing Enterobacterales"
+      "ESBL-producing <i>Enterobacterales</i>"
     )
   )
 })
@@ -548,4 +548,18 @@ test_that("an exported case carries its marker, and leaving the field out gives 
   exported <- exported[order(exported$source_key), ]
   expect_equal(exported$pathogen, c("Klebsiella pneumoniae", "NDM-Klebsiella pneumoniae"))
   expect_equal(exported$marker, c("NDM", NA))
+})
+
+test_that("every taxon name is set in italics, a serovar not", {
+  expect_equal(
+    episodic_ui_italicise_taxon(c(
+      "Salmonella Typhimurium", "C. difficile", "Methicillin-resistant Staphylococcus aureus",
+      "Norovirus", "Influenza A virus", "Streptococcus group A", NA
+    )),
+    c(
+      "<i>Salmonella</i> Typhimurium", "<i>C. difficile</i>",
+      "Methicillin-resistant <i>Staphylococcus aureus</i>", "<i>Norovirus</i>",
+      "Influenza A virus", "<i>Streptococcus</i> group A", NA
+    )
+  )
 })

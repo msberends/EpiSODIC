@@ -427,6 +427,7 @@ episodic_ui_ov_rail_row <- function(row, lang, can_assess, kind = "outbreak") {
     `data-ov-find` = tolower(paste(row$pathogen, row$short, row$place, ref)),
     `data-ov-ref` = ref,
     `data-ov-pathogen` = row$short,
+    `data-ov-pathogen-html` = episodic_ui_italicise_taxon(row$short),
     `data-ov-place` = row$place,
     if (can_assess) {
       shiny::tags$input(
@@ -1339,6 +1340,9 @@ episodic_ov_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       id = m$id,
       ref = m$ref,
       pathogen = m$pathogen,
+      # Escaped by the helper, with the taxon in italics: the script puts
+      # it in as markup wherever a sentence names the pathogen.
+      pathogenHtml = episodic_ui_italicise_taxon(m$pathogen),
       place = m$place,
       historyPlace = episodic_ov_history_place(m, lang),
       depth = match(m$level, levels),
