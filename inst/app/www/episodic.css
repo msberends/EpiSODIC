@@ -3610,14 +3610,15 @@ dl.episodic-settings dd { margin: 0; }
   fill: #fff;
 }
 .episodic-ov-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(46px, max-content) 1fr;
+  gap: 6px 8px;
   margin-block-start: 8px;
 }
 .episodic-ov-step {
   display: grid;
-  grid-template-columns: 46px 1fr;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   gap: 8px;
   font-size: 0.962rem;
   color: var(--episodic-muted);
@@ -3627,6 +3628,7 @@ dl.episodic-settings dd { margin: 0; }
 }
 .episodic-ov-step-date {
   color: #5C636A;
+  white-space: nowrap;
 }
 .episodic-ov-step-new {
   background: #FFF4E6;

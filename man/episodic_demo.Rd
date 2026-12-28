@@ -72,10 +72,11 @@ that is unset.}
 
 \item{cases, denominators}{The data to generate the demo
 from - normally data frames (or tibbles), passed on unchanged to
-\code{\link[=episodic_run_cron]{episodic_run_cron()}}. Default to several years of synthetic data;
-generate a narrower date range yourself (see
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}) and pass it here for a quicker
-demo. Trying the demo with your own extract is a good way to see
+\code{\link[=episodic_run_cron]{episodic_run_cron()}}. Default to five years of synthetic data from
+the outbreak generator, \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}, whose outbreaks
+are sized, timed and spread after published outbreak studies;
+generate a narrower date range yourself and pass it here for a
+quicker demo. Trying the demo with your own extract is a good way to see
 EpiSODIC work end to end: \code{cases} is checked against the
 \link{episodic_case_data} requirements first, so data it cannot use stops here
 with an explanation of what to fix, rather than opening a dashboard

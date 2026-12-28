@@ -37,7 +37,7 @@ The dashboard has four screens for the work itself, each a view of the same dete
 
 The four screens share one layout: a rail on the left to choose from, the dossier in the middle, and a pane on the right. On a narrow screen the three become panes to switch between.
 
-<!-- The four screenshots below live in man/figures/ (they ship with the package, so they also render on the CRAN page). The Instance screenshots are on the website only (pkgdown/assets/screens/, see web_screenshot() above), to keep the package small. All are taken against episodic_demo(). -->
+<!-- The four screenshots below live in man/figures/ (they ship with the package, so they also render on the CRAN page). The Instance screenshots are on the website only (pkgdown/assets/screens/, see web_screenshot() above), to keep the package small. -->
 
 ### Outbreaks: one outbreak at a time
 

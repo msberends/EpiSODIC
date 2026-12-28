@@ -94,10 +94,11 @@ ground truth of what was injected as an attribute - see
 Produces several years of laboratory surveillance data for a fictional
 northern-Netherlands region - eight hospitals, twenty long-term care
 institutions and the region's municipalities - and injects six
-outbreaks for the detectors to find. This is what powers
-\code{\link[=episodic_demo]{episodic_demo()}} and the package's test suite, and it doubles as a
-worked example of the shape your own data should have (see
-\link{episodic_case_data}).
+outbreaks for the detectors to find. This is the generator of the
+validation study (\code{vignette("detection-validation")}), kept for it and
+the package's test suite. For synthetic data otherwise, use
+\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}, whose outbreaks are sized, timed and
+spread after published outbreak studies; \code{\link[=episodic_demo]{episodic_demo()}} does.
 }
 \section{What it puts in}{
 

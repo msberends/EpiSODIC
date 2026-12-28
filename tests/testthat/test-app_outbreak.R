@@ -203,3 +203,21 @@ test_that("a sentence can carry links and an italic taxon, and stays escaped", {
   expect_match(html, '>O-14</span>', fixed = TRUE)
   expect_match(html, "</span>, <span", fixed = TRUE)
 })
+
+test_that("runs in a row with the same detector and cases are one line of detections", {
+  det <- data.frame(
+    run_id = 1:5,
+    run_date = format(as.Date("2026-12-13") + 0:4),
+    detector = c("same_place", "same_place", "same_place", "same_place", "farrington"),
+    n_cases = c(4L, 4L, 4L, 6L, 6L),
+    stringsAsFactors = FALSE
+  )
+  m <- list(detections = det)
+  rec <- list(events = data.frame(created_at = character(0)))
+  html <- as.character(episodic_ui_ov_detections(m, rec, lang = "en"))
+  steps <- regmatches(html, gregexpr('class="episodic-ov-step( episodic-ov-step-new)? ?"', html))[[1]]
+  expect_length(steps, 3)
+  expect_match(html, "13 Dec to 15 Dec", fixed = TRUE)
+  expect_match(html, "3 runs", fixed = TRUE)
+  expect_match(html, "6 cases, +2", fixed = TRUE)
+})

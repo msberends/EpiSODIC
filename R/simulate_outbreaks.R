@@ -64,7 +64,8 @@
 #'
 #' @section How this differs from `episodic_synthetic_cases()`:
 #'
-#' [episodic_synthetic_cases()] serves the demo and the validation study.
+#' [episodic_synthetic_cases()] serves the validation study, and is kept
+#' for it alone; [episodic_demo()] draws its data from this function.
 #' Its generated outbreaks have sizes and durations drawn evenly over a
 #' wide range, whatever the pathogen, so that sensitivity can be measured
 #' along that range. The outbreaks here are sized as outbreaks are

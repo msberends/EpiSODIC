@@ -1539,14 +1539,35 @@ episodic_app_detection_settings <- function(con, cluster_id, obj = NULL) {
 #' @param con A [DBI::DBIConnection-class].
 #' @param page 1-based page number.
 #' @param page_size Streams per page.
+#' @param lang Language of the place names (a ward is "Ward: ...").
 #' @return A list with `streams` (a data frame, one page's worth),
 #'   `total` (the total stream count across all pages), `page`,
 #'   `page_size`, `n_pages`, and `config_snapshot` (the parsed JSON from
 #'   the latest successful run, or `NULL`).
 #' @keywords internal
 #' @noRd
-episodic_app_streams_screen <- function(con, page = 1L, page_size = 50L) {
+episodic_app_streams_screen <- function(con, page = 1L, page_size = 50L,
+                                        lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   streams_all <- episodic_db_streams(con, active_only = FALSE)
+  # Where each stream is, named as its dossiers name it, and the streams
+  # in the order a reader looks for one: pathogen, level from ward to
+  # region, place.
+  if (nrow(streams_all) > 0) {
+    institutions <- episodic_db_institutions(con)
+    streams_all$place <- vapply(seq_len(nrow(streams_all)), function(i) {
+      stream <- streams_all[i, , drop = FALSE]
+      at <- match(stream$institution_id, institutions$institution_id)
+      institution <- if (is.na(at)) NULL else institutions[at, , drop = FALSE]
+      episodic_app_place_label(stream, institution, lang = lang)
+    }, character(1))
+    levels <- c("pathogen_ward", "pathogen_institution", "pathogen_area", "pathogen_province", "pathogen_region")
+    streams_all <- streams_all[order(
+      tolower(streams_all$pathogen),
+      match(streams_all$level, levels),
+      tolower(streams_all$place)
+    ), , drop = FALSE]
+    rownames(streams_all) <- NULL
+  }
   run <- episodic_db_latest_run(con, status = episodic_run_statuses_complete)
   config_snapshot <- if (!is.null(run) && !is.na(run$config_snapshot)) {
     jsonlite::fromJSON(run$config_snapshot)

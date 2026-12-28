@@ -9,7 +9,7 @@
 
 <!--
 Screenshots below live in man/figures/ (ships with the package, so
-they also render on the CRAN page), regenerated against episodic_demo().
+they also render on the CRAN page).
 -->
 <p align="center">
   <img src="man/figures/outbreaks_screen.png" alt="An outbreak dossier: its headline, key figures and epidemic curve, between the rail of open outbreaks and the assessment pane" width="800">

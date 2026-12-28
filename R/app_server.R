@@ -417,7 +417,7 @@ episodic_app_server_factory <- function(db_path,
         return(NULL)
       }
       episodic_ui_streams_screen(
-        episodic_app_streams_screen(con, page = streams_page()),
+        episodic_app_streams_screen(con, page = streams_page(), lang = lang),
         lang = lang
       )
     })

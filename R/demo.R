@@ -77,10 +77,11 @@
 #'   that is unset.
 #' @param cases,denominators The data to generate the demo
 #'   from - normally data frames (or tibbles), passed on unchanged to
-#'   [episodic_run_cron()]. Default to several years of synthetic data;
-#'   generate a narrower date range yourself (see
-#'   [episodic_synthetic_cases()]) and pass it here for a quicker
-#'   demo. Trying the demo with your own extract is a good way to see
+#'   [episodic_run_cron()]. Default to five years of synthetic data from
+#'   the outbreak generator, [episodic_simulate_cases()], whose outbreaks
+#'   are sized, timed and spread after published outbreak studies;
+#'   generate a narrower date range yourself and pass it here for a
+#'   quicker demo. Trying the demo with your own extract is a good way to see
 #'   EpiSODIC work end to end: `cases` is checked against the
 #'   [episodic_case_data] requirements first, so data it cannot use stops here
 #'   with an explanation of what to fix, rather than opening a dashboard
@@ -185,7 +186,7 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
   }
   if (!supplied_cases) {
     message("Creating synthetic cases...", appendLF = FALSE)
-    cases <- episodic_synthetic_cases(end_date = run_date)
+    cases <- episodic_demo_cases(run_date)
     message("OK")
   }
   if (!supplied_denominators) {
@@ -447,6 +448,47 @@ episodic_demo_pathogen_config <- function() {
     end_k = 0.5,
     stringsAsFactors = FALSE
   )
+}
+
+#' The demo's synthetic cases
+#'
+#' Five years of cases from the outbreak generator,
+#' [episodic_simulate_cases()], whose outbreaks are sized, timed and
+#' spread after published outbreak studies: 10,000 cases in all, 15
+#' outbreaks among them, and eight more outbreaks that began in the ten
+#' weeks before `run_date`, so that the dashboard has outbreaks open to
+#' assess. The recent outbreaks come without background cases of their
+#' own (`n_rows` is exactly their cases), so the background is that of
+#' the five years alone.
+#' @param run_date The last day of the data.
+#' @return A data frame of cases, as [episodic_case_data] describes.
+#' @keywords internal
+#' @noRd
+episodic_demo_cases <- function(run_date) {
+  run_date <- as.Date(run_date)
+  history <- episodic_simulate_cases(
+    n_rows = 10000L, n_outbreaks = 15L,
+    start_date = run_date - 5 * 365, end_date = run_date, seed = 1
+  )
+  window <- list(start_date = run_date - 70, end_date = run_date - 3)
+  recent_outbreaks <- episodic_simulate_outbreaks(
+    n_outbreaks = 8L, start_date = window$start_date, end_date = window$end_date, seed = 2
+  )
+  recent <- episodic_simulate_cases(
+    n_rows = sum(recent_outbreaks$n_cases), n_outbreaks = 8L,
+    start_date = window$start_date, end_date = window$end_date, seed = 2
+  )
+  # Both draws number their patients and samples from 1: the recent ones
+  # are given keys of their own.
+  recent$patient_key <- sub("^PT-", "PT-R", recent$patient_key)
+  recent$source_key <- sub("^SIM-", "SIMR-", recent$source_key)
+  recent$lab_number <- sub("^LABSIM-", "LABSIMR-", recent$lab_number)
+  cases <- rbind(history, recent)
+  cases$outbreak_id <- NULL
+  attr(cases, "episodic_ground_truth") <- NULL
+  cases <- cases[order(cases$sample_date), , drop = FALSE]
+  rownames(cases) <- NULL
+  cases
 }
 
 #' The instance configuration `episodic_demo()` runs against

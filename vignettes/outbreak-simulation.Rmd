@@ -123,7 +123,7 @@ Sources that were not used say more. Simulated and reported agree on norovirus i
 
 ## Two generators
 
-`episodic_synthetic_cases()` is the generator of the demo and of the [validation study](detection-validation.html). It draws the size and duration of an outbreak evenly over a wide range, from 2 to 60 cases and 3 to 84 days, whatever the pathogen, so that sensitivity can be measured along that range. The functions described here draw outbreaks as surveillance reports them. Both spread an outbreak over wards, institutions and municipalities by the same model, and neither knows the trigger of any detector. The results of the validation study were all measured with the first.
+`episodic_synthetic_cases()` is the generator of the [validation study](detection-validation.html), and is kept for it alone; the demo draws its data from the functions described here. It draws the size and duration of an outbreak evenly over a wide range, from 2 to 60 cases and 3 to 84 days, whatever the pathogen, so that sensitivity can be measured along that range. The functions described here draw outbreaks as surveillance reports them. Both spread an outbreak over wards, institutions and municipalities by the same model, and neither knows the trigger of any detector. The results of the validation study were all measured with the first.
 
 ## References
 

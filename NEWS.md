@@ -53,6 +53,9 @@
 - Virus names are shown in title case and without "Human" (Respiratory Syncytial Virus, Adenovirus), except where the field keeps it (Human Metapneumovirus, Human Herpesvirus 6, Human Immunodeficiency Virus, Human T-Lymphotropic Virus); stored names are unchanged. A dossier's title puts the pathogen's abbreviation in front (RSV · Respiratory Syncytial Virus, MRSA · Methicillin-resistant *Staphylococcus aureus*)
 - The y axes of the weekly charts end on a round number at most about a quarter above the highest week, with evenly spaced breaks from the scales package, now among the imports
 - The screenshots in the package are of the four main screens only, compressed; those of the Instance screen are on the website alone, and `vignette("overview")` describes the dashboard as it is now
+- `episodic_demo()` draws its data from `episodic_simulate_cases()`, whose outbreaks are sized, timed and spread after published outbreak studies: about 10,000 positives over five years, with outbreaks still running at the demo's run date. `episodic_synthetic_cases()` remains the generator of the validation study, unchanged
+- On an outbreak, runs in a row by the same detector with the same number of cases are one line in the list of detections and one bar in its timeline, with the dates and number of runs, instead of one line and one dot per run
+- The Streams screen names each stream's place (ward, institution or region) and lists the streams by pathogen, level and place
 
 ## Fixed
 

@@ -23,11 +23,14 @@
 # account added, credentials work) - not exercise a representative
 # dataset, which is already covered by test-run_cron.R.
 small_cases <- function() {
-  episodic_synthetic_cases(
+  cases <- episodic_simulate_cases(
+    n_rows = 300, n_outbreaks = 2,
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 21
   )
+  cases$outbreak_id <- NULL
+  cases
 }
 small_denominator <- function() {
   episodic_synthetic_denominators(
@@ -37,7 +40,7 @@ small_denominator <- function() {
   )
 }
 
-test_that("the demo's Influenza A always has a MEM season with intensity bands, whatever day it is built", {
+test_that("the demo's Influenza A has a MEM season with intensity bands whatever day it is built, and an epidemic in midwinter", {
   skip_if_not_installed("mem")
   # The demo's own data, built as `episodic_demo()` builds it: the
   # default five-year window ending on the last complete week. Which week
@@ -53,7 +56,7 @@ test_that("the demo's Influenza A always has a MEM season with intensity bands, 
   )
   for (i in seq_along(run_dates)) {
     run_date <- run_dates[i]
-    cases <- episodic_synthetic_cases(end_date = run_date)
+    cases <- episodic_demo_cases(run_date)
     flu <- cases[cases$pathogen == "Influenza A", , drop = FALSE]
     anchor <- episodic_mem_season_anchor(flu, config)
     expect_false(is.null(anchor), info = format(run_date))
@@ -68,12 +71,15 @@ test_that("the demo's Influenza A always has a MEM season with intensity bands, 
     expect_false(is.unsorted(thresholds$intensity), info = format(run_date))
     expect_true(thresholds$intensity[["medium"]] > thresholds$pre_epidemic, info = format(run_date))
 
-    # The regional wave rises into the run date, so the region's
-    # Influenza A epidemic is open with a band for its current week: the
-    # Epidemics screen's intensity chip has something to show.
-    status <- episodic_mem_status(flu, run_date, config, anchor)
-    expect_true(isTRUE(status$epidemic_started), info = format(run_date))
-    expect_false(is.na(status$intensity_level), info = format(run_date))
+    # In midwinter the season is under way, so the region's Influenza A
+    # epidemic is open with a band for its current week: the Epidemics
+    # screen's intensity chip has something to show. The data follow the
+    # pathogen's season, so a demo built in summer has no such epidemic.
+    if (format(run_date, "%m") %in% c("01", "02")) {
+      status <- episodic_mem_status(flu, run_date, config, anchor)
+      expect_true(isTRUE(status$epidemic_started), info = format(run_date))
+      expect_false(is.na(status$intensity_level), info = format(run_date))
+    }
   }
 })
 
@@ -327,8 +333,8 @@ test_that("the epidemic rail shows each seasonal epidemic's band as its dossier 
   # Influenza A alone, so the demo's geography and a real detection run
   # produce a seasonal region epidemic in a third of the whole demo's
   # time.
-  run_date <- as.Date("2026-09-27")
-  cases <- episodic_synthetic_cases(end_date = run_date)
+  run_date <- as.Date("2027-01-31")
+  cases <- episodic_demo_cases(run_date)
   cases <- cases[cases$pathogen == "Influenza A", , drop = FALSE]
   db_path <- tempfile(fileext = ".sqlite")
   files <- episodic_demo_files(db_path)

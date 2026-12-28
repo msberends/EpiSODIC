@@ -244,8 +244,20 @@ episodic_ui_ov_detections <- function(m, rec, lang) {
   steps <- if (nrow(det) > 0) {
     first <- !duplicated(det[, c("run_id", "detector")])
     det <- det[first, , drop = FALSE]
-    previous <- c(NA, det$n_cases[-nrow(det)])
     last_assessed <- if (nrow(rec$events) > 0) as.Date(substr(rec$events$created_at[nrow(rec$events)], 1, 10)) else NA
+    # Runs in a row by the same detector with the same number of cases are
+    # one line, from its first to its last date: a daily schedule detects
+    # an unchanged outbreak again every day. Detections since the last
+    # assessment stay apart from those before it.
+    is_new <- !is.na(last_assessed) & as.Date(det$run_date) > last_assessed
+    key <- paste(det$detector, det$n_cases, is_new)
+    group <- cumsum(c(TRUE, key[-1] != key[-length(key)]))
+    to <- tapply(as.character(det$run_date), group, function(x) x[length(x)])
+    runs <- tabulate(group)
+    det <- det[!duplicated(group), , drop = FALSE]
+    det$to <- unname(to)
+    det$runs <- runs
+    previous <- c(NA, det$n_cases[-nrow(det)])
     lapply(seq_len(nrow(det)), function(i) {
       delta <- if (!is.na(previous[i]) && det$n_cases[i] > previous[i]) {
         paste0(", +", det$n_cases[i] - previous[i])
@@ -257,12 +269,27 @@ episodic_ui_ov_detections <- function(m, rec, lang) {
           "episodic-ov-step",
           if (!is.na(last_assessed) && as.Date(det$run_date[i]) > last_assessed) "episodic-ov-step-new"
         ),
-        shiny::tags$span(class = "episodic-ov-step-date", episodic_ov_day(det$run_date[i], lang = lang)),
+        shiny::tags$span(
+          class = "episodic-ov-step-date",
+          if (det$runs[i] > 1) {
+            episodic_tr(
+              "ov.as.step_span",
+              from = episodic_ov_day(det$run_date[i], lang = lang),
+              to = episodic_ov_day(det$to[i], lang = lang),
+              lang = lang
+            )
+          } else {
+            episodic_ov_day(det$run_date[i], lang = lang)
+          }
+        ),
         shiny::tags$span(
           shiny::tags$strong(episodic_detector_label(det$detector[i], lang = lang)),
           " \u00b7 ",
-          episodic_ov_count(det$n_cases[i], "case", lang = lang),
-          delta
+          paste0(
+            episodic_ov_count(det$n_cases[i], "case", lang = lang),
+            delta,
+            if (det$runs[i] > 1) paste0(" \u00b7 ", episodic_ov_count(det$runs[i], "run", lang = lang))
+          )
         )
       )
     })

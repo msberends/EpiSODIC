@@ -983,3 +983,17 @@ test_that("episodic_rt_unavailable_reason() names an unmeasured reporting delay 
     lang = "en"
   )))
 })
+
+test_that("the Streams screen names each stream's place, in order of pathogen, level and place", {
+  env <- app_read_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  screen <- episodic_app_streams_screen(env$con, lang = "en")
+  s <- screen$streams
+  expect_true("place" %in% names(s))
+  expect_false(anyNA(s$place))
+  levels <- c("pathogen_ward", "pathogen_institution", "pathogen_area", "pathogen_province", "pathogen_region")
+  key <- order(tolower(s$pathogen), match(s$level, levels), tolower(s$place))
+  expect_equal(key, seq_len(nrow(s)))
+  html <- as.character(episodic_ui_streams_screen(screen, lang = "en"))
+  expect_match(html, ">Place<", fixed = TRUE)
+})

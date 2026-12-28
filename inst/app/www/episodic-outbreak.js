@@ -616,17 +616,30 @@
     root.appendChild(svg("text", { x: 0, y: 112, "font-size": 10.5, "dominant-baseline": "middle", "class": "episodic-ov-track-label", text: data.t["lanes.cases"] }));
     root.appendChild(svg("line", { x1: X(end), x2: X(end), y1: 2, y2: 122, "class": "episodic-ov-track-now" }));
     root.appendChild(svg("text", { x: X(end), y: 146, "font-size": 10, "text-anchor": "end", "class": "episodic-ov-track-label", text: dayMonth(end) }));
+    /* Runs in a row of one detector with the same number of cases are
+       one bar from the first to the last, labelled once: a daily
+       schedule re-detects an unchanged outbreak every day. */
     keys.forEach(function (k, i) {
-      var shown = {};
-      (fired[k] || []).forEach(function (d) {
-        if (shown[d.d]) { return; }
-        shown[d.d] = true;
-        var g = svg("g", null, [
-          svg("title", { text: data.detectorNames[k] + ", " + dayMonth(day(d.d)) + ": " + d.n }),
-          svg("circle", { cx: X(day(d.d)), cy: rowY(i), r: 6.5, "class": "episodic-ov-track-dot" }),
-          svg("text", { x: X(day(d.d)), y: rowY(i), "font-size": 8.5, "font-weight": 700, "text-anchor": "middle", "dominant-baseline": "central", "class": "episodic-ov-track-dot-n", text: d.n })
-        ]);
-        root.appendChild(g);
+      var groups = [];
+      var seenDay = {};
+      (fired[k] || []).slice().sort(function (a, b) { return day(a.d) - day(b.d); }).forEach(function (d) {
+        if (seenDay[d.d]) { return; }
+        seenDay[d.d] = true;
+        var g = groups[groups.length - 1];
+        if (g && g.n === d.n) { g.to = d.d; g.runs += 1; } else { groups.push({ from: d.d, to: d.d, n: d.n, runs: 1 }); }
+      });
+      groups.forEach(function (g) {
+        var x0 = X(day(g.from));
+        var x1 = X(day(g.to));
+        var tip = data.detectorNames[k] + ", " + dayMonth(day(g.from)) + (g.runs > 1 ? " \u2013 " + dayMonth(day(g.to)) : "") + ": " + g.n;
+        var parts = [svg("title", { text: tip })];
+        if (x1 - x0 > 1) {
+          parts.push(svg("rect", { x: x0 - 6.5, y: rowY(i) - 6.5, width: x1 - x0 + 13, height: 13, rx: 6.5, "class": "episodic-ov-track-dot" }));
+        } else {
+          parts.push(svg("circle", { cx: x0, cy: rowY(i), r: 6.5, "class": "episodic-ov-track-dot" }));
+        }
+        parts.push(svg("text", { x: x1, y: rowY(i), "font-size": 8.5, "font-weight": 700, "text-anchor": "middle", "dominant-baseline": "central", "class": "episodic-ov-track-dot-n", text: g.n }));
+        root.appendChild(svg("g", null, parts));
       });
     });
     var stepDays = Math.max(7, Math.ceil(span / 4 / 7) * 7);

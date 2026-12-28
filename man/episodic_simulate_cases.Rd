@@ -145,7 +145,8 @@ year holds fewer of the long outbreaks MRSA causes.
 \section{How this differs from \code{episodic_synthetic_cases()}}{
 
 
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}} serves the demo and the validation study.
+\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}} serves the validation study, and is kept
+for it alone; \code{\link[=episodic_demo]{episodic_demo()}} draws its data from this function.
 Its generated outbreaks have sizes and durations drawn evenly over a
 wide range, whatever the pathogen, so that sensitivity can be measured
 along that range. The outbreaks here are sized as outbreaks are
