@@ -45,11 +45,14 @@ episodic_app_workers_start <- function(workers = 2L) {
   mirai::daemons(workers, .compute = episodic_app_task_profile)
   # Loaded in the background now, so the first report is not the one
   # that waits for it.
+  episodic_task_load <- episodic_app_task_loader()
+  libs <- .libPaths()
+  source <- episodic_app_task_source()
   mirai::everywhere(
     episodic_task_load(libs, source),
-    episodic_task_load = episodic_app_task_loader(),
-    libs = .libPaths(),
-    source = episodic_app_task_source(),
+    episodic_task_load = episodic_task_load,
+    libs = libs,
+    source = source,
     .compute = episodic_app_task_profile
   )
   invisible(TRUE)
@@ -128,15 +131,18 @@ episodic_app_task <- function(work, done) {
   }
   task <- shiny::ExtendedTask$new(function(args) {
     env <- Sys.getenv()
+    load <- episodic_app_task_loader()
+    libs <- .libPaths()
+    source <- episodic_app_task_source()
     mirai::mirai(
       {
         if (length(env) > 0L) do.call(Sys.setenv, as.list(env))
         load(libs, source)
         get("episodic_app_task_call", envir = asNamespace("EpiSODIC"))(work, args)
       },
-      load = episodic_app_task_loader(),
-      libs = .libPaths(),
-      source = episodic_app_task_source(),
+      load = load,
+      libs = libs,
+      source = source,
       env = env[grepl("^EPISODIC_", names(env))],
       work = work,
       args = args,
