@@ -146,7 +146,7 @@ test_that("episodic_palette() returns every role, component and derived variant 
   expect_true(all(c(
     "ink", "muted", "surface", "bg",
     "primary", "primary_strong", "primary_soft", "primary_tint",
-    "secondary", "tertiary", "success", "warning", "danger",
+    "secondary", "success", "warning", "danger",
     paste0("severity_", episodic_severity_steps),
     "header_navbar", "header_brand_accent", "header_brand_bar",
     paste0("state_", c("new", "assessing", "monitoring", "closed", "reassess")),
@@ -216,7 +216,44 @@ test_that("a role set in the file reaches every component that names it", {
   expect_equal(pal$chip_level, "#123456")
   # Untouched keys keep the shipped default.
   expect_equal(pal$secondary, episodic_palette_shipped()$secondary)
-  expect_equal(pal$primary_strong, episodic_palette_shipped()$primary_strong)
+  # Its shades come along; white already reads on it, so it is used as given.
+  expect_equal(pal$primary_strong, "#123456")
+  expect_equal(pal$header_navbar, "#123456")
+})
+
+test_that("one house colour, dark or pale, restyles the app and stays readable", {
+  fills <- c("primary_strong", "primary_soft", "header_navbar", "danger", "notice_action_needed", "state_new", "state_closed")
+  for (house in c("#7A1F3D", "#008CBA", "#FFD100", "#F8BBD0")) {
+    path <- palette_file(list(brand = list(primary = house)))
+    expect_length(episodic_palette_problems(path), 0)
+    pal <- episodic_palette_config_resolve(path)
+    on_fill <- vapply(fills, function(f) episodic_colour_contrast(pal[[f]], pal[[paste0(f, "_on")]]), numeric(1))
+    expect_gte(min(on_fill), 4.5)
+    on_page <- vapply(c("surface", "bg", "primary_tint"), function(b) {
+      episodic_colour_contrast(pal$primary_strong_text, pal[[b]])
+    }, numeric(1))
+    expect_gte(min(on_page), 4.5)
+    # Nothing of the shipped blue is left behind.
+    if (house != "#008CBA") {
+      shipped <- episodic_palette_shipped()
+      blues <- unlist(shipped[c("primary", "primary_strong", "primary_soft", "primary_tint", "primary_text")])
+      expect_length(intersect(unlist(pal), blues), 0)
+    }
+  }
+  # A shade set in the file is used as given.
+  pal <- episodic_palette_config_resolve(palette_file(list(brand = list(primary = "#7A1F3D", primary_soft = "#ABCDEF"))))
+  expect_equal(pal$state_new, "#ABCDEF")
+})
+
+test_that("no colour is written outside the palette: five colours and the neutrals, and nothing else", {
+  hex <- "#[0-9A-Fa-f]{3}([0-9A-Fa-f]{3})?\\b"
+  www <- system.file("app", "www", package = "EpiSODIC")
+  for (file in list.files(www, "^episodic.*\\.(css|js)$", full.names = TRUE)) {
+    expect_false(any(grepl(hex, readLines(file))), info = basename(file))
+  }
+  tree <- episodic_palette_shipped_tree()
+  expect_length(unlist(tree[c("brand", "status")]), 5)
+  expect_false(any(grepl(hex, unlist(tree[c("severity", "components")]))))
 })
 
 test_that("swatches are named once and followed by every role and component that names them", {
@@ -389,10 +426,10 @@ test_that("a colour too light to read is darkened just enough, keeping its hue",
 })
 
 test_that("a pale role's text variant reads on the page, and chart colours reach 3:1", {
-  path <- palette_file(list(brand = list(secondary = "#CEB9D6", tertiary = "#D4C230")))
+  path <- palette_file(list(brand = list(secondary = "#CEB9D6"), status = list(success = "#D4C230")))
   pal <- episodic_palette_config_resolve(path)
   expect_equal(pal$secondary, "#CEB9D6")
-  for (role in c("secondary_text", "tertiary_text")) {
+  for (role in c("secondary_text", "success_text")) {
     expect_gte(episodic_colour_contrast(pal[[role]], pal$surface), 4.5)
     expect_gte(episodic_colour_contrast(pal[[role]], pal$bg), 4.5)
   }
@@ -423,15 +460,15 @@ test_that("the brand bar takes any number of stripes, and is kept whole when one
   expect_equal(problem_reasons(path), "unresolved_reference")
 })
 
-test_that("the severity scale ships five roles, as Bootswatch Yeti's own colours", {
+test_that("the severity scale ships five steps, drawn in the five colours and the neutrals", {
   pal <- episodic_palette_shipped()
   expect_equal(
     unlist(pal[paste0("severity_", episodic_severity_steps)], use.names = FALSE),
-    c("#ADB5BD", "#43AC6A", "#E99002", "#F04124", "#222222")
+    unlist(pal[c("faint", "success", "warning", "danger", "ink")], use.names = FALSE)
   )
   # From medium up, each step is darker than the one before it, so the
   # top of the scale still reads in order without colour vision and in
-  # greyscale print. Yeti's green and amber are close in lightness, so
+  # greyscale print. The green and amber are close in lightness, so
   # low and medium are told apart by hue and by the words on the chip.
   ramp <- vapply(
     pal[paste0("severity_", c("medium", "high", "very_high"))],

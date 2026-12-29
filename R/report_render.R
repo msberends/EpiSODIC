@@ -375,7 +375,7 @@ episodic_report_scss <- function(palette) {
     `primary` = palette$primary,
     `secondary` = palette$secondary,
     `success` = palette$success,
-    `info` = palette$tertiary,
+    `info` = palette$primary_soft,
     `warning` = palette$warning,
     `danger` = palette$danger,
     `light` = palette$bg,

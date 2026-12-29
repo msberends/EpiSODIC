@@ -462,7 +462,11 @@ episodic_ui_ov_rail_row <- function(row, lang, can_assess, kind = "outbreak") {
         if (epidemic && !is.na(row$intensity_level %||% NA) && !identical(row$intensity_level, "baseline")) {
           shiny::tags$span(
             class = "episodic-ov-intensity-chip",
-            style = sprintf("--ov-intensity:%s", episodic_ui_intensity_colour(row$intensity_level)),
+            style = sprintf(
+              "--ov-intensity:%s;--ov-intensity-on:%s",
+              episodic_ui_intensity_colour(row$intensity_level),
+              episodic_ui_text_on(episodic_ui_intensity_colour(row$intensity_level))
+            ),
             episodic_tr(paste0("pathogen.intensity.", row$intensity_level), lang = lang)
           )
         },

@@ -234,7 +234,10 @@ episodic_ui_pv_rail <- function(data, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     chip <- if (!is.na(r$band)) {
       shiny::tags$span(
         class = paste("episodic-pv-band", if (r$band == "baseline") "episodic-pv-band-below"),
-        style = if (r$band != "baseline") sprintf("background:%s", episodic_ui_intensity_colour(r$band)),
+        style = if (r$band != "baseline") {
+          fill <- episodic_ui_intensity_colour(r$band)
+          sprintf("background:%s;color:%s", fill, episodic_ui_text_on(fill))
+        },
         episodic_tr(paste0("pathogen.intensity.", r$band), lang = lang)
       )
     }

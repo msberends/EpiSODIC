@@ -43,8 +43,7 @@
 #'   choosing.
 #' * `neutral`: text, lines and backgrounds (`ink`, `muted`, `faint`,
 #'   `border`, `bg_subtle`, `bg`, `surface`).
-#' * `brand`: `primary`, `primary_strong` (the navigation bar, headings),
-#'   `primary_soft`, `primary_tint`, `secondary` and `tertiary`.
+#' * `brand`: `primary` and `secondary`.
 #' * `status`: `success`, `warning` and `danger`.
 #' * `severity`: one ordinal scale, `baseline` to `very_high`, shared by an
 #'   epidemiologist's verdicts and the Moving Epidemic Method's intensity
@@ -54,8 +53,19 @@
 #'   each series of a chart, the header), each naming the colour it is
 #'   drawn in.
 #'
+#' These five, the ones in the bar under the header, are the only colours
+#' EpiSODIC has. Every other tone is a shade of one of them, derived with
+#' black or white: `<role>_strong` carries white text (the role itself
+#' where white already reads on it at 4.5:1, otherwise darkened until it
+#' reads at 7:1), `<role>_soft` is the role with 40% white (less
+#' for a role already pale) and `<role>_tint` with 85%. The navigation bar, filled buttons and links are
+#' in `primary_strong`. Setting `primary` alone therefore restyles all of
+#' them. A shade can be set too, under the section of its role
+#' (`brand: primary_strong`), and is then used as given.
+#'
 #' Any colour may be a quoted hex value or the name of a colour defined
-#' above it: a swatch, a neutral, brand or status role (`"primary"`), or a
+#' above it: a swatch, a neutral, brand or status role or a shade of one
+#' (`"primary"`, `"danger_soft"`), or a
 #' severity step (`"severity.high"`). A house palette is so entered once,
 #' as swatches, and every role and component follows it.
 #'
@@ -98,8 +108,7 @@
 #'   `<group>_<key>` (`state_new`, `care_line_first`, `chart_bars`,
 #'   `header_brand_bar`, ...), all resolved to hex colours. Derived from
 #'   them, and not settable: `<role>_text`, the role darkened to read as
-#'   text on `surface` and `bg`, and `<role>_on`, the text colour to write
-#'   on a fill of the role.
+#'   text, and `<role>_on`, the text colour to write on a fill of the role.
 #' @examples
 #' pal <- episodic_palette()
 #' pal$primary
@@ -268,6 +277,41 @@ episodic_palette_shipped <- function() {
 #' @noRd
 episodic_palette_role_sections <- c("neutral", "brand", "status")
 
+#' The five colours, each by its path, and the shades derived from them
+#' @keywords internal
+#' @noRd
+episodic_palette_main_colours <- c(
+  "brand.primary", "brand.secondary",
+  "status.success", "status.warning", "status.danger"
+)
+episodic_palette_shade_names <- c("strong", "soft", "tint")
+episodic_palette_shade_paths <- paste0(
+  rep(episodic_palette_main_colours, each = length(episodic_palette_shade_names)),
+  "_",
+  episodic_palette_shade_names
+)
+
+#' One shade of a colour, made with black or white alone
+#'
+#' @param colour A hex colour.
+#' @param shade One of `episodic_palette_shade_names`.
+#' @return A hex colour.
+#' @keywords internal
+#' @noRd
+episodic_colour_shade <- function(colour, shade) {
+  white <- "#FFFFFF"
+  switch(shade,
+    strong = if (episodic_colour_contrast(colour, white) >= 4.5) {
+      colour
+    } else {
+      episodic_colour_readable(colour, white, min_ratio = 7)
+    },
+    # A pale colour stays visible as a bar or a dot on white.
+    soft = episodic_colour_readable(episodic_colour_mix(colour, white, 0.4), white, min_ratio = 1.8),
+    tint = episodic_colour_mix(colour, white, 0.85)
+  )
+}
+
 #' The keys that hold a sequence of colours rather than one
 #' @keywords internal
 #' @noRd
@@ -296,7 +340,7 @@ episodic_palette_flat_keys <- c(
   primary_light = "brand.primary_soft",
   primary_tint = "brand.primary_tint",
   secondary = "brand.secondary",
-  tertiary = "brand.tertiary",
+  tertiary = NA,
   success = "status.success",
   warning = "status.warning",
   danger = "status.danger",
@@ -436,7 +480,7 @@ episodic_palette_merge_section <- function(section, shipped, instance) {
   for (key in names(instance)) {
     path <- paste0(section, ".", key)
     value <- instance[[key]]
-    if (!key %in% names(shipped)) {
+    if (!key %in% names(shipped) && !path %in% episodic_palette_shade_paths) {
       problems[[length(problems) + 1]] <- episodic_palette_problem(
         "unknown_key", path, episodic_palette_value_label(value)
       )
@@ -584,7 +628,8 @@ episodic_palette_role_names <- function(tree) {
     c(episodic_palette_role_sections, "severity"),
     function(s) paste0(s, ".", names(tree[[s]]))
   ))
-  c(bare, dotted, "severity")
+  shades <- episodic_palette_shade_paths
+  c(bare, dotted, shades, sub("^[a-z]+\\.", "", shades), "severity")
 }
 
 #' The colour a name refers to, as written in the tree
@@ -605,12 +650,19 @@ episodic_palette_lookup <- function(tree, name) {
       key %in% names(tree[[section]])) {
       return(list(spec = tree[[section]][[key]], path = name))
     }
+    if (name %in% episodic_palette_shade_paths) {
+      return(list(spec = NULL, path = name))
+    }
     return(NULL)
   }
   for (section in episodic_palette_role_sections) {
     if (name %in% names(tree[[section]])) {
       return(list(spec = tree[[section]][[name]], path = paste0(section, ".", name)))
     }
+  }
+  shade <- episodic_palette_shade_paths[endsWith(episodic_palette_shade_paths, paste0(".", name))]
+  if (length(shade) == 1) {
+    return(list(spec = NULL, path = shade))
   }
   NULL
 }
@@ -658,7 +710,22 @@ episodic_palette_build <- function(tree, shipped = episodic_palette_shipped()) {
     follow(found$spec, c(trail, found$path))
   }
 
+  # A shade nobody set: derived from the colour it is a shade of.
+  derived <- function(path, trail) {
+    out <- follow(sub("_[a-z]+$", "", path), trail)
+    if (!is.null(out$colour)) {
+      out$colour <- episodic_colour_shade(out$colour, sub("^.*_", "", path))
+    }
+    out
+  }
+
   fallback <- function(path, trail) {
+    if (path %in% episodic_palette_shade_paths) {
+      again <- derived(path, trail)
+      if (!is.null(again$colour)) {
+        return(again$colour)
+      }
+    }
     shipped_spec <- episodic_palette_path_get(shipped_tree, path)
     if (!is.null(shipped) && !is.null(shipped_spec)) {
       again <- follow(shipped_spec, trail)
@@ -679,11 +746,11 @@ episodic_palette_build <- function(tree, shipped = episodic_palette_shipped()) {
       return(memo[[path]])
     }
     spec <- episodic_palette_path_get(tree, path)
-    out <- follow(spec, c(trail, path))
+    out <- if (is.null(spec)) derived(path, c(trail, path)) else follow(spec, c(trail, path))
     colour <- if (!is.null(out$colour)) {
       out$colour
     } else {
-      add(out$reason, path, spec)
+      add(out$reason, path, spec %||% out$name)
       fallback(path, c(trail, path))
     }
     memo[[path]] <- colour
@@ -722,6 +789,9 @@ episodic_palette_build <- function(tree, shipped = episodic_palette_shipped()) {
       path <- paste0(section, ".", key)
       palette[[episodic_palette_flat_name(path)]] <- role(path)
     }
+  }
+  for (path in episodic_palette_shade_paths) {
+    palette[[episodic_palette_flat_name(path)]] <- role(path)
   }
   for (group in names(tree$components)) {
     for (key in names(tree$components[[group]])) {
@@ -772,15 +842,15 @@ episodic_palette_flat_name <- function(path) {
 #' @keywords internal
 #' @noRd
 episodic_palette_text_roles <- c(
-  "primary", "primary_strong", "secondary", "tertiary",
-  "success", "warning", "danger"
+  "primary", "secondary", "success", "warning", "danger",
+  "primary_strong", "secondary_strong", "success_strong", "warning_strong", "danger_strong"
 )
 
 #' Add the variants every consumer needs to stay readable
 #'
-#' `<role>_text` is the role as text on `surface` and `bg`, darkened to
-#' 4.5:1 where it falls short; `<role>_on` is the colour to write on a
-#' fill of the role. The header's accent is lifted to 3:1 against the
+#' `<role>_text` is the role as text on `surface`, `bg` and its own tint,
+#' darkened to 4.5:1 where it falls short; `<role>_on` is the colour to
+#' write on a fill of the role, a shade or a state. The header's accent is lifted to 3:1 against the
 #' bar it sits on (it is large, bold text), and every chart colour to
 #' 3:1 against `surface`, WCAG's minimum for a line or mark that carries
 #' information.
@@ -789,11 +859,15 @@ episodic_palette_text_roles <- c(
 episodic_palette_derive <- function(palette) {
   backgrounds <- c(palette$surface, palette$bg)
   for (role in episodic_palette_text_roles) {
-    palette[[paste0(role, "_text")]] <- episodic_colour_readable(palette[[role]], backgrounds)
-    palette[[paste0(role, "_on")]] <- episodic_colour_on(palette[[role]], palette$ink)
+    tint <- palette[[paste0(sub("_strong$", "", role), "_tint")]]
+    palette[[paste0(role, "_text")]] <- episodic_colour_readable(palette[[role]], c(backgrounds, tint))
   }
-  palette$header_navbar_on <- episodic_colour_on(palette$header_navbar, palette$ink)
-  for (name in c("notice_action_needed", "notice_action_urgent")) {
+  fills <- c(
+    episodic_palette_text_roles, "primary_soft", "header_navbar",
+    "notice_action_needed", "notice_action_urgent",
+    grep("^state_", names(palette), value = TRUE)
+  )
+  for (name in fills) {
     palette[[paste0(name, "_on")]] <- episodic_colour_on(palette[[name]], palette$ink)
   }
   palette$header_brand_accent <- episodic_colour_readable(
@@ -855,7 +929,7 @@ episodic_colour_mix <- function(a, b, t) {
 #'
 #' `ink` or white, whichever contrasts more with `background`, as long as
 #' that reaches WCAG's 4.5:1 for small text; where neither does - a
-#' mid-tone such as Bootswatch Yeti's own red sits between them - black,
+#' mid-tone red sits between them - black,
 #' which reaches further than `ink` on any fill light enough to defeat
 #' white. The same rule as Bootstrap's `color-contrast()`.
 #'

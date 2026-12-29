@@ -10,6 +10,8 @@
 - The column `case_rows` of its result says which rows of the data each outbreak and epidemic consists of
 - `episodic_line_list()` makes the line list of an outbreak found: its cases by person, place and time, with empty columns for what has to be asked, such as the day of onset, symptoms and exposures
 - Buttons, choices, fields and cards look the same on every screen of the app, with one blue, that of the navigation bar, for links and for what is filled or chosen
+- EpiSODIC has five colours, those in the bar under the header, and every other tone is a shade of one of them: setting `primary` in the `EPISODIC_STYLE` file now restyles the navigation bar, buttons, links, charts, reports and emails at once
+- `tertiary` is no longer a colour in the `EPISODIC_STYLE` file; `primary_strong`, `primary_soft` and `primary_tint` are derived from `primary` unless set
 - The line list of an outbreak can be downloaded in the app, for Excel or as CSV, with empty columns to fill in; in Excel these have drop-down lists and accept only valid dates (needs the package openxlsx2)
 - `episodic_generator_outbreaks()` lists the outbreaks in generated cases, one row each; it replaces `episodic_synthetic_ground_truth()`
 - `episodic_generator()` returns one data frame of laboratory cases with a known number of outbreaks among them, and names the outbreak of each case, for testing detection methods, training models and teaching

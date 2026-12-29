@@ -150,9 +150,9 @@
     });
   }
 
-  function cssVar(name, fallback) {
+  function cssVar(name) {
     var v = getComputedStyle(document.documentElement).getPropertyValue("--episodic-" + name);
-    return v && v.trim() ? v.trim() : fallback;
+    return v.trim();
   }
 
   function send(name, value) {
@@ -192,27 +192,27 @@
     return null;
   }
 
-  var OTHER = ["#9775FA", "#20C997", "#F59F00", "#E64980", "#5C7CFA"];
+  var OTHER = ["chart-other-outbreak", "success", "danger", "secondary-soft", "warning-strong"];
 
   function otherColours(cases) {
     var ids = [];
     cases.forEach(function (c) { if (!c.self && c.o !== null && ids.indexOf(c.o) < 0) { ids.push(c.o); } });
     var map = {};
-    ids.forEach(function (id, i) { map[id] = i === 0 ? cssVar("chart-other-outbreak", OTHER[0]) : OTHER[i % OTHER.length]; });
+    ids.forEach(function (id, i) { map[id] = cssVar(OTHER[i % OTHER.length]); });
     return map;
   }
 
   function boxColour(c, others) {
     if (!c.self) {
-      return c.o !== null ? others[c.o] : cssVar("chart-no-outbreak", "#ADB5BD");
+      return c.o !== null ? others[c.o] : cssVar("chart-no-outbreak");
     }
     if (state.colour === "sex") {
-      return c.s === "F" ? cssVar("chart-female", "#E8590C") : c.s === "M" ? cssVar("chart-male", "#008CBA") : cssVar("faint", "#ADB5BD");
+      return c.s === "F" ? cssVar("chart-female") : c.s === "M" ? cssVar("chart-male") : cssVar("faint");
     }
     if (state.colour === "region") {
-      return c.x ? cssVar("chart-wider-signal", "#005F7A") : cssVar("chart-this-only", "#9FD3E6");
+      return c.x ? cssVar("chart-wider-signal") : cssVar("chart-this-only");
     }
-    return cssVar("chart-bars", "#008CBA");
+    return cssVar("chart-bars");
   }
 
   function caseTitle(c) {
@@ -336,16 +336,16 @@
       host.appendChild(legendItem(others[id], cl ? (cl.under || cl.ref) + " " + cl.place : id));
     });
     if (cases.some(function (c) { return !c.self && c.o === null; })) {
-      host.appendChild(legendItem(cssVar("chart-no-outbreak", "#ADB5BD"), data.t["curve.no_outbreak"]));
+      host.appendChild(legendItem(cssVar("chart-no-outbreak"), data.t["curve.no_outbreak"]));
     }
     if (state.colour === "sex") {
-      host.appendChild(legendItem(cssVar("chart-male", "#008CBA"), data.t["curve.male"]));
-      host.appendChild(legendItem(cssVar("chart-female", "#E8590C"), data.t["curve.female"]));
+      host.appendChild(legendItem(cssVar("chart-male"), data.t["curve.male"]));
+      host.appendChild(legendItem(cssVar("chart-female"), data.t["curve.female"]));
     } else if (state.colour === "region") {
-      host.appendChild(legendItem(cssVar("chart-wider-signal", "#005F7A"), data.t["curve.wider"]));
-      host.appendChild(legendItem(cssVar("chart-this-only", "#9FD3E6"), data.t["curve.only_this"]));
+      host.appendChild(legendItem(cssVar("chart-wider-signal"), data.t["curve.wider"]));
+      host.appendChild(legendItem(cssVar("chart-this-only"), data.t["curve.only_this"]));
     } else {
-      host.appendChild(legendItem(cssVar("chart-bars", "#008CBA"), fmt(data.t["curve.this"], { ref: data.ref })));
+      host.appendChild(legendItem(cssVar("chart-bars"), fmt(data.t["curve.this"], { ref: data.ref })));
     }
     host.appendChild(el("span", { "class": "episodic-ov-legend-item" }, [el("i", { "class": "episodic-ov-mark" }), data.t["curve.detection"]]));
     if (data.incomplete > 0) {
@@ -448,7 +448,7 @@
     var finer = clusters.filter(function (cl) { return cl.depth < data.depth; });
     var ofCluster = function (cl) { return cases.filter(function (c) { return c.m.indexOf(cl.id) >= 0; }); };
     var others = otherColours(cases);
-    var colourOf = function (cl) { return others[cl.id] || cssVar("chart-no-outbreak", "#ADB5BD"); };
+    var colourOf = function (cl) { return others[cl.id] || cssVar("chart-no-outbreak"); };
     var chipFor = function (cl) {
       return cl.under ? [fmt(data.t["lanes.under"], { ref: cl.under }), "episodic-ov-chip-detection", cl.underId, cl.underEpidemic === 1] : [data.t["lanes.open"], "episodic-ov-chip-level", null];
     };
@@ -458,12 +458,12 @@
       heading(data.t["lanes.above"]);
       above.forEach(function (cl) {
         var c = chipFor(cl);
-        lane(nameOf(cl), c[0], c[1], cl.level, ofCluster(cl), cssVar("chart-no-outbreak", "#ADB5BD"), false, cl.n, c[2], c[3]);
+        lane(nameOf(cl), c[0], c[1], cl.level, ofCluster(cl), cssVar("chart-no-outbreak"), false, cl.n, c[2], c[3]);
       });
     }
     heading(data.levelLabel);
     lane(data.ref + " " + data.place, data.t["lanes.this"], "episodic-ov-chip-self", data.levelLabel,
-      cases.filter(function (c) { return c.self; }), cssVar("chart-this-lane", "#E8590C"), true, null);
+      cases.filter(function (c) { return c.self; }), cssVar("chart-this-lane"), true, null);
     same.forEach(function (cl) {
       var c = chipFor(cl);
       lane(nameOf(cl), c[0], c[1], cl.level, ofCluster(cl), colourOf(cl), false, cl.n, c[2], c[3]);
@@ -482,7 +482,7 @@
       heading(data.t["lanes.none_group"]);
       var places = [];
       none.forEach(function (c) { if (c.p && places.indexOf(c.p) < 0) { places.push(c.p); } });
-      lane(data.t["lanes.in_none"], data.t["lanes.no_dossier"], "episodic-ov-chip-grey", places.slice(0, 3).join(", "), none, cssVar("chart-no-outbreak", "#ADB5BD"), false, null);
+      lane(data.t["lanes.in_none"], data.t["lanes.no_dossier"], "episodic-ov-chip-grey", places.slice(0, 3).join(", "), none, cssVar("chart-no-outbreak"), false, null);
     }
     host.appendChild(grid);
 

@@ -47,7 +47,7 @@ Schedule `episodic_cron()` however your environment normally schedules R jobs (c
 
 Detection thresholds, baseline lengths, `same_place` rules and MEM seasons are *operational data*, not software, and are never committed to this repository. `r EpiSODIC:::doc_system_file("inst/config/episodic_default_config.yaml")` ships the documented defaults; point `EPISODIC_CONFIG` at a YAML file with only the keys you want to override, and it is merged key-by-key on top of the shipped defaults. Every run records the resolved configuration's hash and full snapshot on `episodic_detection_run`, so the exact parameters behind any past result stay recoverable from the database alone, regardless of what has since changed on disk.
 
-The UI's colour palette and typography work the same way, deliberately through a *separate* environment variable (`EPISODIC_STYLE`): colour and font choice are display concerns, never part of the detection-reproducibility guarantee `EPISODIC_CONFIG`'s hash provides.
+The UI's colour palette and typography work the same way, deliberately through a *separate* environment variable (`EPISODIC_STYLE`): colour and font choice are display concerns, never part of the detection-reproducibility guarantee `EPISODIC_CONFIG`'s hash provides. One line is enough for a house style: set `primary` under `brand` to your organisation's colour, and the navigation bar, buttons, links, charts, reports and emails follow in shades of it.
 
 ## Accounts
 

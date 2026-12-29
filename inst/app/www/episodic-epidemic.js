@@ -58,9 +58,8 @@
     return node;
   }
 
-  function cssVar(name, fallback) {
-    var v = getComputedStyle(document.documentElement).getPropertyValue("--episodic-" + name).trim();
-    return v || fallback;
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue("--episodic-" + name).trim();
   }
 
   /* The y axis breaks, computed in R with the scales package; the top
@@ -150,7 +149,7 @@
     var top = breaks[breaks.length - 1];
     var y = function (v) { return T + ph - Math.min(v, top) / top * ph; };
     var s = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "class": "episodic-ev-svg" });
-    s.appendChild(svg("rect", { x: L, y: T, width: pw, height: ph, fill: cssVar("bg-subtle", "#EBEBEB"), "fill-opacity": 0.55 }));
+    s.appendChild(svg("rect", { x: L, y: T, width: pw, height: ph, fill: cssVar("bg-subtle"), "fill-opacity": 0.55 }));
     drawBands(s, y, L, L + pw, top, true);
     breaks.forEach(function (v) {
       s.appendChild(svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", "class": "episodic-ev-axis" }, Math.round(v * 10) / 10));
@@ -158,8 +157,8 @@
     var band = pw / weeks.length;
     var bw = Math.max(4, Math.min(44, band * 0.72));
     var every = band >= 30 ? 1 : band >= 15 ? 2 : 4;
-    var counted = cssVar("primary-strong", "#005F7A");
-    var other = cssVar("primary-soft", "#66BAD6");
+    var counted = cssVar("primary-strong");
+    var other = cssVar("primary-soft");
     weeks.forEach(function (w, i) {
       var cx = L + band * (i + 0.5);
       var g = svg("g", { "class": "episodic-ev-bar" + (w.inc ? " episodic-ev-bar-incomplete" : "") });
@@ -169,12 +168,12 @@
       var other_n = Math.max(0, w.n - w.c);
       if (w.c > 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(w.c), width: bw, height: y(0) - y(w.c), fill: counted })); }
       if (other_n > 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(w.n), width: bw, height: y(w.c) - y(w.n), fill: other })); }
-      if (w.n === 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(0) - 1.5, width: bw, height: 1.5, fill: cssVar("faint", "#ADB5BD") })); }
+      if (w.n === 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(0) - 1.5, width: bw, height: 1.5, fill: cssVar("faint") })); }
       g.appendChild(svg("text", { x: cx, y: y(w.n) - 4, "text-anchor": "middle", "class": "episodic-ev-value" }, w.n));
       if (w.l) {
         g.appendChild(svg("rect", {
           x: cx - bw / 2, y: T + ph + 6, width: bw, height: 6, rx: 1,
-          fill: w.l === "baseline" ? cssVar("border", "#DEE2E6") : data.colours[w.l]
+          fill: w.l === "baseline" ? cssVar("border") : data.colours[w.l]
         }));
       }
       if (i % every === 0 || i === weeks.length - 1) {
@@ -182,7 +181,7 @@
       }
       s.appendChild(g);
     });
-    s.appendChild(svg("line", { x1: L, x2: L + pw, y1: y(0), y2: y(0), stroke: cssVar("muted", "#495057"), "stroke-width": 1 }));
+    s.appendChild(svg("line", { x1: L, x2: L + pw, y1: y(0), y2: y(0), stroke: cssVar("muted"), "stroke-width": 1 }));
     host.appendChild(s);
   }
 
@@ -212,7 +211,7 @@
     var f = state.scale === "sqrt" ? Math.sqrt : function (v) { return v; };
     var y = function (v) { return T + ph - f(Math.min(Math.max(v, 0), top)) / f(top) * ph; };
     var s = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "class": "episodic-ev-svg" });
-    s.appendChild(svg("rect", { x: L, y: T, width: pw, height: ph, fill: cssVar("bg-subtle", "#EBEBEB"), "fill-opacity": 0.55 }));
+    s.appendChild(svg("rect", { x: L, y: T, width: pw, height: ph, fill: cssVar("bg-subtle"), "fill-opacity": 0.55 }));
     drawBands(s, y, L, L + pw, top, true);
     /* On the square-root scale the low breaks crowd together: every
        other one is labelled, the top always. */
@@ -239,7 +238,7 @@
       return d;
     }
     var hl = state.highlight;
-    var accent = cssVar("chart-this-lane", "#E8590C");
+    var accent = cssVar("chart-this-lane");
     if (ov.typical) {
       var t = ov.typical;
       var area = "";
@@ -250,25 +249,25 @@
         lowerPts.unshift(x(i).toFixed(1) + "," + y(t.lower[i]).toFixed(1));
       });
       if (area) {
-        s.appendChild(svg("path", { d: area + "L" + lowerPts.join("L") + "Z", fill: cssVar("primary", "#008CBA"), "fill-opacity": hl === "typical" ? 0.25 : 0.14 }));
+        s.appendChild(svg("path", { d: area + "L" + lowerPts.join("L") + "Z", fill: cssVar("primary"), "fill-opacity": hl === "typical" ? 0.25 : 0.14 }));
       }
-      s.appendChild(svg("path", { d: path(t.middle), fill: "none", stroke: hl === "typical" ? accent : cssVar("primary", "#008CBA"), "stroke-width": hl === "typical" ? 2.4 : 1.6, "stroke-dasharray": "5 3" }));
+      s.appendChild(svg("path", { d: path(t.middle), fill: "none", stroke: hl === "typical" ? accent : cssVar("primary"), "stroke-width": hl === "typical" ? 2.4 : 1.6, "stroke-dasharray": "5 3" }));
     }
     ov.seasons.forEach(function (se) {
       if (se.current || !se.used) { return; }
       var on = hl === se.season;
-      var p = svg("path", { d: path(se.n), fill: "none", stroke: on ? accent : cssVar("faint", "#ADB5BD"), "stroke-width": on ? 2.6 : 1.3, "class": "episodic-ev-season-line" });
+      var p = svg("path", { d: path(se.n), fill: "none", stroke: on ? accent : cssVar("faint"), "stroke-width": on ? 2.6 : 1.3, "class": "episodic-ev-season-line" });
       p.appendChild(svg("title", {}, se.season));
       s.appendChild(p);
     });
     var cur = ov.seasons.filter(function (se) { return se.current; })[0];
     if (ov.typical && ov.typical.onset) {
       var ox = x(ov.typical.onset - 1);
-      s.appendChild(svg("line", { x1: ox, x2: ox, y1: T, y2: T + ph, stroke: cssVar("muted", "#495057"), "stroke-dasharray": "2 3", "stroke-width": 1 }));
+      s.appendChild(svg("line", { x1: ox, x2: ox, y1: T, y2: T + ph, stroke: cssVar("muted"), "stroke-dasharray": "2 3", "stroke-width": 1 }));
       s.appendChild(svg("text", { x: ox, y: T - 6, "text-anchor": "middle", "class": "episodic-ev-axis" }, fmt(data.t.typical_onset, { week: ov.labels[ov.typical.onset - 1] })));
     }
     if (cur) {
-      var strong = cssVar("primary-strong", "#005F7A");
+      var strong = cssVar("primary-strong");
       s.appendChild(svg("path", { d: path(cur.n), fill: "none", stroke: hl === cur.season ? accent : strong, "stroke-width": 2.8 }));
       var last = -1;
       cur.n.forEach(function (v, i) {
@@ -277,12 +276,12 @@
         s.appendChild(svg("circle", { cx: x(i), cy: y(v), r: 2.4, fill: strong }));
       });
       if (last >= 0) {
-        s.appendChild(svg("circle", { cx: x(last), cy: y(cur.n[last]), r: 5, fill: "#fff", stroke: strong, "stroke-width": 2 }));
+        s.appendChild(svg("circle", { cx: x(last), cy: y(cur.n[last]), r: 5, fill: cssVar("surface"), stroke: strong, "stroke-width": 2 }));
         s.appendChild(svg("text", { x: x(last) + 8, y: y(cur.n[last]) + 4, "class": "episodic-ev-now" },
           fmt(data.t.now, { n: cur.n[last], week: ov.labels[last] })));
       }
     }
-    s.appendChild(svg("line", { x1: L, x2: L + pw, y1: y(0), y2: y(0), stroke: cssVar("muted", "#495057"), "stroke-width": 1 }));
+    s.appendChild(svg("line", { x1: L, x2: L + pw, y1: y(0), y2: y(0), stroke: cssVar("muted"), "stroke-width": 1 }));
     host.appendChild(s);
   }
 
