@@ -73,7 +73,7 @@ The table shows each method at its best F2, and every setting more precise than 
 | EARS C3, significance level 0.05 | 12.4% | 15% | 31.6 | 0.13 | 0.14 |
 
 - **Outbreaks found.** EpiSODIC found significantly more outbreaks than each of the 30 settings (p < 0.001 each). The most any of them found is 71.3%, at a precision of 26%.
-- **False alarms.** EpiSODIC raised 88 in 1,768 weekly runs: two to three a year for the whole region. Five strict settings are more precise, four of them significantly. They miss 36% to 63% of the outbreaks, EpiSODIC 17%.
+- **False alarms.** EpiSODIC raised 88 in 1,768 weekly runs: about 3 a year for the whole region. Five strict settings are more precise, four of them significantly. They miss 36% to 63% of the outbreaks, EpiSODIC 17%.
 - **Speed.** The median time from the first case to detection is 7 days. No setting is faster, and the three that are as fast raise 529 to 1,099 false alarms.
 - **Small outbreaks.** EpiSODIC found 91% of the outbreaks of five or more cases, but 31 of the 65 of three or four cases. Four other settings found more of those, up to 53, with 121 to 1,099 false alarms.
 - **Watching every level.** In the table, the methods that count cases per week watch the region as a whole. When they also watch every area, institution and ward, the best balance is that of Improved Farrington at significance level 0.001: 62.3% found, precision 71%, F2 0.64. Some other settings then find about as many outbreaks as EpiSODIC (up to 88.5%, no significant difference), but at least 98% of their alarms are false.
