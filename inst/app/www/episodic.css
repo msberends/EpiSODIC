@@ -39,14 +39,15 @@
   --episodic-font: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   --episodic-font-size-base: 13px;
   /* One accent for everything interactive or selected - the open rail
-     row, hover and focus, links and ids, spinners, breakdown bars - on
+     row, hover and focus, spinners, breakdown bars, with links and ids in
+     the blue of the navigation bar - on
      every screen alike. Which screen is being read is carried by the
      navigation's own highlight, not by recolouring the screen: a colour
      that changes with the screen stops saying anything about what it
      marks. The status colours (warning, success, danger) are kept for
      status alone. */
   --episodic-accent: var(--episodic-primary);
-  --episodic-accent-text: var(--episodic-primary-text);
+  --episodic-accent-text: var(--episodic-primary-strong-text);
   /* The palest blue, behind what is selected: a lighter tint. */
   --episodic-primary-wash: color-mix(in srgb, var(--episodic-primary-tint) 45%, var(--episodic-surface));
   /* The shape of everything that can be pressed or filled in, and of the
@@ -82,6 +83,9 @@
 }
 input:is([type="checkbox"], [type="radio"]) {
   accent-color: var(--episodic-primary-strong);
+}
+a:not([class]) {
+  color: var(--episodic-accent-text);
 }
 /* The filled button, and the choice that is on. The strong blue carries
    white text; the lighter one does not. */
@@ -713,7 +717,7 @@ body {
    read as a solid block of rules. */
 .episodic-cluster-link {
   cursor: pointer;
-  color: var(--episodic-primary-text);
+  color: var(--episodic-accent-text);
 }
 .episodic-cluster-link:hover { text-decoration: underline; }
 .episodic-cluster-link:focus-visible {
@@ -732,7 +736,7 @@ body {
   letter-spacing: inherit;
   text-align: inherit;
   cursor: pointer;
-  color: var(--episodic-primary-text);
+  color: var(--episodic-accent-text);
 }
 .episodic-detector-link:hover { text-decoration: underline; }
 .episodic-detector-link:focus-visible {
@@ -1195,7 +1199,7 @@ dl.episodic-settings dd { margin: 0; }
   color: var(--episodic-muted);
 }
 .episodic-info-about-links a {
-  color: var(--episodic-primary-text);
+  color: var(--episodic-accent-text);
 }
 
 /* M3: auth, classification form, archive, activity */
@@ -1726,7 +1730,7 @@ dl.episodic-settings dd { margin: 0; }
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: var(--episodic-primary-text);
+  color: var(--episodic-accent-text);
   margin: 0 0 10px;
 }
 .episodic-settings-readonly-grid {
@@ -3996,7 +4000,7 @@ dl.episodic-settings dd { margin: 0; }
   font-size: 0.962rem;
   background: none;
   border: 0;
-  color: var(--episodic-primary-text);
+  color: var(--episodic-accent-text);
   cursor: pointer;
   text-decoration: underline;
 }
@@ -4313,7 +4317,7 @@ dl.episodic-settings dd { margin: 0; }
   text-align: end;
 }
 .episodic-ov-link {
-  color: var(--episodic-primary-text);
+  color: var(--episodic-accent-text);
   text-decoration: underline;
 }
 .episodic-ov-evidence-card .episodic-ov-link {
@@ -4563,7 +4567,7 @@ span.episodic-in-dot-open {
 }
 .episodic-in-peer-label {
   font-size: 11px;
-  fill: var(--episodic-primary-text);
+  fill: var(--episodic-accent-text);
 }
 .episodic-in-elsewhere {
   font-size: 0.96rem;

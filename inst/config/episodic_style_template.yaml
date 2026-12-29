@@ -85,8 +85,8 @@ neutral:
 # These defaults are Bootswatch "Yeti" (light), the theme the pkgdown
 # site is built with, so the app and its documentation look alike.
 brand:
-  primary: "#008CBA"         # links, focus, the bars of the curves
-  primary_strong: "#005F7A"  # the navigation bar, filled buttons, the choice that is on, headings
+  primary: "#008CBA"         # focus, the bars of the curves
+  primary_strong: "#005F7A"  # the navigation bar, filled buttons, the choice that is on, links, headings
   primary_soft: "#66BAD6"    # a lighter primary, for the 'new' state
   primary_tint: "#D9EDF5"    # the wash behind a selected row
   secondary: "#333333"       # a second identity colour, for the components that name it

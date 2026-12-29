@@ -382,7 +382,7 @@ episodic_report_scss <- function(palette) {
     `dark` = palette$primary_strong,
     `border-color` = palette$border,
     `table-border-color` = palette$border,
-    `link-color` = palette$primary_text,
+    `link-color` = palette$primary_strong_text,
     `headings-color` = palette$primary_strong_text,
     `text-muted` = palette$muted,
     `callout-color-note` = palette$primary,

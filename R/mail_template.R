@@ -177,7 +177,7 @@ episodic_mail_style <- function(palette = episodic_palette()) {
       ";border-bottom:2px solid ", palette$border
     ),
     td = paste0("padding:4px;border-bottom:1px solid ", palette$border),
-    link = paste0("color:", palette$primary_text),
+    link = paste0("color:", palette$primary_strong_text),
     muted = paste0("color:", palette$muted)
   )
 }

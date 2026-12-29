@@ -79,7 +79,6 @@ test_that("every template problem is described in every shipped language", {
 
 test_that("the email styles are built from the palette, not from fixed colours", {
   pal <- episodic_palette_shipped()
-  pal$primary_text <- "#123456"
   pal$primary_strong_text <- "#0A0B0C"
   pal$ink <- "#010203"
   pal$font <- "\"Noto Sans\", Arial, sans-serif"
@@ -90,7 +89,7 @@ test_that("the email styles are built from the palette, not from fixed colours",
   expect_match(style$body, "font-size:15px", fixed = TRUE)
   expect_match(style$body, "color:#010203", fixed = TRUE)
   expect_match(style$heading, "#0A0B0C", fixed = TRUE)
-  expect_match(style$link, "#123456", fixed = TRUE)
+  expect_match(style$link, "#0A0B0C", fixed = TRUE)
 
   # a font stack's double quotes cannot end the single-quoted attribute
   expect_equal(
@@ -101,7 +100,7 @@ test_that("the email styles are built from the palette, not from fixed colours",
 
 test_that("the built-in emails carry the palette's colours and font, and no fixed ones", {
   pal <- episodic_palette_shipped()
-  pal$primary_text <- "#123456"
+  pal$primary_strong_text <- "#123456"
   pal$bg_subtle <- "#ABCDEF"
   pal$font <- "Georgia, serif"
   style <- episodic_mail_style(pal)

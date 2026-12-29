@@ -82,7 +82,6 @@ test_that("episodic_report_qmd_path() honours an operator-supplied path that act
 test_that("the report theme is built from the palette, as Bootstrap's own variables", {
   pal <- episodic_palette_shipped()
   pal$primary <- "#123456"
-  pal$primary_text <- "#123457"
   pal$primary_strong_text <- "#0A0B0C"
   pal$ink <- "#010203"
   pal$font <- "\"Noto Sans\", Arial, sans-serif"
@@ -96,7 +95,7 @@ test_that("the report theme is built from the palette, as Bootstrap's own variab
   expect_match(scss, "$body-color: #010203;", fixed = TRUE)
   expect_match(scss, "$primary: #123456;", fixed = TRUE)
   # Links and headings are text, so they take the readable variants.
-  expect_match(scss, "$link-color: #123457;", fixed = TRUE)
+  expect_match(scss, "$link-color: #0A0B0C;", fixed = TRUE)
   expect_match(scss, "$headings-color: #0A0B0C;", fixed = TRUE)
   # no role left unfilled, which Sass would read as the end of the file
   expect_false(grepl(": ;", scss, fixed = TRUE))
