@@ -19,6 +19,9 @@
 
 #' The EpiSODIC Detector: Find Outbreaks and Epidemics in a Data Frame
 #'
+#' @description
+#' \if{html}{\figure{episodic_detector.svg}{options: style="height: 130px;" alt="The EpiSODIC Detector"}}
+#'
 #' The EpiSODIC Detector is one of the three parts of EpiSODIC, beside the
 #' EpiSODIC Generator ([episodic_simulate_cases()]) and the EpiSODIC App
 #' ([episodic_run_app()]). It works without the App: laboratory cases go in as a

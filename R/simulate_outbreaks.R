@@ -18,6 +18,9 @@
 # ===================================================================== #
 #' The EpiSODIC Generator: Simulate Laboratory Cases with Outbreaks
 #'
+#' @description
+#' \if{html}{\figure{episodic_generator.svg}{options: style="height: 130px;" alt="The EpiSODIC Generator"}}
+#'
 #' The EpiSODIC Generator is one of the three parts of EpiSODIC, beside the
 #' EpiSODIC Detector ([episodic_detect()]) and the EpiSODIC App
 #' ([episodic_run_app()]). It returns one data frame of

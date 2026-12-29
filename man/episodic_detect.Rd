@@ -89,14 +89,15 @@ an epidemic is there twice, and a repeated positive of a patient within
 one episode is not.
 }
 \description{
+\if{html}{\figure{episodic_detector.svg}{options: style="height: 130px;" alt="The EpiSODIC Detector"}}
+
 The EpiSODIC Detector is one of the three parts of EpiSODIC, beside the
 EpiSODIC Generator (\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}) and the EpiSODIC App
 (\code{\link[=episodic_run_app]{episodic_run_app()}}). It works without the App: laboratory cases go in as a
 data frame, and the outbreaks and epidemics found in them come out as
 one, a row each. Nothing has to be set up first, and nothing is sent
 anywhere.
-}
-\details{
+
 \code{\link[=episodic_detected_cases]{episodic_detected_cases()}} returns the cases each of them consists of.
 }
 \section{What the case data needs}{

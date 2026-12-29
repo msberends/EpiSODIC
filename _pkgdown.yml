@@ -131,7 +131,9 @@ reference:
   - episodic_demo
 
 - title: The EpiSODIC Generator
-  desc: >
+  desc: |
+    <p><img src="figures/episodic_generator.svg" alt="The EpiSODIC Generator"></p>
+
     Laboratory cases with a known number of outbreaks in them, or the
     outbreaks alone, as one data frame - sized, spread and timed after
     published outbreak surveillance. For testing detection methods,
@@ -142,7 +144,9 @@ reference:
   - episodic_simulation_parameters
 
 - title: The EpiSODIC Detector
-  desc: >
+  desc: |
+    <p><img src="figures/episodic_detector.svg" alt="The EpiSODIC Detector"></p>
+
     A data frame of laboratory cases in, a data frame of outbreaks and
     epidemics out - week by week over a period, or the situation on one
     day. No database, dashboard or configuration needed.
@@ -150,7 +154,9 @@ reference:
   - episodic_detect
 
 - title: The EpiSODIC App
-  desc: >
+  desc: |
+    <p><img src="figures/episodic_app.svg" alt="The EpiSODIC App"></p>
+
     For daily use: detect on a schedule, and assess every outbreak and epidemic in the
     dashboard, with a full audit trail.
   contents:

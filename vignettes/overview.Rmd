@@ -19,6 +19,8 @@ web_screenshot <- function(file, alt) {
 }
 ```
 
+<p><img src="../man/figures/episodic_app.svg" alt="The EpiSODIC App" style="height: 130px;"></p>
+
 EpiSODIC is an automated outbreak and epidemic detection and assessment system for infectious disease epidemiologists. It runs in R, reads laboratory-confirmed infections, detects statistical and rule-based aberrations, reconciles them into persistent outbreaks (localised, at ward through area level) and epidemics (regional, at province and catchment level), and gives epidemiologists a dossier to assess each one, with a full audit trail and outbreak reports for clinical colleagues (e.g. clinical microbiologists) and infection prevention nurses.
 
 EpiSODIC is three-fold: the EpiSODIC Generator simulates cases with known outbreaks, the EpiSODIC Detector finds outbreaks in cases, and the EpiSODIC App is where epidemiologists assess them. This page describes the App. The Detector and the Generator also work without it: see [**Detecting without the app**](https://msberends.github.io/EpiSODIC/articles/detecting-without-the-app.html) and [**Simulating outbreaks**](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html).

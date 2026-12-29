@@ -39,11 +39,15 @@ EpiSODIC is, and will always remain, free and open-source under the GNU GPL-2.
 
 ## 1. The EpiSODIC Generator
 
+<p><img src="man/figures/episodic_generator.svg" alt="The EpiSODIC Generator" style="height: 130px;"></p>
+
 One call returns a data frame of cases, and says of each which outbreak it belongs to. The size, duration, season and spread of an outbreak follow its pathogen and setting, after registries, surveillance reports, genomic studies and a database of 1,430 published hospital outbreaks. Where no source gives a figure, the choice made is stated as such. No outbreak is written with a detector in mind.
 
 [Simulating outbreaks](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html) shows how to use it and where it agrees with other sources and where it does not. The sources are listed in [What the generated outbreaks are based on](https://msberends.github.io/EpiSODIC/articles/detection-validation.html#what-the-generated-outbreaks-are-based-on) and at [`episodic_simulation_parameters()`](https://msberends.github.io/EpiSODIC/reference/episodic_simulation_parameters.html).
 
 ## 2. The EpiSODIC Detector
+
+<p><img src="man/figures/episodic_detector.svg" alt="The EpiSODIC Detector" style="height: 130px;"></p>
 
 A data frame of cases goes in, and a data frame of outbreaks and epidemics comes out; a date, a pathogen and a place are enough. It combines five detectors (Improved Farrington, a same-place rule, a trigger for rare pathogens, the Moving Epidemic Method and CUSUM) over every ward, institution, area, province and the region as a whole. An event that shows in several weeks or at several levels is one outbreak, not many.
 
@@ -87,6 +91,8 @@ All results, the rules behind them and their limits are in [Measuring detection 
 - **Multiplicity.** Every pathogen at every place is tested on its own, so the number of false alarms grows with the number watched.
 
 ## 3. The EpiSODIC App
+
+<p><img src="man/figures/episodic_app.svg" alt="The EpiSODIC App" style="height: 130px;"></p>
 
 The App runs detection on a schedule and puts every outbreak and epidemic before the people who assess them.
 

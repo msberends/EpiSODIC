@@ -11,6 +11,8 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
+<p><img src="../man/figures/episodic_generator.svg" alt="The EpiSODIC Generator" style="height: 130px;"></p>
+
 Laboratory data with known outbreaks in them hardly exist. Real data contain outbreaks nobody recognised, and cannot be shared. The EpiSODIC Generator fills that gap, and anyone can use it, with or without the rest of the package: one call returns one data frame of laboratory-confirmed cases, and says of each case which outbreak it belongs to.
 
 ```{r}

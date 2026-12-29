@@ -19,6 +19,9 @@
 
 #' The EpiSODIC App: Open the Dashboard
 #'
+#' @description
+#' \if{html}{\figure{episodic_app.svg}{options: style="height: 130px;" alt="The EpiSODIC App"}}
+#'
 #' The EpiSODIC App is one of the three parts of EpiSODIC, beside the
 #' EpiSODIC Generator ([episodic_simulate_cases()]) and the EpiSODIC
 #' Detector ([episodic_detect()]).

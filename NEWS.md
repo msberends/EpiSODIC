@@ -2,7 +2,7 @@
 
 ## New
 
-- EpiSODIC is presented as three parts: the EpiSODIC Generator (`episodic_simulate_cases()`), the EpiSODIC Detector (`episodic_detect()`) and the EpiSODIC App (`episodic_run_app()`)
+- EpiSODIC is presented as three parts: the EpiSODIC Generator (`episodic_simulate_cases()`), the EpiSODIC Detector (`episodic_detect()`) and the EpiSODIC App (`episodic_run_app()`), each with a logo
 - `episodic_detect()` detects outbreaks and epidemics in a data frame of cases and returns them as one, a row each, without a database, dashboard or configuration: week by week over a period, or once for the situation on one day; a date, a pathogen and a place are enough
 - `episodic_detected_cases()` returns the cases of each outbreak and epidemic found
 - `episodic_simulate_cases()` returns one data frame of laboratory cases with a known number of outbreaks among them, and names the outbreak of each case, for testing detection methods, training models and teaching

@@ -36,11 +36,12 @@ Invisible; called for its side effect of starting the app. This
 call blocks until the app is stopped.
 }
 \description{
+\if{html}{\figure{episodic_app.svg}{options: style="height: 130px;" alt="The EpiSODIC App"}}
+
 The EpiSODIC App is one of the three parts of EpiSODIC, beside the
 EpiSODIC Generator (\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}) and the EpiSODIC
 Detector (\code{\link[=episodic_detect]{episodic_detect()}}).
-}
-\details{
+
 Launches the Shiny dashboard against a database already populated by
 \code{\link[=episodic_run_cron]{episodic_run_cron()}}: an overview of monitored surveillance streams and
 each cluster's dossier, with charts, its narrative interpretation, and

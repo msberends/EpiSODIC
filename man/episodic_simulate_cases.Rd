@@ -139,6 +139,8 @@ when there were several.}
 }
 }
 \description{
+\if{html}{\figure{episodic_generator.svg}{options: style="height: 130px;" alt="The EpiSODIC Generator"}}
+
 The EpiSODIC Generator is one of the three parts of EpiSODIC, beside the
 EpiSODIC Detector (\code{\link[=episodic_detect]{episodic_detect()}}) and the EpiSODIC App
 (\code{\link[=episodic_run_app]{episodic_run_app()}}). It returns one data frame of
@@ -148,8 +150,7 @@ column \code{outbreak_id} says which outbreak a case belongs to, and is \code{NA
 for the background. Use it to test or compare methods for outbreak
 detection, to train or evaluate a model, to teach, or to try a report
 on, without any patient data.
-}
-\details{
+
 \code{\link[=episodic_simulate_outbreaks]{episodic_simulate_outbreaks()}} returns the outbreaks alone, one row
 per outbreak.
 }

@@ -11,6 +11,8 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
+<p><img src="../man/figures/episodic_detector.svg" alt="The EpiSODIC Detector" style="height: 130px;"></p>
+
 `episodic_detect()` is the EpiSODIC Detector as one function: a data frame of cases in, a data frame of outbreaks and epidemics out. It needs no database, dashboard or configuration, and sends nothing anywhere.
 
 ## In short
