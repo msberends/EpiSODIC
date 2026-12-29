@@ -42,26 +42,32 @@ self-hosted \verb{@font-face} or a link to its provider).
 choosing.
 \item \code{neutral}: text, lines and backgrounds (\code{ink}, \code{muted}, \code{faint},
 \code{border}, \code{bg_subtle}, \code{bg}, \code{surface}).
-\item \code{brand}: \code{primary} and \code{secondary}.
+\item \code{brand}: \code{primary}, \code{secondary}, \code{tertiary}, \code{quaternary} and
+\code{quinary}.
 \item \code{status}: \code{success}, \code{warning} and \code{danger}.
-\item \code{severity}: one ordinal scale, \code{baseline} to \code{very_high}, shared by an
-epidemiologist's verdicts and the Moving Epidemic Method's intensity
-bands, so a step has one colour on every screen.
+\item \code{severity}: the Moving Epidemic Method's intensity bands, \code{baseline}
+to \code{very_high}.
 \item \code{components}: every place where a colour carries a meaning (a
 cluster's state, a care line, the chips in a dossier header, a trend,
 each series of a chart, the header), each naming the colour it is
 drawn in.
 }
 
-These five, the ones in the bar under the header, are the only colours
-EpiSODIC has. Every other tone is a shade of one of them, derived with
-black or white: \verb{<role>_strong} carries white text (the role itself
-where white already reads on it at 4.5:1, otherwise darkened until it
-reads at 7:1), \verb{<role>_soft} is the role with 40\% white (less
-for a role already pale) and \verb{<role>_tint} with 85\%. The navigation bar, filled buttons and links are
-in \code{primary_strong}. Setting \code{primary} alone therefore restyles all of
-them. A shade can be set too, under the section of its role
-(\code{brand: primary_strong}), and is then used as given.
+There are two groups of colours. The five of \code{brand}, those in the bar
+under the header, are the house style and can be anything. The three of
+\code{status} carry a meaning and form one scale, from an ordinary outcome to
+the most serious: \code{success}, \code{warning}, \code{warning_danger} (their equal
+mix), \code{danger} and \code{critical} (\code{danger} with 42\% black). The scale never
+takes a colour from \code{brand}.
+
+Every other tone is a shade of one of these eight, derived with black or
+white: \verb{<role>_strong} carries white text (the role itself where white
+already reads on it at 4.5:1, otherwise darkened until it reads at 7:1),
+\verb{<role>_soft} is the role with 40\% white (less for a role already pale)
+and \verb{<role>_tint} with 85\%. The navigation bar, filled buttons and links
+are in \code{primary_strong}. Setting \code{primary} alone therefore restyles all
+of them. A derived colour can be set too, in the section of its role
+(\code{brand: primary_strong}, \code{status: critical}), and is then used as given.
 
 Any colour may be a quoted hex value or the name of a colour defined
 above it: a swatch, a neutral, brand or status role or a shade of one
@@ -175,43 +181,50 @@ neutral:
 
 # -- Brand ------------------------------------------------------------
 #
-# These defaults are Bootswatch "Yeti" (light), the theme the pkgdown
-# site is built with, so the app and its documentation look alike.
+# Your house style: five colours, those in the bar under the header, which
+# may be anything. Nothing drawn in them says how serious something is. All
+# other tones are shades of them, made with black or white: <role>_strong
+# carries white text, <role>_soft has 40\% white, <role>_tint 85\%. So your
+# house colour as `primary` is all it takes for the navigation bar, buttons,
+# links, charts and backgrounds.
 #
-# With `status` below, these are EpiSODIC's five colours, those in the bar
-# under the header. All other tones are shades of them, made with black or
-# white: <role>_strong carries white text, <role>_soft has 40\% white,
-# <role>_tint 85\%. So your house colour as `primary` is all it takes for
-# the navigation bar, buttons, links, charts and backgrounds.
+# Avoid a bright red or yellow for a colour that charts use (secondary,
+# tertiary): a series could be taken for an alarm.
 #
 # To fix a shade yourself, add it: `primary_strong: "#005F7E"`.
 brand:
-  primary: "#008CBA"
-  secondary: "#333333"
+  primary: "#008CBA"      # navigation bar, buttons, links, case counts
+  secondary: "#43AC6A"    # a second series, the second care line
+  tertiary: "#F8AC59"     # a third series, such as female beside male
+  quaternary: "#F36A5A"   # a fourth
+  quinary: "#333333"      # detections, thresholds, neutral labels
 
 
 # -- Status -----------------------------------------------------------
 #
-# Feedback: whether something worked, needs a look, or failed. Kept for
-# status alone, apart from the brand.
+# The colours with a meaning, apart from the house style. In this order they
+# are one scale, for an epidemiologist's classification and MEM's intensity
+# alike: success, warning, warning_danger, danger, critical. The third is the
+# equal mix of its neighbours and the last is danger with 42\% black; both
+# follow the colours set here. To fix one yourself, add it:
+# `critical: "#82271E"`.
 status:
   success: "#43AC6A"
-  warning: "#F8AC59"
-  danger: "#F36A5A"
+  warning: "#E5B400"
+  danger: "#E04434"
 
 
 # -- Severity ---------------------------------------------------------
 #
-# One ordinal scale, read wherever EpiSODIC grades how serious something
-# is: an epidemiologist's verdict on a cluster and MEM's intensity band
-# alike, so a colour is the same step on every screen, report and email.
+# MEM's intensity bands, on every screen, report and email. The
+# classifications are under `components`, `verdict`, on the same scale.
 # Each step must read as more severe than the one before it at a glance.
 severity:
   baseline: faint
   low: success
   medium: warning
   high: danger
-  very_high: ink
+  very_high: critical
 
 
 # -- Components -------------------------------------------------------
@@ -221,8 +234,8 @@ severity:
 components:
   header:
     navbar: primary_strong            # the bar along the top
-    brand_accent: secondary           # the accented part of the name in it
-    brand_bar: [warning, success, danger, primary, secondary]  # the stripe under it, left to right
+    brand_accent: quinary             # the accented part of the name in it
+    brand_bar: [tertiary, secondary, quaternary, primary, quinary]  # the stripe under it, left to right
   # The state of an outbreak or epidemic, on its chip and its dot.
   state:
     new: primary_soft
@@ -235,18 +248,18 @@ components:
   # colours still tell apart.
   care_line:
     first: primary
-    second: success
-    third: secondary
+    second: secondary
+    third: quinary
     other: muted
   # The outlined chips in the header of an outbreak or epidemic.
   chip:
     level: primary                    # its care line, level and place
-    season: secondary                 # the season an epidemic belongs to
-    during_epidemic: secondary        # an epidemic an outbreak ran during
-    linked_cluster: danger            # another outbreak or epidemic sharing these cases
-    concurrent_cluster: warning       # another outbreak of the same pathogen elsewhere in the same weeks
+    season: quinary                   # the season an epidemic belongs to
+    during_epidemic: quinary          # an epidemic an outbreak ran during
+    linked_cluster: quaternary        # another outbreak or epidemic sharing these cases
+    concurrent_cluster: tertiary      # another outbreak of the same pathogen elsewhere in the same weeks
     flag: primary                     # added by hand, or changed since assessed
-    mute_reason: secondary            # the reasons for muting a stream
+    mute_reason: quinary              # the reasons for muting a stream
   # The direction of a count compared with the period before.
   trend:
     rising: danger
@@ -261,29 +274,29 @@ components:
     bars: primary                     # case counts
     observed: ink                     # an observed line against an expected one
     nowcast: ink                      # the expected final count of weeks still being reported
-    outlook: secondary                # the forecast weeks ahead
-    mem_start: secondary              # MEM's epidemic start threshold
-    mem_end: success                  # MEM's epidemic end threshold
-    positivity: danger                # test positivity
+    outlook: quinary                  # the forecast weeks ahead
+    mem_start: quinary                # MEM's epidemic start threshold
+    mem_end: secondary                # MEM's epidemic end threshold
+    positivity: quaternary            # test positivity
     current_period: primary           # the period being read, among earlier ones
     earlier_periods: muted            # earlier periods, fading with age
     male: primary                     # the age pyramid, and cases by sex
-    female: warning
-    detection: secondary              # a detector firing, on the epicurve and the detections track
+    female: tertiary
+    detection: quinary                # a detector firing, on the epicurve and the detections track
     this_lane: primary_strong         # this outbreak's own row among the outbreaks around it
-    other_outbreak: warning           # cases of another outbreak, on this one's epicurve
+    other_outbreak: tertiary          # cases of another outbreak, on this one's epicurve
     no_outbreak: faint                # cases in no outbreak, on an epicurve
     wider_signal: primary_strong      # cases also in a signal at a coarser level
     this_only: primary_soft           # cases in this outbreak only
   backdrop:                           # fills that stay behind the marks, so not lifted to 3:1
     other_pathogens: faint            # the other pathogens of a place, behind its history
-    window: warning_tint              # the outbreak's own period, behind a longer history
+    window: tertiary_tint             # the outbreak's own period, behind a longer history
   verdict:
-    artefact: secondary_soft          # an epidemiologist's classification, closing to escalating
+    artefact: quinary_soft            # an epidemiologist's classification, closing to escalating
     expected_variation: primary_soft
     cluster_not_yet: warning
-    possible_epidemic: danger
-    confirmed_epidemic: danger_strong
+    possible_epidemic: warning_danger
+    confirmed_epidemic: danger
 }\if{html}{\out{</div>}}
 }
 

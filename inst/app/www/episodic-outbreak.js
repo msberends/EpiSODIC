@@ -192,7 +192,7 @@
     return null;
   }
 
-  var OTHER = ["chart-other-outbreak", "success", "danger", "secondary-soft", "warning-strong"];
+  var OTHER = ["chart-other-outbreak", "secondary", "quaternary", "quinary-soft", "tertiary-strong"];
 
   function otherColours(cases) {
     var ids = [];

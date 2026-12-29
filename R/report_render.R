@@ -373,7 +373,7 @@ episodic_report_scss <- function(palette) {
     `body-color` = palette$ink,
     `body-bg` = palette$surface,
     `primary` = palette$primary,
-    `secondary` = palette$secondary,
+    `secondary` = palette$quinary,
     `success` = palette$success,
     `info` = palette$primary_soft,
     `warning` = palette$warning,

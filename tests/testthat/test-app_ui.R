@@ -146,7 +146,7 @@ test_that("episodic_palette() returns every role, component and derived variant 
   expect_true(all(c(
     "ink", "muted", "surface", "bg",
     "primary", "primary_strong", "primary_soft", "primary_tint",
-    "secondary", "success", "warning", "danger",
+    "secondary", "tertiary", "quaternary", "quinary", "success", "warning", "danger", "critical",
     paste0("severity_", episodic_severity_steps),
     "header_navbar", "header_brand_accent", "header_brand_bar",
     paste0("state_", c("new", "assessing", "monitoring", "closed", "reassess")),
@@ -245,14 +245,15 @@ test_that("one house colour, dark or pale, restyles the app and stays readable",
   expect_equal(pal$state_new, "#ABCDEF")
 })
 
-test_that("no colour is written outside the palette: five colours and the neutrals, and nothing else", {
+test_that("no colour is written outside the palette: five house colours, three with a meaning and the neutrals", {
   hex <- "#[0-9A-Fa-f]{3}([0-9A-Fa-f]{3})?\\b"
   www <- system.file("app", "www", package = "EpiSODIC")
   for (file in list.files(www, "^episodic.*\\.(css|js)$", full.names = TRUE)) {
     expect_false(any(grepl(hex, readLines(file))), info = basename(file))
   }
   tree <- episodic_palette_shipped_tree()
-  expect_length(unlist(tree[c("brand", "status")]), 5)
+  expect_length(tree$brand, 5)
+  expect_length(tree$status, 3)
   expect_false(any(grepl(hex, unlist(tree[c("severity", "components")]))))
 })
 
@@ -268,7 +269,7 @@ test_that("swatches are named once and followed by every role and component that
   expect_equal(pal$state_assessing, "#4A647D")
   expect_equal(pal$secondary, "#CEB9D6")
   expect_equal(pal$chip_level, "#CEB9D6")
-  expect_equal(pal$chip_during_epidemic, "#CEB9D6")
+  expect_equal(pal$care_line_second, "#CEB9D6")
   # A severity step is named with its section.
   pal <- episodic_palette_config_resolve(palette_file(list(
     components = list(trend = list(rising = "severity.high"))
@@ -426,10 +427,10 @@ test_that("a colour too light to read is darkened just enough, keeping its hue",
 })
 
 test_that("a pale role's text variant reads on the page, and chart colours reach 3:1", {
-  path <- palette_file(list(brand = list(secondary = "#CEB9D6"), status = list(success = "#D4C230")))
+  path <- palette_file(list(brand = list(quinary = "#CEB9D6", secondary = "#D4C230")))
   pal <- episodic_palette_config_resolve(path)
-  expect_equal(pal$secondary, "#CEB9D6")
-  for (role in c("secondary_text", "success_text")) {
+  expect_equal(pal$quinary, "#CEB9D6")
+  for (role in c("quinary_text", "secondary_text")) {
     expect_gte(episodic_colour_contrast(pal[[role]], pal$surface), 4.5)
     expect_gte(episodic_colour_contrast(pal[[role]], pal$bg), 4.5)
   }
@@ -439,7 +440,7 @@ test_that("a pale role's text variant reads on the page, and chart colours reach
 })
 
 test_that("an outlined chip in a pale colour still has readable text", {
-  path <- palette_file(list(brand = list(secondary = "#CEB9D6")))
+  path <- palette_file(list(brand = list(quinary = "#CEB9D6")))
   withr::local_envvar(EPISODIC_STYLE = path)
   pal <- episodic_palette()
   html <- as.character(episodic_ui_chip("During E-1", pal$chip_during_epidemic))
@@ -460,11 +461,11 @@ test_that("the brand bar takes any number of stripes, and is kept whole when one
   expect_equal(problem_reasons(path), "unresolved_reference")
 })
 
-test_that("the severity scale ships five steps, drawn in the five colours and the neutrals", {
+test_that("the severity scale ships five steps, from the neutral grey to critical", {
   pal <- episodic_palette_shipped()
   expect_equal(
     unlist(pal[paste0("severity_", episodic_severity_steps)], use.names = FALSE),
-    unlist(pal[c("faint", "success", "warning", "danger", "ink")], use.names = FALSE)
+    unlist(pal[c("faint", "success", "warning", "danger", "critical")], use.names = FALSE)
   )
   # From medium up, each step is darker than the one before it, so the
   # top of the scale still reads in order without colour vision and in
@@ -479,44 +480,41 @@ test_that("the severity scale ships five steps, drawn in the five colours and th
   expect_equal(length(unique(unlist(pal[paste0("severity_", episodic_severity_steps)]))), 5)
 })
 
-test_that("every verdict and every intensity band is a step on one severity scale", {
-  pal <- episodic_palette()
-  expect_equal(episodic_ui_verdict_severity("artefact"), "baseline")
-  expect_equal(episodic_ui_verdict_severity("expected_variation"), "baseline")
-  expect_equal(episodic_ui_verdict_severity("season_ended"), "baseline")
-  expect_equal(episodic_ui_verdict_severity("cluster_not_yet"), "low")
-  expect_equal(episodic_ui_verdict_severity("season_not_yet"), "low")
-  expect_equal(episodic_ui_verdict_severity("possible_epidemic"), "medium")
-  expect_equal(episodic_ui_verdict_severity("confirmed_epidemic"), "high")
-  expect_equal(episodic_ui_verdict_severity("season_started"), "high")
-  expect_equal(episodic_ui_verdict_colour("confirmed_epidemic"), pal$severity_high)
-  expect_equal(episodic_ui_verdict_colour("possible_epidemic"), pal$severity_medium)
-  expect_equal(episodic_ui_verdict_colour("artefact"), pal$severity_baseline)
-  # The top step is a measured intensity, never a judgement.
-  verdicts <- c(
-    "artefact", "expected_variation", "cluster_not_yet", "possible_epidemic",
-    "confirmed_epidemic", "season_started", "season_not_yet", "season_ended"
+test_that("the scale runs from success to critical, and no house colour reaches it", {
+  pal <- episodic_palette_shipped()
+  verdicts <- c("cluster_not_yet", "possible_epidemic", "confirmed_epidemic")
+  scale <- function() {
+    c(
+      vapply(verdicts, episodic_ui_verdict_colour, character(1)),
+      vapply(c("low", "medium", "high", "very_high"), episodic_ui_intensity_colour, character(1))
+    )
+  }
+  shipped <- scale()
+  expect_equal(
+    unname(shipped),
+    unlist(pal[c("warning", "warning_danger", "danger", "success", "warning", "danger", "critical")], use.names = FALSE)
   )
-  expect_false("very_high" %in% vapply(verdicts, episodic_ui_verdict_severity, character(1)))
+  expect_equal(pal$warning_danger, episodic_colour_mix(pal$warning, pal$danger, 0.5))
+  expect_equal(episodic_ui_verdict_colour("season_started"), pal$danger)
+  # Something that is not a verdict or a step is muted.
+  for (none in list(NA_character_, "not_a_verdict")) {
+    expect_equal(episodic_ui_verdict_colour(none), pal$muted)
+    expect_equal(episodic_ui_severity_colour(none), pal$muted)
+  }
 
-  # Something that is not a step - no verdict, an unknown one, no
-  # intensity measured - is muted, never drawn as the baseline step.
-  expect_true(is.na(episodic_ui_verdict_severity(NA_character_)))
-  expect_true(is.na(episodic_ui_verdict_severity("not_a_verdict")))
-  expect_equal(episodic_ui_verdict_colour("not_a_verdict"), pal$muted)
-  expect_equal(episodic_ui_severity_colour(NA_character_), pal$muted)
-  expect_equal(episodic_ui_severity_colour(character(0)), pal$muted)
-  expect_equal(episodic_ui_severity_colour("extreme"), pal$muted)
-})
-
-test_that("an instance recolours the severity scale for verdicts and intensity bands at once", {
-  path <- palette_file(list(severity = list(high = "#7F0000")))
+  # All five house colours changed: the scale stays as it was.
+  house <- c("primary", "secondary", "tertiary", "quaternary", "quinary")
+  path <- palette_file(list(brand = stats::setNames(as.list(c("#7A1F3D", "#FF0000", "#00FF00", "#FFFF00", "#0000FF")), house)))
   withr::local_envvar(EPISODIC_STYLE = path)
+  expect_equal(episodic_palette()$tertiary, "#00FF00")
+  expect_equal(scale(), shipped)
 
-  expect_equal(episodic_ui_verdict_colour("confirmed_epidemic"), "#7F0000")
-  expect_equal(episodic_ui_intensity_colour("high"), "#7F0000")
-  expect_equal(episodic_ui_severity_colour("medium"), episodic_palette_shipped()$severity_medium)
-  expect_length(episodic_palette_problems(path), 0)
+  # The mix and `critical` follow the colours they are made of, and stay
+  # apart from a red dark enough to carry white text itself.
+  withr::local_envvar(EPISODIC_STYLE = palette_file(list(status = list(danger = "#A01010"))))
+  pal <- episodic_palette()
+  expect_equal(episodic_ui_verdict_colour("possible_epidemic"), episodic_colour_mix(pal$warning, "#A01010", 0.5))
+  expect_false(pal$critical == pal$danger)
 })
 
 test_that("text on a filled colour is whichever of ink, white and black reads on it", {

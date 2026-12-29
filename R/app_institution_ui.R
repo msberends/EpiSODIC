@@ -98,7 +98,7 @@ episodic_ui_in_colour <- function(verdict, is_open) {
   if (is.na(verdict)) {
     return(pal$backdrop_other_pathogens)
   }
-  episodic_ui_ov_verdict_colour(verdict)
+  episodic_ui_verdict_colour(verdict)
 }
 
 #' The colours of many outbreaks, the palette read once

@@ -185,7 +185,7 @@ episodic_ui_ov_status <- function(m, rec, lang) {
     shiny::tagList(
       shiny::tags$div(
         class = "episodic-ov-prior",
-        style = sprintf("border-inline-start-color:%s", episodic_ui_ov_verdict_colour(last$verdict)),
+        style = sprintf("border-inline-start-color:%s", episodic_ui_verdict_colour(last$verdict)),
         shiny::tags$div(
           shiny::tags$strong(episodic_verdict_label(last$verdict, level = m$level, lang = lang)),
           paste0(" \u00b7 ", rec$actor(last$user_id), ", ", episodic_ov_day(when, lang = lang))
@@ -224,15 +224,6 @@ episodic_ui_ov_status <- function(m, rec, lang) {
     ),
     body
   )
-}
-
-#' The colour of a verdict, from the palette's verdict components
-#' @keywords internal
-#' @noRd
-episodic_ui_ov_verdict_colour <- function(verdict) {
-  pal <- episodic_palette()
-  key <- paste0("verdict_", verdict)
-  if (!is.null(pal[[key]])) pal[[key]] else pal$muted
 }
 
 #' @keywords internal
@@ -328,7 +319,7 @@ episodic_ui_ov_verdict_button <- function(verdict, key, m, lang) {
     `data-ov-verdict` = verdict,
     `data-ov-key` = key,
     `aria-pressed` = "false",
-    style = sprintf("--ov-verdict:%s", episodic_ui_ov_verdict_colour(verdict)),
+    style = sprintf("--ov-verdict:%s", episodic_ui_verdict_colour(verdict)),
     shiny::tags$span(class = "episodic-ov-dot"),
     shiny::tags$span(
       class = "episodic-ov-verdict-text",
@@ -623,7 +614,7 @@ episodic_ui_ov_history <- function(m, rec, can_assess, lang) {
   rows <- episodic_ov_history_rows(m, rec, lang)
   colour <- function(kind) {
     if (startsWith(kind, "verdict_")) {
-      return(sprintf("background:%s", episodic_ui_ov_verdict_colour(sub("^verdict_", "", kind))))
+      return(sprintf("background:%s", episodic_ui_verdict_colour(sub("^verdict_", "", kind))))
     }
     NULL
   }
@@ -743,7 +734,7 @@ episodic_ui_ov_footer <- function(m, rec, lang) {
   epidemic <- identical(m$kind, "epidemic")
   verdicts <- c(episodic_ov_verdicts, if (epidemic) episodic_ev_declarations)
   labels <- vapply(verdicts, episodic_verdict_label, character(1), level = m$level, lang = lang)
-  colours <- vapply(verdicts, episodic_ui_ov_verdict_colour, character(1))
+  colours <- vapply(verdicts, episodic_ui_verdict_colour, character(1))
   shiny::tags$div(
     class = "episodic-ov-footer",
     `data-ov-input` = if (epidemic) "epidemic_assess_submit" else "assess_submit",
@@ -843,7 +834,7 @@ episodic_ui_ov_bulk <- function(lang) {
                 episodic_tr(paste0("verdict.", v, ".hint"), lang = lang)
               ),
               `aria-pressed` = "false",
-              style = sprintf("--ov-verdict:%s", episodic_ui_ov_verdict_colour(v)),
+              style = sprintf("--ov-verdict:%s", episodic_ui_verdict_colour(v)),
               shiny::tags$span(class = "episodic-ov-rung-bar"),
               shiny::tags$span(episodic_tr(paste0("ov.verdict_short.", v), lang = lang))
             )

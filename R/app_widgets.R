@@ -1001,13 +1001,10 @@ episodic_ui_part_of_note <- function(con,
 
 #' The palette colour of one step on the severity scale
 #'
-#' One ordinal scale for everything EpiSODIC grades: an epidemiologist's
-#' verdict (`episodic_ui_verdict_severity()`) and MEM's intensity band
-#' (`episodic_mem_intensity_level()`) are both read onto it, so a colour
-#' is the same step wherever it appears. Anything that is not a step -
-#' no verdict yet, no intensity measured - is `muted`, never
-#' `severity_baseline`: an absent judgement or measurement drawn as the
-#' lowest step would read as a finding of baseline.
+#' For MEM's intensity band (`episodic_mem_intensity_level()`). Anything
+#' that is not a step - no intensity measured - is `muted`, never
+#' `severity_baseline`: an absent measurement drawn as the lowest step
+#' would read as a finding of baseline.
 #'
 #' @param step One of `episodic_severity_steps`, or anything else.
 #' @return A hex colour.
@@ -1026,35 +1023,11 @@ episodic_ui_severity_colour <- function(step) {
 #' @noRd
 episodic_severity_steps <- c("baseline", "low", "medium", "high", "very_high")
 
-#' Which severity step a verdict sits on
+#' The colour of a verdict, the same on every screen
 #'
-#' Terminal verdicts - nothing here, or nothing unusual - are the
-#' baseline; "not yet" is low, "possible" medium, and a confirmed or
-#' declared epidemic high. No verdict reaches `very_high`: that step is a
-#' measured intensity, not a judgement.
+#' Read from the palette's `verdict` components. Anything that is not a
+#' verdict is `muted`: an absent judgement drawn as one would read as one.
 #'
-#' @param verdict An `episodic_assessment_event.verdict` value.
-#' @return A step from `episodic_severity_steps`, or `NA_character_` for
-#'   anything that is not a verdict.
-#' @keywords internal
-#' @noRd
-episodic_ui_verdict_severity <- function(verdict) {
-  if (length(verdict) != 1 || is.na(verdict)) {
-    return(NA_character_)
-  }
-  switch(verdict,
-    artefact = "baseline",
-    expected_variation = "baseline",
-    season_ended = "baseline",
-    cluster_not_yet = "low",
-    season_not_yet = "low",
-    possible_epidemic = "medium",
-    confirmed_epidemic = "high",
-    season_started = "high",
-    NA_character_
-  )
-}
-
 #' @param verdict One of `episodic_ui_assessment_form()`'s verdict keys
 #'   (`"artefact"`, `"expected_variation"`, `"cluster_not_yet"`,
 #'   `"possible_epidemic"`, `"confirmed_epidemic"`) or an epidemic
@@ -1063,7 +1036,17 @@ episodic_ui_verdict_severity <- function(verdict) {
 #' @keywords internal
 #' @noRd
 episodic_ui_verdict_colour <- function(verdict) {
-  episodic_ui_severity_colour(episodic_ui_verdict_severity(verdict))
+  pal <- episodic_palette()
+  if (length(verdict) != 1 || is.na(verdict)) {
+    return(pal$muted)
+  }
+  verdict <- switch(verdict,
+    season_started = "confirmed_epidemic",
+    season_not_yet = "cluster_not_yet",
+    season_ended = "artefact",
+    verdict
+  )
+  pal[[paste0("verdict_", verdict)]] %||% pal$muted
 }
 
 #' The lattice levels that produce outbreaks rather than epidemics

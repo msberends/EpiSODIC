@@ -4423,7 +4423,7 @@ dl.episodic-settings dd { margin: 0; }
   display: block;
 }
 .episodic-ev-declare {
-  background: var(--episodic-backdrop-window);
+  background: var(--episodic-warning-tint);
   border: 1px solid var(--episodic-warning-soft);
   border-radius: var(--episodic-radius-card);
   padding: 14px 16px;
