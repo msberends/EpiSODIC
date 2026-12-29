@@ -157,8 +157,9 @@
     var band = pw / weeks.length;
     var bw = Math.max(4, Math.min(44, band * 0.72));
     var every = band >= 30 ? 1 : band >= 15 ? 2 : 4;
-    var counted = cssVar("primary-strong");
+    var counted = cssVar("primary");
     var other = cssVar("primary-soft");
+    var otherLine = cssVar("primary-soft-line");
     weeks.forEach(function (w, i) {
       var cx = L + band * (i + 0.5);
       var g = svg("g", { "class": "episodic-ev-bar" + (w.inc ? " episodic-ev-bar-incomplete" : "") });
@@ -167,7 +168,7 @@
       g.appendChild(svg("title", {}, title));
       var other_n = Math.max(0, w.n - w.c);
       if (w.c > 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(w.c), width: bw, height: y(0) - y(w.c), fill: counted })); }
-      if (other_n > 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(w.n), width: bw, height: y(w.c) - y(w.n), fill: other })); }
+      if (other_n > 0) { g.appendChild(svg("rect", { x: cx - bw / 2 + 0.5, y: y(w.n) + 0.5, width: bw - 1, height: Math.max(0, y(w.c) - y(w.n) - 1), fill: other, stroke: otherLine, "stroke-width": 1 })); }
       if (w.n === 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(0) - 1.5, width: bw, height: 1.5, fill: cssVar("faint") })); }
       g.appendChild(svg("text", { x: cx, y: y(w.n) - 4, "text-anchor": "middle", "class": "episodic-ev-value" }, w.n));
       if (w.l) {
@@ -267,7 +268,7 @@
       s.appendChild(svg("text", { x: ox, y: T - 6, "text-anchor": "middle", "class": "episodic-ev-axis" }, fmt(data.t.typical_onset, { week: ov.labels[ov.typical.onset - 1] })));
     }
     if (cur) {
-      var strong = cssVar("primary-strong");
+      var strong = cssVar("primary-line");
       s.appendChild(svg("path", { d: path(cur.n), fill: "none", stroke: hl === cur.season ? accent : strong, "stroke-width": 2.8 }));
       var last = -1;
       cur.n.forEach(function (v, i) {

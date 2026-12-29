@@ -228,6 +228,9 @@ test_that("one house colour, dark or pale, restyles the app and stays readable",
     expect_gte(episodic_colour_contrast(pal$header_navbar, pal$header_navbar_muted), episodic_contrast_text)
     expect_gte(episodic_colour_contrast(pal$header_navbar_lit, pal$header_navbar_on), episodic_contrast_text)
     expect_equal(pal$header_navbar, house)
+    # Cases are in the house colour itself, and what is beside them is lighter.
+    expect_equal(pal$chart_wider_signal, house)
+    expect_gt(episodic_colour_luminance(pal$chart_this_only), episodic_colour_luminance(house))
     path <- palette_file(list(primary = house))
     expect_length(episodic_palette_problems(path), 0)
     pal <- episodic_palette_config_resolve(path)

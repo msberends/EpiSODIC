@@ -55,7 +55,6 @@ rsconnect/
 *.yaml
 !inst/config/episodic_default_config.yaml
 !inst/config/episodic_default_style.yaml
-!inst/config/episodic_style_template.yaml
 !inst/plugins/*.yaml
 !.github/**/*.yaml
 !_pkgdown.yaml

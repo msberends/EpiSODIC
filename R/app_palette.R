@@ -318,10 +318,10 @@ episodic_palette_components <- list(
   chart_male = "primary_bright", # the age pyramid, and cases by sex
   chart_female = "tertiary",
   chart_detection = "quinary", # a detector firing, on the epicurve and the detections track
-  chart_this_lane = "primary_strong", # this outbreak's own row among the outbreaks around it
+  chart_this_lane = "primary", # this outbreak's own row among the outbreaks around it
   chart_other_outbreak = "tertiary", # cases of another outbreak, on this one's epicurve
   chart_no_outbreak = "faint", # cases in no outbreak, on an epicurve
-  chart_wider_signal = "primary_strong", # cases also in a signal at a coarser level
+  chart_wider_signal = "primary", # cases also in a signal at a coarser level
   chart_this_only = "primary_soft", # cases in this outbreak only
   # fills that stay behind the marks, so not lifted to 3:1
   backdrop_other_pathogens = "faint", # the other pathogens of a place, behind its history
@@ -347,8 +347,7 @@ episodic_colour_shade <- function(colour, shade) {
   white <- "#FFFFFF"
   switch(shade,
     strong = episodic_colour_readable(colour, white, min_ratio = 7),
-    # A pale colour stays visible as a bar or a dot on white.
-    soft = episodic_colour_readable(episodic_colour_mix(colour, white, 0.4), white, min_ratio = 1.8),
+    soft = episodic_colour_readable(episodic_colour_mix(colour, white, 0.4), white, min_ratio = 1.3),
     tint = episodic_colour_mix(colour, white, 0.85)
   )
 }
@@ -529,8 +528,23 @@ episodic_palette_derive <- function(palette) {
     palette$header_navbar,
     min_ratio = 3
   )
+  # Lines and marks are lifted to 3:1. Cases drawn in the house colour are
+  # filled areas, and stay that colour unless it is nearly white.
+  filled <- c("chart_bars", "chart_male", "chart_this_lane", "chart_wider_signal", "chart_this_only")
   for (name in grep("^chart_", names(palette), value = TRUE)) {
-    palette[[name]] <- episodic_colour_readable(palette[[name]], palette$surface, min_ratio = 3)
+    palette[[name]] <- episodic_colour_readable(
+      palette[[name]],
+      palette$surface,
+      min_ratio = if (name %in% filled) 1.3 else 3
+    )
+  }
+  # The house colour as a line, and the outline of an area in its soft
+  # shade: only where that shade is too pale to stand on its own.
+  palette$primary_line <- episodic_colour_readable(palette$primary, palette$surface, min_ratio = 3)
+  palette$primary_soft_line <- if (episodic_colour_contrast(palette$primary_soft, palette$surface) >= 1.8) {
+    palette$primary_soft
+  } else {
+    palette$primary_line
   }
   palette$chart_detection_on <- episodic_colour_on(palette$chart_detection, palette$ink)
   # A stripe that would disappear against the navigation bar above it, as

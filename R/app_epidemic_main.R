@@ -723,7 +723,7 @@ episodic_ui_ev_seasons <- function(m, lang) {
       } else {
         episodic_tr("ev.seasons.f_cases_plain", lang = lang)
       },
-      "var(--episodic-primary-strong)"
+      "var(--episodic-primary-line)"
     ),
     fact(
       episodic_tr("ev.seasons.f_peak", n = episodic_format_number(cur$peak, lang = lang), lang = lang),
@@ -903,7 +903,7 @@ episodic_ui_ev_season_table <- function(m, lang) {
             if (is.na(cur$peak_week)) episodic_tr("misc.dash", lang = lang) else episodic_ev_week(cur$peak_week, lang),
             if (rising && identical(cur$peak_index, max(which(!is.na(cur$n))))) episodic_tr("ev.table.rising", lang = lang) else ""
           )),
-          shiny::tags$td(episodic_ev_spark_svg(cur$n, top, "var(--episodic-primary-strong)")),
+          shiny::tags$td(episodic_ev_spark_svg(cur$n, top, "var(--episodic-primary-line)")),
           level_cell(cur$level)
         )
       )

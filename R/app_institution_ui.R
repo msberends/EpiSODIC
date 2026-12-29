@@ -93,7 +93,7 @@ episodic_ui_in_spark <- function(values, w = 60, h = 16) {
 episodic_ui_in_colour <- function(verdict, is_open) {
   pal <- episodic_palette()
   if (isTRUE(is_open)) {
-    return(pal$primary_strong)
+    return(pal$primary)
   }
   if (is.na(verdict)) {
     return(pal$backdrop_other_pathogens)

@@ -4189,7 +4189,7 @@ dl.episodic-settings dd { margin: 0; }
   position: absolute;
   inset-block: -3px;
   inline-size: 2px;
-  background: var(--episodic-primary-strong);
+  background: var(--episodic-primary-line);
 }
 .episodic-ev-ci-one {
   position: absolute;
@@ -4205,10 +4205,11 @@ dl.episodic-settings dd { margin: 0; }
   color: var(--episodic-success-text);
 }
 .episodic-ev-fill-counted {
-  background: var(--episodic-primary-strong);
+  background: var(--episodic-primary);
 }
 .episodic-ev-fill-other {
   background: var(--episodic-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--episodic-primary-soft-line);
 }
 .episodic-ev-weekly,
 .episodic-ev-overlay {
@@ -4238,7 +4239,7 @@ dl.episodic-settings dd { margin: 0; }
 .episodic-ev-now {
   font-size: 12px;
   font-weight: 600;
-  fill: var(--episodic-primary-strong);
+  fill: var(--episodic-primary-line);
 }
 .episodic-ev-bar-incomplete rect {
   opacity: 0.6;
@@ -4346,7 +4347,7 @@ dl.episodic-settings dd { margin: 0; }
   margin-block-start: 14px;
 }
 .episodic-ev-fact {
-  border-inline-start: 4px solid var(--episodic-primary-strong);
+  border-inline-start: 4px solid var(--episodic-primary-line);
   padding-inline-start: 12px;
 }
 .episodic-ev-fact-big {
@@ -4365,7 +4366,7 @@ dl.episodic-settings dd { margin: 0; }
   margin-inline-end: 6px;
 }
 .episodic-ev-line-current {
-  border-block-start: 3px solid var(--episodic-primary-strong);
+  border-block-start: 3px solid var(--episodic-primary-line);
 }
 .episodic-ev-line-earlier {
   border-block-start: 2px solid var(--episodic-faint);
