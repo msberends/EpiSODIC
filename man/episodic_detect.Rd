@@ -62,8 +62,8 @@ and a kept database use as well.}
 \code{"area"}, \code{"province"} or \code{"region"}. An event that shows at
 several levels is one row.}
 \item{\code{place}}{The place itself: the ward with its institution, the
-institution, or the code of the area, province or region. \code{NA} for
-an institution the cases do not name.}
+institution, the code of the area or province, or
+\code{"whole region"}. \code{NA} for an institution the cases do not name.}
 \item{\code{institution}, \code{ward}}{The same, in columns of their own; \code{NA}
 where they do not apply.}
 \item{\code{first_day}, \code{last_day}}{The sample dates of its first and
@@ -134,7 +134,8 @@ period, and on \code{to} when that is another day, with the cases sampled up
 to that day. Up to 13 weekly runs before \code{from} come first, so that the
 period does not begin with everything already going on. This is how
 detection was validated, see \code{vignette("detection-validation")}, and it
-is what gives each outbreak the date it was detected on.
+is what gives each outbreak the date it was detected on. A year takes a
+few minutes.
 
 With \code{weekly = FALSE}, detection runs once, on \code{to}, and looks back as
 far as the detectors do, up to 90 days. This is the situation on that

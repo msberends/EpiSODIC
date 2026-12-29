@@ -7,6 +7,7 @@
 - `episodic_simulate_cases()` returns one data frame of laboratory cases with a known number of outbreaks among them, and names the outbreak of each case, for testing detection methods, training models and teaching
 - `episodic_simulate_outbreaks()` returns the outbreaks alone, one row each
 - `episodic_simulation_parameters()` gives the size and duration of outbreaks by setting and pathogen, with the source of each figure and whether it is reported, derived or assumed; a changed table can be passed back
+- `vignette("detecting-without-the-app")` shows how to detect outbreaks in your own data from R
 - `vignette("outbreak-simulation")` describes the generator, and where it agrees with sources it does not draw from and where it does not
 - `vignette("external-validation")` is the guideline for a laboratory that validates EpiSODIC on its own data; the scripts in `inst/validation` replay a past year week by week, give each assessor a board of their own, and file and analyse results that hold no dates, places, patients or free text
 - The case data can carry an optional `marker` column (`NDM`, `ESBL`, `mecA`): with its species it adds the case to CPE, ESBL, MRSA, VRE, STEC and the other groups, and an extract without the column works as before
@@ -46,7 +47,7 @@
 - One season is one epidemic: when a pathogen falls below its MEM threshold and crosses it again in the same season, this is recorded in the epidemic that season already has, and no second one opens. That epidemic keeps its own days and cases, and returns for reassessment if it was assessed or closed
 - Detectors are shown as Farrington, CUSUM, Same Place, Rare, and MEM on the dashboard and in reports, translated where they are words; stored names and configuration keys are as they were
 - The default configuration file holds example settings, as comments, for the improved and the original Farrington method
-- The published validation results are those of this version, measured on newly generated outbreaks: 89.8% of outbreaks found, 79% precision and F2 0.87, no measurable difference from version 0.28.0
+- The validation study of this version, on 68 newly generated histories with 355 outbreaks of 3 or more cases: 83.1% of outbreaks found at a precision of 78%, with an F2 of 0.82 and an F1 of 0.80, both the highest of all methods measured
 - The validation study compares EpiSODIC with eight methods at 30 settings in all, from lenient to strict, and reports every one; F2 is its main overall measure and F1 stands beside it
 - The database schema starts again at version 25, as the stream keys on file change, cases carry a marker and each run stores summaries for the dashboard, among them positives per institution, pathogen and month and each pathogen's course across the catchment; a database from before it is refused as pre-release and must be recreated with `episodic_db_create(overwrite = TRUE)`
 - One event is one dossier, under its most specific name: a cluster of a broader pathogen (*S. aureus*) is filed behind the more specific one (MRSA) that explains it, and stands beside it only when it rises beyond that event

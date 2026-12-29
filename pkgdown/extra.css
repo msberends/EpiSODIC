@@ -20,6 +20,32 @@
   ) 1;
 }
 
+/* The Info menu lists every guide: in the navbar's own colour, with group
+   headings that can be read on it, and as tall as the window allows
+   instead of pkgdown's 280 pixels. */
+.navbar .dropdown-menu {
+  --bs-dropdown-header-color: #F8AC59;
+  max-height: calc(100vh - 80px);
+  background-color: #005F7A;
+}
+.navbar .dropdown-menu .dropdown-item {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+  color: #FFFFFF;
+}
+.navbar .dropdown-menu .dropdown-item:hover,
+.navbar .dropdown-menu .dropdown-item:focus {
+  background-color: #008CBA;
+}
+.navbar .dropdown-menu .dropdown-header {
+  padding-top: 0.3rem;
+  padding-bottom: 0.2rem;
+}
+.navbar .dropdown-menu .fa {
+  width: 1.5em;
+  text-align: center;
+}
+
 /* Callouts written in GitHub's alert syntax, turned into Bootstrap
    alerts by extra.js: the lead-in in bold as on GitHub, and no margin
    under the last paragraph inside the box. */

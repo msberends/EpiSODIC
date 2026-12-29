@@ -26,42 +26,101 @@ template:
   bslib:
     # Match the app's own typeface (--episodic-font in
     # inst/app/www/episodic.css, loaded the same way in R/app_ui.R).
-    base_font: {google: "IBM Plex Sans"}
+    base_font: {google: {family: "IBM Plex Sans", wght: [400, 600]}}
 
 navbar:
   type: dark
+  structure:
+    left: [info, reference, news]
+    right: [search, github]
+  components:
+    info:
+      text: Info
+      icon: fa-circle-info
+      menu:
+      - text: Overview
+        icon: fa-map
+        href: articles/overview.html
+      - text: Frequently asked questions
+        icon: fa-circle-question
+        href: articles/faq.html
+      - text: ---------
+      - text: From R, without the app
+      - text: Detecting without the app
+        icon: fa-magnifying-glass-chart
+        href: articles/detecting-without-the-app.html
+      - text: Simulating outbreaks
+        icon: fa-dice
+        href: articles/outbreak-simulation.html
+      - text: ---------
+      - text: Running the app
+      - text: Getting your data in
+        icon: fa-file-import
+        href: articles/data-format.html
+      - text: Deployment
+        icon: fa-server
+        href: articles/deployment.html
+      - text: Pathogen names
+        icon: fa-bacterium
+        href: articles/pathogen-names.html
+      - text: Notifications
+        icon: fa-bell
+        href: articles/notifications.html
+      - text: Scheduled reports
+        icon: fa-calendar-check
+        href: articles/scheduled-reports.html
+      - text: Importing and exporting data
+        icon: fa-right-left
+        href: articles/import-export.html
+      - text: Plugins
+        icon: fa-plug
+        href: articles/plugins.html
+      - text: Environment variables
+        icon: fa-gear
+        href: articles/environment-variables.html
+      - text: ---------
+      - text: How detection works
+      - text: Detection and reconciliation
+        icon: fa-diagram-project
+        href: articles/detection-reconciliation.html
+      - text: Tuning detection
+        icon: fa-sliders
+        href: articles/tuning-detection.html
+      - text: Measuring detection against known truth
+        icon: fa-bullseye
+        href: articles/detection-validation.html
+      - text: Validating EpiSODIC at a site
+        icon: fa-clipboard-check
+        href: articles/external-validation.html
 
 articles:
 - title: Get started
-  desc: >
-    What EpiSODIC does, and the fastest path from nothing to a working
-    instance.
   contents:
   - overview
+  - faq
+
+- title: From R, without the app
+  contents:
+  - detecting-without-the-app
+  - outbreak-simulation
+
+- title: Running the app
+  contents:
   - data-format
   - deployment
-
-- title: Configure
-  desc: >
-    Tune detection behaviour and set up notifications.
-  contents:
-  - tuning-detection
+  - pathogen-names
   - notifications
   - scheduled-reports
-  - pathogen-names
   - import-export
   - plugins
-
-- title: Reference
-  desc: >
-    Look these up as needed rather than reading start to finish.
-  contents:
   - environment-variables
+
+- title: How detection works
+  contents:
   - detection-reconciliation
+  - tuning-detection
   - detection-validation
   - external-validation
-  - outbreak-simulation
-  - faq
 
 reference:
 - title: Try it out
@@ -71,7 +130,7 @@ reference:
   contents:
   - episodic_demo
 
-- title: 1. The outbreak generator
+- title: The outbreak generator
   desc: >
     Laboratory cases with a known number of outbreaks in them, or the
     outbreaks alone, as one data frame - sized, spread and timed after
@@ -82,7 +141,7 @@ reference:
   - episodic_simulate_outbreaks
   - episodic_simulation_parameters
 
-- title: 2. The outbreak detector
+- title: The outbreak detector
   desc: >
     A data frame of laboratory cases in, a data frame of outbreaks and
     epidemics out - week by week over a period, or the situation on one
@@ -90,7 +149,7 @@ reference:
   contents:
   - episodic_detect
 
-- title: 3. The dashboard, for daily use
+- title: The app, for daily use
   desc: >
     Detect on a schedule, and assess every outbreak and epidemic in the
     dashboard, with a full audit trail.

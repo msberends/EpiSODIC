@@ -2,20 +2,26 @@
 
 [![R-CMD-check](https://github.com/msberends/EpiSODIC/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/msberends/EpiSODIC/actions/workflows/R-CMD-check.yaml)
 
-EpiSODIC is an R package that detects aberrations in laboratory-confirmed infections, reconciles them into persistent outbreaks and epidemics, and gives epidemiologists a dashboard to assess each one. **What it does and how to use it is on the website: <https://msberends.github.io/EpiSODIC/>.**
+EpiSODIC is an R package that provides three things:
 
-This page is for reviewers and anyone who wants to check the work: how the repository is laid out, where the synthetic outbreak generator is, and how to reproduce the detection validation study exactly.
+1. **An outbreak generator**, informed by 27 published sources: `episodic_simulate_cases()`
+2. **An outbreak detector**, with the highest F1 and F2 score of all methods measured: `episodic_detect()`
+3. **An app for daily use**, in which infectious disease epidemiologists assess every outbreak and epidemic, with a permanent audit trail: `episodic_run_app()`
+
+**How to use them is on the website: <https://msberends.github.io/EpiSODIC/>.**
+
+This page is for reviewers and anyone who wants to check the work: how the repository is laid out, what the generator is based on, and how to reproduce the validation study exactly.
 
 ## How the repository is laid out
 
 | Path | Holds |
 |---|---|
-| `R/` | The package source. Detectors: `detect_farrington.R`, `detect_same_place.R`, `detect_rare_trigger.R`, `detect_mem.R`, `detect_cusum.R`. The geographic lattice (`lattice_*.R`), reconciliation and suppression, the database layer (`db_*.R`), the dashboard (`app_*.R`), reports, notifications, import and export, plugins. The generator of the validation study is `cases_synthetic.R`, the one for general use `simulate_outbreaks.R`; the validation replay is `validate_detection.R`, the comparators `validate_comparator.R` |
+| `R/` | The package source. Detectors: `detect_farrington.R`, `detect_same_place.R`, `detect_rare_trigger.R`, `detect_mem.R`, `detect_cusum.R`. The geographic lattice (`lattice_*.R`), reconciliation and suppression, the database layer (`db_*.R`), the dashboard (`app_*.R`), reports, notifications, import and export, plugins. Detection without the app is `detect.R`. The generator is `simulate_outbreaks.R`, the region it simulates `cases_synthetic.R`; the validation replay is `validate_detection.R`, the comparators `validate_comparator.R` |
 | `inst/config/` | The shipped configuration, pathogen configuration and colour palette |
 | `inst/sql/` | The database schema |
 | `inst/app/`, `inst/i18n/`, `inst/mail/`, `inst/report/` | The dashboard's assets, its languages, email and outbreak report templates |
 | `inst/validation/` | The scripts and the pathogen list for the external validation at a site; `vignettes/external-validation.Rmd` is the guideline |
-| `tests/testthat/` | The test suite; `test-cases_synthetic_design.R` checks the generator's documented properties |
+| `tests/testthat/` | The test suite; `test-simulate_outbreaks.R` checks the generator's documented properties |
 | `vignettes/` | The documentation published on the website; `detection-validation.Rmd` describes the validation |
 | `data-raw/validation/` | The detection validation study (below) |
 | `data-raw/external_validation/` | A rehearsal of the external validation with two made-up sites, checked against the known answer |
@@ -35,7 +41,7 @@ Nothing under `data-raw/` is part of the installed package: to run any of it, cl
 | `data-raw/validation/README.md` | How to run it, every scenario, and every output file |
 | `data-raw/validation/HANDOVER.md` | Methods, decisions, results and limitations, round by round |
 | `data-raw/validation/outbreak_realism_literature.md` | The literature the outbreak generator is based on, source by source |
-| `data-raw/validation/results/*.csv` | The study's results. Those of the 0.30.0 study on the earlier generator are named `*_0.30.0.old.*`; that study is run again on `episodic_simulate_cases()` |
+| `data-raw/validation/results/*.csv` | The study's results. Those named `*_0.30.0.old.*` are of an earlier study, on a former generator, and are kept as history |
 | `data-raw/validation/table_results.R` | The results table (`results/table_results_<version>.*`: CSV, HTML, Word, PNG) |
 | `data-raw/validation/size_filter.R` | Restricting the evaluation to a minimum outbreak size, shared by the table and the figures |
 | `data-raw/abstract_escmid_2027/figure2_precision.R` | Figure 2: outbreaks found against precision, with F2 contours |
@@ -61,6 +67,8 @@ cases <- episodic_simulate_cases(n_rows = 2000, n_outbreaks = 10, seed = 1)
 
 ### References for the outbreak generator
 
+How outbreaks spread:
+
 1. ARHAI Scotland. Annual Report 2024, chapter Incidents and outbreaks. NHS National Services Scotland; 2025.
 2. Calderwood LE, Wikswo ME, Mattison CP, et al. Norovirus outbreaks in long-term care facilities in the United States, 2009-2018: a decade of surveillance. *Clin Infect Dis* 2022;74(1):113-9. doi:10.1093/cid/ciab808
 3. European Centre for Disease Prevention and Control. Legionnaires' disease outbreak investigation toolbox. ECDC. https://legionnaires.ecdc.europa.eu/
@@ -81,6 +89,16 @@ cases <- episodic_simulate_cases(n_rows = 2000, n_outbreaks = 10, seed = 1)
 18. Wan T, McNamara S, Brennan B, Pirani A, et al. Genomic inference of sites of transmission during regional spread of blaNDM *Klebsiella pneumoniae* in Michigan. *Nat Commun* 2026;17:4154. doi:10.1038/s41467-026-70839-9
 19. Weterings V, Zhou K, Rossen JW, et al. An outbreak of colistin-resistant *Klebsiella pneumoniae* carbapenemase-producing *Klebsiella pneumoniae* in the Netherlands (July to December 2013), with inter-institutional spread. *Eur J Clin Microbiol Infect Dis* 2015;34(8):1647-55. doi:10.1007/s10096-015-2401-2
 20. Woudt SHS, Schoffelen AF, Frakking FNJ, et al. Description of a nationwide structure for monitoring nosocomial outbreaks of (highly resistant) microorganisms in the Netherlands: characteristics of outbreaks in 2012-2021. *Antimicrob Resist Infect Control* 2023;12:143. doi:10.1186/s13756-023-01350-9
+
+Size and duration, besides numbers 2, 7, 9 and 20 above:
+
+21. Cheng HY, Chen WC, Chou YJ, Huang ASE, Huang WT. Containing influenza outbreaks with antiviral use in long-term care facilities in Taiwan, 2008-2014. *Influenza Other Respir Viruses* 2018;12(2):287-92. doi:10.1111/irv.12536
+22. Conners EE, Miller AD, Balachandran N, Robinson BM, Benedict KM. Giardiasis outbreaks - United States, 2012-2017. *MMWR Morb Mortal Wkly Rep* 2021;70(9):304-7. doi:10.15585/mmwr.mm7009a2
+23. Djuretic T, Wall PG, Brazier JS. *Clostridium difficile*: an update on its epidemiology and role in hospital outbreaks in England and Wales. *J Hosp Infect* 1999;41(3):213-8. doi:10.1016/s0195-6701(99)90018-x
+24. Lopman BA, Adak GK, Reacher MH, Brown DWG. Two epidemiologic patterns of norovirus outbreaks: surveillance in England and Wales, 1992-2000. *Emerg Infect Dis* 2003;9(1):71-7. doi:10.3201/eid0901.020175
+25. Marus JR, Magee MJ, Manikonda K, Nichols MC. Outbreaks of *Salmonella enterica* infections linked to animal contact: demographic and outbreak characteristics and comparison to foodborne outbreaks - United States, 2009-2014. *Zoonoses Public Health* 2019;66(4):370-6. doi:10.1111/zph.12569
+26. Paphitis K, Achonu C, Callery S, et al. Beyond flu: trends in respiratory infection outbreaks in Ontario healthcare settings from 2007 to 2017, and implications for non-influenza outbreak management. *Can Commun Dis Rep* 2021;47(5/6):269-75. doi:10.14745/ccdr.v47i56a04
+27. Wikswo ME, Roberts V, Marsh Z, et al. Enteric illness outbreaks reported through the National Outbreak Reporting System - United States, 2009-2019. Clin Infect Dis 2022;74(11):1906-13. doi:10.1093/cid/ciab771
 
 ## Reproducing the study
 

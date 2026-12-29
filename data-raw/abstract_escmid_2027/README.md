@@ -117,10 +117,9 @@ drop-one detector ablation. None of it fitted in three figures.
 From 0.28.0 the main analysis is over outbreaks of 3 or more cases;
 outbreaks of 2 cases are in the supplementary versions.
 
-The same figures exist for 0.30.0 (`*_0.30.0.old.png`), from the 0.30.0 study
-on seeds 69 to 102, with five differences. That study ran on the earlier
-outbreak generator; it is run again on `episodic_simulate_cases()`, and the
-figures of that run take the plain name (`*_0.30.0.png`). F0.5 is no longer drawn: F2 is
+The figures of the 0.30.0 study (`*_0.30.0.png`, seeds 103 to 170) differ in
+five ways. Those named `*_0.30.0.old.png` are of an earlier study, on a
+former generator, and are kept as history. F0.5 is no longer drawn: F2 is
 the main measure and F1 is reported beside it. Every comparator is
 measured at several settings (`data-raw/validation/comparator_settings.R`),
 each a point in figure 2 and a row in figure 3 and the recall figure.
@@ -131,7 +130,7 @@ either axis, since the best on F2 leaves out the stricter, more precise
 ones. EpiSODIC differs from the other methods in
 colour only, not in size or weight. The board figure counts the outbreaks
 of 3 or more cases, as the results table does; every outbreak is in
-`figure_board_2plus_0.30.0.old.png` (`figure_board.R "" "" 2`). `data-raw/validation/results/`
+the supplementary version (`figure_board.R "" "" 2`). `data-raw/validation/results/`
 holds the results of the latest study only; those of 0.28.0 are in tag
 `v0.28.0`.
 

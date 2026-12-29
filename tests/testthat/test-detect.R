@@ -21,8 +21,8 @@
 # out is what the scheduled run finds, and nothing else is touched.
 
 cases <- episodic_simulate_cases(
-  n_rows = 600, n_outbreaks = 8, seed = 1001,
-  start_date = as.Date("2025-01-06"), end_date = as.Date("2025-12-31")
+  n_rows = 300, n_outbreaks = 8, seed = 1001,
+  start_date = as.Date("2025-11-03"), end_date = as.Date("2025-12-31")
 )
 cluster <- function(place, days, pathogen = "Norovirus") {
   data.frame(sample_date = as.Date(days), pathogen = pathogen, ward = place)
@@ -31,12 +31,13 @@ cluster <- function(place, days, pathogen = "Norovirus") {
 test_that("detection week by week is the scheduled run, week by week", {
   db <- withr::local_tempfile(fileext = ".sqlite")
   # The last day is a Wednesday, so it gets a run of its own.
-  found <- episodic_detect(cases, from = "2025-12-08", db_path = db, quiet = TRUE)
+  found <- episodic_detect(cases, from = "2025-12-15", db_path = db, quiet = TRUE)
   runs <- attr(found, "episodic_detected")$run_dates
-  expect_equal(runs, as.Date(c("2025-12-14", "2025-12-21", "2025-12-28", "2025-12-31")))
+  expect_equal(runs, as.Date(c("2025-12-21", "2025-12-28", "2025-12-31")))
 
   replay <- withr::local_tempfile(fileext = ".sqlite")
-  for (day in as.list(c(runs[1] - 7 * (13:1), runs))) {
+  # Six Sundays with cases come before the first run of the period.
+  for (day in as.list(c(runs[1] - 7 * (6:1), runs))) {
     suppressMessages(episodic_run_cron(
       cases[cases$sample_date <= day, setdiff(names(cases), "outbreak_id")],
       db_path = replay, episodic_config_path = NA, pathogen_config_path = NA,
@@ -57,7 +58,7 @@ test_that("detection week by week is the scheduled run, week by week", {
   expect_true("outbreak_id" %in% names(members))
   expect_equal(unique(episodic_detected_cases(found[1, ])$cluster_id), found$cluster_id[1])
   expect_true(all(is.na(found$detected_on) | found$detected_on %in% runs))
-  expect_true(all(!is.na(found$detected_on) | found$last_day >= as.Date("2025-12-08")))
+  expect_true(all(!is.na(found$detected_on) | found$last_day >= as.Date("2025-12-15")))
   expect_error(episodic_detect(cases, db_path = db), "already in use")
 })
 

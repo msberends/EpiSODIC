@@ -59,7 +59,8 @@
 #' to that day. Up to 13 weekly runs before `from` come first, so that the
 #' period does not begin with everything already going on. This is how
 #' detection was validated, see `vignette("detection-validation")`, and it
-#' is what gives each outbreak the date it was detected on.
+#' is what gives each outbreak the date it was detected on. A year takes a
+#' few minutes.
 #'
 #' With `weekly = FALSE`, detection runs once, on `to`, and looks back as
 #' far as the detectors do, up to 90 days. This is the situation on that
@@ -108,8 +109,8 @@
 #'       `"area"`, `"province"` or `"region"`. An event that shows at
 #'       several levels is one row.}
 #'     \item{`place`}{The place itself: the ward with its institution, the
-#'       institution, or the code of the area, province or region. `NA` for
-#'       an institution the cases do not name.}
+#'       institution, the code of the area or province, or
+#'       `"whole region"`. `NA` for an institution the cases do not name.}
 #'     \item{`institution`, `ward`}{The same, in columns of their own; `NA`
 #'       where they do not apply.}
 #'     \item{`first_day`, `last_day`}{The sample dates of its first and
@@ -609,6 +610,7 @@ episodic_detect_table <- function(found, shown, dates, weekly) {
     is.na(institution[at_ward]), clusters$ward[at_ward],
     paste0(institution[at_ward], ", ", clusters$ward[at_ward])
   )
+  place[clusters$level == "pathogen_region"] <- "whole region"
   detectors <- split(found$detectors$detector, factor(found$detectors$cluster_id, clusters$cluster_id))
 
   out <- data.frame(

@@ -156,6 +156,8 @@ Rules: a metric with no denominator is `NA`, never 0; an undetected outbreak is 
 
 The external validation at a site (`vignette("external-validation")`) runs from scripts in `inst/validation/`, not from functions in `R/`: the code a site runs stays the code the study measured, and its digest with it. A site uses the shipped configuration only, `pathogens.csv` is the same everywhere, and only what `ev_check_results()` allows may leave a site: widening it is a decision about privacy, not a convenience. It measures precision, never sensitivity. After changing any of it, run `data-raw/external_validation/rehearsal.R`.
 
+`episodic_detect()` (`R/detect.R`) is the detector for use without the app. It only prepares the data, calls `episodic_run_cron()` for each week and reads the result: it holds no detection rule of its own, and must keep giving exactly what the scheduled run gives (`test-detect.R`). It never writes to a database that exists, and never reads an instance's configuration, notifications or plugins.
+
 The multi-seed study and operating-point sweep live in `data-raw/validation/run_study.R` (in `.Rbuildignore`): nothing that takes minutes may reach the suite, CI, an example or a vignette.
 
 ## Development

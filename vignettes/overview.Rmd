@@ -21,6 +21,8 @@ web_screenshot <- function(file, alt) {
 
 EpiSODIC is an automated outbreak and epidemic detection and assessment system for infectious disease epidemiologists. It runs in R, reads laboratory-confirmed infections, detects statistical and rule-based aberrations, reconciles them into persistent outbreaks (localised, at ward through area level) and epidemics (regional, at province and catchment level), and gives epidemiologists a dossier to assess each one, with a full audit trail and outbreak reports for clinical colleagues (e.g. clinical microbiologists) and infection prevention nurses.
 
+This page describes the app. The detector and the outbreak generator also work without it: see [**Detecting without the app**](https://msberends.github.io/EpiSODIC/articles/detecting-without-the-app.html) and [**Simulating outbreaks**](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html).
+
 The dashboard and its outbreak reports are available in English, (Modern Standard) Arabic, Dutch, French, German, Hindi, Mandarin Chinese, and Spanish.
 
 ## No dependency on any one laboratory system
@@ -136,6 +138,7 @@ web_screenshot("info_screen.png", "The Info screen")
 
 ## Where to go next
 
+- [**Detecting without the app**](https://msberends.github.io/EpiSODIC/articles/detecting-without-the-app.html) - outbreaks from a data frame of your own cases, in R.
 - [**Getting your data in**](https://msberends.github.io/EpiSODIC/articles/data-format.html) - the case data requirements: what columns to send, what each means, and how to check your extract before you schedule anything.
 - [**Deployment**](https://msberends.github.io/EpiSODIC/articles/deployment.html) - standing up a real instance: accounts, the database backend, and where configuration lives.
 - [**Environment variables**](https://msberends.github.io/EpiSODIC/articles/environment-variables.html) - the full `EPISODIC_*` reference table.

@@ -25,6 +25,8 @@ cases <- episodic_simulate_cases(
 
 Every row is a case: sample and receipt date, pathogen, institution, ward, specialism, postcode, sex, age, and `outbreak_id`, which is `NA` for a case of the endemic background. `n_rows` sets how busy the laboratory is, not how long the period is.
 
+`episodic_detect(cases)` finds outbreaks in these cases as they are (see [Detecting without the app](detecting-without-the-app.html)).
+
 When only the outbreaks matter, `episodic_simulate_outbreaks()` returns one row for each:
 
 ```{r}

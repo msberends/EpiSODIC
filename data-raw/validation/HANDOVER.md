@@ -836,7 +836,28 @@ the change to suppression above. (Built on 28 December 2026: section
 
 ---
 
-### 0.9 One generator: the study moves to `episodic_simulate_cases()` (decided 28 December 2026; built the same day, study not run)
+### 0.10 The 0.30.0 study, and detection without the app (29 December 2026)
+
+The study of 0.9 ran on commit `047708f1` (seeds 103 to 170, code digest
+`8ee8a5a03f`, configuration hash `c4e3d9a846`) and is committed in
+`results/`: 121 scenarios, 6,950 replicates. Its tables and figures are
+`*_0.30.0.*`; it stands on its own.
+
+Added after it: `R/detect.R`, with `episodic_detect()`, which replays
+`episodic_run_cron()` week by week in a database of its own. No file that
+detects was changed, so the study stands, though the code digest, which
+covers all of `R/`, is another. On development seeds 1011, 1012 and 1013
+(four years of history, 13 and 8 weekly runs) its clusters, the cases in
+them and every detection were identical to those of the study's replay.
+
+Known since: `episodic_cluster.n_cases` can be lower than the number of
+cases filed under an epidemic, because it is recomputed over the places
+that carry the excess in the latest week, while cases accumulate. The
+Epidemics screen and `episodic_detect()` count the filed cases. Correcting
+the stored number changes when a closed cluster reopens, so it is a change
+to detection.
+
+### 0.9 One generator: the study moves to `episodic_simulate_cases()` (decided and built 28 December 2026)
 
 #### 0.9.0 What was built, and what is left
 
