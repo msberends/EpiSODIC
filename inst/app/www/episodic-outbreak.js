@@ -252,6 +252,18 @@
     });
     var max = 0;
     Object.keys(byDay).forEach(function (k) { max = Math.max(max, byDay[k].length); });
+    /* The estimate is of the stream's own days: drawn only while the
+       chart shows exactly those. */
+    var expected = {};
+    if (state.scope === data.ownScope) {
+      (data.nowcast || []).forEach(function (v) {
+        var k = Math.round((day(v.d) - start) / DAY);
+        if (k >= 0 && (byDay[k] || []).length === v.n) {
+          expected[k] = v;
+          max = Math.max(max, v.high);
+        }
+      });
+    }
     var marks = {};
     (data.detections || []).forEach(function (d) {
       var k = Math.round((day(d.d) - start) / DAY);
@@ -274,6 +286,15 @@
       var col = el("div", { "class": "episodic-ov-col" + (i >= nd - data.incomplete ? " episodic-ov-col-delay" : "") });
       if (marks[i]) {
         col.appendChild(el("span", { "class": "episodic-ov-mark", title: fmt(data.t["curve.fired"], { detectors: marks[i].join(", ") }) }));
+      }
+      if (expected[i]) {
+        var v = expected[i];
+        col.appendChild(el("div", { "class": "episodic-ov-expected-line", style: "block-size:" + (v.high - v.mid) * (boxH + 2) + "px" }));
+        col.appendChild(el("div", {
+          "class": "episodic-ov-expected",
+          title: dayMonth(ms) + ": " + fmt(data.t["curve.tip_nowcast"], v),
+          style: "block-size:" + ((v.mid - v.n) * (boxH + 2) - 2) + "px"
+        }));
       }
       var list = (byDay[i] || []).slice().sort(function (a, b) { return a.self - b.self; });
       list.forEach(function (c) {
@@ -316,7 +337,7 @@
     wrap.appendChild(plot);
     host.appendChild(wrap);
 
-    drawCurveLegend(cases, others);
+    drawCurveLegend(cases, others, Object.keys(expected).length > 0);
     drawCurveNote(cases);
   }
 
@@ -327,7 +348,7 @@
     ]);
   }
 
-  function drawCurveLegend(cases, others) {
+  function drawCurveLegend(cases, others, withExpected) {
     var host = $('[data-ov-legend="curve"]');
     if (!host) { return; }
     host.textContent = "";
@@ -348,6 +369,9 @@
       host.appendChild(legendItem(cssVar("chart-bars"), fmt(data.t["curve.this"], { ref: data.ref })));
     }
     host.appendChild(el("span", { "class": "episodic-ov-legend-item" }, [el("i", { "class": "episodic-ov-mark" }), data.t["curve.detection"]]));
+    if (withExpected) {
+      host.appendChild(legendItem(null, data.t["curve.nowcast"], "episodic-ov-swatch-nowcast"));
+    }
     if (data.incomplete > 0) {
       host.appendChild(legendItem(null, data.t["curve.delay"], "episodic-ov-swatch-delay"));
     }

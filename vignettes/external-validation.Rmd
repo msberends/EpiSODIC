@@ -131,7 +131,7 @@ The password is temporary; the assessor replaces it when signing in for the firs
 - Judge with everything you know now, not with what was known that week: this is about whether it was an outbreak, not about whether you could have seen it.
 - The board stops at 1 November 2026. If the last case of an entry is shortly before that day, look also at the cases that came in since: what was *not yet* an outbreak then may have become one.
 - Use whatever you would use in your work, such as patient records, typing and what infection prevention knows.
-- The text under *Interpretation* on the page is written by EpiSODIC. It may help you to find your way, but the judgement is yours.
+- The summary at the top of the page is written by EpiSODIC. It may help you to find your way, but the judgement is yours.
 - Judge each entry by itself. If one event appears twice, give both the same classification; the analysis recognises them.
 - An epidemic may also offer classifications about its season. For this study, choose one of the five above.
 - You can change your mind: the last classification counts.

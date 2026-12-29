@@ -51,82 +51,6 @@ test_that("episodic_ui_format_datetime() returns 'unknown' for NA/NULL and the r
   )
 })
 
-test_that("episodic_ui_rail() shows a full-month date range and the priority score, never a ratio", {
-  open <- data.frame(
-    cluster_id = 1L,
-    pathogen = "Norovirus",
-    level_label = "L1",
-    state = "new",
-    state_label = "Nieuw",
-    n_cases = 3L,
-    priority_score = NA_real_,
-    first_day = "2025-01-07",
-    last_day = "2025-01-15",
-    stringsAsFactors = FALSE
-  )
-  html <- as.character(episodic_ui_rail(open, selected_id = NULL, lang = "nl"))
-  expect_false(grepl("ratio", html, fixed = TRUE))
-  expect_false(grepl("score NA", html, fixed = TRUE))
-  expect_true(grepl("7-15 januari 2025", html, fixed = TRUE))
-
-  open$priority_score <- 2.3456
-  html <- as.character(episodic_ui_rail(open, selected_id = NULL, lang = "nl"))
-  expect_true(grepl("score 2", html, fixed = TRUE))
-})
-
-test_that("episodic_ui_rail() marks each row with the cluster id every other opener reads back", {
-  open <- data.frame(
-    cluster_id = 7L,
-    pathogen = "Norovirus",
-    level_label = "L1",
-    state = "new",
-    state_label = "Nieuw",
-    n_cases = 3L,
-    priority_score = NA_real_,
-    first_day = "2025-01-07",
-    last_day = "2025-01-15",
-    stringsAsFactors = FALSE
-  )
-  html <- as.character(episodic_ui_rail(open, selected_id = NULL, lang = "nl"))
-  # A click that opens a cluster from outside the rail (a table row, a
-  # "linked to #N" chip) has to be able to find and mark this exact row
-  # - see setOutbreak() in inst/app/www/episodic-nav.js.
-  expect_true(grepl('data-cluster-id="7"', html, fixed = TRUE))
-})
-
-test_that("episodic_ui_rail() renders a care-line chip for a recorded care line, and none for an unknown one", {
-  open <- data.frame(
-    cluster_id = 1L,
-    pathogen = "Norovirus",
-    level_label = "L1",
-    state = "new",
-    state_label = "Nieuw",
-    n_cases = 3L,
-    priority_score = 50,
-    first_day = "2025-01-07",
-    last_day = "2025-01-15",
-    care_line = "second",
-    stringsAsFactors = FALSE
-  )
-  html <- as.character(episodic_ui_rail(open, selected_id = NULL, lang = "nl"))
-  expect_true(grepl("2e lijn", html, fixed = TRUE))
-
-  # "other" is a care line cases were found in, and says so.
-  open$care_line <- "other"
-  html <- as.character(episodic_ui_rail(open, selected_id = NULL, lang = "nl"))
-  expect_true(grepl("episodic-chip", html, fixed = TRUE))
-  expect_true(grepl("overig", html, fixed = TRUE))
-
-  # "unknown" and a missing care line record nothing, so no chip.
-  open$care_line <- "unknown"
-  html <- as.character(episodic_ui_rail(open, selected_id = NULL, lang = "nl"))
-  expect_false(grepl("episodic-chip", html, fixed = TRUE))
-
-  open$care_line <- NA_character_
-  html <- as.character(episodic_ui_rail(open, selected_id = NULL, lang = "nl"))
-  expect_false(grepl("episodic-chip", html, fixed = TRUE))
-})
-
 # Writes `x` as an instance palette file and returns its path, removed
 # when the calling test ends.
 palette_file <- function(x, env = parent.frame()) {
@@ -421,18 +345,6 @@ test_that("a filled chip and a selected picker button carry text that reads on t
     list(value = "a", label = "A", colour = pal$severity_very_high),
     list(value = "b", label = "B", colour = pal$severity_baseline)
   )
-  picker <- as.character(episodic_ui_picker("verdict", options, selected = "a"))
-  expect_match(
-    picker,
-    sprintf("color:%s;", episodic_ui_text_on(pal$severity_very_high)),
-    fixed = TRUE
-  )
-  expect_match(
-    picker,
-    sprintf("data-text-colour=\"%s\"", episodic_ui_text_on(pal$severity_baseline)),
-    fixed = TRUE
-  )
-  expect_match(picker, "this.style.color=this.dataset.textColour", fixed = TRUE)
 })
 
 test_that("an unquoted hex colour, read by YAML as a comment, is reported rather than taken as empty", {
@@ -587,18 +499,6 @@ test_that("episodic_ui_info_screen() shows the package's own version, descriptio
   expect_true(grepl(paste0("License: ", meta$license), american, fixed = TRUE))
 })
 
-test_that("episodic_ui_chip_link() opens a cluster through the shared attribute", {
-  # The same attribute every other opener carries, so the rail's mark,
-  # the dossier and the phone's pane all move together and no caller
-  # writes a line of JavaScript of its own.
-  chip <- as.character(
-    episodic_ui_chip_link("Linked to #9", "#AA4A3F", cluster_id = 9L, lang = "en")
-  )
-  expect_true(grepl('data-episodic-outbreak="9"', chip, fixed = TRUE))
-  expect_false(grepl("Shiny.setInputValue", chip, fixed = TRUE))
-  expect_false(grepl("onclick", chip, fixed = TRUE))
-})
-
 test_that("app widgets render to shiny tags without error, including empty-data edge cases", {
   expect_s3_class(
     episodic_ui_chip("Norovirus", "#4A647D", filled = TRUE),
@@ -609,7 +509,6 @@ test_that("app widgets render to shiny tags without error, including empty-data 
     "shiny.tag"
   )
   expect_s3_class(episodic_ui_panel_empty("Title", "Nothing here"), "shiny.tag")
-  expect_s3_class(episodic_ui_stat("Label", 5, sub = "sub"), "shiny.tag")
 
   rows <- data.frame(label = c("A", "B"), n = c(3, 1))
   expect_s3_class(episodic_ui_bars(rows), "shiny.tag.list")
@@ -618,7 +517,6 @@ test_that("app widgets render to shiny tags without error, including empty-data 
     "shiny.tag"
   )
 
-  expect_s3_class(episodic_ui_state_dot("new"), "shiny.tag")
   expect_type(episodic_ui_state_colour("new"), "character")
   expect_type(episodic_ui_state_colour("unknown_state"), "character")
 })

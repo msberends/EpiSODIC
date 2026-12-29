@@ -213,3 +213,14 @@ test_that("a pathogen's outlook scores are computed once per run, for every user
   expect_identical(n, 2L)
   rm(list = ls(episodic_app_outlook_memo), envir = episodic_app_outlook_memo)
 })
+
+test_that("the doubling time under an Rt follows from that Rt, and is left out when its direction is unknown", {
+  rt <- function(mean, lower, upper) data.frame(mean = mean, lower = lower, upper = upper)
+  si <- list(mean = 7.5, sd = 2.1)
+  # Growth at the returned rate gives back the Rt it came from.
+  days <- episodic_rt_doubling_days(rt(1.5, 1.2, 1.8), si)
+  shape <- (si$mean / si$sd)^2
+  expect_equal((1 + log(2) / days * si$sd^2 / si$mean)^shape, 1.5)
+  expect_lt(episodic_rt_doubling_days(rt(0.8, 0.7, 0.9), si), 0)
+  expect_identical(episodic_rt_doubling_days(rt(1.1, 0.9, 1.3), si), NA_real_)
+})

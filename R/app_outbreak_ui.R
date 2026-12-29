@@ -594,7 +594,9 @@ episodic_ui_ov_header <- function(m, lang, can_report = TRUE) {
           last = episodic_format_date(m$last_day, lang = lang),
           lang = lang
         ),
-        if (length(m$detectors) > 0) {
+        if (identical(m$origin, "manual")) {
+          paste0(" \u00b7 ", episodic_tr("ov.header.manual", lang = lang))
+        } else if (length(m$detectors) > 0) {
           shiny::tagList(
             " \u00b7 ",
             shiny::HTML(episodic_tr(
@@ -723,6 +725,61 @@ episodic_ui_ov_kpi <- function(cap, ..., class = NULL) {
   )
 }
 
+#' The chance that an outbreak is over, as a line of text
+#'
+#' From the latest run's outbreak-end forecast, with the date it reaches
+#' the threshold if no further case is reported. Nothing where the method
+#' does not apply or had too little to go on: an estimate that was not
+#' made is not a low one.
+#' @keywords internal
+#' @noRd
+episodic_ui_ov_over <- function(m, lang) {
+  forecast <- m$outbreak_end
+  if (is.null(forecast) || forecast$status %in% c("not_applicable", "insufficient_data")) {
+    return(NULL)
+  }
+  text <- if (identical(forecast$status, "computed")) {
+    values <- forecast$values
+    pct <- episodic_ui_chance(values$probability[1], lang = lang)
+    threshold <- episodic_ui_chance(m$outbreak_end_threshold, lang = lang)
+    reached <- which(values$probability >= m$outbreak_end_threshold)
+    if (length(reached) == 0) {
+      episodic_tr("ov.kpi.over_later", pct = pct, threshold = threshold, date = episodic_ov_day(max(values$target_date), lang = lang), lang = lang)
+    } else if (reached[1] > 1L) {
+      episodic_tr("ov.kpi.over_date", pct = pct, threshold = threshold, date = episodic_ov_day(values$target_date[reached[1]], lang = lang), lang = lang)
+    } else {
+      episodic_tr("ov.kpi.over", pct = pct, lang = lang)
+    }
+  } else {
+    episodic_tr("ov.kpi.over_failed", lang = lang)
+  }
+  shiny::tags$div(class = "episodic-ov-kpi-sub episodic-ov-kpi-estimate", text)
+}
+
+#' A probability as a whole percentage, never as 0% or 100%
+#' @keywords internal
+#' @noRd
+episodic_ui_chance <- function(p, lang) {
+  pct <- paste0(episodic_format_number(min(99, max(1, round(p * 100))), digits = 0, lang = lang), "%")
+  if (p < 0.01) paste("<", pct) else if (p > 0.99) paste(">", pct) else pct
+}
+
+#' The nowcast days the epicurve draws
+#'
+#' Only days on which more cases are expected than were reported.
+#' @return `NULL`, or a data frame with the date (`d`), the count reported
+#'   (`n`), the median (`mid`) and the 90% interval (`low`, `high`).
+#' @keywords internal
+#' @noRd
+episodic_ov_nowcast <- function(m) {
+  v <- episodic_app_nowcast_values(m$nowcast, "day")
+  v <- v[v$q50 > v$n_observed, , drop = FALSE]
+  if (nrow(v) == 0) {
+    return(NULL)
+  }
+  data.frame(d = format(v$target_date), n = v$n_observed, low = v$q05, mid = v$q50, high = v$q95)
+}
+
 #' @keywords internal
 #' @noRd
 episodic_ui_ov_kpis <- function(m, lang) {
@@ -746,7 +803,13 @@ episodic_ui_ov_kpis <- function(m, lang) {
       ),
       shiny::tags$div(
         class = "episodic-ov-kpi-sub",
-        if (is.na(m$expected)) {
+        if (m$n_patients == 0) {
+          # No patient identifiers, as for a cluster added by hand: how
+          # many patients the cases are is not known, and not zero.
+          if (!is.na(m$expected)) {
+            episodic_tr("ov.kpi.expected", expected = episodic_ov_num(m$expected, lang = lang), lang = lang)
+          }
+        } else if (is.na(m$expected)) {
           episodic_tr("ov.kpi.patients", patients = episodic_ov_count(m$n_patients, "patient", lang = lang), lang = lang)
         } else {
           episodic_tr(
@@ -822,7 +885,8 @@ episodic_ui_ov_kpis <- function(m, lang) {
         } else {
           episodic_tr("ov.kpi.to_go", n = need - since, lang = lang)
         }
-      )
+      ),
+      episodic_ui_ov_over(m, lang = lang)
     ),
     episodic_ui_ov_kpi(
       episodic_tr("ov.kpi.priority", lang = lang),
@@ -1369,6 +1433,8 @@ episodic_ov_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       scoped = !is.null(scope),
       expected = if (is.na(m$expected)) NULL else episodic_ov_num(m$expected, lang = lang),
       incomplete = if (is.na(m$incomplete_days)) 0L else m$incomplete_days,
+      nowcast = episodic_ov_nowcast(m),
+      ownScope = episodic_ov_scopes(m, lang)$selected,
       caseFree = m$case_free$since,
       cases = cases,
       clusters = clusters,
@@ -1407,6 +1473,7 @@ episodic_ov_js_strings <- function(lang) {
     "ov.curve.note_alone", "ov.curve.note_more", "ov.curve.expected", "ov.curve.hover",
     "ov.curve.tip_this", "ov.curve.tip_other", "ov.curve.tip_none", "ov.curve.tip_wider",
     "ov.curve.fired", "ov.curve.weeks", "ov.curve.no_scope",
+    "ov.curve.nowcast", "ov.curve.tip_nowcast",
     "ov.lanes.above", "ov.lanes.in_none", "ov.lanes.none_group", "ov.lanes.this",
     "ov.lanes.open", "ov.lanes.under", "ov.lanes.no_dossier", "ov.lanes.k_of_n",
     "ov.lanes.note", "ov.lanes.window", "ov.lanes.cases", "ov.lanes.alone",

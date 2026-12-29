@@ -29,34 +29,6 @@ episodic_ui_intensity_colour <- function(level) {
   episodic_ui_severity_colour(level)
 }
 
-#' A MEM intensity band as a filled chip: "Intensity: high"
-#'
-#' Filled in the band's severity colour and written in words, so the band
-#' is read at a glance from the colour and confirmed by the text, and
-#' never carried by colour alone.
-#'
-#' @param level One of `episodic_mem_intensity_level()`'s values.
-#' @param lang Session language.
-#' @return A chip tag, or `NULL` when `level` is `NA` (no intensity bands
-#'   could be fitted).
-#' @keywords internal
-#' @noRd
-episodic_ui_intensity_chip <- function(level,
-                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  if (length(level) != 1 || is.na(level)) {
-    return(NULL)
-  }
-  episodic_ui_chip(
-    episodic_tr(
-      "pathogen.intensity_chip",
-      level = episodic_tr(paste0("pathogen.intensity.", level), lang = lang),
-      lang = lang
-    ),
-    episodic_ui_intensity_colour(level),
-    filled = TRUE
-  )
-}
-
 #' Pathogen-level Rt
 #' @keywords internal
 #' @noRd
@@ -414,35 +386,3 @@ episodic_ui_pathogen_config_panel <- function(screen,
   )
 }
 
-#' A stat tile whose value is a MEM intensity band
-#'
-#' The band is written on a fill of its severity colour rather than in
-#' it: text in the colour itself is unreadable for the light steps (a
-#' pale baseline, a yellow medium) against the tile.
-#'
-#' @param label,sub As for `episodic_ui_stat()`.
-#' @param level One of `episodic_mem_intensity_level()`'s values, not
-#'   `NA`.
-#' @param lang Session language.
-#' @return A stat tile.
-#' @keywords internal
-#' @noRd
-episodic_ui_intensity_stat <- function(label,
-                                       level,
-                                       sub = NULL,
-                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  colour <- episodic_ui_intensity_colour(level)
-  episodic_ui_stat(
-    label,
-    shiny::tags$span(
-      class = "episodic-stat-badge",
-      style = sprintf(
-        "color:%s;background:%s;",
-        episodic_ui_text_on(colour),
-        colour
-      ),
-      episodic_tr(paste0("pathogen.intensity.", level), lang = lang)
-    ),
-    sub
-  )
-}

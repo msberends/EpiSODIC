@@ -332,19 +332,6 @@ test_that("case-free days count from the latest run's date, not from today", {
   expect_identical(obj$case_free$since, 7L)
 })
 
-test_that("episodic_cluster_object() feeds directly into episodic_interpretation_generate() without error", {
-  env <- app_read_setup()
-  on.exit(DBI::dbDisconnect(env$con))
-  obj <- episodic_cluster_object(env$con, env$cluster_id)
-  result <- episodic_interpretation_generate(obj)
-  expect_true(length(result$text) >= 2) # at least magnitude + recommendation
-  expect_true(
-    "concentration.high" %in%
-      result$fired ||
-      "concentration.moderate" %in% result$fired
-  )
-})
-
 test_that("episodic_app_epi_curve() returns one row per day with case counts", {
   env <- app_read_setup()
   on.exit(DBI::dbDisconnect(env$con))

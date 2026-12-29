@@ -285,64 +285,6 @@ episodic_ui_render_markdown <- function(text) {
   shiny::HTML(commonmark::markdown_html(htmltools::htmlEscape(text)))
 }
 
-#' A vertical list of colour-coded buttons standing in for a `<select>`
-#'
-#' Used for the classification and mute-reason pickers on the assessment
-#' form: a labelled, coloured button per option, filled once selected, so
-#' the option and its meaning are both visible at once.
-#'
-#' @param input_id The id of the hidden input the selected value is
-#'   written to.
-#' @param options A list of `list(value, label, colour, hint = NULL)`. A
-#'   selected button is filled with its `colour` and written in the text
-#'   colour that reads on it (`episodic_ui_text_on()`).
-#' @param selected The initially-selected value, or `NULL`/`""` for none.
-#' @return A `shiny::tags$div`.
-#' @keywords internal
-#' @noRd
-episodic_ui_picker <- function(input_id, options, selected = NULL) {
-  selected <- selected %||% ""
-  shiny::tags$div(
-    class = "episodic-picker",
-    shiny::tags$input(type = "hidden", id = input_id, value = selected),
-    lapply(options, function(opt) {
-      active <- identical(opt$value, selected) && nzchar(selected)
-      text_colour <- episodic_ui_text_on(opt$colour)
-      shiny::tags$button(
-        type = "button",
-        class = if (active) {
-          "episodic-picker-btn active"
-        } else {
-          "episodic-picker-btn"
-        },
-        style = if (active) {
-          sprintf(
-            "background:%s;border-color:%s;color:%s;",
-            opt$colour,
-            opt$colour,
-            text_colour
-          )
-        } else {
-          ""
-        },
-        `data-value` = opt$value,
-        `data-colour` = opt$colour,
-        `data-text-colour` = text_colour,
-        `data-input` = input_id,
-        onclick = sprintf(
-          "document.getElementById('%s').value=this.dataset.value; document.querySelectorAll('[data-input=\"%s\"]').forEach(function(b){b.classList.remove('active');b.style.background='';b.style.borderColor='';b.style.color='';}); this.classList.add('active'); this.style.background=this.dataset.colour; this.style.borderColor=this.dataset.colour; this.style.color=this.dataset.textColour;",
-          input_id,
-          input_id
-        ),
-        opt$label,
-        if (!is.null(opt$hint)) {
-          shiny::tags$div(class = "episodic-picker-hint", opt$hint)
-        }
-      )
-    })
-  )
-}
-
 #' The phone-tier pane switcher for a three-pane surveillance screen
 #'
 #' Below 768px the Outbreaks and Epidemics screens each show one of
@@ -580,57 +522,6 @@ episodic_ui_chip <- function(text, colour, filled = FALSE) {
   shiny::tags$span(class = class, style = style, text)
 }
 
-#' A chip that opens another cluster
-#'
-#' Same shape as `episodic_ui_chip()`, but it goes somewhere: used in the
-#' dossier header to say that these cases are also in another cluster, and
-#' to take the epidemiologist straight to it. Focusable and operable from the
-#' keyboard, like the cluster rows elsewhere - a chip that only responds
-#' to a mouse is a link a keyboard user cannot follow.
-#'
-#' @param text Chip label.
-#' @param colour Chip colour, from [episodic_palette()].
-#' @param cluster_id The cluster to open.
-#' @param lang Session language.
-#' @param scale Which screen the cluster opens on: `"outbreak"` or
-#'   `"epidemic"`. The two are separate screens holding separate
-#'   selections, so a chip has to say which of them it means.
-#' @return A `shiny::tags$span`.
-#' @keywords internal
-#' @noRd
-episodic_ui_chip_link <- function(text,
-                                  colour,
-                                  cluster_id,
-                                  lang = Sys.getenv("EPISODIC_LANGUAGE"),
-                                  scale = "outbreak") {
-  shiny::tags$span(
-    class = "episodic-chip episodic-chip-outline episodic-chip-link",
-    style = episodic_ui_outline_style(colour),
-    tabindex = "0",
-    role = "link",
-    title = episodic_tr(
-      if (identical(scale, "epidemic")) {
-        "epidemic.open_hint"
-      } else {
-        "cluster.open_hint"
-      },
-      lang = lang
-    ),
-    # Both the click and Enter/Space are picked up by
-    # `episodic-nav.js`'s delegated listeners, from one of these two
-    # attributes. The other is `NULL`, which htmltools drops, so the
-    # chip carries exactly one and no reader of the markup has to work
-    # out which screen it meant.
-    `data-episodic-outbreak` = if (!identical(scale, "epidemic")) {
-      as.integer(cluster_id)
-    },
-    `data-episodic-epidemic` = if (identical(scale, "epidemic")) {
-      as.integer(cluster_id)
-    },
-    text
-  )
-}
-
 #' Plain text that opens a cluster
 #'
 #' `episodic_ui_chip_link()` without the chip: for places where the
@@ -699,30 +590,6 @@ episodic_ui_panel_empty <- function(title, message, aside = NULL) {
     title,
     aside = aside,
     shiny::tags$p(class = "episodic-panel-empty", message)
-  )
-}
-
-#' @param label Stat label (uppercase caption).
-#' @param value Stat value (large number/text).
-#' @param sub Optional sub-label, below the value: its context (a date, a
-#'   denominator, a threshold).
-#' @param colour Optional value colour.
-#' @param lead Optional line between the label and the value, saying what
-#'   the value measures, for a stat whose caption alone cannot: "chance it
-#'   is over" above a percentage that the caption "End of outbreak" does
-#'   not explain.
-#' @keywords internal
-#' @noRd
-episodic_ui_stat <- function(label, value, sub = NULL, colour = NULL, lead = NULL) {
-  shiny::tags$div(
-    shiny::tags$div(class = "episodic-stat-label", label),
-    if (!is.null(lead)) shiny::tags$div(class = "episodic-stat-lead", lead),
-    shiny::tags$div(
-      class = "episodic-stat-value",
-      style = if (!is.null(colour)) sprintf("color:%s;", episodic_ui_text_in(colour)),
-      value
-    ),
-    if (!is.null(sub)) shiny::tags$div(class = "episodic-stat-sub", sub)
   )
 }
 
@@ -800,17 +667,6 @@ episodic_ui_bars <- function(rows,
   )
 }
 
-#' @param state One of `episodic_derive_state()`'s state strings.
-#' @keywords internal
-#' @noRd
-episodic_ui_state_dot <- function(state) {
-  colour <- episodic_ui_state_colour(state)
-  shiny::tags$span(
-    class = "episodic-state-dot",
-    style = sprintf("background:%s;", colour)
-  )
-}
-
 #' @keywords internal
 #' @noRd
 episodic_ui_state_colour <- function(state) {
@@ -822,130 +678,6 @@ episodic_ui_state_colour <- function(state) {
     closed = pal$state_closed,
     reassess = pal$state_reassess,
     pal$muted
-  )
-}
-
-#' How the rail's care-line chip for one care line is drawn
-#'
-#' Each care line differs from the others in form as well as colour:
-#' first line filled, second tinted, third outlined, `"other"` outlined
-#' with a dashed border. The colours are the palette's `care_line`
-#' components, and nothing guarantees an operator's choices are far
-#' enough apart to tell apart at chip size, so colour alone would leave
-#' the chip carrying no information. `"unknown"` (and anything else)
-#' gets `NULL`: no chip, rather than a chip saying nothing was recorded.
-#'
-#' The text colour is derived for the background it actually sits on: on
-#' the fill for a filled chip, on the tint (the colour at 20% over
-#' `surface`) for a tinted one, and on the page for the outlined ones. A
-#' colour chosen for its hue therefore never has to be a readable text
-#' colour as well.
-#'
-#' @param care_line A stream `care_line` value, or `NA`.
-#' @return A list with `colour`, `background` (`NULL` for the outlined
-#'   forms), `text_colour` and `form` (`"filled"`, `"tinted"`,
-#'   `"outline"` or `"dashed"`), or `NULL`.
-#' @keywords internal
-#' @noRd
-episodic_ui_care_line_style <- function(care_line) {
-  if (length(care_line) != 1 || is.na(care_line)) {
-    return(NULL)
-  }
-  form <- switch(care_line,
-    first = "filled",
-    second = "tinted",
-    third = "outline",
-    other = "dashed",
-    NULL
-  )
-  if (is.null(form)) {
-    return(NULL)
-  }
-  pal <- episodic_palette()
-  colour <- pal[[paste0("care_line_", care_line)]]
-  background <- switch(form,
-    filled = colour,
-    tinted = episodic_colour_mix(pal$surface, colour, 0.2),
-    NULL
-  )
-  text_colour <- switch(form,
-    filled = episodic_ui_text_on(colour),
-    tinted = episodic_colour_readable(colour, background),
-    episodic_ui_text_in(colour)
-  )
-  list(colour = colour, background = background, text_colour = text_colour, form = form)
-}
-
-#' The rail's care-line chip
-#'
-#' @param care_line A stream `care_line` value, or `NA`.
-#' @param lang Session language.
-#' @return A chip tag, or `NULL` when the care line is unknown or missing.
-#' @keywords internal
-#' @noRd
-episodic_ui_care_line_chip <- function(care_line,
-                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  style <- episodic_ui_care_line_style(care_line)
-  if (is.null(style)) {
-    return(NULL)
-  }
-  css <- switch(style$form,
-    filled = sprintf("color:%s;background:%s;", style$text_colour, style$background),
-    tinted = sprintf("color:%s;background:%s;", style$text_colour, style$background),
-    outline = sprintf("color:%s;border:1px solid %s;", style$text_colour, style$colour),
-    dashed = sprintf("color:%s;border:1px dashed %s;", style$text_colour, style$colour)
-  )
-  shiny::tags$span(
-    class = paste0("episodic-chip episodic-chip-care-", style$form),
-    style = css,
-    episodic_tr(paste0("careline.short.", care_line), lang = lang)
-  )
-}
-
-#' "Part of the same rise as E-11", for an assessed cluster left in the list
-#'
-#' An assessed cluster is never suppressed, so when the lattice would
-#' file it under another - a province epidemic under the regional one it
-#' has become part of - both stay in their lists. This says so at the
-#' top of its assessment pane, with a link to the other, so the two are
-#' not read as two events. `NULL` when the cluster would be filed under
-#' nothing (`episodic_cluster.would_be_suppressed_by`, recomputed every
-#' run).
-#'
-#' @param con A [DBI::DBIConnection-class].
-#' @param cluster_id The cluster whose pane this is.
-#' @param lang Session language.
-#' @return A `shiny::tags$div`, or `NULL`.
-#' @keywords internal
-#' @noRd
-episodic_ui_part_of_note <- function(con,
-                                     cluster_id,
-                                     lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  target <- episodic_db_get_query(
-    con,
-    "SELECT t.cluster_id, t.scale
-       FROM episodic_cluster c
-       JOIN episodic_cluster t ON t.cluster_id = c.would_be_suppressed_by
-      WHERE c.cluster_id = ? AND t.merged_into IS NULL",
-    params = list(cluster_id)
-  )
-  if (nrow(target) == 0) {
-    return(NULL)
-  }
-  chip <- episodic_ui_chip_link(
-    episodic_object_ref(target$cluster_id[1], target$scale[1], lang = lang),
-    episodic_palette()$primary_bright,
-    cluster_id = target$cluster_id[1],
-    lang = lang,
-    scale = target$scale[1]
-  )
-  shiny::tags$div(
-    class = "episodic-part-of",
-    shiny::HTML(episodic_tr(
-      "assessment.part_of",
-      ref = as.character(chip),
-      lang = lang
-    ))
   )
 }
 

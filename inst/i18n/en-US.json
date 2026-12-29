@@ -1,5 +1,4 @@
 {
-  "assessment.close_checkbox_hint": "Ticked automatically for artifact/expected variation - untick to leave it open in the rail instead, for a second opinion.",
   "date.format.range_full": "{month_from} {day_from}, {year_from} - {month_to} {day_to}, {year_to}",
   "date.format.range_month": "{month} {day_from}-{day_to}, {year}",
   "date.format.range_year": "{month_from} {day_from} - {month_to} {day_to}, {year}",
@@ -7,7 +6,6 @@
   "ev.as.close_auto": "Ticked automatically for artifact, expected variation and a season declared ended.",
   "info.about.license": "License: {license}",
   "info.reference.style.invalid_colour": "`{role}` is set to \"{value}\", which is not a hex color (#RGB, #RRGGBB, or #RRGGBBAA, in quotes: a bare # starts a YAML comment), so the shipped {default} is used instead.",
-  "interpretation.fragment.demography.shifted": "The age distribution has shifted toward the {dominant_band} group, against a baseline of {baseline_band}.",
   "misc.language.en": "British English",
   "ov.as.close_auto": "Ticked automatically for artifact and expected variation.",
   "ov.bulk.hint": "Often they are artifacts. Ordered from closing (left) to escalating (right).",

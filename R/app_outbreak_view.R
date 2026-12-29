@@ -95,6 +95,12 @@ episodic_ov_model <- function(con,
     drop = FALSE
   ]
 
+  state <- if (is.na(row)) {
+    episodic_app_derive_state_for_cluster(con, cluster_id)
+  } else {
+    open$state[row]
+  }
+
   list(
     id = cluster_id,
     ref = episodic_object_ref(cluster_id, "outbreak", lang = lang),
@@ -109,6 +115,7 @@ episodic_ov_model <- function(con,
     region_code = head$region_code,
     place = episodic_ov_place(head, lang = lang),
     origin = head$origin,
+    opened_at = head$opened_at,
     first_day = first,
     last_day = last,
     asof = asof,
@@ -119,11 +126,7 @@ episodic_ov_model <- function(con,
     priority = head$priority_score,
     rank = if (is.na(row)) NA_integer_ else match(cluster_id, ranked$cluster_id),
     n_open = nrow(open),
-    state = if (is.na(row)) {
-      episodic_app_derive_state_for_cluster(con, cluster_id)
-    } else {
-      open$state[row]
-    },
+    state = state,
     changed = isTRUE(as.logical(head$changed_since_assessment)),
     runs_since_detected = as.integer(head$runs_since_detected),
     others = same_pathogen$cluster_id,
@@ -137,6 +140,18 @@ episodic_ov_model <- function(con,
     incomplete_days = episodic_app_completeness(con, head$stream_id)$incomplete_days,
     pc = pc,
     scope = episodic_ov_scope(con, cluster_id, head),
+    # The latest run's estimates. A manual cluster's cases are not this
+    # instance's case data, and a closed outbreak is not what its stream
+    # is still nowcast for.
+    nowcast = if (identical(head$origin, "manual") || identical(state, "closed")) {
+      NULL
+    } else {
+      episodic_db_forecast_latest(con, head$stream_id, "nowcast")
+    },
+    outbreak_end = episodic_db_cluster_forecast_latest(con, cluster_id, "outbreak_end"),
+    outbreak_end_threshold = episodic_outbreak_end_settings(
+      episodic_config_resolve()
+    )$probability_threshold,
     history = episodic_db_get_query(
       con,
       "SELECT month_start, n_pathogen, n_other

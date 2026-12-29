@@ -609,28 +609,6 @@ test_that("episodic_ui_intensity_colour() reads every MEM band onto the severity
   expect_equal(episodic_ui_intensity_colour(NA_character_), pal$muted)
 })
 
-test_that("the intensity chip names its band in words on the band's colour, and is absent without a band", {
-  pal <- episodic_palette()
-  chip <- as.character(episodic_ui_intensity_chip("high", lang = "en"))
-  expect_match(chip, "Intensity: High", fixed = TRUE)
-  expect_match(chip, sprintf("background:%s;", pal$severity_high), fixed = TRUE)
-  expect_match(chip, "episodic-chip-filled", fixed = TRUE)
-  expect_match(
-    as.character(episodic_ui_intensity_chip("very_high", lang = "nl")),
-    "Intensiteit: Zeer hoog",
-    fixed = TRUE
-  )
-  expect_null(episodic_ui_intensity_chip(NA_character_, lang = "en"))
-
-  stat <- as.character(episodic_ui_intensity_stat("Label", "medium", lang = "en"))
-  expect_match(stat, "episodic-stat-badge", fixed = TRUE)
-  expect_match(
-    stat,
-    sprintf("color:%s;background:%s;", episodic_ui_text_on(pal$severity_medium), pal$severity_medium),
-    fixed = TRUE
-  )
-})
-
 test_that("episodic_chart_week_axis() labels weeks, not just the odd month", {
   # ggplot2's default date scale gave two ticks - "Oct" and "Jan" - for a
   # quarter's worth of weeks, which is not enough to name the week a rise

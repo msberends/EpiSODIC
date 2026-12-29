@@ -257,16 +257,6 @@ episodic_ev_rt_latest <- function(m) {
 #' @noRd
 episodic_ui_ev_headline <- function(m, lang) {
   parts <- episodic_tr("ov.headline.auto", lang = lang)
-  rt <- episodic_ev_rt_latest(m)
-  if (!is.null(rt)) {
-    parts <- c(parts, episodic_tr(
-      "ev.headline.rt",
-      rt = episodic_format_number(rt$mean, digits = 2, lang = lang),
-      lower = episodic_format_number(rt$lower, digits = 2, lang = lang),
-      upper = episodic_format_number(rt$upper, digits = 2, lang = lang),
-      lang = lang
-    ))
-  }
   conc <- m$concentration
   if (!is.null(conc)) {
     parts <- c(parts, episodic_tr(
@@ -311,6 +301,77 @@ episodic_ui_ev_headline <- function(m, lang) {
   )
 }
 
+#' What of the latest week is still to come
+#'
+#' The expected final count when the run nowcast that week, and otherwise
+#' the days whose results are not all in. A nowcast is made only for a
+#' week that has ended and all of whose days could be estimated.
+#' @keywords internal
+#' @noRd
+episodic_ui_ev_incoming <- function(m, lang) {
+  latest <- m$course$latest_week
+  if (is.null(latest) || is.na(latest)) {
+    return(NULL)
+  }
+  latest <- as.Date(latest)
+  w <- m$weekly[m$weekly$week_start == latest, , drop = FALSE]
+  text <- if (nrow(w) == 1 && isTRUE(w$nowcast_mid > w$n_cases)) {
+    episodic_tr("ev.kpi.expected", n = episodic_format_number(w$nowcast_mid, lang = lang), lang = lang)
+  } else if (isTRUE(m$incomplete_days > 0)) {
+    asof <- as.Date(m$asof)
+    from <- max(latest, asof - m$incomplete_days + 1L)
+    to <- min(latest + 6L, asof)
+    if (from > to) {
+      return(NULL)
+    }
+    dates <- episodic_ov_day(to, lang = lang)
+    if (from < to) {
+      dates <- episodic_tr("ov.kpi.span", from = episodic_ov_day(from, lang = lang), to = dates, lang = lang)
+    }
+    episodic_tr("ev.kpi.incoming", dates = dates, lang = lang)
+  } else {
+    return(NULL)
+  }
+  shiny::tags$div(class = "episodic-ov-kpi-sub episodic-ov-kpi-estimate", text)
+}
+
+#' The doubling or halving time that belongs to an Rt
+#'
+#' From Rt and the pathogen's gamma-distributed serial interval (Wallinga
+#' and Lipsitch 2007), so that it says the same as the Rt it stands under.
+#' Nothing while the credible interval includes 1: the direction itself is
+#' then not known.
+#' @param rt One row of an Rt series, with `mean`, `lower` and `upper`.
+#' @param si The serial interval, a list with `mean` and `sd` in days.
+#' @return Days until the daily count doubles, negative when it halves,
+#'   or `NA`.
+#' @keywords internal
+#' @noRd
+episodic_rt_doubling_days <- function(rt, si) {
+  if (is.null(rt) || is.null(si) || anyNA(c(si$mean, si$sd)) || si$sd <= 0 ||
+    (rt$lower <= 1 && rt$upper >= 1)) {
+    return(NA_real_)
+  }
+  shape <- (si$mean / si$sd)^2
+  rate <- si$mean / si$sd^2
+  log(2) / (rate * (rt$mean^(1 / shape) - 1))
+}
+
+#' @keywords internal
+#' @noRd
+episodic_ui_ev_doubling <- function(rt, si, lang) {
+  days <- episodic_rt_doubling_days(rt, si)
+  if (is.na(days)) {
+    return(NULL)
+  }
+  shiny::tags$div(
+    class = "episodic-ov-kpi-sub episodic-ov-kpi-estimate",
+    title = episodic_tr(if (days > 0) "ev.kpi.doubling" else "ev.kpi.halving", lang = lang),
+    shiny::HTML(paste0("<i>t</i><sub>", if (days > 0) "d" else "\u00bd", "</sub> = ")),
+    episodic_tr("ev.kpi.days", n = episodic_format_number(max(1, round(abs(days))), lang = lang), lang = lang)
+  )
+}
+
 #' @keywords internal
 #' @noRd
 episodic_ui_ev_kpis <- function(m, lang) {
@@ -333,7 +394,8 @@ episodic_ui_ev_kpis <- function(m, lang) {
           episodic_tr("ev.kpi.peak_was", n = episodic_format_number(course$peak_n, lang = lang), date = episodic_ov_day(course$peak_week, lang = lang), lang = lang)
         }
       )
-    }
+    },
+    episodic_ui_ev_incoming(m, lang = lang)
   )
 
   rt_card <- episodic_ui_ov_kpi(
@@ -349,7 +411,8 @@ episodic_ui_ev_kpis <- function(m, lang) {
           shiny::tags$span(class = "episodic-ev-ci-range", style = sprintf("inset-inline-start:%s%%;inline-size:%s%%", round(lo / 2 * 100, 1), round((hi - lo) / 2 * 100, 1))),
           shiny::tags$span(class = "episodic-ev-ci-mid", style = sprintf("inset-inline-start:%s%%", round(max(0, min(2, rt$mean)) / 2 * 100, 1)))
         ),
-        shiny::tags$div(class = "episodic-ov-kpi-sub", episodic_tr("ev.kpi.rt_cri", lower = num2(rt$lower), upper = num2(rt$upper), lang = lang))
+        shiny::tags$div(class = "episodic-ov-kpi-sub", episodic_tr("ev.kpi.rt_cri", lower = num2(rt$lower), upper = num2(rt$upper), lang = lang)),
+        episodic_ui_ev_doubling(rt, m$si, lang = lang)
       )
     } else {
       shiny::tags$div(class = "episodic-ov-kpi-sub", episodic_tr("ev.kpi.rt_none", lang = lang))
@@ -372,6 +435,15 @@ episodic_ui_ev_kpis <- function(m, lang) {
         episodic_tr(
           "ev.kpi.growth_sub",
           period = episodic_format_date_range(as.Date(d$params$window_start), as.Date(d$params$window_end) + 6L, lang = lang),
+          lang = lang
+        )
+      ),
+      shiny::tags$div(
+        class = "episodic-ov-kpi-sub episodic-ov-kpi-estimate",
+        episodic_tr(
+          "ev.kpi.growth_chance",
+          pct = episodic_ui_chance(d$estimates$estimate[d$estimates$quantity == "p_growing"], lang = lang),
+          peak = episodic_ui_chance(d$estimates$estimate[d$estimates$quantity == "p_past_peak"], lang = lang),
           lang = lang
         )
       )
@@ -522,7 +594,10 @@ episodic_ui_ev_weekly_card <- function(m, lang) {
       shiny::tags$div(
         class = "episodic-ov-legend",
         shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-fill-counted"), episodic_tr("ev.weekly.counted", ref = m$ref, lang = lang)),
-        shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-fill-other"), episodic_tr_taxon("ev.weekly.other", pathogen = m$short, where = episodic_ev_where(m, lang), lang = lang))
+        shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-fill-other"), episodic_tr_taxon("ev.weekly.other", pathogen = m$short, where = episodic_ev_where(m, lang), lang = lang)),
+        if (any(w$nowcast_mid > w$n_cases, na.rm = TRUE)) {
+          shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ov-swatch-nowcast"), episodic_tr("ov.curve.nowcast", lang = lang))
+        }
       )
     ),
     shiny::tags$div(class = "episodic-ev-weekly", `data-ev-chart` = "weekly"),
@@ -997,6 +1072,9 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
           n = w$n_cases[i],
           c = w$counted[i],
           inc = isTRUE(w$incomplete[i]),
+          e = if (isTRUE(w$nowcast_mid[i] > w$n_cases[i])) {
+            list(low = w$nowcast_low[i], mid = w$nowcast_mid[i], high = w$nowcast_high[i])
+          },
           l = if (is.na(w$level[i])) NULL else w$level[i]
         )
       }),
@@ -1007,7 +1085,7 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       levels = level_names,
       overlay = overlay,
       axis = list(
-        weekly = episodic_ui_axis_breaks(max(w$n_cases, 0, na.rm = TRUE)),
+        weekly = episodic_ui_axis_breaks(max(w$n_cases, w$nowcast_high, 0, na.rm = TRUE)),
         overlay = if (!is.null(s)) {
           shown <- Filter(function(r) isTRUE(r$used) || isTRUE(r$current), s$rows)
           values <- suppressWarnings(as.numeric(unlist(c(lapply(shown, function(r) r$n), s$typical$upper))))
@@ -1017,6 +1095,7 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       months = unname(months),
       t = list(
         tip = episodic_tr("ev.weekly.tip", ref = m$ref, lang = lang),
+        tip_nowcast = episodic_tr("ov.curve.tip_nowcast", lang = lang),
         tip_band = episodic_tr("ev.weekly.tip_band", lang = lang),
         very_high_from = episodic_tr("ev.weekly.very_high_from", lang = lang),
         week = episodic_tr("ev.week_short", lang = lang),

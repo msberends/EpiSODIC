@@ -16,7 +16,6 @@
 #  research and it was publicly released in the hope that it will be    #
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 
-
 # A species with the marker a laboratory reports beside it: read from the
 # `marker` column or from the name, counted towards the species and the
 # group the marker puts it in, and followed as a pathogen of its own only
@@ -504,8 +503,6 @@ test_that("an epidemic's dossier names what else its cases are counted as too", 
   id <- board$cluster_id[is.na(board$suppressed_by)]
   obj <- episodic_epidemic_object(con, id, lang = "en")
   expect_equal(obj$also_counted, "Staphylococcus aureus")
-  header <- as.character(episodic_ui_epidemic_header(obj, state = "new", lang = "en"))
-  expect_match(header, "Cases also counted as: <i>Staphylococcus aureus</i>", fixed = TRUE)
 })
 
 test_that("only the species in a combined name is set in italics", {

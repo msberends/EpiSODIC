@@ -514,60 +514,6 @@ test_that("the header nav renders once and does not wait behind the screen being
   })
 })
 
-test_that("the rail's open-by-number box opens a real cluster and answers a number that names none", {
-  db_path <- tempfile(fileext = ".sqlite")
-  con <- episodic_db_create(db_path)
-  institution_id <- episodic_test_institution(con, "hosp-server-open")
-  stream_id <- episodic_db_stream_upsert(
-    con,
-    stream_key = episodic_stream_key(
-      "pathogen_institution",
-      "Norovirus",
-      institution_id = institution_id
-    ),
-    level = "pathogen_institution",
-    pathogen = "Norovirus",
-    institution_id = institution_id,
-    observed_date = "2025-01-01",
-    pathogen_id = test_pathogen_id("Norovirus")
-  )
-  run_id <- episodic_db_run_start(con, "h", "a")
-  cluster_id <- episodic_db_cluster_insert(
-    con,
-    stream_id = stream_id,
-    first_day = "2025-01-01",
-    last_day = "2025-01-02",
-    n_cases = 3,
-    priority_score = 50,
-    detector_agreement = 1,
-    run_id = run_id
-  )
-  DBI::dbDisconnect(con)
-
-  server <- episodic_app_server_factory(db_path, lang = "en")
-  shiny::testServer(server, {
-    session$setInputs(nav_view = "archive")
-    session$flushReact()
-
-    session$setInputs(rail_open_cluster = cluster_id)
-    session$flushReact()
-    # A number that resolves opens that cluster, from wherever the
-    # reader happened to be.
-    expect_equal(selected_cluster_id(), as.integer(cluster_id))
-    expect_equal(view(), "outbreaks")
-
-    # A number that resolves to nothing leaves the selection alone
-    # rather than blanking the dossier - and, unlike every other way a
-    # cluster is opened, this one was typed by a person, so it is
-    # answered rather than ignored.
-    session$setInputs(rail_open_cluster = cluster_id + 999L)
-    session$flushReact()
-    expect_equal(selected_cluster_id(), as.integer(cluster_id))
-
-    DBI::dbDisconnect(con)
-  })
-})
-
 test_that("output$info_screen actually renders the info screen when nav_view is set to 'info'", {
   db_path <- episodic_test_db_path()
 

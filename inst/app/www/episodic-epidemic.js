@@ -143,7 +143,7 @@
     var L = 30, R = 78, T = 16, B = 40;
     var pw = W - L - R, ph = H - T - B;
     var max = 0;
-    weeks.forEach(function (w) { max = Math.max(max, w.n); });
+    weeks.forEach(function (w) { max = Math.max(max, w.n, w.e ? w.e.high : 0); });
     var th = data.thresholds;
     var breaks = axisBreaks("weekly", max);
     var top = breaks[breaks.length - 1];
@@ -165,12 +165,29 @@
       var g = svg("g", { "class": "episodic-ev-bar" + (w.inc ? " episodic-ev-bar-incomplete" : "") });
       var title = fmt(data.t.tip, { week: w.w, date: dayMonth(w.d), n: w.n, c: w.c });
       if (w.l) { title += "; " + fmt(data.t.tip_band, { band: data.levels[w.l] }); }
+      if (w.e) { title += "; " + fmt(data.t.tip_nowcast, w.e); }
       g.appendChild(svg("title", {}, title));
       var other_n = Math.max(0, w.n - w.c);
       if (w.c > 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(w.c), width: bw, height: y(0) - y(w.c), fill: counted })); }
       if (other_n > 0) { g.appendChild(svg("rect", { x: cx - bw / 2 + 0.5, y: y(w.n) + 0.5, width: bw - 1, height: Math.max(0, y(w.c) - y(w.n) - 1), fill: other, stroke: otherLine, "stroke-width": 1 })); }
       if (w.n === 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(0) - 1.5, width: bw, height: 1.5, fill: cssVar("faint") })); }
-      g.appendChild(svg("text", { x: cx, y: y(w.n) - 4, "text-anchor": "middle", "class": "episodic-ev-value" }, w.n));
+      var reported = null;
+      if (w.e) {
+        s.appendChild(svg("rect", { x: cx - bw / 2 + 0.5, y: y(w.e.mid), width: bw - 1, height: Math.max(0, y(w.n) - y(w.e.mid)), "class": "episodic-ev-expected" }));
+        s.appendChild(svg("line", { x1: cx, x2: cx, y1: y(w.e.low), y2: y(w.e.high), "class": "episodic-ev-expected-line" }));
+      }
+      if (w.e) {
+        /* Two numbers: the estimate above its interval, and what was
+           reported inside the bar, or left to the hover where it is too
+           short to hold it. */
+        s.appendChild(svg("text", { x: cx, y: y(w.e.high) - 4, "text-anchor": "middle", "class": "episodic-ev-value" }, "~" + Math.round(w.e.mid)));
+        if (y(0) - y(w.n) >= 18) {
+          reported = svg("text", { x: cx, y: y(w.n) + 13, "text-anchor": "middle", "class": "episodic-ev-value" }, w.n);
+        }
+      } else {
+        reported = svg("text", { x: cx, y: y(w.n) - 4, "text-anchor": "middle", "class": "episodic-ev-value" }, w.n);
+      }
+      if (reported) { g.appendChild(reported); }
       if (w.l) {
         g.appendChild(svg("rect", {
           x: cx - bw / 2, y: T + ph + 6, width: bw, height: 6, rx: 1,

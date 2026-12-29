@@ -108,7 +108,8 @@ episodic_ov_record <- function(con, m, plugins = list(), lang = Sys.getenv("EPIS
     runs = runs,
     actor = actor,
     plugins = plugins,
-    close_after = if (is.null(close_after)) NA_integer_ else as.integer(close_after)
+    close_after = if (is.null(close_after)) NA_integer_ else as.integer(close_after),
+    reopened = episodic_app_reopened_closure(con, m$id, lang = lang)
   )
 }
 
@@ -158,14 +159,24 @@ episodic_ui_ov_status <- function(m, rec, lang) {
       class = "episodic-ov-detected",
       shiny::tags$span(class = "episodic-ov-dot episodic-ov-fill-detection"),
       shiny::tags$div(
-        shiny::tags$strong(episodic_tr("ov.as.detected", lang = lang)),
-        " ",
-        shiny::HTML(episodic_tr(
-          "ov.as.detected_on",
-          date = htmltools::htmlEscape(episodic_format_date(first_run, lang = lang)),
-          detectors = episodic_ui_detector_links(m$detectors, lang = lang),
-          lang = lang
-        )),
+        if (identical(m$origin, "manual")) {
+          shiny::tagList(
+            shiny::tags$strong(episodic_tr("dossier.manual_badge", lang = lang)),
+            " ",
+            episodic_format_date(as.Date(substr(m$opened_at, 1, 10)), lang = lang)
+          )
+        } else {
+          shiny::tagList(
+            shiny::tags$strong(episodic_tr("ov.as.detected", lang = lang)),
+            " ",
+            shiny::HTML(episodic_tr(
+              "ov.as.detected_on",
+              date = htmltools::htmlEscape(episodic_format_date(first_run, lang = lang)),
+              detectors = episodic_ui_detector_links(m$detectors, lang = lang),
+              lang = lang
+            ))
+          )
+        },
         shiny::tags$br(),
         if (!is.na(rec$close_after)) {
           episodic_tr(
@@ -198,6 +209,14 @@ episodic_ui_ov_status <- function(m, rec, lang) {
         shiny::tags$div(
           class = "episodic-ov-changed",
           shiny::tags$strong(episodic_tr("ov.as.changed_since", date = episodic_ov_day(when, lang = lang), lang = lang)),
+          if (!is.null(rec$reopened)) {
+            shiny::tags$div(episodic_tr(
+              "assessment.reopened_banner",
+              actor = rec$reopened$actor,
+              date = episodic_format_date(as.Date(substr(rec$reopened$at, 1, 10)), lang = lang),
+              lang = lang
+            ))
+          },
           shiny::tags$div(shiny::HTML(paste(c(
             if (added > 0) episodic_tr("ov.as.more_cases", n = added, lang = lang),
             if (nrow(later) > 0) {
@@ -229,6 +248,10 @@ episodic_ui_ov_status <- function(m, rec, lang) {
 #' @keywords internal
 #' @noRd
 episodic_ui_ov_detections <- function(m, rec, lang) {
+  # Added by hand: no detector found it.
+  if (identical(m$origin, "manual") && nrow(m$detections) == 0) {
+    return(NULL)
+  }
   det <- m$detections
   n_det <- length(unique(det$detector))
   n_runs <- nrow(unique(det[, c("detector", "run_id"), drop = FALSE]))

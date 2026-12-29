@@ -182,7 +182,7 @@ reference:
 
     <p><img src="figures/outbreaks_screen.png" alt="An outbreak dossier in the EpiSODIC App" width="100%"></p>
 
-    - **Assess.** Each outbreak has a dossier with an automatically written interpretation. Every classification is stored with its author, time and rationale, and is never overwritten.
+    - **Assess.** Each outbreak has a dossier with an automatically written summary. Every classification is stored with its author, time and rationale, and is never overwritten.
     - **Report.** An assessed outbreak becomes a report for clinical microbiologists and infection prevention, on request or on a schedule.
     - **Notify.** New outbreaks reach your team by email, Microsoft Teams, Slack or ntfy.
     - **Adapt.** It works with any laboratory information system, coding system and geography, in eight languages.

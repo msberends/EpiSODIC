@@ -72,3 +72,9 @@ episodic_as_date <- function(x) {
   distinct <- unique(x)
   as.Date(distinct)[match(x, distinct)]
 }
+
+#' @keywords internal
+#' @noRd
+`%||%` <- function(x, y) {
+  if (is.null(x) || (length(x) == 1 && is.na(x))) y else x
+}

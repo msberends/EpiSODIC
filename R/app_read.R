@@ -2072,6 +2072,7 @@ episodic_epidemic_object <- function(con,
     overlay = overlay,
     rt = rt,
     rt_applicable = !is.null(pc) && isTRUE(as.logical(pc$rt_applicable)),
+    si = if (!is.null(pc)) list(mean = pc$si_mean_days, sd = pc$si_sd_days),
     case_free_days = if (!is.null(pc)) pc$case_free_days else NA_integer_,
     rt_unavailable_reason = episodic_rt_unavailable_reason(
       pc,

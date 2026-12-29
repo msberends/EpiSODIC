@@ -260,41 +260,6 @@ test_that("a manual cluster is excluded from episodic_reconcile_stream()'s match
   expect_equal(nrow(states), 0L)
 })
 
-test_that("the outbreak header shows a manual cluster with the origin badge", {
-  db_path <- episodic_test_db_path()
-  con <- episodic_db_connect(db_path)
-  user_id <- episodic_db_app_user_insert(
-    con,
-    username = "jdoe",
-    full_name = "Jane Doe",
-    email = "jdoe@example.com",
-    password_hash = "x",
-    role = "epidemiologist"
-  )
-  DBI::dbDisconnect(con)
-
-  ids <- episodic_add_manual_cluster(
-    db_path = db_path,
-    user_id = user_id,
-    pathogen = "Measles virus",
-    level = "pathogen_area",
-    first_day = "2025-01-10",
-    last_day = "2025-01-20",
-    region_code = "GR",
-    case_dates = list(as.Date(c("2025-01-10", "2025-01-14", "2025-01-20"))),
-    pc = list(c("9711AA", "9711AB", "9712CD"))
-  )
-
-  con <- episodic_db_connect(db_path)
-  on.exit(DBI::dbDisconnect(con))
-
-  obj <- episodic_cluster_object(con, ids[1], lang = "en")
-  html_nl <- as.character(episodic_ui_dossier_header(obj, "new", lang = "nl"))
-  html_en <- as.character(episodic_ui_dossier_header(obj, "new", lang = "en"))
-  expect_true(grepl(episodic_tr("dossier.manual_badge", lang = "nl"), html_nl, fixed = TRUE))
-  expect_true(grepl(episodic_tr("dossier.manual_badge", lang = "en"), html_en, fixed = TRUE))
-})
-
 test_that("a manual cluster's detector agreement is scored on the same scale as a detected one's", {
   # episodic_add_manual_cluster() promises that manual and detected
   # clusters sort comparably. Scored out of 1 rather than out of the four

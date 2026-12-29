@@ -15,6 +15,12 @@
 - The navigation bar and filled buttons are in `primary` exactly as set, and the text on them turns dark or white by itself
 - The article "Styling" on the website shows what each colour does
 - US English says "artifact" throughout, and no longer falls back to British spelling for other words
+- The nowcast holds for any run schedule: with weekly runs, skipped days or an outage, the wait for the next run is no longer counted as reporting delay, which made it expect far too many cases; daily runs give the same nowcast as before
+- The estimates stand where they are read: the chance that an outbreak is over in its Case-free card, the chances that an epidemic is growing and is past its peak in its Growth card, and the expected count of recent days and weeks as a dashed outline in the chart
+- An epidemic's Rt card gives the doubling or halving time (t~d~ or t~½~) that follows from that Rt, when it is clearly above or below 1
+- The latest week of an epidemic says how many cases to expect once all results are in, or which days are still coming in
+- An outbreak added by hand says so, and no longer shows 0 patients or a detection it never had
+- The automatic interpretation text is gone; the summary at the top of each outbreak and epidemic replaces it
 - The Rt, tests and positivity, and multi-year trend charts are drawn in the browser like the other charts, with the exact values on hover; the map and the reports keep `ggplot2`
 - Classifications and epidemic intensity share one scale, green, yellow, orange, red and dark red, that the house colours never affect
 - A classification has the same colour on every screen

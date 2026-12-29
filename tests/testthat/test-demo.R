@@ -288,12 +288,6 @@ test_that("the demo shows an end-of-outbreak probability for at least one outbre
         AND run_id = (SELECT MAX(run_id) FROM episodic_detection_run)"
   )
   expect_gt(nrow(computed), 0)
-  html <- as.character(episodic_ui_stat_grid(
-    episodic_cluster_object(con, computed$cluster_id[1], lang = "en"),
-    lang = "en"
-  ))
-  expect_match(html, "End of outbreak", fixed = TRUE)
-  expect_match(html, "[0-9]+%")
 })
 
 test_that("episodic_demo_check_db_path() rejects a db_path that is not a single path", {
@@ -360,9 +354,6 @@ test_that("the epidemic rail shows each seasonal epidemic's band as its dossier 
     obj <- episodic_epidemic_object(con, epidemics$cluster_id[i], lang = "en")
     expect_identical(epidemics$intensity_level[i], obj$course$latest_level)
   }
-  row <- as.character(episodic_ui_epidemic_rail_row(seasonal[1, ], lang = "en"))
-  expect_match(row, "episodic-rail-intensity", fixed = TRUE)
-  expect_match(row, "Intensity:", fixed = TRUE)
 
   # The run stored the weeks from onset to the one it evaluated, and the
   # band read back is that week's.

@@ -126,8 +126,6 @@ a:not([class]) {
   border-radius: var(--episodic-radius-control);
 }
 .episodic-panel,
-.episodic-statgrid,
-.episodic-trajectory,
 .episodic-locked-card,
 .episodic-ov-card {
   background: var(--episodic-surface);
@@ -470,31 +468,6 @@ body {
   flex: none;
 }
 
-/* rail */
-.episodic-rail-header {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--episodic-border);
-}
-.episodic-rail-title {
-  font-size: 0.808rem;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--episodic-muted);
-}
-.episodic-rail-count {
-  font-size: 0.885rem;
-  color: var(--episodic-muted);
-  margin-top: 3px;
-}
-/* Open-by-number, under the counts it belongs beside. The input is
-   narrow on purpose: it takes a cluster number, and a full-width field
-   invites a search term it cannot answer. */
-.episodic-rail-open {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-block-start: 8px;
-}
 .episodic-rail-open-input {
   width: 6.5em;
   flex: 0 0 auto;
@@ -504,10 +477,6 @@ body {
   border-radius: 2px;
   background: var(--episodic-bg);
   color: var(--episodic-ink);
-}
-.episodic-rail-open-btn {
-  padding: 3px 10px;
-  font-size: 0.885rem;
 }
 /* The row is the container and the marker; the button inside it is what
    opens the cluster. They are separate elements because the bulk-select
@@ -531,69 +500,7 @@ body {
   .episodic-rail-item:not([aria-current="true"]):hover {
     background: color-mix(in srgb, var(--episodic-accent) 4%, var(--episodic-surface));
   }
-}
-.episodic-rail-item-open {
-  display: block;
-  width: 100%;
-  text-align: start;
-  padding: 11px 14px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.episodic-rail-item-open:active {
-  background: color-mix(in srgb, var(--episodic-accent) 12%, var(--episodic-surface));
-}
-.episodic-rail-item-open:focus-visible {
-  outline: 2px solid var(--episodic-accent);
-  outline-offset: -2px;
-}
-/* Room for the checkbox, which is taken out of flow so that the button
-   beside it can still cover the whole row. Only on the rows that have
-   one: it is rendered for a signed-in epidemiologist and for nobody
-   else, and a reader who cannot bulk-assess should not be looking at an
-   indent reserved for a control they never see. */
-.episodic-rail-item-selectable .episodic-rail-item-open {
-  padding-inline-start: 34px;
-}
-/* The Epidemics rail is the same list, read differently. An instance
-   holds a handful of epidemics open where it holds dozens of outbreaks,
-   and there is no bulk bar above them competing for the height, so the
-   rows are given the room the density of the outbreak queue cannot
-   spare. Padding and leading only: the markup, the classes and the
-   marking are the Outbreaks rail's, so the two cannot drift apart. */
-.episodic-body-epidemics .episodic-rail-item-open {
-  padding: 16px 16px 18px;
-}
-.episodic-body-epidemics .episodic-rail-item .episodic-rail-meta {
-  margin-top: 5px;
-}
-.episodic-body-epidemics .episodic-rail-item .episodic-rail-state {
-  margin-top: 9px;
-}
-.episodic-rail-item .episodic-rail-intensity {
-  margin-block-start: 6px;
-}
-/* "Part of the same rise as E-11", at the top of an assessment pane
-   (episodic_ui_part_of_note()). */
-.episodic-part-of {
-  font-size: 0.923rem;
-  color: var(--episodic-ink);
-  background: var(--episodic-primary-tint);
-  border-inline-start: 3px solid var(--episodic-primary-bright);
-  padding: 8px 12px;
-  margin-block-end: 12px;
-  line-height: 1.5;
-}
-.episodic-rail-item .episodic-rail-pathogen {
-  font-size: 1rem;
-  font-weight: 500;
-}
-/* The bulk-select checkbox, set against the first line of the row -
+}/* The bulk-select checkbox, set against the first line of the row -
    the rail card is already tight on vertical space, so it shares that
    line rather than taking one of its own. Positioned rather than
    in flow, so the button it sits beside can still cover the whole row.
@@ -606,16 +513,7 @@ body {
   z-index: 1;
   margin: 0;
 }
-/* The care-line chip beside the pathogen name - inline with the text,
-   not pushed to its own line, since the rail card is already tight. */
-.episodic-rail-pathogen .episodic-chip {
-  margin-inline-start: 6px;
-  vertical-align: 1px;
-  font-size: 0.692rem;
-  padding: 1px 5px;
-}
-/* The cluster id, set beside the pathogen name in the rail list - same
-   idea as .episodic-dossier-id, so an epidemiologist can quote or search
+/* The cluster id, set beside the pathogen name in the rail list, so an epidemiologist can quote or search
    by it without opening the dossier. */
 .episodic-rail-id {
   font-size: 0.808rem;
@@ -626,54 +524,12 @@ body {
   white-space: nowrap;
   margin-inline-start: 2px;
 }
-.episodic-rail-item .episodic-rail-meta {
-  font-size: 0.846rem;
-  color: var(--episodic-muted);
-  margin-top: 3px;
-}
-.episodic-rail-item .episodic-rail-state {
-  font-size: 0.846rem;
-  color: var(--episodic-muted);
-  margin-top: 6px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.episodic-state-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
 
-/* dossier */
-.episodic-dossier-title {
-  font-size: 1.923rem;
-  font-weight: 600;
-  line-height: 1.15;
-  display: inline;
-}
-/* The cluster id, set beside the pathogen name in the dossier title.
-   Upright and muted at a smaller size, so it reads as a reference on the
-   name rather than as part of the taxon - which is italicised. */
-.episodic-dossier-id {
-  font-size: 1.154rem;
-  font-weight: 500;
-  font-style: normal;
-  color: var(--episodic-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 /* A renamed pathogen's former name, under the title. */
 .episodic-dossier-formerly {
   font-size: 0.962rem;
   color: var(--episodic-muted);
   margin-top: 2px;
-}
-.episodic-dossier-meta {
-  font-size: 0.962rem;
-  color: var(--episodic-muted);
-  margin-top: 6px;
 }
 
 .episodic-chip {
@@ -697,15 +553,6 @@ body {
   outline-color: var(--episodic-primary-bright) !important;
 }
 
-/* A chip that goes somewhere. Underlined on hover and given a focus ring
-   for the same reason the cluster rows have one: it is a link, and a link
-   a keyboard user cannot see they have landed on is not one. */
-.episodic-chip-link { cursor: pointer; }
-.episodic-chip-link:hover { text-decoration: underline; }
-.episodic-chip-link:focus-visible {
-  outline: 2px solid var(--episodic-primary-bright);
-  outline-offset: 1px;
-}
 
 /* The same link, undressed: a cluster reference inside a table cell.
    Coloured rather than underlined at rest, so a column of them does not
@@ -768,79 +615,6 @@ body {
   color: var(--episodic-muted);
 }
 .episodic-detector-entry-variant { font-weight: 500; }
-
-.episodic-statgrid {
-  padding: 18px;
-  margin: 16px 0;
-  display: flex;
-  gap: 40px;
-  flex-wrap: wrap;
-}
-.episodic-stat-label {
-  font-size: 0.769rem;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--episodic-muted);
-}
-/* What the value below measures, when the uppercase caption alone does
-   not say: between caption and value, in sentence case so it reads as
-   an explanation rather than a second caption. */
-.episodic-stat-lead {
-  font-size: 0.846rem;
-  color: var(--episodic-muted);
-  margin-block-start: 2px;
-}
-.episodic-stat-value {
-  font-size: 1.846rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--episodic-ink);
-  line-height: 1.15;
-}
-/* A stat whose value is a step on the severity scale (a MEM intensity
-   band), written on a fill of its colour; the text colour is set inline
-   from the fill (episodic_ui_text_on()). */
-.episodic-stat-badge {
-  display: inline-block;
-  font-size: 1.231rem;
-  padding: 2px 10px;
-  border-radius: 3px;
-  margin-block-start: 2px;
-}
-.episodic-stat-sub {
-  font-size: 0.885rem;
-  color: var(--episodic-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.episodic-trajectory {
-  padding: 14px 18px;
-  margin-bottom: 16px;
-}
-.episodic-trajectory-title {
-  font-size: 0.808rem;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--episodic-muted);
-  margin-bottom: 10px;
-}
-.episodic-trajectory-track {
-  display: flex;
-  gap: 3px;
-}
-.episodic-trajectory-seg-bar {
-  height: 7px;
-  border-radius: 1px;
-}
-.episodic-trajectory-seg-label {
-  font-size: 0.846rem;
-  margin-top: 5px;
-}
-.episodic-trajectory-seg-time {
-  font-size: 0.808rem;
-  color: var(--episodic-faint);
-  font-variant-numeric: tabular-nums;
-}
 
 .episodic-panel {
   margin-bottom: 16px;
@@ -940,25 +714,6 @@ body {
   justify-content: center;
 }
 
-
-.episodic-interpretation p {
-  font-size: 1.038rem;
-  line-height: 1.65;
-  margin-bottom: 10px;
-  color: var(--episodic-ink);
-}
-.episodic-advies {
-  display: flex;
-  gap: 9px;
-  margin-top: 14px;
-  padding: 12px;
-  background: color-mix(in srgb, var(--episodic-accent) 7%, var(--episodic-surface));
-  border-inline-start: 3px solid var(--episodic-accent);
-  border-radius: 2px;
-  font-size: 1rem;
-  line-height: 1.6;
-}
-
 .episodic-bar-row {
   display: flex;
   align-items: center;
@@ -1030,22 +785,6 @@ dl.episodic-settings dt {
 }
 dl.episodic-settings dd { margin: 0; }
 
-.episodic-timeline {
-  padding: 16px;
-}
-.episodic-timeline-title {
-  font-size: 0.808rem;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--episodic-muted);
-  margin-bottom: 10px;
-}
-.episodic-timeline-empty {
-  font-size: 0.962rem;
-  color: var(--episodic-muted);
-  line-height: 1.55;
-}
-
 #notes-view h1 {
   font-size: 1.55rem;
 }
@@ -1088,8 +827,7 @@ dl.episodic-settings dd { margin: 0; }
    Activity, Performance and Info screens - "Pathogen activity",
    "Archive", "Info" and so on. In rem like every other size in this
    file, so it tracks the mobile bump on --episodic-font-size-base
-   (see the < 768px media query below) the same way
-   .episodic-dossier-title already does, rather than sitting fixed
+   (see the < 768px media query below) rather than sitting fixed
    while everything rem-based around it grows. */
 .episodic-screen-title {
   font-size: 1.692rem;
@@ -1199,14 +937,6 @@ dl.episodic-settings dd { margin: 0; }
   color: var(--episodic-faint);
   margin-top: 3px;
 }
-/* Marks the closure checkbox as auto-ticked (artefact/expected variation
-   suggests closing) rather than the epidemiologist's own click -
-   episodicAssessVerdictChanged() in R/app_dossier.R toggles this class. */
-.episodic-close-suggested {
-  outline: 2px solid var(--episodic-primary-bright);
-  outline-offset: 3px;
-  border-radius: 6px;
-}
 .episodic-form-error {
   font-size: 0.885rem;
   color: var(--episodic-danger-text);
@@ -1235,11 +965,6 @@ dl.episodic-settings dd { margin: 0; }
   font-size: 0.923rem;
   padding: 7px 10px;
   margin-bottom: 4px;
-}
-.episodic-picker-hint {
-  font-size: 0.808rem;
-  opacity: 0.8;
-  margin-top: 2px;
 }
 
 .episodic-locked-panel {
@@ -1286,26 +1011,10 @@ dl.episodic-settings dd { margin: 0; }
   color: var(--episodic-muted);
   margin: 0 0 18px;
 }
-
-.episodic-timeline-entry {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--episodic-border);
-  font-size: 0.923rem;
-}
-.episodic-timeline-entry:last-child { border-bottom: none; }
 .episodic-timeline-meta {
   font-size: 0.808rem;
   color: var(--episodic-faint);
   margin-bottom: 3px;
-}
-.episodic-timeline-verdict {
-  display: inline-block;
-  font-weight: 600;
-  margin-bottom: 3px;
-}
-.episodic-timeline-rationale {
-  color: var(--episodic-ink);
-  line-height: 1.5;
 }
 
 /* The History button in the notes panel header, and the diff timeline its
@@ -1904,10 +1613,8 @@ dl.episodic-settings dd { margin: 0; }
   .episodic-btn,
   .episodic-picker-btn,
   .episodic-nav-link,
-  .episodic-rail-item-open,
   .episodic-rail-toggle,
-  .episodic-pane-tab,
-  .episodic-rail-open-btn {
+  .episodic-pane-tab{
     touch-action: manipulation;
   }
   .episodic-btn {
@@ -1930,9 +1637,6 @@ dl.episodic-settings dd { margin: 0; }
     align-items: center;
     padding: 4px 12px;
   }
-  .episodic-rail-item-open {
-    min-height: 44px;
-  }
   /* The checkbox's own hit area, widened around it rather than by
      growing the box: a 44px checkbox beside a line of text reads as a
      mistake, and the press still has to land. */
@@ -1950,11 +1654,9 @@ dl.episodic-settings dd { margin: 0; }
     height: 44px;
     transform: translate(-50%, -50%);
   }
-  .episodic-chip-link,
   .episodic-detector-link {
     position: relative;
   }
-  .episodic-chip-link::after,
   .episodic-detector-link::after {
     content: "";
     position: absolute;
@@ -3003,7 +2705,7 @@ dl.episodic-settings dd { margin: 0; }
   margin: 0;
 }
 .episodic-ov-kpi-unit {
-  font-size: 1.231rem;
+  font-size: 1.077rem;
   font-weight: 500;
 }
 .episodic-ov-kpi-sub {
@@ -3171,6 +2873,33 @@ dl.episodic-settings dd { margin: 0; }
   inline-size: 100%;
   margin-block-start: 2px;
   border-radius: 2px;
+}
+.episodic-ov-expected {
+  inline-size: 100%;
+  margin-block-start: 0;
+  border: 1px dashed var(--episodic-primary-line);
+  border-radius: 2px;
+  background: var(--episodic-surface);
+}
+.episodic-ov-expected-line {
+  border-inline-start: 1px solid var(--episodic-primary-line);
+}
+.episodic-ov-swatch-nowcast {
+  border: 1px dashed var(--episodic-primary-line);
+  background: var(--episodic-surface);
+}
+.episodic-ev-expected {
+  fill: var(--episodic-surface);
+  fill-opacity: 0.5;
+  stroke: var(--episodic-primary-line);
+  stroke-dasharray: 3 2;
+}
+.episodic-ev-expected-line {
+  stroke: var(--episodic-primary-line);
+}
+.episodic-ov-kpi-estimate {
+  margin-block-start: 4px;
+  color: var(--episodic-ink);
 }
 .episodic-ov-curve-ticks {
   display: flex;

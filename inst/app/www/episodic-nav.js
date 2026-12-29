@@ -241,76 +241,6 @@
     }
   }
 
-  /* The bulk-assessment bar counts the rail's own checked boxes rather
-     than holding a selection of its own, so that checking a box never
-     costs a round trip and never re-renders the rail underneath the
-     reader's scroll position. */
-  function bulkUpdate() {
-    var bar = document.getElementById("episodic-bulk-bar");
-    if (!bar) {
-      return;
-    }
-    var checked = document.querySelectorAll(".episodic-rail-select:checked");
-    bar.hidden = checked.length === 0;
-    var count = document.getElementById("episodic-bulk-count");
-    if (count) {
-      count.textContent = String(checked.length);
-    }
-  }
-
-  function checkedClusterIds() {
-    var checked = document.querySelectorAll(".episodic-rail-select:checked");
-    var ids = [];
-    for (var i = 0; i < checked.length; i++) {
-      var id = parseInt(checked[i].value, 10);
-      if (!isNaN(id)) {
-        ids.push(id);
-      }
-    }
-    return ids;
-  }
-
-  /* --------------------------------------------------------------- *
-   * The named actions                                               *
-   * --------------------------------------------------------------- */
-
-  var ACTIONS = {
-    "rail-open": function () {
-      var box = document.querySelector(".episodic-rail-open-input");
-      if (!box) {
-        return;
-      }
-      var id = parseInt(box.value, 10);
-      if (isNaN(id)) {
-        return;
-      }
-      /* An event, not a value: the same number typed twice is two
-         requests, and the second one is owed the same answer as the
-         first. The server decides whether it resolves. */
-      tellShinyEvent("rail_open_cluster", id);
-    },
-    "bulk-apply": function () {
-      var ids = checkedClusterIds();
-      if (ids.length === 0) {
-        return;
-      }
-      var verdict = document.getElementById("bulk_assess_verdict");
-      var rationale = document.getElementById("bulk_assess_rationale");
-      tellShinyEvent("bulk_assess_submit", {
-        cluster_ids: ids,
-        verdict: verdict ? verdict.value : "",
-        rationale: rationale ? rationale.value : ""
-      });
-    },
-    "bulk-clear": function () {
-      var boxes = document.querySelectorAll(".episodic-rail-select");
-      for (var i = 0; i < boxes.length; i++) {
-        boxes[i].checked = false;
-      }
-      bulkUpdate();
-    }
-  };
-
   /* --------------------------------------------------------------- *
    * One delegated listener                                          *
    * --------------------------------------------------------------- */
@@ -343,16 +273,6 @@
       return;
     }
 
-    var action = target(ev, "[data-episodic-action]");
-    if (action) {
-      ev.preventDefault();
-      var fn = ACTIONS[action.getAttribute("data-episodic-action")];
-      if (fn) {
-        fn();
-      }
-      return;
-    }
-
     /* A detector's name: explained in a modal the server builds. Checked
        before the cluster openers, so a name inside a row that opens
        something is about the detector. Shiny shows one modal at a time,
@@ -374,7 +294,6 @@
        row itself, rather than by stopping propagation at the checkbox,
        so the rule lives with the row that needs it. */
     if (target(ev, ".episodic-rail-select")) {
-      bulkUpdate();
       return;
     }
 
@@ -431,7 +350,7 @@
     }
     if (
       el.closest(
-        "[data-episodic-nav],[data-episodic-pane],[data-episodic-action]," +
+        "[data-episodic-nav],[data-episodic-pane]," +
           "[data-episodic-outbreak],[data-episodic-epidemic]"
       )
     ) {
@@ -471,26 +390,6 @@
   document.addEventListener("click", handle);
   document.addEventListener("keydown", handleKey);
   document.addEventListener("keydown", handleEscape);
-  document.addEventListener("change", function (ev) {
-    if (ev.target && ev.target.classList &&
-        ev.target.classList.contains("episodic-rail-select")) {
-      bulkUpdate();
-    }
-  });
-
-  /* Enter in the rail's open-by-number box. The box carries no id, so
-     Shiny does not bind it as an input and does not round-trip a number
-     nothing reads until Open is pressed. */
-  document.addEventListener("keydown", function (ev) {
-    if (ev.key !== "Enter" || !ev.target || !ev.target.classList) {
-      return;
-    }
-    if (ev.target.classList.contains("episodic-rail-open-input")) {
-      ev.preventDefault();
-      ACTIONS["rail-open"]();
-    }
-  });
-
   /* --------------------------------------------------------------- *
    * The server's side of each of the three                          *
    * --------------------------------------------------------------- */
@@ -557,7 +456,6 @@
       window.jQuery(document).on("shiny:value", function (ev) {
         if (ev.name === "rail_pane") {
           remarkRail();
-          bulkUpdate();
         }
       });
     }

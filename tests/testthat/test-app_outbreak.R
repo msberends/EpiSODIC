@@ -222,3 +222,19 @@ test_that("runs in a row with the same detector and cases are one line of detect
   expect_match(html, "3 runs", fixed = TRUE)
   expect_match(html, "6 cases, +2", fixed = TRUE)
 })
+
+test_that("an outbreak's case-free card gives the chance that it is over", {
+  over <- function(p, status = "computed") {
+    as.character(episodic_ui_ov_over(
+      list(
+        outbreak_end = list(status = status, values = data.frame(target_date = as.Date("2026-12-27") + seq_along(p) - 1L, probability = p)),
+        outbreak_end_threshold = 0.95
+      ),
+      lang = "en"
+    ))
+  }
+  expect_match(over(c(0.4, 0.8, 0.96)), "40% chance it is over; 95% on 29 Dec", fixed = TRUE)
+  expect_match(over(c(0.4, 0.5)), "not before 28 Dec", fixed = TRUE)
+  expect_match(over(0.999), "99% chance it is over<", fixed = TRUE)
+  expect_length(over(0.5, "insufficient_data"), 0)
+})

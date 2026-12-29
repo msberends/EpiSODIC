@@ -17,50 +17,6 @@
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 # ===================================================================== #
 
-test_that("a curve's nowcast note says what is drawn, or why nothing is", {
-  expect_null(episodic_ui_nowcast_note(NULL, drawn = FALSE, lang = "en"))
-  computed <- list(status = "computed", detail = NA_character_)
-  expect_match(
-    episodic_ui_nowcast_note(computed, drawn = TRUE, lang = "en"),
-    "median and 90% interval",
-    fixed = TRUE
-  )
-  # A computed nowcast with nothing inside this curve's range has nothing
-  # to explain.
-  expect_null(episodic_ui_nowcast_note(computed, drawn = FALSE, lang = "en"))
-  expect_match(
-    episodic_ui_nowcast_note(
-      list(status = "insufficient_data", detail = "reporting_history"),
-      drawn = FALSE,
-      lang = "en"
-    ),
-    "too few cases",
-    fixed = TRUE
-  )
-  expect_match(
-    episodic_ui_nowcast_note(
-      list(status = "insufficient_data", detail = "completeness"),
-      drawn = FALSE,
-      lang = "en"
-    ),
-    "none of the most recent days",
-    fixed = TRUE
-  )
-  expect_match(
-    episodic_ui_nowcast_note(
-      list(status = "failed", detail = "boom"),
-      drawn = FALSE,
-      lang = "en"
-    ),
-    "failed in the latest run",
-    fixed = TRUE
-  )
-  expect_error(
-    episodic_ui_nowcast_note(list(status = "other"), drawn = FALSE, lang = "en"),
-    "Unknown nowcast status"
-  )
-})
-
 test_that("nowcast marks are drawn only where a curve has them", {
   curve <- data.frame(
     sample_date = seq(as.Date("2025-01-01"), by = "day", length.out = 5),
