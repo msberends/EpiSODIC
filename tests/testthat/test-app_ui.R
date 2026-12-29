@@ -675,9 +675,8 @@ test_that("episodic_ui_info_screen() shows the package's own version, descriptio
   meta <- episodic_app_package_meta()
   expect_false(is.null(meta))
   expect_true(grepl(paste0("v", meta$version), html, fixed = TRUE))
-  # the description contains "<doi:...>" markup, HTML-escaped on render -
-  # a stable, escaping-safe substring instead of the raw field.
-  expect_true(grepl("automated surveillance system", html, fixed = TRUE))
+  # Up to the first reference: "<doi:...>" and quotes are escaped on render.
+  expect_true(grepl(sub(" [(<'].*$", "", meta$description), html, fixed = TRUE))
   # en is British English, so the label is spelled the British way; the
   # American spelling is what en-US carries the key for.
   expect_true(grepl(paste0("Licence: ", meta$license), html, fixed = TRUE))
