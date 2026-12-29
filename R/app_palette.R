@@ -530,7 +530,7 @@ episodic_palette_derive <- function(palette) {
   )
   # Lines and marks are lifted to 3:1. Cases drawn in the house colour are
   # filled areas, and stay that colour unless it is nearly white.
-  filled <- c("chart_bars", "chart_male", "chart_this_lane", "chart_wider_signal", "chart_this_only")
+  filled <- c("chart_bars", "chart_male", "chart_female", "chart_this_lane", "chart_wider_signal", "chart_this_only", "chart_other_outbreak")
   for (name in grep("^chart_", names(palette), value = TRUE)) {
     palette[[name]] <- episodic_colour_readable(
       palette[[name]],

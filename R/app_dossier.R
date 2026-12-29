@@ -845,13 +845,6 @@ episodic_ui_nowcast_note <- function(nowcast,
 episodic_ui_trend_panel <- function(con,
                                     obj,
                                     lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  graphics_issue <- episodic_graphics_probe()
-  if (!is.null(graphics_issue)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("panel.trend.title", lang = lang),
-      episodic_graphics_error_message(graphics_issue, lang = lang)
-    ))
-  }
   trend <- episodic_app_trend(con, obj$stream_id)
   if (nrow(trend) < 4) {
     return(episodic_ui_panel_empty(
@@ -875,10 +868,7 @@ episodic_ui_trend_panel <- function(con,
       detector = episodic_ui_detector_links("farrington", lang = lang),
       lang = lang
     )),
-    shiny::renderPlot(
-      episodic_ui_trend_chart(trend, lang = lang),
-      height = 230
-    )
+    episodic_ui_trend_plot(trend, lang = lang)
   )
 }
 
@@ -903,20 +893,10 @@ episodic_ui_rt_panel <- function(obj, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       msg
     ))
   }
-  graphics_issue <- episodic_graphics_probe()
-  if (!is.null(graphics_issue)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("panel.rt.title", lang = lang),
-      episodic_graphics_error_message(graphics_issue, lang = lang)
-    ))
-  }
   episodic_ui_panel(
     episodic_tr("panel.rt.title", lang = lang),
     note = episodic_tr("panel.rt.note", lang = lang),
-    shiny::renderPlot(
-      episodic_ui_rt_chart(obj$rt, lang = lang),
-      height = 200
-    )
+    episodic_ui_rt_plot(obj$rt, lang = lang)
   )
 }
 
@@ -963,21 +943,11 @@ episodic_ui_denominator_panel <- function(obj,
       episodic_tr("panel.denominator.unavailable", lang = lang)
     ))
   }
-  graphics_issue <- episodic_graphics_probe()
-  if (!is.null(graphics_issue)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("panel.denominator.title", lang = lang),
-      episodic_graphics_error_message(graphics_issue, lang = lang)
-    ))
-  }
   episodic_ui_panel(
     episodic_tr("panel.denominator.title", lang = lang),
     aside = episodic_tr("panel.denominator.aside", lang = lang),
     note = episodic_tr("panel.denominator.note", lang = lang),
-    shiny::renderPlot(
-      episodic_ui_denominator_chart(obj$denominator$series, lang = lang),
-      height = 200
-    )
+    episodic_ui_tests_plot(obj$denominator$series, lang = lang)
   )
 }
 

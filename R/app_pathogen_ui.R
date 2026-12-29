@@ -573,20 +573,10 @@ episodic_ui_pathogen_rt_panel <- function(screen,
       msg
     ))
   }
-  graphics_issue <- episodic_graphics_probe()
-  if (!is.null(graphics_issue)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("pathogen.panel.rt.title", lang = lang),
-      episodic_graphics_error_message(graphics_issue, lang = lang)
-    ))
-  }
   episodic_ui_panel(
     episodic_tr("pathogen.panel.rt.title", lang = lang),
     note = episodic_tr("pathogen.panel.rt.note", lang = lang),
-    shiny::renderPlot(
-      episodic_ui_rt_chart(screen$rt, lang = lang),
-      height = 260
-    )
+    episodic_ui_rt_plot(screen$rt, lang = lang)
   )
 }
 
@@ -601,21 +591,11 @@ episodic_ui_pathogen_denominator_panel <- function(screen,
       episodic_tr("panel.denominator.unavailable", lang = lang)
     ))
   }
-  graphics_issue <- episodic_graphics_probe()
-  if (!is.null(graphics_issue)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("panel.denominator.title", lang = lang),
-      episodic_graphics_error_message(graphics_issue, lang = lang)
-    ))
-  }
   episodic_ui_panel(
     episodic_tr("panel.denominator.title", lang = lang),
     aside = episodic_tr("panel.denominator.aside", lang = lang),
     note = episodic_tr("pathogen.panel.denominator.note", lang = lang),
-    shiny::renderPlot(
-      episodic_ui_denominator_chart(screen$denominator, lang = lang),
-      height = 260
-    )
+    episodic_ui_tests_plot(screen$denominator, lang = lang)
   )
 }
 

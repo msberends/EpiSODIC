@@ -1103,23 +1103,10 @@ episodic_ui_epidemic_rt_panel <- function(obj,
       )
     ))
   }
-  graphics_issue <- episodic_graphics_probe()
-  if (!is.null(graphics_issue)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("panel.rt.title", lang = lang),
-      episodic_graphics_error_message(graphics_issue, lang = lang)
-    ))
-  }
   episodic_ui_panel(
     episodic_tr("panel.rt.title", lang = lang),
     note = episodic_tr("epidemics.panel.rt.note", lang = lang),
-    shiny::renderPlot(
-      episodic_ui_rt_chart(
-        obj$rt,
-        lang = lang
-      ),
-      height = 240
-    )
+    episodic_ui_rt_plot(obj$rt, lang = lang)
   )
 }
 
@@ -1134,13 +1121,6 @@ episodic_ui_epidemic_denominator_panel <- function(obj,
       episodic_tr("epidemics.panel.denominator.empty", lang = lang)
     ))
   }
-  graphics_issue <- episodic_graphics_probe()
-  if (!is.null(graphics_issue)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("epidemics.panel.denominator.title", lang = lang),
-      episodic_graphics_error_message(graphics_issue, lang = lang)
-    ))
-  }
   note <- episodic_tr("epidemics.panel.denominator.note", lang = lang)
   if (isTRUE(obj$denominator_catchment_only)) {
     note <- paste(
@@ -1152,10 +1132,7 @@ episodic_ui_epidemic_denominator_panel <- function(obj,
     episodic_tr("epidemics.panel.denominator.title", lang = lang),
     aside = episodic_tr("panel.denominator.aside", lang = lang),
     note = shiny::HTML(note),
-    shiny::renderPlot(
-      episodic_ui_denominator_chart(obj$denominator, lang = lang),
-      height = 240
-    )
+    episodic_ui_tests_plot(obj$denominator, lang = lang)
   )
 }
 

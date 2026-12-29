@@ -209,6 +209,11 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
         "www/episodic-epidemic.js?v=",
         episodic_app_asset_version("episodic-epidemic.js")
       )),
+      # The Rt, positivity and trend charts every screen shares.
+      shiny::tags$script(src = paste0(
+        "www/episodic-charts.js?v=",
+        episodic_app_asset_version("episodic-charts.js")
+      )),
       # The Institutions screen's rail, tabs and period.
       shiny::tags$script(src = paste0(
         "www/episodic-institution.js?v=",
