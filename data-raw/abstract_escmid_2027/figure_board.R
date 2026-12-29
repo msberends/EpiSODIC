@@ -127,9 +127,11 @@ if (anyNA(tally$f2)) stop("a strategy has no F2", call. = FALSE)
 tally <- tally[order(-tally$f2), ]
 
 # Each column is `width` squares wide; outbreaks fill upwards from the
-# line, false alarms downwards, row by row.
-width <- 12
-gap <- 5
+# line, false alarms downwards, row by row. The width grows with the root
+# of the number of outbreaks, so that the figure keeps its proportions, and
+# its labels their room, whatever the number of histories.
+width <- max(12, round(12 * sqrt(tally$outbreaks[1] / 186)))
+gap <- round(width * 5 / 12)
 cells <- do.call(rbind, lapply(seq_len(nrow(tally)), function(i) {
   t <- tally[i, ]
   x0 <- (i - 1) * (width + gap)
@@ -220,7 +222,7 @@ figure <- ggplot(cells, aes(x = x, y = y)) +
         "%d replicates of %d weekly runs. Found: one cluster holds at least half of the outbreak and is itself at least half outbreak. ",
         "Signals real: outbreaks reached over outbreaks reached plus false alarms,\n",
         "each outbreak counted once. EpiSODIC as its board shows it, after lattice suppression; each other method at its best setting on F2, those on weekly counts over the region;\nstricter settings of some raise fewer false alarms and find fewer outbreaks. ",
-        "Order: F2 of the share found and the share of signals real, finding weighed twice as heavily,\nbecause a missed outbreak costs infection prevention more than a false alarm: %s."
+        "Order: F2 of the share found and the share of signals real, finding weighed twice as heavily,\nbecause a missed outbreak costs infection prevention more than a false alarm:\n%s."
       ),
       seeds, weeks, paste(sprintf("%s %.2f", sub(",.*$", "", tally$strategy), tally$f2), collapse = "; ")
     )
