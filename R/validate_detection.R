@@ -28,7 +28,7 @@
 #'
 #' This measures the detectors against outbreaks that are known to be
 #' there because they were put there. It generates synthetic history with
-#' [episodic_simulate_cases()], replays it week by week through
+#' [episodic_generator()], replays it week by week through
 #' [episodic_run_cron()] against a throwaway database, and compares the
 #' clusters that came out against the ground truth that went in.
 #'
@@ -146,7 +146,7 @@
 #'   columns from `inst/config/episodic_default_pathogen_config.csv`.
 #'   Merged row-by-row over the shipped defaults the same way
 #'   `EPISODIC_PATHOGEN_CONFIG` is.
-#' @param pathogen_copies Passed to [episodic_simulate_cases()]: how
+#' @param pathogen_copies Passed to [episodic_generator()]: how
 #'   many independent copies of the endemic pathogens to watch. Each copy
 #'   inherits its original's per-pathogen configuration and `same_place`
 #'   rule, so it is watched exactly as the original is. With
@@ -163,7 +163,7 @@
 #'   in by its date. 0 (the default) hands every run every case sampled on
 #'   or before it. With a delay and a nightly `run_interval_days`, a week
 #'   is retested as its late results arrive, which is what this measures.
-#' @param baseline,geography Passed to [episodic_simulate_cases()]: the
+#' @param baseline,geography Passed to [episodic_generator()]: the
 #'   background's departures from a seasonal Poisson process, and the
 #'   synthetic region. A seed has the same outbreaks (pathogen, size and
 #'   days) under every value of either.
@@ -711,7 +711,7 @@ episodic_validation_replicate <- function(seed,
 #' number of outbreaks. Without the `outbreak_id` column: no method may see
 #' which cases belong to an outbreak.
 #' @param seed,start_date,end_date,n_outbreaks,onset_window,pathogen_copies,baseline,geography
-#'   As in [episodic_simulate_cases()].
+#'   As in [episodic_generator()].
 #' @return Case data, carrying its ground truth.
 #' @keywords internal
 #' @noRd
@@ -723,7 +723,7 @@ episodic_validation_history <- function(seed,
                                         pathogen_copies = 1L,
                                         baseline = list(),
                                         geography = "northern") {
-  cases <- episodic_simulate_cases(
+  cases <- episodic_generator(
     n_rows = NULL,
     n_outbreaks = n_outbreaks,
     start_date = start_date,
@@ -746,7 +746,7 @@ episodic_validation_history <- function(seed,
 #' enough to have a chance of being found. A window shorter than four
 #' weeks puts every onset on the first run.
 #' @param run_dates The replay's run dates.
-#' @return Two `Date`s, as `episodic_simulate_cases()` takes them.
+#' @return Two `Date`s, as `episodic_generator()` takes them.
 #' @keywords internal
 #' @noRd
 episodic_validation_onset_window <- function(run_dates) {

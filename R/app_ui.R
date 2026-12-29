@@ -576,7 +576,7 @@ episodic_app_palette_css <- function(pal) {
 #' installed version left exactly where it was - so the key here is the
 #' file's own content hash instead (`tools::md5sum()`, a base-R
 #' recommended package rather than an added dependency), read from
-#' wherever `episodic_run_app()`'s `addResourcePath()` call points
+#' wherever `episodic_app()`'s `addResourcePath()` call points
 #' `www/` at: the installed copy normally, or the source tree itself
 #' under `devtools::load_all()`. Either way, this is the same file whose
 #' bytes a browser would actually fetch, so the key changes exactly when

@@ -7,7 +7,7 @@
 episodic_synthetic_ground_truth(cases)
 }
 \arguments{
-\item{cases}{A data frame from \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}.}
+\item{cases}{A data frame from \code{\link[=episodic_generator]{episodic_generator()}}.}
 }
 \value{
 A list of two data frames:
@@ -31,7 +31,7 @@ to \code{episodic_case} once a run has loaded it.}
 Both are empty (zero rows, same columns) when nothing was injected.
 }
 \description{
-\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}} hides outbreaks in an otherwise endemic
+\code{\link[=episodic_generator]{episodic_generator()}} hides outbreaks in an otherwise endemic
 history. This reads back exactly what it put there: one row per
 outbreak saying where and when it ran and how large it was, and the
 case-level membership that goes with it. It is what makes a detection
@@ -43,10 +43,10 @@ It is kept as an attribute of the data, so it is still there once the
 \code{outbreak_id} column, which no detector may see, has been removed.
 }
 \examples{
-cases <- episodic_simulate_cases(n_rows = 500, n_outbreaks = 5, seed = 1)
+cases <- episodic_generator(n_rows = 500, n_outbreaks = 5, seed = 1)
 truth <- episodic_synthetic_ground_truth(cases)
 truth$outbreaks[, c("outbreak_id", "pathogen", "n_cases")]
 }
 \seealso{
-\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}, \code{\link[=episodic_validate_detection]{episodic_validate_detection()}}
+\code{\link[=episodic_generator]{episodic_generator()}}, \code{\link[=episodic_validate_detection]{episodic_validate_detection()}}
 }

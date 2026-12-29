@@ -279,7 +279,7 @@ writeLines(cache_key, cache_file)
 # replicates back together into exactly the result one call over all
 # its seeds returns.
 #
-# Every history comes from episodic_simulate_cases(), whose outbreaks are
+# Every history comes from episodic_generator(), whose outbreaks are
 # sized, timed and spread after published surveillance and encode no
 # detector's trigger condition.
 # --------------------------------------------------------------------

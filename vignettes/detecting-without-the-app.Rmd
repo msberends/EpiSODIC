@@ -13,14 +13,14 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 
 <p><img src="../man/figures/episodic_detector.svg" alt="The EpiSODIC Detector" style="height: 130px;"></p>
 
-`episodic_detect()` is the EpiSODIC Detector as one function: a data frame of cases in, a data frame of outbreaks and epidemics out. It needs no database, dashboard or configuration, and sends nothing anywhere.
+`episodic_detector()` is the EpiSODIC Detector as one function: a data frame of cases in, a data frame of outbreaks and epidemics out. It needs no database, dashboard or configuration, and sends nothing anywhere.
 
 ## In short
 
 ```{r}
 library(EpiSODIC)
 
-outbreaks <- episodic_detect(cases)
+outbreaks <- episodic_detector(cases)
 ```
 
 `cases` has one row per laboratory-confirmed result. Three things are required:
@@ -38,11 +38,11 @@ Add `patient_key` if you can: without it, a patient who is tested twice counts t
 Four years of simulated cases, with 40 outbreaks among them:
 
 ```{r}
-cases <- episodic_simulate_cases(
+cases <- episodic_generator(
   n_rows = 4000, n_outbreaks = 40, seed = 1,
   start_date = as.Date("2022-01-01"), end_date = as.Date("2025-12-31")
 )
-outbreaks <- episodic_detect(cases)
+outbreaks <- episodic_detector(cases)
 
 outbreaks[15:20, c("type", "pathogen", "place", "first_day", "n_cases", "detected_on")]
 #>        type                 pathogen        place  first_day n_cases detected_on
@@ -74,7 +74,7 @@ table(found$cluster_id, found$outbreak_id)
 ## Only the situation today
 
 ```{r}
-now <- episodic_detect(cases, weekly = FALSE)
+now <- episodic_detector(cases, weekly = FALSE)
 now[now$open, ]
 ```
 
@@ -85,6 +85,6 @@ This detects once, on the last day, and takes seconds. It looks back up to 90 da
 - **History.** Improved Farrington and the Moving Epidemic Method need three years of cases. With fewer, the other detectors do the work, and a message says so.
 - **Pathogen names.** Names that are not recognised give a warning, as their cases are in no outbreak.
 - **Settings.** `config = list(farrington = list(alpha = 0.05))` changes a setting; [Tuning detection](https://msberends.github.io/EpiSODIC/articles/tuning-detection.html) lists them all. The validation results belong to the settings EpiSODIC ships with.
-- **To the EpiSODIC App.** With `db_path = "outbreaks.sqlite"` the database is kept, and `episodic_run_app("outbreaks.sqlite")` opens it in the dashboard.
+- **To the EpiSODIC App.** With `db_path = "outbreaks.sqlite"` the database is kept, and `episodic_app("outbreaks.sqlite")` opens it in the dashboard.
 
 How the detectors work is in [Detection and reconciliation](https://msberends.github.io/EpiSODIC/articles/detection-reconciliation.html), and how well in [Measuring detection against known truth](https://msberends.github.io/EpiSODIC/articles/detection-validation.html).

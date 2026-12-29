@@ -100,7 +100,7 @@ episodic_list_phrase <- function(x, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 #'
 #' @param detectors A character vector of detector names as stored, e.g.
 #'   `"farrington"` or `"same_place"`.
-#' @param lang Language of the names: any code [episodic_run_app()]
+#' @param lang Language of the names: any code [episodic_app()]
 #'   accepts. Defaults to the `EPISODIC_LANGUAGE` environment variable.
 #' @return A single string, HTML-escaped, safe to pass to [shiny::HTML()].
 #' @examples

@@ -23,7 +23,7 @@
 # account added, credentials work) - not exercise a representative
 # dataset, which is already covered by test-run_cron.R.
 small_cases <- function() {
-  cases <- episodic_simulate_cases(
+  cases <- episodic_generator(
     n_rows = 300, n_outbreaks = 2,
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),

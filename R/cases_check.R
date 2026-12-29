@@ -75,7 +75,7 @@
 #' @seealso [episodic_case_data] for what each column means and which
 #'   values it accepts.
 #' @examples
-#' cases <- episodic_simulate_cases(
+#' cases <- episodic_generator(
 #'   n_rows = 100, n_outbreaks = 2,
 #'   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-01-31")
 #' )

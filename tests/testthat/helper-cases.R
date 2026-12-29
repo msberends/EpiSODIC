@@ -21,7 +21,7 @@
 # synthetic region, without the column that says which belong to an
 # outbreak. What was put in them is still in their ground truth.
 episodic_test_cases <- function(start_date, end_date, seed = 1, n_outbreaks = 4, ...) {
-  cases <- episodic_simulate_cases(
+  cases <- episodic_generator(
     n_rows = NULL, n_outbreaks = n_outbreaks,
     start_date = start_date, end_date = end_date, seed = seed, ...
   )

@@ -766,6 +766,19 @@
 
   var bulkVerdict = "";
 
+  /* The rail shows its checkboxes only while this is on. Kept here, since
+     the server draws the rail again after every assessment. */
+  var bulkMode = false;
+
+  function syncBulkMode() {
+    var b = $("[data-ov-bulk-switch]");
+    if (!b) { bulkMode = false; }
+    if (b) { b.setAttribute("aria-pressed", bulkMode ? "true" : "false"); }
+    $$(".episodic-ov-rail-list").forEach(function (l) { l.classList.toggle("episodic-ov-bulk-on", bulkMode); });
+    if (!bulkMode) { checked().forEach(function (x) { x.checked = false; }); }
+    updateBulk();
+  }
+
   function checked() { return $$(".episodic-ov-row .episodic-rail-select:checked"); }
 
   function updateBulk() {
@@ -1018,6 +1031,7 @@
     if ((b = t.closest("[data-ov-record]"))) { record(b.getAttribute("data-ov-record") === "next"); return; }
     if ((b = t.closest("[data-ov-bulk-verdict]"))) { chooseBulk(b.getAttribute("data-ov-bulk-verdict")); return; }
     if ((b = t.closest("[data-ov-bulk-record]"))) { recordBulk(); return; }
+    if ((b = t.closest("[data-ov-bulk-switch]"))) { bulkMode = !bulkMode; syncBulkMode(); return; }
     if ((b = t.closest("[data-ov-bulk-clear]"))) {
       checked().forEach(function (x) { x.checked = false; });
       updateBulk();
@@ -1138,7 +1152,7 @@
     setTimeout(function () {
       forced = screen;
       try {
-        if (pane === "rail_pane") { applyRail(); updateBulk(); return; }
+        if (pane === "rail_pane") { applyRail(); syncBulkMode(); return; }
         if (pane === "assessment_pane") { macKeys(); resetForm(); updateBulk(); }
         drawAll();
       } finally {

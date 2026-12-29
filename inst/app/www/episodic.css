@@ -2818,6 +2818,21 @@ dl.episodic-settings dd { margin: 0; }
   background: var(--episodic-primary-strong);
   color: #fff;
 }
+.episodic-ov-bulk-switch {
+  margin-inline-start: auto;
+  border: 1px dashed #ADB5BD;
+  background: none;
+  color: #5C636A;
+  cursor: pointer;
+}
+.episodic-ov-bulk-switch[aria-pressed="true"] {
+  border: 1px solid var(--episodic-primary);
+  background: var(--episodic-primary);
+  color: #fff;
+}
+.episodic-ov-rail-list:not(.episodic-ov-bulk-on) :is(.episodic-rail-select, .episodic-ov-group-select, .episodic-ov-group-spacer) {
+  display: none;
+}
 .episodic-ov-rail-section {
   display: block;
   padding: 10px 16px 4px;
@@ -2856,6 +2871,10 @@ dl.episodic-settings dd { margin: 0; }
 .episodic-ov-group-spacer {
   inline-size: 16px;
   flex: none;
+}
+/* Without a checkbox the name lines up with the section title above it. */
+.episodic-ov-rail-list:not(.episodic-ov-bulk-on) .episodic-ov-group-head {
+  padding-inline-start: 16px;
 }
 .episodic-ov-group-name {
   font-weight: 700;

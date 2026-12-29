@@ -23,8 +23,8 @@
 #' \if{html}{\figure{episodic_detector.svg}{options: style="height: 130px;" alt="The EpiSODIC Detector"}}
 #'
 #' The EpiSODIC Detector is one of the three parts of EpiSODIC, beside the
-#' EpiSODIC Generator ([episodic_simulate_cases()]) and the EpiSODIC App
-#' ([episodic_run_app()]). It works without the App: laboratory cases go in as a
+#' EpiSODIC Generator ([episodic_generator()]) and the EpiSODIC App
+#' ([episodic_app()]). It works without the App: laboratory cases go in as a
 #' data frame, and the outbreaks and epidemics found in them come out as
 #' one, a row each. Nothing has to be set up first, and nothing is sent
 #' anywhere.
@@ -50,7 +50,7 @@
 #'
 #' Columns that are not part of the case data are not used for detection,
 #' and are still there in the result of [episodic_detected_cases()]. This
-#' includes the `outbreak_id` of [episodic_simulate_cases()], so simulated
+#' includes the `outbreak_id` of [episodic_generator()], so simulated
 #' cases can be used as they are and the result compared with the truth.
 #'
 #' A pathogen name that is not recognised gives a warning, since its cases
@@ -99,11 +99,11 @@
 #' @param db_path Where to keep the database detection works in, as the
 #'   path of a new SQLite file. By default it is a temporary file that is
 #'   removed afterwards. A database that is kept can be opened in the
-#'   dashboard with [episodic_run_app()]. A path that is already in use is
+#'   dashboard with [episodic_app()]. A path that is already in use is
 #'   refused.
 #' @param quiet Whether to leave out the messages and the progress bar.
 #'   Warnings are always given.
-#' @return `episodic_detect()` returns a data frame with one row per
+#' @return `episodic_detector()` returns a data frame with one row per
 #'   outbreak or epidemic, in the order they were detected:
 #'   \describe{
 #'     \item{`cluster_id`}{Its number, which [episodic_detected_cases()]
@@ -139,16 +139,16 @@
 #'   `cases` as they were given. A case that belongs to an outbreak and to
 #'   an epidemic is there twice, and a repeated positive of a patient within
 #'   one episode is not.
-#' @seealso [episodic_simulate_cases()] for cases with known outbreaks,
+#' @seealso [episodic_generator()] for cases with known outbreaks,
 #'   [episodic_validate_detection()] to measure detection against them, and
 #'   [episodic_run_cron()] for detection on a schedule, behind the
 #'   dashboard.
 #' @examples
-#' cases <- episodic_simulate_cases(n_rows = 1000, n_outbreaks = 10, seed = 1)
+#' cases <- episodic_generator(n_rows = 1000, n_outbreaks = 10, seed = 1)
 #'
 #' # The situation on the last day
 #' \donttest{
-#' now <- episodic_detect(cases, weekly = FALSE)
+#' now <- episodic_detector(cases, weekly = FALSE)
 #' now[, c("type", "pathogen", "place", "first_day", "last_day", "n_cases")]
 #'
 #' # The cases of the largest, with the outbreak they were simulated in
@@ -158,10 +158,10 @@
 #'
 #' # Week by week over the last year, as a surveillance system would have
 #' \dontrun{
-#' outbreaks <- episodic_detect(cases)
+#' outbreaks <- episodic_detector(cases)
 #' }
 #' @export
-episodic_detect <- function(cases,
+episodic_detector <- function(cases,
                             from = NULL,
                             to = NULL,
                             weekly = TRUE,
@@ -201,7 +201,7 @@ episodic_detect <- function(cases,
     # Runs dated in the past do not belong in a database that is in use.
     stop(
       "`db_path` is already in use: '", db_path, "'. ",
-      "episodic_detect() only writes to a new database.",
+      "episodic_detector() only writes to a new database.",
       call. = FALSE
     )
   }
@@ -236,8 +236,8 @@ episodic_detect <- function(cases,
         db_path = db_path,
         episodic_config_path = config_path,
         pathogen_config_path = pathogen_config_path,
-        host = "episodic_detect",
-        account = "episodic_detect",
+        host = "episodic_detector",
+        account = "episodic_detector",
         run_date = run_date,
         backfill = FALSE
       )),
@@ -284,19 +284,19 @@ episodic_detect <- function(cases,
     config_hash = episodic_config_hash(settings)$hash
   )
   if (!own_db) {
-    say("The database is kept at '", db_path, "'; episodic_run_app() opens it.")
+    say("The database is kept at '", db_path, "'; episodic_app() opens it.")
   }
   outbreaks
 }
 
-#' @rdname episodic_detect
-#' @param outbreaks The result of `episodic_detect()`, or some of its rows.
+#' @rdname episodic_detector
+#' @param outbreaks The result of `episodic_detector()`, or some of its rows.
 #' @export
 episodic_detected_cases <- function(outbreaks) {
   detected <- attr(outbreaks, "episodic_detected", exact = TRUE)
   if (is.null(detected) || !"cluster_id" %in% names(outbreaks)) {
     stop(
-      "`outbreaks` must be the result of episodic_detect(). Selecting rows ",
+      "`outbreaks` must be the result of episodic_detector(). Selecting rows ",
       "with `[` keeps what is needed here, while subset() and other ",
       "packages may not: use the original result, and select from the cases.",
       call. = FALSE
@@ -398,7 +398,7 @@ episodic_detect_no_institution <- "(no institution)"
 #' The dates detection runs on
 #'
 #' @param sampled The sample dates.
-#' @param from,to,weekly As given to [episodic_detect()].
+#' @param from,to,weekly As given to [episodic_detector()].
 #' @return A list: `from`, `to`, `runs` and `warmup`.
 #' @keywords internal
 #' @noRd
@@ -598,8 +598,8 @@ episodic_detect_warn_names <- function(held, pathogen) {
 #' @param found From `episodic_detect_read()`.
 #' @param shown What was on the board after each run.
 #' @param dates From `episodic_detect_dates()`.
-#' @param weekly As given to [episodic_detect()].
-#' @return The data frame [episodic_detect()] documents.
+#' @param weekly As given to [episodic_detector()].
+#' @return The data frame [episodic_detector()] documents.
 #' @keywords internal
 #' @noRd
 episodic_detect_table <- function(found, shown, dates, weekly) {

@@ -47,7 +47,7 @@ dir.create(folder)
 # What a laboratory's extract looks like: names of its own, a marker beside
 # the species, pathogens nobody asked for, and a result some days later.
 site_data <- function(seed) {
-  cases <- episodic_simulate_cases(
+  cases <- episodic_generator(
     n_rows = if (full) 20000 else 10000, n_outbreaks = if (full) 110 else 200,
     start_date = period$data_from, end_date = period$last_run, seed = seed
   )

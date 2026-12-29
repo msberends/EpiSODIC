@@ -20,7 +20,7 @@ Sys.setenv(
 )
 
 simulated_cases <- function() {
-  cases <- episodic_simulate_cases(
+  cases <- episodic_generator(
     n_rows = NULL, n_outbreaks = 60, start_date = Sys.Date() - 5 * 365, seed = 42
   )
   cases$outbreak_id <- NULL # the answer, which no detector may see
@@ -61,4 +61,4 @@ if (!file.exists(db_path)) {
 #                   denominators = episodic_synthetic_denominators)
 
 # review the simulated data
-episodic_run_app()
+episodic_app()

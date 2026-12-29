@@ -43,7 +43,7 @@
 #'   cluster right away. These are placeholder values - change them for
 #'   anything beyond a local demo.
 #' @param launch If `TRUE` (default), opens the dashboard afterwards (see
-#'   [episodic_run_app()]); this call blocks until you close it. Set to
+#'   [episodic_app()]); this call blocks until you close it. Set to
 #'   `FALSE` to only build the demo database and return its path, e.g. for
 #'   scripting or screenshots.
 #' @param run_date The date to run detection as of. Left `NULL` (the
@@ -78,7 +78,7 @@
 #' @param cases,denominators The data to generate the demo
 #'   from - normally data frames (or tibbles), passed on unchanged to
 #'   [episodic_run_cron()]. Default to five years of synthetic data from
-#'   the EpiSODIC Generator, [episodic_simulate_cases()], whose outbreaks
+#'   the EpiSODIC Generator, [episodic_generator()], whose outbreaks
 #'   are sized, timed and spread after published outbreak studies;
 #'   generate a narrower date range yourself and pass it here for a
 #'   quicker demo. Trying the demo with your own extract is a good way to see
@@ -87,7 +87,7 @@
 #'   with an explanation of what to fix, rather than opening a dashboard
 #'   with nothing in it. Run [episodic_check_cases()] on your extract
 #'   yourself to see the same findings, plus the advisory ones.
-#' @param ... Arguments passed on to [episodic_run_app()].
+#' @param ... Arguments passed on to [episodic_app()].
 #' @return Invisibly, `db_path`.
 #' @section What the demo writes beside the database:
 #' EpiSODIC has no built-in geography - no default map, and no built-in
@@ -120,7 +120,7 @@
 #'
 #' \donttest{
 #' # non-interactive: populate a database and stop there, e.g. for scripting
-#' cases <- episodic_simulate_cases(
+#' cases <- episodic_generator(
 #'   n_rows = 250, n_outbreaks = 2,
 #'   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
 #' )
@@ -298,12 +298,12 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     demo$pc_province_map,
     "\",\n               EPISODIC_PATHOGEN_CONFIG = \"",
     demo$pathogen_config,
-    "\")\n    episodic_run_app()\n\n",
+    "\")\n    episodic_app()\n\n",
     strrep("=", 75)
   ))
 
   if (isTRUE(launch)) {
-    episodic_run_app(db_path = db_path, lang = lang, ...)
+    episodic_app(db_path = db_path, lang = lang, ...)
   }
 
   invisible(db_path)
@@ -455,7 +455,7 @@ episodic_demo_pathogen_config <- function() {
 #' The demo's synthetic cases
 #'
 #' Five years of cases from the EpiSODIC Generator,
-#' [episodic_simulate_cases()], whose outbreaks are sized, timed and
+#' [episodic_generator()], whose outbreaks are sized, timed and
 #' spread after published outbreak studies: 10,000 cases in all, 15
 #' outbreaks among them, and eight more outbreaks that began in the ten
 #' weeks before `run_date`, so that the dashboard has outbreaks open to
@@ -468,7 +468,7 @@ episodic_demo_pathogen_config <- function() {
 #' @noRd
 episodic_demo_cases <- function(run_date) {
   run_date <- as.Date(run_date)
-  history <- episodic_simulate_cases(
+  history <- episodic_generator(
     n_rows = 10000L, n_outbreaks = 15L,
     start_date = run_date - 5 * 365, end_date = run_date, seed = 1
   )
@@ -476,7 +476,7 @@ episodic_demo_cases <- function(run_date) {
   recent_outbreaks <- episodic_simulate_outbreaks(
     n_outbreaks = 8L, start_date = window$start_date, end_date = window$end_date, seed = 2
   )
-  recent <- episodic_simulate_cases(
+  recent <- episodic_generator(
     n_rows = sum(recent_outbreaks$n_cases), n_outbreaks = 8L,
     start_date = window$start_date, end_date = window$end_date, seed = 2
   )

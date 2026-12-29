@@ -4,9 +4,9 @@
 
 EpiSODIC is an R package that provides three things:
 
-1. **An outbreak generator**, informed by 27 published sources: `episodic_simulate_cases()`
-2. **An outbreak detector**, with the highest F1 and F2 score of all methods measured: `episodic_detect()`
-3. **An app for daily use**, in which infectious disease epidemiologists assess every outbreak and epidemic, with a permanent audit trail: `episodic_run_app()`
+1. **An outbreak generator**, informed by 27 published sources: `episodic_generator()`
+2. **An outbreak detector**, with the highest F1 and F2 score of all methods measured: `episodic_detector()`
+3. **An app for daily use**, in which infectious disease epidemiologists assess every outbreak and epidemic, with a permanent audit trail: `episodic_app()`
 
 These are the **EpiSODIC Generator**, the **EpiSODIC Detector** and the **EpiSODIC App**. EpiSODIC is, and will always remain, free and open-source under the GNU GPL-2.
 
@@ -55,14 +55,14 @@ The main analysis is over outbreaks of 3 or more cases; every script takes a min
 
 ## The EpiSODIC Generator
 
-The study measures detection on simulated case histories with outbreaks of known size, place and time, drawn by `episodic_simulate_cases()` (`R/simulate_outbreaks.R`), the package's only outbreak generator. Its generative model encodes no detector's trigger condition, and it is literature-informed. The size and duration of an outbreak follow its setting and pathogen, from outbreak surveillance; `episodic_simulation_parameters()` gives the source of every figure and marks the assumed ones. An outbreak begins in its pathogen's season. Where it happens and how far it spreads, over wards, institutions and municipalities, follows 20 published sources on how outbreaks are reported to spread: national registries and surveillance systems of hospital, long-term care and food-related outbreaks, a database of 1,430 published hospital outbreaks, genomic surveillance within single hospitals and across regions, and case definitions for community clusters. A healthcare-associated outbreak stays at one institution, begins on one ward and spans more as it grows, and reaches another institution only by patient transfer; a community outbreak is a point source in one area, or dispersed over the region as clusters found by typing are. No source gives the rates of that spread as a distribution, so those rates are modelling choices, stated as such.
+The study measures detection on simulated case histories with outbreaks of known size, place and time, drawn by `episodic_generator()` (`R/simulate_outbreaks.R`), the package's only outbreak generator. Its generative model encodes no detector's trigger condition, and it is literature-informed. The size and duration of an outbreak follow its setting and pathogen, from outbreak surveillance; `episodic_simulation_parameters()` gives the source of every figure and marks the assumed ones. An outbreak begins in its pathogen's season. Where it happens and how far it spreads, over wards, institutions and municipalities, follows 20 published sources on how outbreaks are reported to spread: national registries and surveillance systems of hospital, long-term care and food-related outbreaks, a database of 1,430 published hospital outbreaks, genomic surveillance within single hospitals and across regions, and case definitions for community clusters. A healthcare-associated outbreak stays at one institution, begins on one ward and spans more as it grows, and reaches another institution only by patient transfer; a community outbreak is a point source in one area, or dispersed over the region as clusters found by typing are. No source gives the rates of that spread as a distribution, so those rates are modelling choices, stated as such.
 
-Every parameter is documented with the function (`?episodic_simulate_cases`). Each element of the model against its sources is in [What the generated outbreaks are based on](https://msberends.github.io/EpiSODIC/articles/detection-validation.html#what-the-generated-outbreaks-are-based-on); what was extracted from each source, and what was not, in `data-raw/validation/outbreak_realism_literature.md`. One seed always gives the same history.
+Every parameter is documented with the function (`?episodic_generator`). Each element of the model against its sources is in [What the generated outbreaks are based on](https://msberends.github.io/EpiSODIC/articles/detection-validation.html#what-the-generated-outbreaks-are-based-on); what was extracted from each source, and what was not, in `data-raw/validation/outbreak_realism_literature.md`. One seed always gives the same history.
 
 The EpiSODIC Generator serves other purposes as well, such as testing another method, training a model or teaching:
 
 ```r
-cases <- episodic_simulate_cases(n_rows = 2000, n_outbreaks = 10, seed = 1)
+cases <- episodic_generator(n_rows = 2000, n_outbreaks = 10, seed = 1)
 ```
 
 [Simulating outbreaks](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html) describes this, and [`generator_results.md`](data-raw/abstract_escmid_2027/generator_results.md) sets what it returns against outbreak surveillance.
@@ -121,7 +121,7 @@ pkgload::load_all()                      # or library(EpiSODIC), installed from 
 
 last_run <- as.Date("2026-06-28")
 first_run <- last_run - 7 * 25           # 26 weekly runs
-cases <- episodic_simulate_cases(
+cases <- episodic_generator(
   n_rows = NULL,                         # the volume of the synthetic region
   n_outbreaks = 6,
   start_date = first_run - 4 * 365,      # four years of history

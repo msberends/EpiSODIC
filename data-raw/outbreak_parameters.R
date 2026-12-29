@@ -18,7 +18,7 @@
 # ===================================================================== #
 
 # The size and duration of outbreaks by setting and pathogen, for
-# episodic_simulate_outbreaks() and episodic_simulate_cases(). Writes
+# episodic_simulate_outbreaks() and episodic_generator(). Writes
 # inst/extdata/outbreak_parameters.csv. Run from the package root:
 #
 #   Rscript data-raw/outbreak_parameters.R

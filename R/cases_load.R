@@ -38,7 +38,7 @@
 #'
 #' @param con A [DBI::DBIConnection-class].
 #' @param cases A data frame (or tibble) satisfying the case data
-#'   requirements, e.g. from [episodic_simulate_cases()].
+#'   requirements, e.g. from [episodic_generator()].
 #' @param pathogen_config A data frame from `episodic_db_pathogen_config()`.
 #' @param run_id The `run_id` of the current detection run
 #'   (`episodic_case.first_seen_run`).

@@ -22,8 +22,8 @@
 #' \if{html}{\figure{episodic_generator.svg}{options: style="height: 130px;" alt="The EpiSODIC Generator"}}
 #'
 #' The EpiSODIC Generator is one of the three parts of EpiSODIC, beside the
-#' EpiSODIC Detector ([episodic_detect()]) and the EpiSODIC App
-#' ([episodic_run_app()]). It returns one data frame of
+#' EpiSODIC Detector ([episodic_detector()]) and the EpiSODIC App
+#' ([episodic_app()]). It returns one data frame of
 #' laboratory-confirmed cases, one row per case, with a known number of
 #' outbreaks hidden in an endemic background. The
 #' column `outbreak_id` says which outbreak a case belongs to, and is `NA`
@@ -155,7 +155,7 @@
 #'   the smaller as the first of the larger, so that simulations differing
 #'   in one of these can be compared in pairs. `FALSE` (the default) draws
 #'   everything from one stream.
-#' @return `episodic_simulate_cases()`: a data frame of `n_rows` rows
+#' @return `episodic_generator()`: a data frame of `n_rows` rows
 #'   ordered by sample date, with the columns of [episodic_case_data] and
 #'   `outbreak_id`. [episodic_synthetic_ground_truth()] reads its
 #'   outbreaks, including their excess over the background. Without
@@ -284,7 +284,7 @@
 #' @seealso [episodic_simulation_parameters()], [episodic_synthetic_ground_truth()],
 #'   [episodic_validate_detection()]
 #' @examples
-#' cases <- episodic_simulate_cases(n_rows = 500, n_outbreaks = 5, seed = 1)
+#' cases <- episodic_generator(n_rows = 500, n_outbreaks = 5, seed = 1)
 #' head(cases)
 #'
 #' # Which cases belong to an outbreak
@@ -299,7 +299,7 @@
 #'   confirmed = 1 / 3, seed = 1
 #' )
 #' @export
-episodic_simulate_cases <- function(n_rows = 2000,
+episodic_generator <- function(n_rows = 2000,
                                     n_outbreaks = 10,
                                     start_date = end_date - 729,
                                     end_date = Sys.Date(),
@@ -407,7 +407,7 @@ episodic_simulate_cases <- function(n_rows = 2000,
   cases
 }
 
-#' @rdname episodic_simulate_cases
+#' @rdname episodic_generator
 #' @export
 episodic_simulate_outbreaks <- function(n_outbreaks = 100,
                                         start_date = end_date - 729,
@@ -463,7 +463,7 @@ episodic_simulate_outbreaks <- function(n_outbreaks = 100,
 
 #' The EpiSODIC Generator: Sizes and Durations, with Their Sources
 #'
-#' The figures [episodic_simulate_cases()] and
+#' The figures [episodic_generator()] and
 #' [episodic_simulate_outbreaks()] draw outbreaks from: for every setting
 #' and pathogen, the quartiles of the number of patients and of the days
 #' from the first case to the last, and the source of each.
@@ -555,7 +555,7 @@ episodic_simulate_outbreaks <- function(n_outbreaks = 100,
 #' resistant) microorganisms in the Netherlands: characteristics of
 #' outbreaks in 2012-2021. Antimicrob Resist Infect Control 2023;12:143.
 #' \doi{10.1186/s13756-023-01350-9}
-#' @seealso [episodic_simulate_cases()]
+#' @seealso [episodic_generator()]
 #' @examples
 #' parameters <- episodic_simulation_parameters()
 #' parameters[, c("setting", "pathogen", "size_median", "size_source", "size_basis")]
@@ -656,7 +656,7 @@ episodic_simulation_streams <- function(seed, paired) {
 #' stream, in both functions alike.
 #'
 #' @param start_date,end_date,pathogens,settings,confirmed,geography,parameters,onset_window,outbreaks_per_month,baseline
-#'   As in [episodic_simulate_cases()].
+#'   As in [episodic_generator()].
 #' @param draw From `episodic_simulation_streams()`.
 #' @return A list: `dates`; `curves`, the plain season of each pathogen as
 #'   a mean count per day (rows) and pathogen (columns), which is what

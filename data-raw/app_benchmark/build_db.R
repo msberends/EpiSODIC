@@ -1,6 +1,6 @@
 # Builds a benchmark database for measuring the dashboard at the volume
 # of a large regional laboratory: 100,000 positives a year by default,
-# over five years, from episodic_simulate_cases(), whose outbreaks are
+# over five years, from episodic_generator(), whose outbreaks are
 # sized as published outbreaks are. Not part of the package (data-raw/
 # is in .Rbuildignore). These data measure speed, never detection:
 # nothing here may be used as a validation result.
@@ -25,7 +25,7 @@ run_dates <- end_date - rev(seq(0, 28, by = 7))
 pkgload::load_all(quiet = TRUE)
 
 t0 <- Sys.time()
-cases <- episodic_simulate_cases(
+cases <- episodic_generator(
   n_rows = round(per_year * years),
   n_outbreaks = round(outbreaks_per_year * years),
   start_date = end_date - round(years * 365),

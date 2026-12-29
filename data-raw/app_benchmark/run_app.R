@@ -19,5 +19,5 @@ if (nzchar(prof)) {
   shiny::runApp(shiny::shinyApp(episodic_app_ui(lang = "en"), server),
     port = as.integer(args[[2]]), launch.browser = FALSE)
 } else {
-  episodic_run_app(db_path = db, lang = "en", port = as.integer(args[[2]]), launch.browser = FALSE)
+  episodic_app(db_path = db, lang = "en", port = as.integer(args[[2]]), launch.browser = FALSE)
 }

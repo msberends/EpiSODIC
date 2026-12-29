@@ -24,7 +24,7 @@ period <- list(start_date = as.Date("2024-01-01"), end_date = as.Date("2025-12-3
 
 simulate <- function(...) {
   arguments <- utils::modifyList(c(period, list(n_rows = 600, n_outbreaks = 6, seed = 1)), list(...))
-  do.call(episodic_simulate_cases, arguments)
+  do.call(episodic_generator, arguments)
 }
 
 simulate_outbreaks <- function(...) {
@@ -129,7 +129,7 @@ test_that("an outbreak falls wholly within the period, however short", {
   )
   expect_true(all(short$first_day >= as.Date("2025-03-01")))
   expect_true(all(short$last_day <= as.Date("2025-03-14")))
-  one_day <- episodic_simulate_cases(
+  one_day <- episodic_generator(
     n_rows = 60, n_outbreaks = 1, start_date = as.Date("2025-03-01"),
     end_date = as.Date("2025-03-01"), pathogens = "MRSA", seed = 1
   )
@@ -240,7 +240,7 @@ test_that("a request that cannot be met is refused, saying why", {
   expect_error(simulate_outbreaks(outbreaks_per_month = c(Measles = 1)), "not \"Measles\"")
   expect_error(simulate_outbreaks(outbreaks_per_month = -1), "0 or more")
   expect_error(simulate(pathogen_copies = 2), "`n_rows = NULL`")
-  expect_error(do.call(episodic_simulate_cases, c(period, list(paired = TRUE))), "needs a `seed`")
+  expect_error(do.call(episodic_generator, c(period, list(paired = TRUE))), "needs a `seed`")
   expect_error(simulate(geography = "nowhere"), "geography")
   expect_error(simulate(baseline = list(overdisperson = 2)), "no option called 'overdisperson'")
   expect_error(simulate(baseline = list(overdispersion = 0)), "overdispersion")
@@ -253,7 +253,7 @@ test_that("a request that cannot be met is refused, saying why", {
 test_that("EpiSODIC runs on simulated cases", {
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(path))
-  cases <- episodic_simulate_cases(
+  cases <- episodic_generator(
     n_rows = 200, n_outbreaks = 2, seed = 1,
     start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-30")
   )
@@ -282,7 +282,7 @@ study <- function(...) {
     list(...),
     keep.null = TRUE
   )
-  do.call(episodic_simulate_cases, arguments)
+  do.call(episodic_generator, arguments)
 }
 what_and_when <- function(cases, n = 6) {
   outbreaks <- episodic_synthetic_ground_truth(cases)$outbreaks

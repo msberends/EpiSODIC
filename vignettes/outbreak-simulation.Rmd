@@ -18,7 +18,7 @@ Laboratory data with known outbreaks in them hardly exist. Real data contain out
 ```{r}
 library(EpiSODIC)
 
-cases <- episodic_simulate_cases(
+cases <- episodic_generator(
   n_rows = 2000, n_outbreaks = 10,
   start_date = as.Date("2024-01-01"), end_date = as.Date("2025-12-31"),
   seed = 1
@@ -27,7 +27,7 @@ cases <- episodic_simulate_cases(
 
 Every row is a case: sample and receipt date, pathogen, institution, ward, specialism, postcode, sex, age, and `outbreak_id`, which is `NA` for a case of the endemic background. `n_rows` sets how busy the laboratory is, not how long the period is.
 
-`episodic_detect(cases)` finds outbreaks in these cases as they are (see [Detecting without the app](detecting-without-the-app.html)).
+`episodic_detector(cases)` finds outbreaks in these cases as they are (see [Detecting without the app](detecting-without-the-app.html)).
 
 When only the outbreaks matter, `episodic_simulate_outbreaks()` returns one row for each:
 
@@ -90,7 +90,7 @@ parameters <- episodic_simulation_parameters()
 mrsa <- parameters$setting == "hospital" & parameters$pathogen == "MRSA"
 parameters[mrsa, c("size_q25", "size_median", "size_q75")] <- c(8, 15, 38)
 parameters[mrsa, "size_max"] <- NA
-episodic_simulate_cases(n_rows = 5000, parameters = parameters)
+episodic_generator(n_rows = 5000, parameters = parameters)
 ```
 
 ### The background
@@ -98,7 +98,7 @@ episodic_simulate_cases(n_rows = 5000, parameters = parameters)
 `n_rows` fixes the number of cases. With `n_rows = NULL` the background has the volume of the synthetic region itself, about two cases a day over all pathogens, which is what a longer history needs. It can depart from a plain seasonal background, one assumption at a time or several together:
 
 ```{r}
-episodic_simulate_cases(
+episodic_generator(
   n_rows = NULL, start_date = as.Date("2022-01-01"), end_date = as.Date("2025-12-31"),
   baseline = list(overdispersion = 2, trend = 0.1, holidays = TRUE, season = "double")
 )
@@ -111,7 +111,7 @@ episodic_simulate_cases(
 The sources count patients, and a laboratory confirms fewer. In norovirus outbreaks in England and Wales a median of 21 people were affected and 2 confirmed (Lopman 2003); in English care homes with an outbreak of RSV, 112 of 350 residents with a respiratory infection were confirmed cases (McGeoch 2026). By default every patient has a row, so outbreaks are more visible than in a laboratory that confirms fewer. `confirmed` sets the share, for all pathogens or for each:
 
 ```{r}
-episodic_simulate_cases(confirmed = c(Norovirus = 0.2, RSV = 0.3))
+episodic_generator(confirmed = c(Norovirus = 0.2, RSV = 0.3))
 ```
 
 What that share should be depends on how a laboratory's clients test. Set it before judging a method on norovirus or respiratory outbreaks.

@@ -75,7 +75,7 @@ control: every alarm raised on it is a false one. A seed has the same
 endemic history whatever the number, and the first outbreaks of a
 larger number are those of a smaller one.}
 
-\item{baseline, geography}{Passed to \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}: the
+\item{baseline, geography}{Passed to \code{\link[=episodic_generator]{episodic_generator()}}: the
 background's departures from a seasonal Poisson process, and the
 synthetic region. A seed has the same outbreaks (pathogen, size and
 days) under every value of either.}

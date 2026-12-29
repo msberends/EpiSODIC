@@ -184,7 +184,7 @@ run, and refuses to start on data it cannot use, naming what to fix.
 \examples{
 \donttest{
 db_path <- tempfile(fileext = ".sqlite")
-cases <- episodic_simulate_cases(
+cases <- episodic_generator(
   n_rows = 250, n_outbreaks = 2,
   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
 )

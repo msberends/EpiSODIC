@@ -4,7 +4,7 @@ EpiSODIC stands for: Epidemiological Signal Observation, Detection, Identificati
 
 This is an R package that detects aberrations in laboratory-confirmed infections, reconciles them into persistent outbreaks and epidemics, and gives epidemiologists a Shiny dashboard to assess each one, with a full audit trail and outbreak reports.
 
-**Status: not released, and not in production anywhere.** EpiSODIC is in development. It has not been shipped to any laboratory, no epidemiologist relies on it, and no outbreak decision is taken on its output. The instances that exist are development and test instances, filled by the outbreak generator (`episodic_simulate_cases()`). No real case data has been used in its development. So:
+**Status: not released, and not in production anywhere.** EpiSODIC is in development. It has not been shipped to any laboratory, no epidemiologist relies on it, and no outbreak decision is taken on its output. The instances that exist are development and test instances, filled by the outbreak generator (`episodic_generator()`). No real case data has been used in its development. So:
 
 - A change in what the dashboard shows affects nobody's work. Do not frame changes in terms of users, colleagues or deployments that would be affected; there are none.
 - Until the first release, the schema is redesigned in place in `inst/sql/schema.sql`, and the baseline (`episodic_schema_baseline`) may be reset: databases below it are refused as pre-release and recreated, never migrated. From the first release onwards the baseline is frozen, and every schema change needs a working migration in `episodic_db_migrations()`, because the product is built for the day it is released and every instance after it.
@@ -40,7 +40,7 @@ case data (data frame)
     -> notify (if configured)
     -> dispatch due scheduled reports and scheduled exports (after commit)
     -> run plugins triggered by run_committed (after the run row is final)
-  -> episodic_run_app()           # Shiny dashboard
+  -> episodic_app()           # Shiny dashboard
     -> epidemiologist assesses outbreaks (Outbreaks screen)
     -> epidemiologist assesses epidemics and records declarations (Epidemics screen)
     -> outbreak reports rendered
@@ -158,7 +158,7 @@ The external validation at a site (`vignette("external-validation")`) runs from 
 
 **The three parts have fixed names, in every text for users: the EpiSODIC Generator, the EpiSODIC Detector and the EpiSODIC App**, in full at first mention and in titles, then the Generator, the Detector, the App. A single method (Farrington, CUSUM) is a detector, in lower case. False alarms are given per 100 weekly runs, never as a bare count.
 
-`episodic_detect()` (`R/detect.R`) is the EpiSODIC Detector for use without the App. It only prepares the data, calls `episodic_run_cron()` for each week and reads the result: it holds no detection rule of its own, and must keep giving exactly what the scheduled run gives (`test-detect.R`). It never writes to a database that exists, and never reads an instance's configuration, notifications or plugins.
+`episodic_detector()` (`R/detect.R`) is the EpiSODIC Detector for use without the App. It only prepares the data, calls `episodic_run_cron()` for each week and reads the result: it holds no detection rule of its own, and must keep giving exactly what the scheduled run gives (`test-detect.R`). It never writes to a database that exists, and never reads an instance's configuration, notifications or plugins.
 
 `episodic_cluster.n_cases` belongs to reconciliation, which compares with it, and can be lower than the cases filed under a cluster. Anything that shows a number of cases takes it through `episodic_app_filed_cases()`, so that it equals the line list.
 

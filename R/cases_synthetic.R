@@ -665,7 +665,7 @@ episodic_synthetic_baseline_multiplier <- function(dates, options) {
 
 #' Read Back What Was Injected Into Synthetic Data
 #'
-#' [episodic_simulate_cases()] hides outbreaks in an otherwise endemic
+#' [episodic_generator()] hides outbreaks in an otherwise endemic
 #' history. This reads back exactly what it put there: one row per
 #' outbreak saying where and when it ran and how large it was, and the
 #' case-level membership that goes with it. It is what makes a detection
@@ -675,7 +675,7 @@ episodic_synthetic_baseline_multiplier <- function(dates, options) {
 #' It is kept as an attribute of the data, so it is still there once the
 #' `outbreak_id` column, which no detector may see, has been removed.
 #'
-#' @param cases A data frame from [episodic_simulate_cases()].
+#' @param cases A data frame from [episodic_generator()].
 #' @return A list of two data frames:
 #'   \describe{
 #'     \item{`outbreaks`}{One row per outbreak: `outbreak_id`, `label`,
@@ -695,9 +695,9 @@ episodic_synthetic_baseline_multiplier <- function(dates, options) {
 #'       to `episodic_case` once a run has loaded it.}
 #'   }
 #'   Both are empty (zero rows, same columns) when nothing was injected.
-#' @seealso [episodic_simulate_cases()], [episodic_validate_detection()]
+#' @seealso [episodic_generator()], [episodic_validate_detection()]
 #' @examples
-#' cases <- episodic_simulate_cases(n_rows = 500, n_outbreaks = 5, seed = 1)
+#' cases <- episodic_generator(n_rows = 500, n_outbreaks = 5, seed = 1)
 #' truth <- episodic_synthetic_ground_truth(cases)
 #' truth$outbreaks[, c("outbreak_id", "pathogen", "n_cases")]
 #' @export
@@ -706,7 +706,7 @@ episodic_synthetic_ground_truth <- function(cases) {
   if (is.null(truth)) {
     stop(
       "This data carries no ground truth. It has to come from ",
-      "episodic_simulate_cases(), and the attribute has to survive ",
+      "episodic_generator(), and the attribute has to survive ",
       "whatever happened to it since - subsetting rows keeps it, but ",
       "selecting columns, dplyr verbs and most round trips through a file ",
       "do not.",
@@ -968,7 +968,7 @@ episodic_synthetic_provinces <- function(institutions, pc_pool) {
 #'
 #' Follows how outbreaks are reported to spread, by transmission route and
 #' size; no part of it encodes a detector's trigger condition. The full
-#' references are at `episodic_simulate_cases()`, the element-by-element
+#' references are at `episodic_generator()`, the element-by-element
 #' table in `vignette("detection-validation")`, and what was extracted
 #' from each source in `data-raw/validation/outbreak_realism_literature.md`.
 #'

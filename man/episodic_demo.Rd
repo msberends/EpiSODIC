@@ -34,7 +34,7 @@ cluster right away. These are placeholder values - change them for
 anything beyond a local demo.}
 
 \item{launch}{If \code{TRUE} (default), opens the dashboard afterwards (see
-\code{\link[=episodic_run_app]{episodic_run_app()}}); this call blocks until you close it. Set to
+\code{\link[=episodic_app]{episodic_app()}}); this call blocks until you close it. Set to
 \code{FALSE} to only build the demo database and return its path, e.g. for
 scripting or screenshots.}
 
@@ -73,7 +73,7 @@ that is unset.}
 \item{cases, denominators}{The data to generate the demo
 from - normally data frames (or tibbles), passed on unchanged to
 \code{\link[=episodic_run_cron]{episodic_run_cron()}}. Default to five years of synthetic data from
-the EpiSODIC Generator, \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}, whose outbreaks
+the EpiSODIC Generator, \code{\link[=episodic_generator]{episodic_generator()}}, whose outbreaks
 are sized, timed and spread after published outbreak studies;
 generate a narrower date range yourself and pass it here for a
 quicker demo. Trying the demo with your own extract is a good way to see
@@ -89,7 +89,7 @@ the three configuration files beside it are deleted and rebuilt.
 that path, so it is deliberately not something the demo decides for
 you.}
 
-\item{...}{Arguments passed on to \code{\link[=episodic_run_app]{episodic_run_app()}}.}
+\item{...}{Arguments passed on to \code{\link[=episodic_app]{episodic_app()}}.}
 }
 \value{
 Invisibly, \code{db_path}.
@@ -156,7 +156,7 @@ episodic_demo()
 
 \donttest{
 # non-interactive: populate a database and stop there, e.g. for scripting
-cases <- episodic_simulate_cases(
+cases <- episodic_generator(
   n_rows = 250, n_outbreaks = 2,
   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
 )

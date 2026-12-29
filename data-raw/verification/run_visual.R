@@ -164,7 +164,7 @@ start_app <- function(lang, config) {
       # it is what registers the www/ resource path, and a harness that
       # serves the stylesheet and the navigation script differently from
       # the way a deployment does is a harness measuring something else.
-      episodic_run_app(
+      episodic_app(
         db_path = db_path,
         lang = lang,
         port = port,

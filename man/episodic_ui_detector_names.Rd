@@ -10,7 +10,7 @@ episodic_ui_detector_names(detectors, lang = Sys.getenv("EPISODIC_LANGUAGE"))
 \item{detectors}{A character vector of detector names as stored, e.g.
 \code{"farrington"} or \code{"same_place"}.}
 
-\item{lang}{Language of the names: any code \code{\link[=episodic_run_app]{episodic_run_app()}}
+\item{lang}{Language of the names: any code \code{\link[=episodic_app]{episodic_app()}}
 accepts. Defaults to the \code{EPISODIC_LANGUAGE} environment variable.}
 }
 \value{

@@ -1,6 +1,6 @@
 # Results of the EpiSODIC Generator
 
-What `episodic_simulate_outbreaks()` and `episodic_simulate_cases()`
+What `episodic_simulate_outbreaks()` and `episodic_generator()`
 return, set against what outbreak surveillance reports. EpiSODIC 0.30.0,
 28 December 2026. Every number below comes from `generator_results.R` and
 the three CSV files it writes:

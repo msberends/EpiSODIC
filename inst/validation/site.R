@@ -523,7 +523,7 @@ ev_dashboard <- function(dir, assessor, lang = Sys.getenv("EPISODIC_LANGUAGE"), 
     stop("Assessor ", assessor, " has no board yet; see ev_add_assessor().", call. = FALSE)
   }
   log <- readRDS(ev_path(dir, "replay.rds"))
-  ev_with_province_map(log$province_map, episodic_run_app(db_path, lang = lang, ...))
+  ev_with_province_map(log$province_map, episodic_app(db_path, lang = lang, ...))
 }
 
 ev_verdicts <- c(

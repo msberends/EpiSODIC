@@ -15,7 +15,7 @@ episodic_synthetic_institution_activity(
 \item{institutions}{A data frame (or tibble) of institutions from
 \strong{your own} registry, with \code{institution_key}, \code{institution_type}
 and \code{n_beds}; filtered internally to hospitals only. Defaults to the
-synthetic registry \code{episodic_simulate_cases()} draws on, so the two
+synthetic registry \code{episodic_generator()} draws on, so the two
 feeds line up with no arguments at all.
 
 \code{institution_key} must be the same identifier your case feed uses,

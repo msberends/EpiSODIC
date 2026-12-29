@@ -5,7 +5,7 @@ of a large regional laboratory. Speed only: nothing here is a detection
 result.
 
 - `build_db.R`: builds the benchmark database (100,000 cases a year over
-  five years from `episodic_simulate_cases()`), and writes the
+  five years from `episodic_generator()`), and writes the
   configuration files it was built with to `~/EpiSODIC-bench`.
 - `run_app.R`: starts the dashboard on it, optionally profiled.
 - `time_server.R`: times the R side of the main actions, without a

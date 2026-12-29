@@ -304,7 +304,7 @@ episodic_pkg_versions_extended <- function() {
 #' @examples
 #' \donttest{
 #' db_path <- tempfile(fileext = ".sqlite")
-#' cases <- episodic_simulate_cases(
+#' cases <- episodic_generator(
 #'   n_rows = 250, n_outbreaks = 2,
 #'   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
 #' )
@@ -1146,7 +1146,7 @@ episodic_run_statuses_complete <- c("success", "partial")
 #'
 #' # what a live query would look like, and how to check what it returns
 #' my_extract <- function() {
-#'   cases <- episodic_simulate_cases(n_rows = 200, n_outbreaks = 2)
+#'   cases <- episodic_generator(n_rows = 200, n_outbreaks = 2)
 #'   cases$outbreak_id <- NULL
 #'   cases
 #' }

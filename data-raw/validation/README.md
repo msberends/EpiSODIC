@@ -10,7 +10,7 @@ structurally unmeasurable that way: an outbreak the detectors miss never
 becomes a cluster for anyone to have an opinion about.
 
 This directory measures the detectors against outbreaks that are known to
-be there because `episodic_simulate_cases()` put them there, and reports
+be there because `episodic_generator()` put them there, and reports
 what it found in a form a methods reviewer will recognise.
 
 ## Running it

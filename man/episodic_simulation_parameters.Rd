@@ -31,7 +31,7 @@ row's figure is used.}
 }
 }
 \description{
-The figures \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}} and
+The figures \code{\link[=episodic_generator]{episodic_generator()}} and
 \code{\link[=episodic_simulate_outbreaks]{episodic_simulate_outbreaks()}} draw outbreaks from: for every setting
 and pathogen, the quartiles of the number of patients and of the days
 from the first case to the last, and the source of each.
@@ -117,5 +117,5 @@ outbreaks in 2012-2021. Antimicrob Resist Infect Control 2023;12:143.
 \doi{10.1186/s13756-023-01350-9}
 }
 \seealso{
-\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}
+\code{\link[=episodic_generator]{episodic_generator()}}
 }

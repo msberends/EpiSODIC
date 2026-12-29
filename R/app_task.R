@@ -28,7 +28,7 @@ episodic_app_task_profile <- "episodic"
 
 #' Start the dashboard's worker processes
 #'
-#' Called by [episodic_run_app()] before the app starts. Each worker loads
+#' Called by [episodic_app()] before the app starts. Each worker loads
 #' EpiSODIC once, from the same library paths as this process, or from
 #' the source directory when EpiSODIC was loaded with `pkgload`.
 #'

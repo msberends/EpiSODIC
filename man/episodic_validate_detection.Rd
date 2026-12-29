@@ -81,7 +81,7 @@ columns from \code{inst/config/episodic_default_pathogen_config.csv}.
 Merged row-by-row over the shipped defaults the same way
 \code{EPISODIC_PATHOGEN_CONFIG} is.}
 
-\item{pathogen_copies}{Passed to \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}: how
+\item{pathogen_copies}{Passed to \code{\link[=episodic_generator]{episodic_generator()}}: how
 many independent copies of the endemic pathogens to watch. Each copy
 inherits its original's per-pathogen configuration and \code{same_place}
 rule, so it is watched exactly as the original is. With
@@ -101,7 +101,7 @@ in by its date. 0 (the default) hands every run every case sampled on
 or before it. With a delay and a nightly \code{run_interval_days}, a week
 is retested as its late results arrive, which is what this measures.}
 
-\item{baseline, geography}{Passed to \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}: the
+\item{baseline, geography}{Passed to \code{\link[=episodic_generator]{episodic_generator()}}: the
 background's departures from a seasonal Poisson process, and the
 synthetic region. A seed has the same outbreaks (pathogen, size and
 days) under every value of either.}
@@ -167,7 +167,7 @@ about, so sensitivity cannot be measured that way at all.
 \details{
 This measures the detectors against outbreaks that are known to be
 there because they were put there. It generates synthetic history with
-\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}, replays it week by week through
+\code{\link[=episodic_generator]{episodic_generator()}}, replays it week by week through
 \code{\link[=episodic_run_cron]{episodic_run_cron()}} against a throwaway database, and compares the
 clusters that came out against the ground truth that went in.
 }

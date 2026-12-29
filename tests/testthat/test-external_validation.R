@@ -101,7 +101,7 @@ test_that("a site's data go through the whole procedure, and nothing personal is
   skip_on_cran()
   dir <- withr::local_tempdir()
   period <- ev$ev_period("2025-06-02", "2026-02-15", "2026-02-22", warmup_weeks = 1)
-  cases <- episodic_simulate_cases(
+  cases <- episodic_generator(
     n_rows = 1500, n_outbreaks = 50, start_date = period$data_from, end_date = period$last_run,
     pathogens = "Norovirus", seed = 1904
   )

@@ -233,10 +233,10 @@ To really go back, restore the SQLite copy taken before the migration, or your o
 
 ```r
 Sys.setenv(EPISODIC_DB = "/path/to/episodic.sqlite")
-episodic_run_app()
+episodic_app()
 ```
 
-`episodic_run_app()`'s `db_path` argument defaults to `EPISODIC_DB` exactly like `episodic_add_user()`'s does, so a systemd unit or Docker container can configure everything through environment variables alone, with no R code to edit between instances.
+`episodic_app()`'s `db_path` argument defaults to `EPISODIC_DB` exactly like `episodic_add_user()`'s does, so a systemd unit or Docker container can configure everything through environment variables alone, with no R code to edit between instances.
 
 ### Behind a reverse proxy
 

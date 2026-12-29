@@ -175,7 +175,7 @@ Set the `EPISODIC_LANGUAGE` environment variable to one of `en`, `ar`, `nl`, `fr
 
 ```r
 Sys.setenv(EPISODIC_LANGUAGE = "es")
-episodic_run_app()
+episodic_app()
 ```
 
 Two of those have a regional variant, which differ in the conventions rather than the words - what a decimal mark is, which way round a date runs:
@@ -240,12 +240,12 @@ Pick any temporary password you like - the account is created with a forced pass
 
 Either is genuinely fine - EpiSODIC does not assume one or the other, and plenty of setups do each:
 
-- **On your own machine**: `episodic_run_app()` opens the dashboard
+- **On your own machine**: `episodic_app()` opens the dashboard
   locally, and you (or a scheduled task on that same machine) run
   `episodic_run_cron()` on whatever cadence suits you. This is the
   simplest way to get started, and exactly what `episodic_demo()` does
   under the hood.
-- **Hosted somewhere shared**: a server running `episodic_run_app()`
+- **Hosted somewhere shared**: a server running `episodic_app()`
   behind your organisation's usual access setup, with `episodic_run_cron()`
   scheduled separately (cron, a Windows scheduled task, a CI pipeline -
   there is nothing EpiSODIC-specific about the scheduling mechanism

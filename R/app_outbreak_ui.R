@@ -257,7 +257,9 @@ episodic_ov_rail_data <- function(con, open, asof = episodic_app_data_asof(con))
 #' Grouped by pathogen, each group indented under its name and its
 #' outbreaks by their last case, newest first; the groups by their
 #' highest priority score, or by name. Sorting, finding and filtering
-#' happen in the browser, on the rows already there.
+#' happen in the browser, on the rows already there. The checkboxes for
+#' assessing several outbreaks at once are out of sight until the "Bulk
+#' assessment" switch is on.
 #' @keywords internal
 #' @noRd
 episodic_ui_ov_rail <- function(rail,
@@ -324,7 +326,16 @@ episodic_ui_ov_rail <- function(rail,
           `aria-pressed` = if (k == "all") "true" else "false",
           episodic_tr(paste0(if (epidemic && k == "declared") "ev" else "ov", ".rail.filter_", k), n = counts[[k]], lang = lang)
         )
-      })
+      }),
+      if (can_assess && n > 1) {
+        shiny::tags$button(
+          type = "button",
+          class = "episodic-ov-chip episodic-ov-bulk-switch",
+          `data-ov-bulk-switch` = "",
+          `aria-pressed` = "false",
+          episodic_tr("ov.bulk.title", lang = lang)
+        )
+      }
     )
   )
   if (n == 0) {

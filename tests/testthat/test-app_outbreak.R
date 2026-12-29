@@ -82,6 +82,7 @@ test_that("the rail lists each open outbreak with an eight-week spark and its sh
   # Bulk selection is for an epidemiologist: no checkbox for a reader
   # who is not signed in.
   expect_false(grepl("episodic-rail-select", html, fixed = TRUE))
+  expect_false(grepl("data-ov-bulk-switch", html, fixed = TRUE))
 })
 
 test_that("the main pane carries the chart values the browser draws from", {

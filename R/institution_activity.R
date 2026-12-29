@@ -479,7 +479,7 @@ episodic_check_institution_activity_advice <- function(activity) {
 #' @param institutions A data frame (or tibble) of institutions from
 #'   **your own** registry, with `institution_key`, `institution_type`
 #'   and `n_beds`; filtered internally to hospitals only. Defaults to the
-#'   synthetic registry `episodic_simulate_cases()` draws on, so the two
+#'   synthetic registry `episodic_generator()` draws on, so the two
 #'   feeds line up with no arguments at all.
 #'
 #'   `institution_key` must be the same identifier your case feed uses,

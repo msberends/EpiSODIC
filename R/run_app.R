@@ -23,8 +23,8 @@
 #' \if{html}{\figure{episodic_app.svg}{options: style="height: 130px;" alt="The EpiSODIC App"}}
 #'
 #' The EpiSODIC App is one of the three parts of EpiSODIC, beside the
-#' EpiSODIC Generator ([episodic_simulate_cases()]) and the EpiSODIC
-#' Detector ([episodic_detect()]).
+#' EpiSODIC Generator ([episodic_generator()]) and the EpiSODIC
+#' Detector ([episodic_detector()]).
 #'
 #' Launches the Shiny dashboard against a database already populated by
 #' [episodic_run_cron()]: an overview of monitored surveillance streams and
@@ -57,10 +57,10 @@
 #' \dontrun{
 #' # opens a blocking, interactive dashboard session; see episodic_demo()
 #' # for a one-call version that also creates a populated demo database
-#' episodic_run_app("/path/to/episodic.sqlite")
+#' episodic_app("/path/to/episodic.sqlite")
 #' }
 #' @export
-episodic_run_app <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
+episodic_app <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
                              lang = Sys.getenv("EPISODIC_LANGUAGE"),
                              workers = 2L,
                              ...) {

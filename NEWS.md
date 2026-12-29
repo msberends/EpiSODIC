@@ -2,10 +2,12 @@
 
 ## New
 
-- EpiSODIC is presented as three parts: the EpiSODIC Generator (`episodic_simulate_cases()`), the EpiSODIC Detector (`episodic_detect()`) and the EpiSODIC App (`episodic_run_app()`), each with a logo
-- `episodic_detect()` detects outbreaks and epidemics in a data frame of cases and returns them as one, a row each, without a database, dashboard or configuration: week by week over a period, or once for the situation on one day; a date, a pathogen and a place are enough
+- EpiSODIC is presented as three parts: the EpiSODIC Generator (`episodic_generator()`), the EpiSODIC Detector (`episodic_detector()`) and the EpiSODIC App (`episodic_app()`), each with a logo
+- `episodic_simulate_cases()` is now `episodic_generator()`, `episodic_detect()` is `episodic_detector()` and `episodic_run_app()` is `episodic_app()`: one function for each part, by its name
+- The checkboxes for assessing several outbreaks at once appear in the rail only after the "Bulk assessment" switch above it is turned on
+- `episodic_detector()` detects outbreaks and epidemics in a data frame of cases and returns them as one, a row each, without a database, dashboard or configuration: week by week over a period, or once for the situation on one day; a date, a pathogen and a place are enough
 - `episodic_detected_cases()` returns the cases of each outbreak and epidemic found
-- `episodic_simulate_cases()` returns one data frame of laboratory cases with a known number of outbreaks among them, and names the outbreak of each case, for testing detection methods, training models and teaching
+- `episodic_generator()` returns one data frame of laboratory cases with a known number of outbreaks among them, and names the outbreak of each case, for testing detection methods, training models and teaching
 - `episodic_simulate_outbreaks()` returns the outbreaks alone, one row each
 - `episodic_simulation_parameters()` gives the size and duration of outbreaks by setting and pathogen, with the source of each figure and whether it is reported, derived or assumed; a changed table can be passed back
 - `vignette("detecting-without-the-app")` shows how to detect outbreaks in your own data from R
@@ -41,7 +43,7 @@
 
 ## Changed
 
-- Rendering an outbreak report and running a plugin from its button happen in a background worker, so other users of the dashboard are not held up meanwhile: with a report rendering, another user's switch between outbreaks took 0.1 s, against 4.2 s before. `episodic_run_app()` starts two workers by default (`workers`); they need the suggested package mirai, and without it the dashboard works as before
+- Rendering an outbreak report and running a plugin from its button happen in a background worker, so other users of the dashboard are not held up meanwhile: with a report rendering, another user's switch between outbreaks took 0.1 s, against 4.2 s before. `episodic_app()` starts two workers by default (`workers`); they need the suggested package mirai, and without it the dashboard works as before
 - The Farrington detector runs with the settings of the improved method by default (Noufaily and colleagues, 2013); the original method's remain available through `farrington.noPeriods`, `farrington.thresholdMethod` and `farrington.pThresholdTrend`
 - The Farrington detector's significance level, `farrington.alpha`, is 0.01 by default instead of 0.05: on generated histories it finds the same outbreaks with fewer false alarms
 - MEM opens an epidemic as soon as its threshold is crossed; the minimum of 3 cases above the threshold (`effect_size_floor`) no longer applies to it
@@ -59,10 +61,10 @@
 - Virus names are shown in title case and without "Human" (Respiratory Syncytial Virus, Adenovirus), except where the field keeps it (Human Metapneumovirus, Human Herpesvirus 6, Human Immunodeficiency Virus, Human T-Lymphotropic Virus); stored names are unchanged. A dossier's title puts the pathogen's abbreviation in front (RSV · Respiratory Syncytial Virus, MRSA · Methicillin-resistant *Staphylococcus aureus*)
 - The y axes of the weekly charts end on a round number at most about a quarter above the highest week, with evenly spaced breaks from the scales package, now among the imports
 - The screenshots in the package are of the four main screens only, compressed; those of the Instance screen are on the website alone, and `vignette("overview")` describes the dashboard as it is now
-- `episodic_demo()` draws its data from `episodic_simulate_cases()`, whose outbreaks are sized, timed and spread after published outbreak studies: about 10,000 positives over five years, with outbreaks still running at the demo's run date
-- `episodic_simulate_cases()` is the package's only outbreak generator: `episodic_synthetic_cases()`, its six scripted outbreaks and `episodic_synthetic_cases_calibration()` are removed
-- `episodic_simulate_cases()` can give the background the volume of the synthetic region (`n_rows = NULL`), other baselines (`baseline`) and copies of its pathogens (`pathogen_copies`), limit when outbreaks begin (`onset_window`), draw them at a rate (`outbreaks_per_month`), and keep a seed's outbreaks the same whatever surrounds them (`paired`)
-- `episodic_validate_detection()` and `episodic_validate_comparator()` measure on `episodic_simulate_cases()`: `n_outbreaks` replaces `outbreaks`, `outbreak_offsets` and `generated_outbreaks`, and `n_outbreaks = 0` is the negative control
+- `episodic_demo()` draws its data from `episodic_generator()`, whose outbreaks are sized, timed and spread after published outbreak studies: about 10,000 positives over five years, with outbreaks still running at the demo's run date
+- `episodic_generator()` is the package's only outbreak generator: `episodic_synthetic_cases()`, its six scripted outbreaks and `episodic_synthetic_cases_calibration()` are removed
+- `episodic_generator()` can give the background the volume of the synthetic region (`n_rows = NULL`), other baselines (`baseline`) and copies of its pathogens (`pathogen_copies`), limit when outbreaks begin (`onset_window`), draw them at a rate (`outbreaks_per_month`), and keep a seed's outbreaks the same whatever surrounds them (`paired`)
+- `episodic_validate_detection()` and `episodic_validate_comparator()` measure on `episodic_generator()`: `n_outbreaks` replaces `outbreaks`, `outbreak_offsets` and `generated_outbreaks`, and `n_outbreaks = 0` is the negative control
 - The validation summary no longer has rows per scripted outbreak shape or for functional checks
 - On an outbreak, runs in a row by the same detector with the same number of cases are one line in the list of detections and one bar in its timeline, with the dates and number of runs, instead of one line and one dot per run
 - The Streams screen names each stream's place (ward, institution or region) and lists the streams by pathogen, level and place
@@ -813,7 +815,7 @@
 
 ## Changed
 
-- `episodic_demo()` now takes any additional argument that `episodic_run_app()` provides
+- `episodic_demo()` now takes any additional argument that `episodic_app()` provides
 
 
 # EpiSODIC 0.13.1

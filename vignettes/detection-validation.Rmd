@@ -26,7 +26,7 @@ result
 
 Four things happen inside that call.
 
-**It generates history.** `episodic_simulate_cases()` produces years of endemic laboratory data for a fictional region with outbreaks among them, six per history by default (`n_outbreaks`). Each is sized, timed and spread as outbreak surveillance reports outbreaks of its pathogen in its setting, and none of it is drawn with a detector's trigger condition in mind (see [below](#what-the-generated-outbreaks-are-based-on)). `vignette("outbreak-simulation")` describes the generator for other uses.
+**It generates history.** `episodic_generator()` produces years of endemic laboratory data for a fictional region with outbreaks among them, six per history by default (`n_outbreaks`). Each is sized, timed and spread as outbreak surveillance reports outbreaks of its pathogen in its setting, and none of it is drawn with a detector's trigger condition in mind (see [below](#what-the-generated-outbreaks-are-based-on)). `vignette("outbreak-simulation")` describes the generator for other uses.
 
 **It replays that history one week at a time.** Each run gets only the cases sampled on or before its own date - what a laboratory extract taken that day would actually have contained. A single run over the whole history would see an outbreak's last case at the same moment as its first, which says nothing at all about timeliness.
 
@@ -37,7 +37,7 @@ Four things happen inside that call.
 ## The ground truth is data
 
 ```{r}
-cases <- episodic_simulate_cases(
+cases <- episodic_generator(
   n_rows = NULL, n_outbreaks = 6,
   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-12-31")
 )
