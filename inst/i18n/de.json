@@ -711,7 +711,7 @@
   "info.reference.style.invalid_section": "`{role}` muss `Schlüssel: Wert`-Zeilen enthalten, enthält aber \"{value}\" und wird ignoriert.",
   "info.reference.style.invalid_size": "`font_size_base` ist auf \"{value}\" gesetzt, was keine CSS-Länge in px, pt, rem oder em ist, daher wird der mitgelieferte Wert {default} verwendet.",
   "info.reference.style.invalid_swatch_name": "`{role}` ist kein verwendbarer Name für ein Farbmuster (Kleinbuchstaben, Ziffern und Unterstriche, beginnend mit einem Buchstaben, und nicht der Name einer Rolle) und wird ignoriert.",
-  "info.reference.style.low_contrast": "`{role}` ({value}) erreicht gegen `{against}` nur einen Kontrast von {ratio}:1, unter den 4,5:1, die Text braucht, um gut lesbar zu sein. Die Farbe wird wie gesetzt verwendet.",
+  "info.reference.style.low_contrast": "`{role}` ({value}) erreicht gegen `{against}` nur einen Kontrast von {ratio}:1, unter den 4:1, die Text braucht, um gut lesbar zu sein. Die Farbe wird wie gesetzt verwendet.",
   "info.reference.style.missing_file": "Die Datei existiert nicht, daher wird überall die mitgelieferte Palette verwendet, bis der Pfad korrigiert ist.",
   "info.reference.style.moved_key": "`{role}` ist ein Schlüssel aus dem früheren, flachen Format der Palette und wird ignoriert: Er heißt jetzt `{target}`.",
   "info.reference.style.not_a_mapping": "Die Datei enthält keine Liste von `Abschnitt: ...`-Zeilen, daher wird überall die mitgelieferte Palette verwendet, bis sie korrigiert ist.",

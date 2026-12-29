@@ -222,17 +222,25 @@ test_that("a role set in the file reaches every component that names it", {
 })
 
 test_that("one house colour, dark or pale, restyles the app and stays readable", {
-  fills <- c("primary_strong", "primary_soft", "header_navbar", "danger", "notice_action_needed", "state_new", "state_closed")
-  for (house in c("#7A1F3D", "#008CBA", "#FFD100", "#F8BBD0")) {
+  for (house in c("#7A1F3D", "#008CBA", "#FFD100", "#F8BBD0", "#777777")) {
+    # The colours with a meaning follow the operator too, so the same one
+    # is tried for every colour there is.
+    all_nine <- list(
+      brand = stats::setNames(as.list(rep(house, 5)), c("primary", "secondary", "tertiary", "quaternary", "quinary")),
+      status = stats::setNames(as.list(rep(house, 4)), c("success", "warning", "danger", "critical"))
+    )
+    pal <- episodic_palette_config_resolve(palette_file(all_nine))
+    fills <- sub("_on$", "", grep("_on$", names(pal), value = TRUE))
+    on_fill <- vapply(fills, function(f) episodic_colour_contrast(pal[[f]], pal[[paste0(f, "_on")]]), numeric(1))
+    expect_gte(min(on_fill), episodic_contrast_text)
+    expect_gte(episodic_colour_contrast(pal$header_navbar, pal$header_navbar_muted), episodic_contrast_text)
     path <- palette_file(list(brand = list(primary = house)))
     expect_length(episodic_palette_problems(path), 0)
     pal <- episodic_palette_config_resolve(path)
-    on_fill <- vapply(fills, function(f) episodic_colour_contrast(pal[[f]], pal[[paste0(f, "_on")]]), numeric(1))
-    expect_gte(min(on_fill), 4.5)
     on_page <- vapply(c("surface", "bg", "primary_tint"), function(b) {
       episodic_colour_contrast(pal$primary_strong_text, pal[[b]])
     }, numeric(1))
-    expect_gte(min(on_page), 4.5)
+    expect_gte(min(on_page), episodic_contrast_text)
     # Nothing of the shipped blue is left behind.
     if (house != "#008CBA") {
       shipped <- episodic_palette_shipped()
@@ -412,7 +420,7 @@ test_that("an ink or muted too light to read is reported and used as set", {
 test_that("a colour too light to read is darkened just enough, keeping its hue", {
   lilac <- "#CEB9D6"
   readable <- episodic_colour_readable(lilac, "#FFFFFF")
-  expect_gte(episodic_colour_contrast(readable, "#FFFFFF"), 4.5)
+  expect_gte(episodic_colour_contrast(readable, "#FFFFFF"), episodic_contrast_text)
   # Not black: the least darkening that reaches the contrast.
   expect_lt(episodic_colour_contrast(readable, "#FFFFFF"), 5.5)
   rgb <- episodic_colour_rgb(readable)
@@ -423,7 +431,7 @@ test_that("a colour too light to read is darkened just enough, keeping its hue",
   expect_gte(episodic_colour_contrast(episodic_colour_readable("#3A4D5D", "#2B3A46", 3), "#2B3A46"), 3)
   # Against several backgrounds, it reads on every one.
   both <- episodic_colour_readable("#93984C", c("#FFFFFF", "#E9EADB"))
-  expect_gte(episodic_colour_contrast(both, "#E9EADB"), 4.5)
+  expect_gte(episodic_colour_contrast(both, "#E9EADB"), episodic_contrast_text)
 })
 
 test_that("a pale role's text variant reads on the page, and chart colours reach 3:1", {
@@ -431,8 +439,8 @@ test_that("a pale role's text variant reads on the page, and chart colours reach
   pal <- episodic_palette_config_resolve(path)
   expect_equal(pal$quinary, "#CEB9D6")
   for (role in c("quinary_text", "secondary_text")) {
-    expect_gte(episodic_colour_contrast(pal[[role]], pal$surface), 4.5)
-    expect_gte(episodic_colour_contrast(pal[[role]], pal$bg), 4.5)
+    expect_gte(episodic_colour_contrast(pal[[role]], pal$surface), episodic_contrast_text)
+    expect_gte(episodic_colour_contrast(pal[[role]], pal$bg), episodic_contrast_text)
   }
   expect_gte(episodic_colour_contrast(pal$chart_mem_start, pal$surface), 3)
   expect_gte(episodic_colour_contrast(pal$chart_mem_end, pal$surface), 3)
@@ -446,8 +454,8 @@ test_that("an outlined chip in a pale colour still has readable text", {
   html <- as.character(episodic_ui_chip("During E-1", pal$chip_during_epidemic))
   text <- sub(".*color:(#[0-9A-Fa-f]{6});.*", "\\1", html)
   expect_false(identical(toupper(text), "#CEB9D6"))
-  expect_gte(episodic_colour_contrast(text, pal$surface), 4.5)
-  expect_gte(episodic_colour_contrast(text, pal$bg), 4.5)
+  expect_gte(episodic_colour_contrast(text, pal$surface), episodic_contrast_text)
+  expect_gte(episodic_colour_contrast(text, pal$bg), episodic_contrast_text)
 })
 
 test_that("the brand bar takes any number of stripes, and is kept whole when one cannot be used", {
@@ -523,11 +531,12 @@ test_that("text on a filled colour is whichever of ink, white and black reads on
   expect_equal(episodic_colour_contrast("#777777", "#777777"), 1)
   expect_equal(episodic_ui_text_on("#222222"), "#FFFFFF")
   expect_equal(episodic_ui_text_on("#FFD43B"), pal$ink)
-  # A mid-tone neither ink nor white reaches 4.5:1 on takes black.
-  expect_equal(episodic_ui_text_on("#F04124"), "#000000")
+  expect_equal(episodic_ui_text_on(pal$danger), "#FFFFFF")
+  # Where neither a lighter ink nor white reaches 4:1, it is black.
+  expect_equal(episodic_colour_on("#F04124", "#555555"), "#000000")
   for (step in episodic_severity_steps) {
     fill <- episodic_ui_severity_colour(step)
-    expect_gte(episodic_colour_contrast(fill, episodic_ui_text_on(fill)), 4.5)
+    expect_gte(episodic_colour_contrast(fill, episodic_ui_text_on(fill)), episodic_contrast_text)
   }
   # The alpha of an eight-digit colour is not part of its luminance.
   expect_equal(episodic_colour_luminance("#22222280"), episodic_colour_luminance("#222222"))

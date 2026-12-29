@@ -48,7 +48,7 @@
 #
 # Text is always readable, whatever the colours. Nothing here sets a
 # text colour: where a colour is written as text, EpiSODIC darkens it
-# just enough to reach a contrast of 4.5:1 (WCAG AA) against the
+# just enough to reach a contrast of 4:1 against the
 # background it sits on, keeping its hue, and writes text on a filled
 # colour in ink, white or black, whichever reads. Chart lines and marks
 # are lifted the same way to 3:1 against the chart's background.
@@ -78,7 +78,7 @@ swatches: {}
 #
 # A true grey scale, independent of the brand hue, so body text is never
 # tinted by it. These are used as set: ink and muted are text, and a
-# value that does not reach 4.5:1 against surface and bg is reported on
+# value that does not reach 4:1 against surface and bg is reported on
 # the Info screen.
 neutral:
   ink: "#222222"         # body text

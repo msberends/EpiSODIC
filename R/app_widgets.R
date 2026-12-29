@@ -528,7 +528,7 @@ episodic_ui_text_on <- function(background) {
 
 #' A colour as text on the page
 #'
-#' The colour itself where it reads, otherwise darkened to 4.5:1 against
+#' The colour itself where it reads, otherwise darkened to 4:1 against
 #' both `surface` (panels) and `bg` (the page), since a chip or a number
 #' can sit on either. What lets an operator choose a pale brand colour
 #' for a component without making its label unreadable.

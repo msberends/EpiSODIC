@@ -68,7 +68,7 @@ swatches: {}
 #
 # A true grey scale, independent of the brand hue, so body text is never
 # tinted by it. These are used as set: ink and muted are text, and a
-# value that does not reach 4.5:1 against surface and bg is reported on
+# value that does not reach 4:1 against surface and bg is reported on
 # the Info screen.
 neutral:
   ink: "#222222"         # body text

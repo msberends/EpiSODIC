@@ -197,7 +197,7 @@ body {
   font-size: 0.923rem;
   padding: 4px 10px;
   border-radius: var(--episodic-radius-control);
-  color: color-mix(in srgb, var(--episodic-header-navbar-on) 72%, var(--episodic-header-navbar));
+  color: var(--episodic-header-navbar-muted);
   text-decoration: none;
   white-space: nowrap;
   /* Drops the browser's wait for a possible double-tap. That wait is
@@ -233,7 +233,7 @@ body {
 
 .episodic-demodata {
   font-size: 0.808rem;
-  color: color-mix(in srgb, var(--episodic-header-navbar-on) 60%, var(--episodic-header-navbar));
+  color: var(--episodic-header-navbar-muted);
   letter-spacing: 0.5px;
   text-transform: uppercase;
   margin-inline-start: 18px;
@@ -243,7 +243,7 @@ body {
   align-items: center;
   gap: 18px;
   font-size: 0.885rem;
-  color: color-mix(in srgb, var(--episodic-header-navbar-on) 86%, var(--episodic-header-navbar));
+  color: var(--episodic-header-navbar-on);
   background: color-mix(in srgb, var(--episodic-header-navbar-on) 10%, var(--episodic-header-navbar));
   border-radius: 999px;
   padding-block: 4px;
@@ -1205,7 +1205,7 @@ dl.episodic-settings dd { margin: 0; }
 /* M3: auth, classification form, archive, activity */
 .episodic-auth-link {
   font-size: 0.885rem;
-  color: color-mix(in srgb, var(--episodic-header-navbar-on) 72%, var(--episodic-header-navbar));
+  color: var(--episodic-header-navbar-muted);
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
@@ -3647,7 +3647,7 @@ dl.episodic-settings dd { margin: 0; }
   fill: var(--episodic-chart-detection);
 }
 .episodic-ov-track-dot-n {
-  fill: var(--episodic-surface);
+  fill: var(--episodic-chart-detection-on);
 }
 .episodic-ov-steps {
   display: grid;

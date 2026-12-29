@@ -711,7 +711,7 @@
   "info.reference.style.invalid_section": "`{role}` moet `sleutel: waarde`-regels bevatten, maar bevat \"{value}\" en wordt genegeerd.",
   "info.reference.style.invalid_size": "`font_size_base` staat op \"{value}\", wat geen CSS-lengte in px, pt, rem of em is, dus de meegeleverde {default} wordt gebruikt.",
   "info.reference.style.invalid_swatch_name": "`{role}` is geen bruikbare naam voor een staal (kleine letters, cijfers en underscores, beginnend met een letter, en niet de naam van een rol) en wordt genegeerd.",
-  "info.reference.style.low_contrast": "`{role}` ({value}) haalt tegen `{against}` een contrast van maar {ratio}:1, onder de 4,5:1 die tekst nodig heeft om goed leesbaar te zijn. De kleur wordt gebruikt zoals ingesteld.",
+  "info.reference.style.low_contrast": "`{role}` ({value}) haalt tegen `{against}` een contrast van maar {ratio}:1, onder de 4:1 die tekst nodig heeft om goed leesbaar te zijn. De kleur wordt gebruikt zoals ingesteld.",
   "info.reference.style.missing_file": "Het bestand bestaat niet, dus overal wordt het meegeleverde palet gebruikt totdat het pad is gecorrigeerd.",
   "info.reference.style.moved_key": "`{role}` is een sleutel uit de eerdere, platte opzet van het palet en wordt genegeerd: het is nu `{target}`.",
   "info.reference.style.not_a_mapping": "Het bestand bevat geen lijst van `sectie: ...`-regels, dus overal wordt het meegeleverde palet gebruikt totdat het is gecorrigeerd.",

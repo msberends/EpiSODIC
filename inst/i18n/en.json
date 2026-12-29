@@ -711,7 +711,7 @@
   "info.reference.style.invalid_section": "`{role}` must hold `key: value` lines, but holds \"{value}\", so it is ignored.",
   "info.reference.style.invalid_size": "`font_size_base` is set to \"{value}\", which is not a CSS length in px, pt, rem, or em, so the shipped {default} is used instead.",
   "info.reference.style.invalid_swatch_name": "`{role}` is not a usable swatch name (lower case letters, digits, and underscores, starting with a letter, and not the name of a role), so it is ignored.",
-  "info.reference.style.low_contrast": "`{role}` ({value}) reaches a contrast of only {ratio}:1 against `{against}`, below the 4.5:1 that text needs to be read easily. It is used as set.",
+  "info.reference.style.low_contrast": "`{role}` ({value}) reaches a contrast of only {ratio}:1 against `{against}`, below the 4:1 that text needs to be read easily. It is used as set.",
   "info.reference.style.missing_file": "The file does not exist, so the shipped palette is used throughout until the path is corrected.",
   "info.reference.style.moved_key": "`{role}` is a key of the palette's earlier, flat format, so it is ignored: it is now `{target}`.",
   "info.reference.style.not_a_mapping": "The file does not hold a list of `section: ...` lines, so the shipped palette is used throughout until it is corrected.",

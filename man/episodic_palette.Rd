@@ -62,7 +62,7 @@ takes a colour from \code{brand}.
 
 Every other tone is a shade of one of these eight, derived with black or
 white: \verb{<role>_strong} carries white text (the role itself where white
-already reads on it at 4.5:1, otherwise darkened until it reads at 7:1),
+already reads on it at 4:1, otherwise darkened until it reads at 7:1),
 \verb{<role>_soft} is the role with 40\% white (less for a role already pale)
 and \verb{<role>_tint} with 85\%. The navigation bar, filled buttons and links
 are in \code{primary_strong}. Setting \code{primary} alone therefore restyles all
@@ -77,7 +77,7 @@ as swatches, and every role and component follows it.
 
 Text is always readable, whatever the colours: nothing in the file sets
 a text colour. Where a colour is written as text, it is darkened just
-enough to reach a contrast of 4.5:1 (WCAG AA) against its background,
+enough to reach a contrast of 4:1 against its background,
 keeping its hue; text on a filled colour is ink, white or black,
 whichever reads; chart lines and marks are lifted to 3:1 against the
 chart's background.
@@ -137,7 +137,7 @@ The shipped file, in full:
 #
 # Text is always readable, whatever the colours. Nothing here sets a
 # text colour: where a colour is written as text, EpiSODIC darkens it
-# just enough to reach a contrast of 4.5:1 (WCAG AA) against the
+# just enough to reach a contrast of 4:1 against the
 # background it sits on, keeping its hue, and writes text on a filled
 # colour in ink, white or black, whichever reads. Chart lines and marks
 # are lifted the same way to 3:1 against the chart's background.
@@ -167,7 +167,7 @@ swatches: \{\}
 #
 # A true grey scale, independent of the brand hue, so body text is never
 # tinted by it. These are used as set: ink and muted are text, and a
-# value that does not reach 4.5:1 against surface and bg is reported on
+# value that does not reach 4:1 against surface and bg is reported on
 # the Info screen.
 neutral:
   ink: "#222222"         # body text

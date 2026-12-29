@@ -711,7 +711,7 @@
   "info.reference.style.invalid_section": "يجب أن يحتوي `{role}` على أسطر بصيغة `المفتاح: القيمة`، لكنه يحتوي على \"{value}\"، لذا يُتجاهل.",
   "info.reference.style.invalid_size": "القيمة المعيّنة لـ `font_size_base` هي \"{value}\"، وهي ليست طولًا بصيغة CSS بوحدة px أو pt أو rem أو em، لذا تُستخدم القيمة المرفقة {default}.",
   "info.reference.style.invalid_swatch_name": "`{role}` ليس اسمًا صالحًا لعيّنة لون (أحرف صغيرة وأرقام وشرطات سفلية، يبدأ بحرف، وليس اسم دور)، لذا يُتجاهل.",
-  "info.reference.style.low_contrast": "لا يبلغ `{role}` ‏({value}) سوى تباين {ratio}:1 مقابل `{against}`، وهو أقل من 4.5:1 الذي يحتاجه النص ليُقرأ بسهولة. يُستخدم كما عُيّن.",
+  "info.reference.style.low_contrast": "لا يبلغ `{role}` ‏({value}) سوى تباين {ratio}:1 مقابل `{against}`، وهو أقل من 4:1 الذي يحتاجه النص ليُقرأ بسهولة. يُستخدم كما عُيّن.",
   "info.reference.style.missing_file": "الملف غير موجود، لذا تُستخدم لوحة الألوان المرفقة في كل مكان إلى أن يُصحَّح المسار.",
   "info.reference.style.moved_key": "`{role}` مفتاح من الصيغة المسطّحة السابقة للوحة الألوان، لذا يُتجاهل: أصبح الآن `{target}`.",
   "info.reference.style.not_a_mapping": "لا يحتوي الملف على قائمة أسطر بصيغة `القسم: ...`، لذا تُستخدم لوحة الألوان المرفقة في كل مكان إلى أن يُصحَّح.",

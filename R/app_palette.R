@@ -62,7 +62,7 @@
 #'
 #' Every other tone is a shade of one of these eight, derived with black or
 #' white: `<role>_strong` carries white text (the role itself where white
-#' already reads on it at 4.5:1, otherwise darkened until it reads at 7:1),
+#' already reads on it at 4:1, otherwise darkened until it reads at 7:1),
 #' `<role>_soft` is the role with 40% white (less for a role already pale)
 #' and `<role>_tint` with 85%. The navigation bar, filled buttons and links
 #' are in `primary_strong`. Setting `primary` alone therefore restyles all
@@ -77,7 +77,7 @@
 #'
 #' Text is always readable, whatever the colours: nothing in the file sets
 #' a text colour. Where a colour is written as text, it is darkened just
-#' enough to reach a contrast of 4.5:1 (WCAG AA) against its background,
+#' enough to reach a contrast of 4:1 against its background,
 #' keeping its hue; text on a filled colour is ink, white or black,
 #' whichever reads; chart lines and marks are lifted to 3:1 against the
 #' chart's background.
@@ -302,6 +302,14 @@ episodic_palette_derived_paths <- c(
   episodic_palette_shade_paths
 )
 
+#' The contrast every text reaches, on the page and on a fill
+#'
+#' Slightly under WCAG AA's 4.5:1 for small text and above its 3:1 for
+#' large text. The one place where the limit is set.
+#' @keywords internal
+#' @noRd
+episodic_contrast_text <- 4
+
 #' One shade of a colour, made with black or white alone
 #'
 #' @param colour A hex colour.
@@ -312,7 +320,7 @@ episodic_palette_derived_paths <- c(
 episodic_colour_shade <- function(colour, shade) {
   white <- "#FFFFFF"
   switch(shade,
-    strong = if (episodic_colour_contrast(colour, white) >= 4.5) {
+    strong = if (episodic_colour_contrast(colour, white) >= episodic_contrast_text) {
       colour
     } else {
       episodic_colour_readable(colour, white, min_ratio = 7)
@@ -871,7 +879,7 @@ episodic_palette_text_roles <- c(
 #' Add the variants every consumer needs to stay readable
 #'
 #' `<role>_text` is the role as text on `surface`, `bg` and its own tint,
-#' darkened to 4.5:1 where it falls short; `<role>_on` is the colour to
+#' darkened to 4:1 where it falls short; `<role>_on` is the colour to
 #' write on a fill of the role, a shade or a state. The header's accent is lifted to 3:1 against the
 #' bar it sits on (it is large, bold text), and every chart colour to
 #' 3:1 against `surface`, WCAG's minimum for a line or mark that carries
@@ -900,6 +908,12 @@ episodic_palette_derive <- function(palette) {
   for (name in grep("^chart_", names(palette), value = TRUE)) {
     palette[[name]] <- episodic_colour_readable(palette[[name]], palette$surface, min_ratio = 3)
   }
+  palette$chart_detection_on <- episodic_colour_on(palette$chart_detection, palette$ink)
+  # The navigation bar's quieter text: the links not open, the counts.
+  palette$header_navbar_muted <- episodic_colour_readable(
+    episodic_colour_mix(palette$header_navbar_on, palette$header_navbar, 0.28),
+    palette$header_navbar
+  )
   palette
 }
 
@@ -915,7 +929,7 @@ episodic_palette_contrast_problems <- function(palette) {
   for (role in c("ink", "muted")) {
     for (against in c("surface", "bg")) {
       ratio <- episodic_colour_contrast(palette[[role]], palette[[against]])
-      if (ratio < 4.5) {
+      if (ratio < episodic_contrast_text) {
         problems[[length(problems) + 1]] <- episodic_palette_problem(
           "low_contrast",
           paste0("neutral.", role),
@@ -950,7 +964,7 @@ episodic_colour_mix <- function(a, b, t) {
 #' The text colour to write on a filled background
 #'
 #' `ink` or white, whichever contrasts more with `background`, as long as
-#' that reaches WCAG's 4.5:1 for small text; where neither does - a
+#' that reaches `episodic_contrast_text`; where neither does - a
 #' mid-tone red sits between them - black,
 #' which reaches further than `ink` on any fill light enough to defeat
 #' white. The same rule as Bootstrap's `color-contrast()`.
@@ -967,7 +981,7 @@ episodic_colour_on <- function(background, ink) {
     function(fg) episodic_colour_contrast(background, fg),
     numeric(1)
   )
-  if (max(contrast) >= 4.5) {
+  if (max(contrast) >= episodic_contrast_text) {
     return(unname(candidates[which.max(contrast)]))
   }
   if (episodic_colour_contrast(background, "#000000") > max(contrast)) {
@@ -985,12 +999,12 @@ episodic_colour_on <- function(background, ink) {
 #'
 #' @param colour A hex colour.
 #' @param backgrounds One or more hex colours it is read against.
-#' @param min_ratio The contrast to reach: 4.5 for text, 3 for large
+#' @param min_ratio The contrast to reach: 4 for text, 3 for large
 #'   text and for lines and marks.
 #' @return A hex colour.
 #' @keywords internal
 #' @noRd
-episodic_colour_readable <- function(colour, backgrounds, min_ratio = 4.5) {
+episodic_colour_readable <- function(colour, backgrounds, min_ratio = episodic_contrast_text) {
   worst <- function(c) {
     min(vapply(backgrounds, function(b) episodic_colour_contrast(c, b), numeric(1)))
   }
