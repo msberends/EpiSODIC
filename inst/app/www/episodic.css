@@ -2835,7 +2835,7 @@ dl.episodic-settings dd { margin: 0; }
   background: var(--episodic-primary);
   color: #fff;
 }
-.episodic-ov-rail-list:not(.episodic-ov-bulk-on) :is(.episodic-rail-select, .episodic-ov-group-select, .episodic-ov-group-spacer) {
+.episodic-ov-rail-list:not(.episodic-ov-bulk-on) :is(.episodic-rail-select, .episodic-ov-group-select) {
   display: none;
 }
 .episodic-ov-rail-section {
@@ -2872,10 +2872,6 @@ dl.episodic-settings dd { margin: 0; }
   inline-size: 15px;
   block-size: 15px;
   margin-block-start: 2px;
-}
-.episodic-ov-group-spacer {
-  inline-size: 16px;
-  flex: none;
 }
 /* Without a checkbox the name lines up with the section title above it. */
 .episodic-ov-rail-list:not(.episodic-ov-bulk-on) .episodic-ov-group-head {

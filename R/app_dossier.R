@@ -1571,6 +1571,41 @@ episodic_ui_linelist_panel <- function(con,
           }))
         })
       )
+    ),
+    if (nrow(ll) > 0) episodic_ui_linelist_downloads(lang = lang)
+  )
+}
+
+#' The buttons under the line list
+#'
+#' Excel to fill in what a laboratory does not know, CSV for R and other
+#' software. Without openxlsx2 there is only the second, and a line that says why.
+#' @keywords internal
+#' @noRd
+episodic_ui_linelist_downloads <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  excel <- episodic_excel_available()
+  shiny::tagList(
+    shiny::tags$p(
+      class = "episodic-panel-note",
+      episodic_tr("panel.linelist.download_note", lang = lang),
+      if (!excel) paste0(" ", episodic_tr("panel.linelist.download_no_excel", lang = lang))
+    ),
+    shiny::tags$div(
+      class = "episodic-form-actions",
+      if (excel) {
+        shiny::downloadButton(
+          "linelist_xlsx",
+          episodic_tr("panel.linelist.download_excel", lang = lang),
+          class = "episodic-btn episodic-btn-primary",
+          icon = NULL
+        )
+      },
+      shiny::downloadButton(
+        "linelist_csv",
+        episodic_tr("panel.linelist.download_csv", lang = lang),
+        class = "episodic-btn",
+        icon = NULL
+      )
     )
   )
 }

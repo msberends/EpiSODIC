@@ -709,6 +709,36 @@ episodic_app_server_factory <- function(db_path,
       episodic_ui_ov_main(ov_model(), lang = lang)
     })
 
+    # The line list as a file: for whoever may see it on the screen.
+    linelist_download <- function(extension, type, write) {
+      shiny::downloadHandler(
+        filename = function() {
+          paste0("line-list-", episodic_object_ref(selected_cluster_id(), "outbreak", lang = lang), ".", extension)
+        },
+        contentType = type,
+        content = function(file) {
+          cluster_id <- selected_cluster_id()
+          if (!access_granted() || is.null(current_user()) || is.null(cluster_id)) {
+            stop("Sign in to download a line list.", call. = FALSE)
+          }
+          write(episodic_app_line_list_table(con, cluster_id), file)
+        }
+      )
+    }
+    output$linelist_xlsx <- linelist_download(
+      "xlsx",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      function(line_list, file) {
+        if (!episodic_excel_available()) {
+          stop(episodic_tr("panel.linelist.download_no_excel", lang = lang), call. = FALSE)
+        }
+        episodic_line_list_xlsx(line_list, file, lang = lang)
+      }
+    )
+    output$linelist_csv <- linelist_download("csv", "text/csv", function(line_list, file) {
+      utils::write.csv(line_list, file, row.names = FALSE, na = "", fileEncoding = "UTF-8")
+    })
+
     # The tabs that hold the dossier's earlier panels, each built only
     # once it is opened: the panels need `cluster_object()`, which is
     # what made opening an outbreak slow.

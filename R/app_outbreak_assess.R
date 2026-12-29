@@ -808,6 +808,9 @@ episodic_ui_ov_bulk <- function(lang) {
     `data-ov-selected` = episodic_tr("ov.bulk.selected", lang = lang),
     `data-ov-record-for` = episodic_tr("ov.bulk.record", lang = lang),
     `data-ov-close-all` = episodic_tr("ov.bulk.close_all", lang = lang),
+    `data-ov-selected-one` = episodic_tr("ov.bulk.selected_one", lang = lang),
+    `data-ov-record-for-one` = episodic_tr("ov.bulk.record_one", lang = lang),
+    `data-ov-close-all-one` = episodic_tr("ov.as.close", lang = lang),
     shiny::tags$div(
       class = "episodic-ov-bulk-head",
       shiny::tags$div(

@@ -353,6 +353,28 @@ test_that("episodic_app_epi_curve() returns one row per day with case counts", {
   expect_equal(nrow(curve), 4) # 10th through 13th
 })
 
+test_that("the line list can be filled in as an Excel file", {
+  skip_if_not_installed("openxlsx2")
+  env <- app_read_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  lines <- episodic_app_line_list_table(env$con, env$cluster_id)
+  expect_equal(lines$case_number, 1:6)
+  path <- withr::local_tempfile(fileext = ".xlsx")
+  for (lang in episodic_languages) episodic_line_list_xlsx(lines, path, lang = lang)
+  episodic_line_list_xlsx(lines, path, lang = "en")
+  read <- openxlsx2::read_xlsx(path)
+  expect_equal(names(read)[1:2], c("Case", "Lab number"))
+  expect_equal(as.Date(read[["Sample date"]]), lines$sample_date)
+  expect_true(all(is.na(read[["Date of onset"]])))
+})
+
+test_that("without openxlsx2 the line list offers CSV alone", {
+  local_mocked_bindings(episodic_excel_available = function() FALSE)
+  html <- as.character(episodic_ui_linelist_downloads(lang = "en"))
+  expect_false(grepl("linelist_xlsx", html, fixed = TRUE))
+  expect_true(grepl("linelist_csv", html, fixed = TRUE) && grepl("needs the R package openxlsx2", html, fixed = TRUE))
+})
+
 test_that("episodic_app_linelist() returns only the architecture-allowed fields", {
   env <- app_read_setup()
   on.exit(DBI::dbDisconnect(env$con))

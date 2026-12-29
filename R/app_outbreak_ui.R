@@ -386,14 +386,12 @@ episodic_ui_ov_rail_groups <- function(rows, lang, can_assess, kind = "outbreak"
         `data-ov-name` = group$short[1],
         shiny::tags$div(
           class = "episodic-ov-group-head",
-          if (multi && can_assess) {
+          if (can_assess) {
             shiny::tags$input(
               type = "checkbox",
               class = "episodic-ov-group-select",
               `aria-label` = episodic_tr("ov.rail.select_group", pathogen = group$short[1], lang = lang)
             )
-          } else {
-            shiny::tags$span(class = "episodic-ov-group-spacer")
           },
           shiny::tags$span(
             class = "episodic-ov-group-name",

@@ -810,9 +810,12 @@
       r.classList.toggle("episodic-ov-row-picked", !!(b && b.checked));
     });
     bulk.hidden = boxes.length === 0;
+    var said = function (what) {
+      return fmt(bulk.getAttribute("data-ov-" + what + (boxes.length === 1 ? "-one" : "")), { n: boxes.length });
+    };
     if (single) { single.hidden = boxes.length > 0; }
     if (!boxes.length) { return; }
-    $(".episodic-ov-bulk-count", bulk).textContent = fmt(bulk.getAttribute("data-ov-selected"), { n: boxes.length });
+    $(".episodic-ov-bulk-count", bulk).textContent = said("selected");
     var list = $(".episodic-ov-bulk-list", bulk);
     list.textContent = "";
     boxes.forEach(function (b) {
@@ -823,9 +826,9 @@
         el("span", { "class": "episodic-ov-bulk-place", text: row.getAttribute("data-ov-place") })
       ]));
     });
-    $(".episodic-ov-bulk-close-label", bulk).textContent = fmt(bulk.getAttribute("data-ov-close-all"), { n: boxes.length });
+    $(".episodic-ov-bulk-close-label", bulk).textContent = said("close-all");
     var rec = $("[data-ov-bulk-record]", bulk);
-    rec.textContent = fmt(bulk.getAttribute("data-ov-record-for"), { n: boxes.length });
+    rec.textContent = said("record-for");
     rec.disabled = !bulkVerdict;
   }
 
