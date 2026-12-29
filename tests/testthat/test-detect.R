@@ -1,0 +1,121 @@
+# ===================================================================== #
+#  This open-source project is publicly available at:                   #
+#  https://github.com/msberends/EpiSODIC                                #
+#                                                                       #
+#  Licensed as GPL-v2.0.                                                #
+#                                                                       #
+#  Developed at the University Medical Center Groningen, and non-profit #
+#  organisation Certe Medical Diagnostics & Advice, in the Netherlands. #
+#                                                                       #
+#  This R package is free software; you can freely use and distribute   #
+#  it for both personal and commercial purposes under the terms of the  #
+#  GNU General Public License version 2.0 (GNU GPL-2), as published by  #
+#  the Free Software Foundation.                                        #
+#                                                                       #
+#  We created this package for both routine data analysis and academic  #
+#  research and it was publicly released in the hope that it will be    #
+#  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
+# ===================================================================== #
+
+# Detection from a data frame: what goes in may be incomplete, what comes
+# out is what the scheduled run finds, and nothing else is touched.
+
+cases <- episodic_simulate_cases(
+  n_rows = 600, n_outbreaks = 8, seed = 1001,
+  start_date = as.Date("2025-01-06"), end_date = as.Date("2025-12-31")
+)
+cluster <- function(place, days, pathogen = "Norovirus") {
+  data.frame(sample_date = as.Date(days), pathogen = pathogen, ward = place)
+}
+
+test_that("detection week by week is the scheduled run, week by week", {
+  db <- withr::local_tempfile(fileext = ".sqlite")
+  # The last day is a Wednesday, so it gets a run of its own.
+  found <- episodic_detect(cases, from = "2025-12-08", db_path = db, quiet = TRUE)
+  runs <- attr(found, "episodic_detected")$run_dates
+  expect_equal(runs, as.Date(c("2025-12-14", "2025-12-21", "2025-12-28", "2025-12-31")))
+
+  replay <- withr::local_tempfile(fileext = ".sqlite")
+  for (day in as.list(c(runs[1] - 7 * (13:1), runs))) {
+    suppressMessages(episodic_run_cron(
+      cases[cases$sample_date <= day, setdiff(names(cases), "outbreak_id")],
+      db_path = replay, episodic_config_path = NA, pathogen_config_path = NA,
+      run_date = day, backfill = FALSE
+    ))
+  }
+  board <- function(path) {
+    con <- episodic_db_connect(path)
+    on.exit(DBI::dbDisconnect(con))
+    DBI::dbGetQuery(con, "SELECT cluster_id, stream_id, first_day, last_day, n_cases, priority_score,
+      suppressed_by, merged_into FROM episodic_cluster ORDER BY cluster_id")
+  }
+  expect_gt(nrow(found), 0)
+  expect_equal(board(db), board(replay))
+
+  members <- episodic_detected_cases(found)
+  expect_equal(as.vector(table(members$cluster_id)[as.character(found$cluster_id)]), found$n_cases)
+  expect_true("outbreak_id" %in% names(members))
+  expect_equal(unique(episodic_detected_cases(found[1, ])$cluster_id), found$cluster_id[1])
+  expect_true(all(is.na(found$detected_on) | found$detected_on %in% runs))
+  expect_true(all(!is.na(found$detected_on) | found$last_day >= as.Date("2025-12-08")))
+  expect_error(episodic_detect(cases, db_path = db), "already in use")
+})
+
+test_that("a date, a pathogen and a ward are enough", {
+  days <- as.Date("2025-06-02") + c(0, 2, 3, 5)
+  few <- rbind(
+    cluster("A1", days), cluster("B2", "2025-05-01"), cluster("B2", "2025-05-20", "Not a pathogen")
+  )
+  few$remark <- "kept"
+  expect_warning(
+    said <- capture_messages(found <- episodic_detect(few, weekly = FALSE)),
+    "\"Not a pathogen\" (1)",
+    fixed = TRUE
+  )
+  expect_match(said, "patient_key", all = FALSE)
+  expect_match(said, "one hospital", all = FALSE)
+  expect_match(said, "`remark`", all = FALSE)
+  expect_match(said, "Improved Farrington (156 weeks)", all = FALSE, fixed = TRUE)
+  expect_equal(nrow(found), 1)
+  expect_equal(found[c("type", "level", "place", "n_cases")], data.frame(
+    type = "outbreak", level = "ward", place = "A1", n_cases = 4L
+  ))
+  expect_equal(c(found$first_day, found$last_day), range(days))
+  expect_true(is.na(found$detected_on) && is.na(found$institution))
+  expect_equal(episodic_detected_cases(found)$remark, rep("kept", 4))
+})
+
+test_that("cases without a ward or an institution are not one place", {
+  area <- cluster("1", as.Date("2025-06-02") + 0:5)
+  names(area)[3] <- "pc"
+  area$pc <- 100000
+  expect_equal(episodic_detect_prepare(area)$cases$pc, rep("100000", 6))
+  found <- episodic_detect(area, weekly = FALSE, quiet = TRUE)
+  expect_equal(nrow(found), 0)
+  expect_s3_class(found$first_day, "Date")
+  expect_equal(nrow(episodic_detected_cases(found)), 0)
+})
+
+test_that("an instance's configuration, notifications and plugins stay out of it", {
+  withr::local_envvar(EPISODIC_CONFIG = "/does/not/exist.yaml", EPISODIC_PATHOGEN_CONFIG = "/does/not/exist.csv")
+  few <- cluster("A1", as.Date("2025-06-02") + 0:3)
+  expect_equal(nrow(episodic_detect(few, weekly = FALSE, quiet = TRUE)), 1)
+  strict <- list(same_place = list(default_n_cases = 9, overrides = list(Norovirus = list(n_cases = 9, k_days = 7))))
+  expect_equal(nrow(episodic_detect(few, weekly = FALSE, config = strict, quiet = TRUE)), 0)
+
+  path <- episodic_detect_config_file(list(
+    farrington = list(alpha = 0.02), notifications = list(enabled = TRUE), plugins = list(enabled = list(x = 1))
+  ))
+  withr::defer(unlink(path))
+  expect_named(yaml::read_yaml(path), "farrington")
+})
+
+test_that("input that cannot be used is refused by name", {
+  few <- cluster("A1", "2025-06-02")
+  expect_error(episodic_detect(few[, -1]), "sample_date")
+  expect_error(episodic_detect(few[, -3]), "no place")
+  expect_error(episodic_detect(few, from = "2025-07-01"), "must not be after")
+  expect_error(episodic_detect(few, from = "2025-06-01", weekly = FALSE), "`from`")
+  expect_error(episodic_detect(few, to = "2025-01-01"), "no cases up to")
+  expect_error(episodic_detected_cases(few), "episodic_detect()", fixed = TRUE)
+})

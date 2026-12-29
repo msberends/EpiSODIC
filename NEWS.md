@@ -2,6 +2,8 @@
 
 ## New
 
+- `episodic_detect()` detects outbreaks and epidemics in a data frame of cases and returns them as one, a row each, without a database, dashboard or configuration: week by week over a period, or once for the situation on one day; a date, a pathogen and a place are enough
+- `episodic_detected_cases()` returns the cases of each outbreak and epidemic found
 - `episodic_simulate_cases()` returns one data frame of laboratory cases with a known number of outbreaks among them, and names the outbreak of each case, for testing detection methods, training models and teaching
 - `episodic_simulate_outbreaks()` returns the outbreaks alone, one row each
 - `episodic_simulation_parameters()` gives the size and duration of outbreaks by setting and pathogen, with the source of each figure and whether it is reported, derived or assumed; a changed table can be passed back

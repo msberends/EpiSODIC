@@ -71,10 +71,29 @@ reference:
   contents:
   - episodic_demo
 
-- title: Run EpiSODIC
+- title: 1. The outbreak generator
   desc: >
-    The two calls that run a real instance: detect on a schedule, and
-    open the dashboard for your board to review the results.
+    Laboratory cases with a known number of outbreaks in them, or the
+    outbreaks alone, as one data frame - sized, spread and timed after
+    published outbreak surveillance. For testing detection methods,
+    training models and teaching, without any patient data.
+  contents:
+  - episodic_simulate_cases
+  - episodic_simulate_outbreaks
+  - episodic_simulation_parameters
+
+- title: 2. The outbreak detector
+  desc: >
+    A data frame of laboratory cases in, a data frame of outbreaks and
+    epidemics out - week by week over a period, or the situation on one
+    day. No database, dashboard or configuration needed.
+  contents:
+  - episodic_detect
+
+- title: 3. The dashboard, for daily use
+  desc: >
+    Detect on a schedule, and assess every outbreak and epidemic in the
+    dashboard, with a full audit trail.
   contents:
   - episodic_run_cron
   - episodic_run_app
@@ -92,17 +111,6 @@ reference:
   - episodic_synthetic_denominators
   - episodic_synthetic_institution_activity
   - episodic_synthetic_ground_truth
-
-- title: Simulate outbreaks
-  desc: >
-    Laboratory cases with a known number of outbreaks in them, or the
-    outbreaks alone, as one data frame - sized, spread and timed after
-    published outbreak surveillance. For testing detection methods,
-    training models and teaching, without any patient data.
-  contents:
-  - episodic_simulate_cases
-  - episodic_simulate_outbreaks
-  - episodic_simulation_parameters
 
 - title: Decide what pathogen names mean
   desc: >
