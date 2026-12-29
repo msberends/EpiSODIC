@@ -41,13 +41,12 @@ cases <- episodic_generator(
   n_rows = NULL, n_outbreaks = 6,
   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-12-31")
 )
-truth <- episodic_synthetic_ground_truth(cases)
+outbreaks <- episodic_generator_outbreaks(cases)
 
-truth$outbreaks[, c("outbreak_id", "pathogen", "n_cases", "first_day")]
-head(truth$cases)
+outbreaks[, c("outbreak_id", "pathogen", "n_cases", "first_day")]
 ```
 
-Read the truth with `episodic_synthetic_ground_truth()` and not from how a row looks: nothing in the row's keys, order or patient tells an outbreak's case from the background, and a detector is given the data without the `outbreak_id` column.
+Read the truth with `episodic_generator_outbreaks()` and not from how a row looks: nothing in the row's keys, order or patient tells an outbreak's case from the background, and a detector is given the data without the `outbreak_id` column.
 
 ## Outbreaks that were not written for a detector
 

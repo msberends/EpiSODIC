@@ -53,10 +53,11 @@ test_that("detection week by week is the scheduled run, week by week", {
   expect_gt(nrow(found), 0)
   expect_equal(board(db), board(replay))
 
-  members <- episodic_detected_cases(found)
-  expect_equal(as.vector(table(members$cluster_id)[as.character(found$cluster_id)]), found$n_cases)
-  expect_true("outbreak_id" %in% names(members))
-  expect_equal(unique(episodic_detected_cases(found[1, ])$cluster_id), found$cluster_id[1])
+  expect_equal(lengths(found$case_rows), found$n_cases)
+  for (i in seq_len(nrow(found))) {
+    own <- cases[found$case_rows[[i]], ]
+    expect_equal(range(as.Date(own$sample_date)), c(found$first_day[i], found$last_day[i]))
+  }
   expect_true(all(is.na(found$detected_on) | found$detected_on %in% runs))
   expect_true(all(!is.na(found$detected_on) | found$last_day >= as.Date("2025-12-15")))
   expect_error(episodic_detector(cases, db_path = db), "already in use")
@@ -83,7 +84,7 @@ test_that("a date, a pathogen and a ward are enough", {
   ))
   expect_equal(c(found$first_day, found$last_day), range(days))
   expect_true(is.na(found$detected_on) && is.na(found$institution))
-  expect_equal(episodic_detected_cases(found)$remark, rep("kept", 4))
+  expect_equal(found$case_rows[[1]], 1:4)
 })
 
 test_that("cases without a ward or an institution are not one place", {
@@ -94,7 +95,7 @@ test_that("cases without a ward or an institution are not one place", {
   found <- episodic_detector(area, weekly = FALSE, quiet = TRUE)
   expect_equal(nrow(found), 0)
   expect_s3_class(found$first_day, "Date")
-  expect_equal(nrow(episodic_detected_cases(found)), 0)
+  expect_length(found$case_rows, 0)
 })
 
 test_that("an instance's configuration, notifications and plugins stay out of it", {
@@ -118,5 +119,4 @@ test_that("input that cannot be used is refused by name", {
   expect_error(episodic_detector(few, from = "2025-07-01"), "must not be after")
   expect_error(episodic_detector(few, from = "2025-06-01", weekly = FALSE), "`from`")
   expect_error(episodic_detector(few, to = "2025-01-01"), "no cases up to")
-  expect_error(episodic_detected_cases(few), "episodic_detector()", fixed = TRUE)
 })

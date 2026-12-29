@@ -131,10 +131,9 @@ cases <- episodic_generator(
   seed = 103
 )
 
-# What every method is measured against: each outbreak, and each case
-# that belongs to one.
-truth <- episodic_synthetic_ground_truth(cases)
-truth$outbreaks
+# What every method is measured against: each outbreak, and by
+# `outbreak_id` each case that belongs to one.
+episodic_generator_outbreaks(cases)
 ```
 
 For each seed this gives exactly the outbreaks the study evaluates, and the cases, without their `outbreak_id`, are the input to every method alike, EpiSODIC and comparators.

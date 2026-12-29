@@ -146,6 +146,7 @@ reference:
     [Simulating outbreaks](../articles/outbreak-simulation.html) shows how.
   contents:
   - episodic_generator
+  - episodic_generator_outbreaks
   - episodic_generator_parameters
 
 - title: The EpiSODIC Detector
@@ -197,7 +198,6 @@ reference:
   - episodic_check_institution_activity
   - episodic_synthetic_denominators
   - episodic_synthetic_institution_activity
-  - episodic_synthetic_ground_truth
 
 - title: Decide what pathogen names mean
   desc: >

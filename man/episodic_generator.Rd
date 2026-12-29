@@ -101,7 +101,7 @@ everything from one stream.}
 \value{
 \code{episodic_generator()}: a data frame of \code{n_rows} rows
 ordered by sample date, with the columns of \link{episodic_case_data} and
-\code{outbreak_id}. \code{\link[=episodic_synthetic_ground_truth]{episodic_synthetic_ground_truth()}} reads its
+\code{outbreak_id}. \code{\link[=episodic_generator_outbreaks]{episodic_generator_outbreaks()}} lists its
 outbreaks, including their excess over the background. Without
 \code{outbreak_id}, the answer no detector may see, it satisfies
 \code{\link[=episodic_check_cases]{episodic_check_cases()}}, so EpiSODIC itself can run on it:
@@ -120,8 +120,8 @@ for the background. Use it to test or compare methods for outbreak
 detection, to train or evaluate a model, to teach, or to try a report
 on, without any patient data.
 
-\code{episodic_synthetic_ground_truth(cases)$outbreaks} lists the outbreaks
-themselves, one row each.
+\code{\link[=episodic_generator_outbreaks]{episodic_generator_outbreaks()}} lists the outbreaks themselves, one row
+each.
 }
 \section{What an outbreak is based on}{
 
@@ -197,7 +197,7 @@ head(cases)
 table(cases$outbreak_id, useNA = "ifany")
 
 # The outbreaks themselves, one row each
-episodic_synthetic_ground_truth(cases)$outbreaks
+episodic_generator_outbreaks(cases)
 
 # Norovirus in care homes, a third of the patients confirmed
 norovirus <- episodic_generator(
@@ -311,6 +311,6 @@ outbreaks in 2012-2021. Antimicrob Resist Infect Control 2023;12:143.
 \doi{10.1186/s13756-023-01350-9}
 }
 \seealso{
-\code{\link[=episodic_generator_parameters]{episodic_generator_parameters()}}, \code{\link[=episodic_synthetic_ground_truth]{episodic_synthetic_ground_truth()}},
+\code{\link[=episodic_generator_parameters]{episodic_generator_parameters()}}, \code{\link[=episodic_generator_outbreaks]{episodic_generator_outbreaks()}},
 \code{\link[=episodic_validate_detection]{episodic_validate_detection()}}
 }

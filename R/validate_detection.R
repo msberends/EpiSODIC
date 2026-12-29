@@ -210,7 +210,7 @@
 #'       thresholds, the seeds, and the denominators every figure rests
 #'       on.}
 #'   }
-#' @seealso [episodic_synthetic_ground_truth()] for what is being
+#' @seealso [episodic_generator_outbreaks()] for what is being
 #'   measured against, and [episodic_cron()] for the detection run
 #'   this replays.
 #' @examples

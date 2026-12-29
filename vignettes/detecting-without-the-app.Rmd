@@ -56,19 +56,16 @@ outbreaks[15:20, c("type", "pathogen", "place", "first_day", "n_cases", "detecte
 
 By default this is the last year, week by week, as a surveillance system would have seen it: each week is judged on the cases known by then, and `detected_on` is the week an outbreak was first shown. Earlier cases serve as history. It takes a few minutes; choose another period with `from` and `to`.
 
-The cases behind an outbreak, with all your own columns:
+`case_rows` says which rows of your data an outbreak consists of, so its cases, with all your own columns, are:
 
 ```{r}
-found <- episodic_detected_cases(outbreaks)
-
-# Or of some of them
-large <- episodic_detected_cases(outbreaks[outbreaks$n_cases >= 20, ])
+cases[outbreaks$case_rows[[1]], ]
 ```
 
-Simulated cases say which outbreak they belong to, so the result can be compared with the truth:
+Simulated cases say which outbreak they belong to, so the result can be compared with the truth, here for the first:
 
 ```{r}
-table(found$cluster_id, found$outbreak_id)
+table(cases$outbreak_id[outbreaks$case_rows[[1]]], useNA = "ifany")
 ```
 
 ## Only the situation today

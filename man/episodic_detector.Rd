@@ -2,7 +2,6 @@
 % Please edit documentation in R/detect.R
 \name{episodic_detector}
 \alias{episodic_detector}
-\alias{episodic_detected_cases}
 \title{The EpiSODIC Detector: Find Outbreaks and Epidemics in a Data Frame}
 \usage{
 episodic_detector(
@@ -15,8 +14,6 @@ episodic_detector(
   db_path = NULL,
   quiet = FALSE
 )
-
-episodic_detected_cases(outbreaks)
 }
 \arguments{
 \item{cases}{A data frame of laboratory-confirmed cases, one row per
@@ -47,15 +44,12 @@ refused.}
 
 \item{quiet}{Whether to leave out the messages and the progress bar.
 Warnings are always given.}
-
-\item{outbreaks}{The result of \code{episodic_detector()}, or some of its rows.}
 }
 \value{
 \code{episodic_detector()} returns a data frame with one row per
 outbreak or epidemic, in the order they were detected:
 \describe{
-\item{\code{cluster_id}}{Its number, which \code{\link[=episodic_detected_cases]{episodic_detected_cases()}}
-and a kept database use as well.}
+\item{\code{cluster_id}}{Its number, also in a database that is kept.}
 \item{\code{type}}{\code{"outbreak"} or \code{"epidemic"}.}
 \item{\code{pathogen}}{The formal name of the pathogen.}
 \item{\code{level}}{Where it was found: \code{"ward"}, \code{"institution"},
@@ -78,15 +72,13 @@ when it was already there before \code{from}, and with
 commas.}
 \item{\code{priority}}{Its priority score, from 0 to 100.}
 \item{\code{open}}{Whether it was still open on \code{to}.}
+\item{\code{case_rows}}{Which rows of \code{cases} it consists of, as a list:
+\code{cases[outbreaks$case_rows[[1]], ]} are the cases of the first. A
+case can be in an outbreak and in an epidemic, and a repeated
+positive of a patient within one episode is in neither.}
 }
 What was detected before \code{from} is left out, unless it has a case in
 the period.
-
-\code{episodic_detected_cases()} returns one row per case of these outbreaks
-and epidemics: \code{cluster_id} and \code{type}, followed by the columns of
-\code{cases} as they were given. A case that belongs to an outbreak and to
-an epidemic is there twice, and a repeated positive of a patient within
-one episode is not.
 }
 \description{
 \if{html}{\figure{episodic_detector.svg}{options: style="height: 130px;" alt="The EpiSODIC Detector"}}
@@ -97,8 +89,6 @@ EpiSODIC Generator (\code{\link[=episodic_generator]{episodic_generator()}}) and
 data frame, and the outbreaks and epidemics found in them come out as
 one, a row each. Nothing has to be set up first, and nothing is sent
 anywhere.
-
-\code{\link[=episodic_detected_cases]{episodic_detected_cases()}} returns the cases each of them consists of.
 }
 \section{What the case data needs}{
 
@@ -120,9 +110,9 @@ institutions, is left out.
 }
 
 Columns that are not part of the case data are not used for detection,
-and are still there in the result of \code{\link[=episodic_detected_cases]{episodic_detected_cases()}}. This
-includes the \code{outbreak_id} of \code{\link[=episodic_generator]{episodic_generator()}}, so simulated
-cases can be used as they are and the result compared with the truth.
+and may stay in. This includes the \code{outbreak_id} of
+\code{\link[=episodic_generator]{episodic_generator()}}, so simulated cases can be used as they are and
+the result compared with the truth.
 
 A pathogen name that is not recognised gives a warning, since its cases
 are in no outbreak; \code{episodic_pathogen_catalogue_table()} and
@@ -164,8 +154,8 @@ now <- episodic_detector(cases, weekly = FALSE)
 now[, c("type", "pathogen", "place", "first_day", "last_day", "n_cases")]
 
 # The cases of the largest, with the outbreak they were simulated in
-largest <- now[which.max(now$n_cases), ]
-episodic_detected_cases(largest)[, c("sample_date", "ward", "outbreak_id")]
+largest <- which.max(now$n_cases)
+cases[now$case_rows[[largest]], c("sample_date", "ward", "outbreak_id")]
 }
 
 # Week by week over the last year, as a surveillance system would have

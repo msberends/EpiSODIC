@@ -260,7 +260,7 @@ result$summary[result$summary$metric == "sensitivity", ]
 }
 }
 \seealso{
-\code{\link[=episodic_synthetic_ground_truth]{episodic_synthetic_ground_truth()}} for what is being
+\code{\link[=episodic_generator_outbreaks]{episodic_generator_outbreaks()}} for what is being
 measured against, and \code{\link[=episodic_cron]{episodic_cron()}} for the detection run
 this replays.
 }

@@ -29,10 +29,10 @@ Every row is a case: sample and receipt date, pathogen, institution, ward, speci
 
 `episodic_detector(cases)` finds outbreaks in these cases as they are (see [Detecting without the app](detecting-without-the-app.html)).
 
-The outbreaks themselves, one row each, are read from the same data:
+The outbreaks themselves, one row each:
 
 ```{r}
-outbreaks <- episodic_synthetic_ground_truth(cases)$outbreaks
+outbreaks <- episodic_generator_outbreaks(cases)
 head(outbreaks[c("outbreak_id", "pathogen", "setting", "first_day", "duration_days", "n_patients")], 4)
 #>  outbreak_id        pathogen   setting  first_day duration_days n_patients
 #>        OB001     Influenza A       ltc 2024-04-21             5          8

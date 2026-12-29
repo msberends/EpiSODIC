@@ -7,7 +7,8 @@
 - The checkboxes for assessing several outbreaks at once appear in the rail only after the "Bulk assessment" switch above it is turned on
 - A detector's name is a link to its explanation wherever the app shows one, now also in the assessment pane, its history and chart, and for MEM in the text on Epidemics and Pathogens
 - `episodic_detector()` detects outbreaks and epidemics in a data frame of cases and returns them as one, a row each, without a database, dashboard or configuration: week by week over a period, or once for the situation on one day; a date, a pathogen and a place are enough
-- `episodic_detected_cases()` returns the cases of each outbreak and epidemic found
+- The column `case_rows` of its result says which rows of the data each outbreak and epidemic consists of
+- `episodic_generator_outbreaks()` lists the outbreaks in generated cases, one row each; it replaces `episodic_synthetic_ground_truth()`
 - `episodic_generator()` returns one data frame of laboratory cases with a known number of outbreaks among them, and names the outbreak of each case, for testing detection methods, training models and teaching
 - `episodic_generator_parameters()` gives the size and duration of outbreaks by setting and pathogen, with the source of each figure and whether it is reported, derived or assumed; a changed table can be passed back
 - `vignette("detecting-without-the-app")` shows how to detect outbreaks in your own data from R

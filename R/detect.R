@@ -29,8 +29,6 @@
 #' one, a row each. Nothing has to be set up first, and nothing is sent
 #' anywhere.
 #'
-#' [episodic_detected_cases()] returns the cases each of them consists of.
-#'
 #' @section What the case data needs:
 #'
 #' Three things: `sample_date`, `pathogen`, and a place, which is an
@@ -49,9 +47,9 @@
 #'   institutions, is left out.
 #'
 #' Columns that are not part of the case data are not used for detection,
-#' and are still there in the result of [episodic_detected_cases()]. This
-#' includes the `outbreak_id` of [episodic_generator()], so simulated
-#' cases can be used as they are and the result compared with the truth.
+#' and may stay in. This includes the `outbreak_id` of
+#' [episodic_generator()], so simulated cases can be used as they are and
+#' the result compared with the truth.
 #'
 #' A pathogen name that is not recognised gives a warning, since its cases
 #' are in no outbreak; `episodic_pathogen_catalogue_table()` and
@@ -106,8 +104,7 @@
 #' @return `episodic_detector()` returns a data frame with one row per
 #'   outbreak or epidemic, in the order they were detected:
 #'   \describe{
-#'     \item{`cluster_id`}{Its number, which [episodic_detected_cases()]
-#'       and a kept database use as well.}
+#'     \item{`cluster_id`}{Its number, also in a database that is kept.}
 #'     \item{`type`}{`"outbreak"` or `"epidemic"`.}
 #'     \item{`pathogen`}{The formal name of the pathogen.}
 #'     \item{`level`}{Where it was found: `"ward"`, `"institution"`,
@@ -130,15 +127,13 @@
 #'       commas.}
 #'     \item{`priority`}{Its priority score, from 0 to 100.}
 #'     \item{`open`}{Whether it was still open on `to`.}
+#'     \item{`case_rows`}{Which rows of `cases` it consists of, as a list:
+#'       `cases[outbreaks$case_rows[[1]], ]` are the cases of the first. A
+#'       case can be in an outbreak and in an epidemic, and a repeated
+#'       positive of a patient within one episode is in neither.}
 #'   }
 #'   What was detected before `from` is left out, unless it has a case in
 #'   the period.
-#'
-#'   `episodic_detected_cases()` returns one row per case of these outbreaks
-#'   and epidemics: `cluster_id` and `type`, followed by the columns of
-#'   `cases` as they were given. A case that belongs to an outbreak and to
-#'   an epidemic is there twice, and a repeated positive of a patient within
-#'   one episode is not.
 #' @seealso [episodic_generator()] for cases with known outbreaks,
 #'   [episodic_validate_detection()] to measure detection against them, and
 #'   [episodic_cron()] for detection on a schedule, behind the
@@ -152,8 +147,8 @@
 #' now[, c("type", "pathogen", "place", "first_day", "last_day", "n_cases")]
 #'
 #' # The cases of the largest, with the outbreak they were simulated in
-#' largest <- now[which.max(now$n_cases), ]
-#' episodic_detected_cases(largest)[, c("sample_date", "ward", "outbreak_id")]
+#' largest <- which.max(now$n_cases)
+#' cases[now$case_rows[[largest]], c("sample_date", "ward", "outbreak_id")]
 #' }
 #'
 #' # Week by week over the last year, as a surveillance system would have
@@ -261,24 +256,13 @@ episodic_detector <- function(cases,
   outbreaks <- episodic_detect_table(found, do.call(rbind, shown), dates, weekly)
 
   members <- found$members[found$members$cluster_id %in% outbreaks$cluster_id, , drop = FALSE]
-  row <- match(members$source_key, cases$source_key)
-  members <- members[order(members$cluster_id, row), , drop = FALSE]
-  detected <- as.data.frame(supplied, stringsAsFactors = FALSE)[
-    match(members$source_key, cases$source_key), ,
-    drop = FALSE
-  ]
-  detected <- cbind(
-    data.frame(
-      cluster_id = members$cluster_id,
-      type = outbreaks$type[match(members$cluster_id, outbreaks$cluster_id)],
-      stringsAsFactors = FALSE
-    ),
-    detected
+  rows <- split(
+    match(members$source_key, cases$source_key),
+    factor(members$cluster_id, levels = outbreaks$cluster_id)
   )
-  names(detected) <- make.unique(names(detected))
-  rownames(detected) <- NULL
+  # `I()` keeps a printed table readable: the first few rows, not all.
+  outbreaks$case_rows <- I(unname(lapply(rows, sort)))
   attr(outbreaks, "episodic_detected") <- list(
-    cases = detected,
     run_dates = dates$runs,
     version = as.character(utils::packageVersion("EpiSODIC")),
     config_hash = episodic_config_hash(settings)$hash
@@ -287,24 +271,6 @@ episodic_detector <- function(cases,
     say("The database is kept at '", db_path, "'; episodic_app() opens it.")
   }
   outbreaks
-}
-
-#' @rdname episodic_detector
-#' @param outbreaks The result of `episodic_detector()`, or some of its rows.
-#' @export
-episodic_detected_cases <- function(outbreaks) {
-  detected <- attr(outbreaks, "episodic_detected", exact = TRUE)
-  if (is.null(detected) || !"cluster_id" %in% names(outbreaks)) {
-    stop(
-      "`outbreaks` must be the result of episodic_detector(). Selecting rows ",
-      "with `[` keeps what is needed here, while subset() and other ",
-      "packages may not: use the original result, and select from the cases.",
-      call. = FALSE
-    )
-  }
-  cases <- detected$cases[detected$cases$cluster_id %in% outbreaks$cluster_id, , drop = FALSE]
-  rownames(cases) <- NULL
-  cases
 }
 
 #' The case data a run takes, made from what an analyst has

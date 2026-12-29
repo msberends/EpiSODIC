@@ -663,44 +663,59 @@ episodic_synthetic_baseline_multiplier <- function(dates, options) {
   multiplier
 }
 
-#' Read Back What Was Injected Into Synthetic Data
+#' The EpiSODIC Generator: The Outbreaks in Generated Cases
 #'
-#' [episodic_generator()] hides outbreaks in an otherwise endemic
-#' history. This reads back exactly what it put there: one row per
-#' outbreak saying where and when it ran and how large it was, and the
-#' case-level membership that goes with it. It is what makes a detection
-#' result measurable against known truth rather than against an
-#' epidemiologist's verdict on it - see [episodic_validate_detection()].
+#' [episodic_generator()] returns cases, one row each. This returns the
+#' outbreaks among them, one row each: what a detection method should have
+#' found.
 #'
-#' It is kept as an attribute of the data, so it is still there once the
-#' `outbreak_id` column, which no detector may see, has been removed.
+#' They are kept with the cases, so they are still there once the
+#' `outbreak_id` column, which no detection method may see, has been
+#' removed.
 #'
 #' @param cases A data frame from [episodic_generator()].
-#' @return A list of two data frames:
+#' @return A data frame with one row per outbreak, none without outbreaks:
 #'   \describe{
-#'     \item{`outbreaks`}{One row per outbreak: `outbreak_id`, `label`,
-#'       `pathogen`, `institution_key` and `ward` (both `NA` where the
-#'       outbreak was not confined to one), `first_day`, `peak_day`,
-#'       `last_day`, `n_cases`, `setting` (`"hospital"`, `"ltc"`,
-#'       `"community"`, or `"mixed"` for an outbreak with cases in more
-#'       than one of them), `n_places`, `n_institutions`,
-#'       `duration_days`, `excess_catchment` and `excess_local` (its cases
-#'       over the endemic cases expected over the same days, across the
-#'       catchment and at its own places), and `n_patients`, its size
-#'       before confirmation. `expected_channel`, `expected_level`,
-#'       `design` and `functional_check` have the same value for every
-#'       outbreak, because none is written for a detector.}
-#'     \item{`cases`}{One row per injected case: `outbreak_id` and the
-#'       `source_key` it carries in the case data, which is what joins it
-#'       to `episodic_case` once a run has loaded it.}
+#'     \item{`outbreak_id`, `pathogen`}{As in the cases.}
+#'     \item{`setting`}{`"hospital"`, `"ltc"` or `"community"`, or
+#'       `"mixed"` with cases in more than one of them.}
+#'     \item{`institution_key`, `ward`}{Where it was, `NA` when it was not
+#'       confined to one.}
+#'     \item{`first_day`, `peak_day`, `last_day`, `duration_days`}{When it
+#'       was, by sample date.}
+#'     \item{`n_patients`, `n_cases`}{Its patients, and those of them with
+#'       a laboratory-confirmed result.}
+#'     \item{`n_institutions`, `n_places`}{Over how many institutions, and
+#'       places within them, it spread.}
+#'     \item{`excess_catchment`, `excess_local`}{Its cases divided by the
+#'       background cases expected over the same days, in the whole region
+#'       and at its own places.}
 #'   }
-#'   Both are empty (zero rows, same columns) when nothing was injected.
 #' @seealso [episodic_generator()], [episodic_validate_detection()]
 #' @examples
 #' cases <- episodic_generator(n_rows = 500, n_outbreaks = 5, seed = 1)
-#' truth <- episodic_synthetic_ground_truth(cases)
-#' truth$outbreaks[, c("outbreak_id", "pathogen", "n_cases")]
+#' episodic_generator_outbreaks(cases)
 #' @export
+episodic_generator_outbreaks <- function(cases) {
+  outbreaks <- episodic_synthetic_ground_truth(cases)$outbreaks
+  outbreaks[c(
+    "outbreak_id", "pathogen", "setting", "institution_key", "ward",
+    "first_day", "peak_day", "last_day", "duration_days",
+    "n_patients", "n_cases", "n_institutions", "n_places",
+    "excess_catchment", "excess_local"
+  )]
+}
+
+#' The outbreaks in generated cases, and the cases that belong to them
+#'
+#' What detection is measured against. Kept as an attribute of the data.
+#' @param cases A data frame from `episodic_generator()`.
+#' @return A list of two data frames, with zero rows when nothing was
+#'   injected: `outbreaks`, one row each, and `cases`, the `outbreak_id` and
+#'   `source_key` of each injected case, the key by which it is found in
+#'   `episodic_case` once a run has loaded it.
+#' @keywords internal
+#' @noRd
 episodic_synthetic_ground_truth <- function(cases) {
   truth <- attr(cases, "episodic_ground_truth", exact = TRUE)
   if (is.null(truth)) {

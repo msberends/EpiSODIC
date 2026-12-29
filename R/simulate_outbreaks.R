@@ -31,8 +31,8 @@
 #' detection, to train or evaluate a model, to teach, or to try a report
 #' on, without any patient data.
 #'
-#' `episodic_synthetic_ground_truth(cases)$outbreaks` lists the outbreaks
-#' themselves, one row each.
+#' [episodic_generator_outbreaks()] lists the outbreaks themselves, one row
+#' each.
 #'
 #' @section What an outbreak is based on:
 #'
@@ -157,7 +157,7 @@
 #'   everything from one stream.
 #' @return `episodic_generator()`: a data frame of `n_rows` rows
 #'   ordered by sample date, with the columns of [episodic_case_data] and
-#'   `outbreak_id`. [episodic_synthetic_ground_truth()] reads its
+#'   `outbreak_id`. [episodic_generator_outbreaks()] lists its
 #'   outbreaks, including their excess over the background. Without
 #'   `outbreak_id`, the answer no detector may see, it satisfies
 #'   [episodic_check_cases()], so EpiSODIC itself can run on it:
@@ -266,7 +266,7 @@
 #' resistant) microorganisms in the Netherlands: characteristics of
 #' outbreaks in 2012-2021. Antimicrob Resist Infect Control 2023;12:143.
 #' \doi{10.1186/s13756-023-01350-9}
-#' @seealso [episodic_generator_parameters()], [episodic_synthetic_ground_truth()],
+#' @seealso [episodic_generator_parameters()], [episodic_generator_outbreaks()],
 #'   [episodic_validate_detection()]
 #' @examples
 #' cases <- episodic_generator(n_rows = 500, n_outbreaks = 5, seed = 1)
@@ -276,7 +276,7 @@
 #' table(cases$outbreak_id, useNA = "ifany")
 #'
 #' # The outbreaks themselves, one row each
-#' episodic_synthetic_ground_truth(cases)$outbreaks
+#' episodic_generator_outbreaks(cases)
 #'
 #' # Norovirus in care homes, a third of the patients confirmed
 #' norovirus <- episodic_generator(
