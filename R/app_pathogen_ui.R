@@ -82,7 +82,6 @@ episodic_ui_pathogen_screen <- function(screen,
 #' @noRd
 episodic_ui_pathogen_controls <- function(screen,
                                           lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  pal <- episodic_palette()
   period <- screen$period
 
   # "Norovirus (2197)" reads as an identifier; it is a case count, and an
@@ -120,16 +119,6 @@ episodic_ui_pathogen_controls <- function(screen,
         "episodic-picker-btn active"
       } else {
         "episodic-picker-btn"
-      },
-      style = if (active) {
-        sprintf(
-          "background:%s;border-color:%s;color:%s;",
-          pal$primary,
-          pal$primary,
-          pal$primary_on
-        )
-      } else {
-        ""
       },
       title = if (id %in% c("season_current", "season_previous")) {
         episodic_tr("pathogen.period.season_note", lang = lang)
@@ -509,7 +498,6 @@ episodic_ui_pathogen_curve_panel <- function(screen,
 #' @noRd
 episodic_ui_curve_scale_picker <- function(y_scale,
                                            lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  pal <- episodic_palette()
   buttons <- lapply(episodic_chart_y_scales, function(id) {
     active <- identical(id, y_scale)
     shiny::tags$button(
@@ -518,16 +506,6 @@ episodic_ui_curve_scale_picker <- function(y_scale,
         "episodic-picker-btn active"
       } else {
         "episodic-picker-btn"
-      },
-      style = if (active) {
-        sprintf(
-          "background:%s;border-color:%s;color:%s;",
-          pal$primary,
-          pal$primary,
-          pal$primary_on
-        )
-      } else {
-        ""
       },
       `aria-pressed` = if (active) "true" else "false",
       onclick = sprintf(

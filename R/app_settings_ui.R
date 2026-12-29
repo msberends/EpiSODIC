@@ -472,7 +472,7 @@ episodic_ui_settings_user_row <- function(user,
     shiny::tags$td(user$full_name),
     shiny::tags$td(user$email),
     shiny::tags$td(shiny::tags$select(
-      class = "episodic-settings-user-role",
+      class = "episodic-select episodic-settings-user-role",
       `data-user-id` = user$user_id,
       shiny::tags$option(
         value = "epidemiologist",

@@ -204,7 +204,7 @@ test_that("every CSS custom property the stylesheet reads from the palette is de
   used <- unique(sub("var(--episodic-", "", unlist(used), fixed = TRUE))
   defined <- gsub("_", "-", names(episodic_palette()), fixed = TRUE)
   # Defined by the stylesheet itself rather than by the palette.
-  own <- c("accent", "accent-text", "spinner-size", "spinner-stroke", "spinner-top")
+  own <- unlist(regmatches(readLines(css_file), gregexpr("(?<=--episodic-)[a-z0-9-]+(?=:)", readLines(css_file), perl = TRUE)))
   expect_setequal(setdiff(used, c(defined, own)), character(0))
 })
 

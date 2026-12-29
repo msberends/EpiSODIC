@@ -445,13 +445,6 @@ episodic_ui_multi_picker <- function(input_id,
                                      options,
                                      selected = character(0),
                                      all_label) {
-  pal <- episodic_palette()
-  active_style <- sprintf(
-    "background:%s;border-color:%s;color:%s;",
-    pal$primary,
-    pal$primary,
-    pal$primary_on
-  )
   all_active <- length(selected) == 0
   chips <- c(
     list(shiny::tags$button(
@@ -461,7 +454,6 @@ episodic_ui_multi_picker <- function(input_id,
       } else {
         "episodic-picker-btn"
       },
-      style = if (all_active) active_style else "",
       onclick = sprintf(
         "Shiny.setInputValue('%s', '', {priority: 'event'});",
         input_id
@@ -482,7 +474,6 @@ episodic_ui_multi_picker <- function(input_id,
         } else {
           "episodic-picker-btn"
         },
-        style = if (active) active_style else "",
         onclick = sprintf(
           "Shiny.setInputValue('%s', '%s', {priority: 'event'});",
           input_id,
