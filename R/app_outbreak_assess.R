@@ -108,7 +108,8 @@ episodic_ov_record <- function(con, m, plugins = list(), lang = Sys.getenv("EPIS
     runs = runs,
     actor = actor,
     plugins = plugins,
-    close_after = if (is.null(close_after)) NA_integer_ else as.integer(close_after),
+    # A cluster added by hand never closes by itself.
+    close_after = if (is.null(close_after) || identical(m$origin, "manual")) NA_integer_ else as.integer(close_after),
     reopened = episodic_app_reopened_closure(con, m$id, lang = lang)
   )
 }
