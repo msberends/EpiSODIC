@@ -1,0 +1,7 @@
+"point","dimension","label","config_hash","n_seeds","outbreaks_per_history","sensitivity","ppv","false_alarms_per_1000_stream_weeks","stream_weeks","median_delay_days"
+"sweep_shipped","shipped","shipped defaults (alpha 0.01, same_place 3 in 14)","c4e3d9a846d12437f46de891b242f093d5c7ffc3",5,6,0.733333333333333,0.909090909090909,0.0483465480564688,124104,8
+"sweep_farrington_alpha_0001","farrington.alpha","farrington alpha 0.001","f78590e734fa144b36d09166e012e45a0282832d",5,6,0.7,0.909090909090909,0.0483465480564688,124104,8
+"sweep_farrington_alpha_005","farrington.alpha","farrington alpha 0.05","42455121b69ef969fabaff39f57de4456faf4a78",5,6,0.733333333333333,0.895522388059702,0.0564043060658802,124104,8
+"sweep_same_place_2_in_14","same_place","same_place 2 in 14","9e50adfa58372dbe80a224f3023881d30a2d017f",5,6,0.766666666666667,0.703296703296703,0.216977265604282,124437,4.5
+"sweep_same_place_4_in_14","same_place","same_place 4 in 14","c607eae16632640f637cf4c0ed5e0be7b9dfef5f",5,6,0.7,0.933333333333333,0.0322624875991063,123983,8
+"sweep_same_place_3_in_7","same_place","same_place 3 in 7","9e25bd596c2275d25e7fa587e427c31a74baa9e3",5,6,0.733333333333333,0.923076923076923,0.0402975571620848,124077,8
