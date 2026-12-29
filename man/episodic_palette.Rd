@@ -7,14 +7,14 @@
 episodic_palette()
 }
 \value{
-A named list, one flat entry per key: \code{font} and
-\code{font_size_base}; the neutrals, brand and status roles by their own
-names (\code{ink}, \code{primary}, \code{danger}, ...); the severity steps as
-\code{severity_baseline} to \code{severity_very_high}; and each component as
-\verb{<group>_<key>} (\code{state_new}, \code{care_line_first}, \code{chart_bars},
-\code{header_brand_bar}, ...), all resolved to hex colours. Derived from
-them, and not settable: \verb{<role>_text}, the role darkened to read as
-text, and \verb{<role>_on}, the text colour to write on a fill of the role.
+A named list: the nine colours, \code{font} and \code{font_size_base} by
+their names in the file, and what is derived from them, all as hex
+colours: the shades; the neutrals (\code{ink}, \code{muted}, \code{faint}, \code{border},
+\code{bg_subtle}, \code{bg}, \code{surface}); the intensity steps, \code{severity_baseline}
+to \code{severity_very_high}; what each thing in the app is drawn in
+(\code{state_new}, \code{care_line_first}, \code{chart_bars}, \code{header_brand_bar},
+...); \verb{<colour>_text}, the colour darkened to read as text; and
+\verb{<colour>_on}, the text colour to write on a fill of it.
 }
 \description{
 Returns the colours and typography used throughout the EpiSODIC dashboard
@@ -24,63 +24,36 @@ reports to the house style, or check what colour a given status uses.
 \details{
 The palette ships with an organisation-neutral default
 (\href{https://github.com/msberends/EpiSODIC/blob/main/inst/config/episodic_default_style.yaml}{\code{inst/config/episodic_default_style.yaml}}). To use
-your own institute's colours or fonts instead, point the \code{EPISODIC_STYLE}
-environment variable at a YAML file that overrides only what you want to
-change; anything you do not set keeps its shipped default.
-\href{https://github.com/msberends/EpiSODIC/blob/main/inst/config/episodic_style_template.yaml}{\code{inst/config/episodic_style_template.yaml}} is a
-complete file to start from.
+your own institute's colours or font, copy that file, change what you
+like, and point the \code{EPISODIC_STYLE} environment variable at the copy.
+What you leave out keeps its shipped default.
 
-The file is layered, from what a colour is to what it is used for:
+The file holds nine colours, in two groups, and the font:
 \itemize{
-\item \code{typography}: \code{font}, a CSS font-family stack, and \code{font_size_base},
-the size every other size in the app scales from (all of them are
-in \code{rem}), to compensate for a font that reads smaller or larger than
-the default at the same pixel size. Changing \code{font} only changes the
-CSS declaration; a webfont named there still needs delivering (a
+\item \code{primary}, \code{secondary}, \code{tertiary}, \code{quaternary} and \code{quinary} are the
+house style, those in the bar under the header. They can be anything.
+The navigation bar and every filled button are in \code{primary}, exactly
+as set, so that one colour already restyles the app, the reports and
+the emails.
+\item \code{success}, \code{warning}, \code{danger} and \code{critical} carry a meaning and form
+one scale, from an ordinary outcome to the most serious, for
+classifications and epidemic intensity alike. A possible outbreak is
+an equal mix of \code{warning} and \code{danger}. The scale never takes a colour
+from the house style.
+\item \code{font}, a CSS font-family stack, and \code{font_size_base}, the size every
+other size scales from. Changing \code{font} only changes the CSS
+declaration; a webfont named there still needs delivering (a
 self-hosted \verb{@font-face} or a link to its provider).
-\item \code{swatches}: your organisation's own colours, under names of your
-choosing.
-\item \code{neutral}: text, lines and backgrounds (\code{ink}, \code{muted}, \code{faint},
-\code{border}, \code{bg_subtle}, \code{bg}, \code{surface}).
-\item \code{brand}: \code{primary}, \code{secondary}, \code{tertiary}, \code{quaternary} and
-\code{quinary}.
-\item \code{status}: \code{success}, \code{warning} and \code{danger}.
-\item \code{severity}: the Moving Epidemic Method's intensity bands, \code{baseline}
-to \code{very_high}.
-\item \code{components}: every place where a colour carries a meaning (a
-cluster's state, a care line, the chips in a dossier header, a trend,
-each series of a chart, the header), each naming the colour it is
-drawn in.
 }
 
-There are two groups of colours. The five of \code{brand}, those in the bar
-under the header, are the house style and can be anything. The three of
-\code{status} carry a meaning and form one scale, from an ordinary outcome to
-the most serious: \code{success}, \code{warning}, \code{warning_danger} (their equal
-mix), \code{danger} and \code{critical} (\code{danger} with 42\% black). The scale never
-takes a colour from \code{brand}.
-
-Every other tone is a shade of one of these eight, derived with black or
-white: \verb{<role>_strong} carries white text (the role itself where white
-already reads on it at 4:1, otherwise darkened until it reads at 7:1),
-\verb{<role>_soft} is the role with 40\% white (less for a role already pale)
-and \verb{<role>_tint} with 85\%. The navigation bar, filled buttons and links
-are in \code{primary_strong}. Setting \code{primary} alone therefore restyles all
-of them. A derived colour can be set too, in the section of its role
-(\code{brand: primary_strong}, \code{status: critical}), and is then used as given.
-
-Any colour may be a quoted hex value or the name of a colour defined
-above it: a swatch, a neutral, brand or status role or a shade of one
-(\code{"primary"}, \code{"danger_soft"}), or a
-severity step (\code{"severity.high"}). A house palette is so entered once,
-as swatches, and every role and component follows it.
-
-Text is always readable, whatever the colours: nothing in the file sets
-a text colour. Where a colour is written as text, it is darkened just
-enough to reach a contrast of 4:1 against its background,
-keeping its hue; text on a filled colour is ink, white or black,
-whichever reads; chart lines and marks are lifted to 3:1 against the
-chart's background.
+Everything else is derived. \code{primary_bright}, for charts and lines, is
+\code{primary} made brighter in the same hue; \verb{<colour>_strong} is darkened until white
+reads on it at 7:1, \verb{<colour>_soft} has 40\% white (less for a colour
+already pale) and \verb{<colour>_tint} 85\%. Text is always readable, whatever
+the colours: a colour written as text is darkened just enough to reach a
+contrast of 4:1 against its background, keeping its hue; text on a
+filled colour is ink, white or black, whichever reads; chart lines and
+marks are lifted to 3:1 against the chart's background.
 
 The same palette governs everything EpiSODIC draws: the dashboard, the
 outbreak reports rendered by \code{\link[=episodic_report_render]{episodic_report_render()}} (their charts,
@@ -90,13 +63,11 @@ or an email always carries the colours and font of the instance that
 produced it.
 
 Each value in the \code{EPISODIC_STYLE} file is checked. A value that cannot
-be used (not a hex colour, a name that names nothing, a key that is not
-part of the palette) keeps the shipped value for that key only, and a
+be used (not a hex colour, a key that is not part of the palette) keeps the shipped value for that key only, and a
 file that does not exist or cannot be read keeps the whole shipped
 palette. Neither stops the dashboard, a report or an email: the problem
 is shown on the Info screen's reference-data panel, written to every
-detection run's log, and raised once as a warning. So is an \code{ink} or
-\code{muted} too light to read against \code{surface} or \code{bg}.
+detection run's log, and raised once as a warning.
 
 This is independent of \code{episodic_config_resolve()} on purpose: colours
 and typography never affect the \code{config_hash} recorded with a detection
@@ -108,195 +79,31 @@ The shipped file, in full:
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{# EpiSODIC's shipped default palette and typography.
 #
-# Display only: the colours and font of the dashboard, the reports and
-# the emails. Deliberately a file of its own, apart from
-# episodic_default_config.yaml, so it never enters config_hash: how a
-# result looks has no bearing on how it was computed.
-#
-# An instance overrides it by pointing EPISODIC_STYLE at a YAML file
-# with only the keys it wants to change; everything else keeps the value
-# below. inst/config/episodic_style_template.yaml is a complete copy to
-# start from.
-#
-# The file is layered, from what a colour is to what it is used for:
-#
-#   swatches    an organisation's own colours, under names of its choosing
-#   neutral     text, lines and backgrounds
-#   brand       the identity colours
-#   status      success, warning, danger
-#   severity    the one ordinal scale for verdicts and MEM intensity
-#   components  every place on screen where a colour carries a meaning,
-#               each naming the colour it is drawn in
-#
-# Any colour may be written as a hex value in quotes ("#4A647D"; a bare
-# # starts a YAML comment) or as the name of a colour defined above it:
-# a swatch ("certe_blue"), a neutral, brand or status role ("primary",
-# "muted", "danger"), or a severity step ("severity.high"). So a house
-# palette is entered once, as swatches, and every role and component
-# follows it.
-#
-# Text is always readable, whatever the colours. Nothing here sets a
-# text colour: where a colour is written as text, EpiSODIC darkens it
-# just enough to reach a contrast of 4:1 against the
-# background it sits on, keeping its hue, and writes text on a filled
-# colour in ink, white or black, whichever reads. Chart lines and marks
-# are lifted the same way to 3:1 against the chart's background.
+# To use your own colours: copy this file, change what you like, and point
+# the environment variable EPISODIC_STYLE at the copy. What you leave out
+# keeps the value below. Write each colour in quotes: a bare # starts a
+# comment. EpiSODIC derives everything else, such as lighter and darker
+# shades and whether text on a colour is dark or white.
 
 
-# -- Typography -------------------------------------------------------
-#
-# font: a CSS font-family stack (quote any name containing a space).
-# font_size_base: the base size every other size in the app scales from
-# (all of them are in rem), so a font that reads smaller or larger than
-# IBM Plex Sans at the same pixel size is compensated for here.
-typography:
-  font: '"IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif'
-  font_size_base: "13px"
+# House style: the five colours in the bar under the header. These may be
+# anything; none of them says how serious something is.
+primary: "#005F7E"      # navigation bar, buttons, links; brighter in charts
+secondary: "#43AC6A"    # a second series in a chart, the second care line
+tertiary: "#F8AC59"     # a third series, such as women beside men
+quaternary: "#F36A5A"   # a fourth series, such as test positivity
+quinary: "#333333"      # detections, thresholds, neutral labels
 
+# Meaning: from an ordinary outcome to the most serious. A possible outbreak
+# is drawn in an equal mix of warning and danger.
+success: "#43AC6A"      # closed, falling, it worked; low intensity
+warning: "#E5B400"      # needs a look; not yet an outbreak; medium intensity
+danger: "#E04434"       # rising, failed; confirmed outbreak; high intensity
+critical: "#82271E"     # very high intensity
 
-# -- Swatches ---------------------------------------------------------
-#
-# Your own colours, under names of your choosing (lower case, digits and
-# underscores, starting with a letter, and not the name of a role
-# below). Swatches are hex values only; nothing refers to them until a
-# role or component below names them. The shipped palette needs none.
-swatches: \{\}
-
-
-# -- Neutrals ---------------------------------------------------------
-#
-# A true grey scale, independent of the brand hue, so body text is never
-# tinted by it. These are used as set: ink and muted are text, and a
-# value that does not reach 4:1 against surface and bg is reported on
-# the Info screen.
-neutral:
-  ink: "#222222"         # body text
-  muted: "#495057"       # secondary text, axis labels, anything not yet judged
-  faint: "#ADB5BD"       # hairlines, placeholders and reference lines; never text to be read
-  border: "#DEE2E6"      # panel and table borders
-  bg_subtle: "#EBEBEB"   # table headers, empty map areas
-  bg: "#F8F9FA"          # the page behind the panels
-  surface: "#FFFFFF"     # panels, cards, charts
-
-
-# -- Brand ------------------------------------------------------------
-#
-# Your house style: five colours, those in the bar under the header, which
-# may be anything. Nothing drawn in them says how serious something is. All
-# other tones are shades of them, made with black or white: <role>_strong
-# carries white text, <role>_soft has 40\% white, <role>_tint 85\%. So your
-# house colour as `primary` is all it takes for the navigation bar, buttons,
-# links, charts and backgrounds.
-#
-# Avoid a bright red or yellow for a colour that charts use (secondary,
-# tertiary): a series could be taken for an alarm.
-#
-# To fix a shade yourself, add it: `primary_strong: "#005F7E"`.
-brand:
-  primary: "#008CBA"      # navigation bar, buttons, links, case counts
-  secondary: "#43AC6A"    # a second series, the second care line
-  tertiary: "#F8AC59"     # a third series, such as female beside male
-  quaternary: "#F36A5A"   # a fourth
-  quinary: "#333333"      # detections, thresholds, neutral labels
-
-
-# -- Status -----------------------------------------------------------
-#
-# The colours with a meaning, apart from the house style. In this order they
-# are one scale, for an epidemiologist's classification and MEM's intensity
-# alike: success, warning, warning_danger, danger, critical. The third is the
-# equal mix of its neighbours and the last is danger with 42\% black; both
-# follow the colours set here. To fix one yourself, add it:
-# `critical: "#82271E"`.
-status:
-  success: "#43AC6A"
-  warning: "#E5B400"
-  danger: "#E04434"
-
-
-# -- Severity ---------------------------------------------------------
-#
-# MEM's intensity bands, on every screen, report and email. The
-# classifications are under `components`, `verdict`, on the same scale.
-# Each step must read as more severe than the one before it at a glance.
-severity:
-  baseline: faint
-  low: success
-  medium: warning
-  high: danger
-  very_high: critical
-
-
-# -- Components -------------------------------------------------------
-#
-# What each thing that carries a meaning is drawn in. Usually a name
-# from above, so it follows the palette; a hex value pins it.
-components:
-  header:
-    navbar: primary_strong            # the bar along the top
-    brand_accent: quinary             # the accented part of the name in it
-    brand_bar: [tertiary, secondary, quaternary, primary, quinary]  # the stripe under it, left to right
-  # The state of an outbreak or epidemic, on its chip and its dot.
-  state:
-    new: primary_soft
-    assessing: primary
-    monitoring: danger
-    closed: success
-    reassess: warning
-  # The care line a stream belongs to, on the rail's chip. Each line also
-  # differs in form (filled, tinted, outlined, dashed), so two close
-  # colours still tell apart.
-  care_line:
-    first: primary
-    second: secondary
-    third: quinary
-    other: muted
-  # The outlined chips in the header of an outbreak or epidemic.
-  chip:
-    level: primary                    # its care line, level and place
-    season: quinary                   # the season an epidemic belongs to
-    during_epidemic: quinary          # an epidemic an outbreak ran during
-    linked_cluster: quaternary        # another outbreak or epidemic sharing these cases
-    concurrent_cluster: tertiary      # another outbreak of the same pathogen elsewhere in the same weeks
-    flag: primary                     # added by hand, or changed since assessed
-    mute_reason: quinary              # the reasons for muting a stream
-  # The direction of a count compared with the period before.
-  trend:
-    rising: danger
-    falling: success
-    steady: muted
-  # Something an admin has to act on before the data is complete, on the
-  # bar under the header (pathogen names not yet decided).
-  notice:
-    action_needed: warning
-    action_urgent: danger
-  chart:
-    bars: primary                     # case counts
-    observed: ink                     # an observed line against an expected one
-    nowcast: ink                      # the expected final count of weeks still being reported
-    outlook: quinary                  # the forecast weeks ahead
-    mem_start: quinary                # MEM's epidemic start threshold
-    mem_end: secondary                # MEM's epidemic end threshold
-    positivity: quaternary            # test positivity
-    current_period: primary           # the period being read, among earlier ones
-    earlier_periods: muted            # earlier periods, fading with age
-    male: primary                     # the age pyramid, and cases by sex
-    female: tertiary
-    detection: quinary                # a detector firing, on the epicurve and the detections track
-    this_lane: primary_strong         # this outbreak's own row among the outbreaks around it
-    other_outbreak: tertiary          # cases of another outbreak, on this one's epicurve
-    no_outbreak: faint                # cases in no outbreak, on an epicurve
-    wider_signal: primary_strong      # cases also in a signal at a coarser level
-    this_only: primary_soft           # cases in this outbreak only
-  backdrop:                           # fills that stay behind the marks, so not lifted to 3:1
-    other_pathogens: faint            # the other pathogens of a place, behind its history
-    window: tertiary_tint             # the outbreak's own period, behind a longer history
-  verdict:
-    artefact: quinary_soft            # an epidemiologist's classification, closing to escalating
-    expected_variation: primary_soft
-    cluster_not_yet: warning
-    possible_epidemic: warning_danger
-    confirmed_epidemic: danger
+# Font: a CSS font stack, and the size all other sizes scale with.
+font: '"IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif'
+font_size_base: "13px"
 }\if{html}{\out{</div>}}
 }
 

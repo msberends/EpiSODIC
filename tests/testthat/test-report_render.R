@@ -82,7 +82,7 @@ test_that("episodic_report_qmd_path() honours an operator-supplied path that act
 test_that("the report theme is built from the palette, as Bootstrap's own variables", {
   pal <- episodic_palette_shipped()
   pal$primary <- "#123456"
-  pal$primary_strong_text <- "#0A0B0C"
+  pal$primary_text <- "#0A0B0C"
   pal$ink <- "#010203"
   pal$font <- "\"Noto Sans\", Arial, sans-serif"
   pal$font_size_base <- "15px"
@@ -443,7 +443,7 @@ test_that("a rendered report carries the instance palette's colours and font", {
   override_path <- tempfile(fileext = ".yaml")
   on.exit(unlink(override_path), add = TRUE)
   yaml::write_yaml(
-    list(brand = list(primary = "#123456"), typography = list(font = "Georgia, serif")),
+    list(primary = "#123456", font = "Georgia, serif"),
     override_path
   )
   withr::local_envvar(EPISODIC_STYLE = override_path)

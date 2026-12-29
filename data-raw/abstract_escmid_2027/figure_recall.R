@@ -104,7 +104,7 @@ recall <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
 if (length(unique(recall$outbreaks)) != 1) stop("strategies were not measured on the same outbreaks", call. = FALSE)
 
 recall$strategy <- factor(recall$strategy, levels = rev(strategies$label))
-recall$colour <- ifelse(recall$strategy == "EpiSODIC", style$primary, style$ink)
+recall$colour <- ifelse(recall$strategy == "EpiSODIC", style$primary_bright, style$ink)
 pct <- function(x) paste0(round(x * 100), "%")
 outbreaks_label <- if (min_cases == 2) {
   sprintf("%d generated outbreaks", recall$outbreaks[1])

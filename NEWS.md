@@ -10,9 +10,12 @@
 - The column `case_rows` of its result says which rows of the data each outbreak and epidemic consists of
 - `episodic_line_list()` makes the line list of an outbreak found: its cases by person, place and time, with empty columns for what has to be asked, such as the day of onset, symptoms and exposures
 - Buttons, choices, fields and cards look the same on every screen of the app, with one blue, that of the navigation bar, for links and for what is filled or chosen
-- The `EPISODIC_STYLE` file has five house colours, `primary` to `quinary`, those in the bar under the header, and three with a meaning, `success`, `warning` and `danger`; every other tone is a shade or mix of these eight, so setting `primary` restyles the navigation bar, buttons, links, charts, reports and emails at once
+- The `EPISODIC_STYLE` file is reduced to nine colours and the font: five colours for the house style, `primary` to `quinary`, those in the bar under the header, and four with a meaning, `success`, `warning`, `danger` and `critical`; everything else is derived, so setting `primary` restyles the app, reports and emails at once
+- The sections, `swatches` and `components` of the earlier `EPISODIC_STYLE` file no longer exist, nor does `episodic_style_template.yaml`: copy `episodic_default_style.yaml` instead; a key that is no longer read is named on the Info screen
+- The navigation bar and filled buttons are in `primary` exactly as set, and the text on them turns dark or white by itself
+- The article "Styling" on the website shows what each colour does
+- US English says "artifact" throughout, and no longer falls back to British spelling for other words
 - Classifications and epidemic intensity share one scale, green, yellow, orange, red and dark red, that the house colours never affect
-- What was `secondary` in the `EPISODIC_STYLE` file is now `quinary`; `primary_strong`, `primary_soft` and `primary_tint` are derived from `primary` unless set
 - A classification has the same colour on every screen
 - The line list of an outbreak can be downloaded in the app, for Excel or as CSV, with empty columns to fill in; in Excel these have drop-down lists and accept only valid dates (needs the package openxlsx2)
 - `episodic_generator_outbreaks()` lists the outbreaks in generated cases, one row each; it replaces `episodic_synthetic_ground_truth()`

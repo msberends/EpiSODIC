@@ -1,0 +1,127 @@
+---
+title: "Styling"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Styling}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+
+swatches <- function(names, uses) {
+  pal <- EpiSODIC::episodic_palette()
+  rows <- sprintf(
+    paste0(
+      '<tr><td><span style="display:inline-block;padding:2px 10px;border-radius:6px;min-width:8.5em;',
+      'background:%s;color:%s">%s</span></td><td><code>%s</code></td><td>%s</td></tr>'
+    ),
+    unlist(pal[names]), unlist(pal[paste0(names, "_on")]), names, unlist(pal[names]), uses
+  )
+  knitr::asis_output(paste0(
+    '<table class="table"><thead><tr><th>Colour</th><th>Default</th><th>Used for</th></tr></thead><tbody>',
+    paste(rows, collapse = ""), "</tbody></table>"
+  ))
+}
+```
+
+EpiSODIC takes on your house style with nine colours. The app, the outbreak reports and the emails all follow them.
+
+![The Epidemics screen in the default colours.](styling_default.png){width=100%}
+
+## One colour is enough
+
+Make a text file, for example `my_style.yaml`, with your organisation's main colour:
+
+```yaml
+primary: "#F4B400"
+```
+
+Then point the environment variable `EPISODIC_STYLE` at it and start the app:
+
+```r
+Sys.setenv(EPISODIC_STYLE = "my_style.yaml")
+episodic_demo()
+```
+
+![The same screen with only `primary` set.](styling_primary.png){width=100%}
+
+The navigation bar and the buttons have exactly the colour you gave. Links, charts and backgrounds are in shades of it. The text on the yellow is dark, where it is white on the default blue: EpiSODIC picks what reads best.
+
+For a permanent installation, set `EPISODIC_STYLE` where you set the other [**environment variables**](https://msberends.github.io/EpiSODIC/articles/environment-variables.html), and restart the app after a change.
+
+## The nine colours
+
+### Your house style
+
+These five are the colours in the bar under the header. They may be anything, since none of them says how serious something is.
+
+```{r, echo = FALSE, eval = TRUE}
+swatches(
+  c("primary", "secondary", "tertiary", "quaternary", "quinary"),
+  c(
+    "Navigation bar, buttons, links; a brighter version in charts",
+    "A second series in a chart, the second care line",
+    "A third series, such as women beside men",
+    "A fourth series, such as test positivity",
+    "Detections, thresholds, neutral labels"
+  )
+)
+```
+
+### Colours with a meaning
+
+These four run from an ordinary outcome to the most serious. They never take a colour from your house style, so a red logo does not make every outbreak look confirmed.
+
+```{r, echo = FALSE, eval = TRUE}
+swatches(
+  c("success", "warning", "danger", "critical"),
+  c(
+    "Closed, falling, it worked; low intensity",
+    "Needs a look; not yet an outbreak; medium intensity",
+    "Rising, failed; confirmed outbreak; high intensity",
+    "Very high intensity"
+  )
+)
+```
+
+A possible outbreak is drawn in an equal mix of `warning` and `danger`, orange by default. If you change these four, change them together, so that each still looks more serious than the one before.
+
+## All nine at once
+
+This example has a purple house style, and a scale that starts at blue instead of green, so that it does not depend on telling green from red:
+
+```yaml
+primary: "#5B2A86"
+secondary: "#00A3A3"
+tertiary: "#E83E8C"
+quaternary: "#9ACD32"
+quinary: "#1B2A49"
+
+success: "#4393C3"
+warning: "#F2C14E"
+danger: "#D6604D"
+critical: "#67001F"
+```
+
+![The same screen with all nine colours set.](styling_nine.png){width=100%}
+
+## Font
+
+Two more keys set the font, and the size that all other sizes scale with:
+
+```yaml
+font: 'Georgia, serif'
+font_size_base: "14px"
+```
+
+A font that is not on your users' computers must be delivered as well, for example through a stylesheet of your organisation.
+
+## What EpiSODIC does for you
+
+- **Shades.** Lighter and darker tones are made from your colours.
+- **Readable text.** Text on a colour turns dark or white by itself. A colour used as text on a light background is darkened until it has a contrast of at least 4:1. That is slightly below the 4.5:1 of accessibility guideline WCAG 2 AA for small text: if you must comply with that, check your colours against white and against the text on them.
+- **Checks.** A colour that cannot be used, such as one without quotes, is replaced by its default and named on the Info screen. The app always starts.
+
+What you leave out keeps its default. The complete file, to copy and change, is `r EpiSODIC:::doc_system_file("inst/config/episodic_default_style.yaml")`. To use the colours in your own plots, see `episodic_palette()`.

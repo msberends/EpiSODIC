@@ -149,7 +149,7 @@ plot <- ggplot(both, aes(middle, pathogen, colour = what, group = what)) +
     species <- x %in% c("C. difficile", "Campylobacter", "Giardia", "Salmonella")
     parse(text = sprintf(ifelse(species, "italic(\"%s\")", "\"%s\""), x))
   }) +
-  scale_colour_manual(NULL, values = c(Generated = style$primary, Source = style$ink)) +
+  scale_colour_manual(NULL, values = c(Generated = style$primary_bright, Source = style$ink)) +
   scale_shape_manual(NULL,
     values = c(sourced = 19, assumed = 21),
     labels = c(sourced = "Reported or derived", assumed = "Assumed, no source found")

@@ -379,12 +379,7 @@ test_that("each care-line chip's text reads on the background it sits on, howeve
   path <- tempfile(fileext = ".yaml")
   on.exit(unlink(path))
   yaml::write_yaml(
-    list(components = list(care_line = list(
-      first = "#CEB9D6",
-      second = "#93984C",
-      third = "#D4C230",
-      other = "#E0E0E0"
-    ))),
+    list(primary = "#CEB9D6", secondary = "#93984C", quinary = "#D4C230"),
     path
   )
   withr::local_envvar(EPISODIC_STYLE = path)
@@ -392,7 +387,7 @@ test_that("each care-line chip's text reads on the background it sits on, howeve
   for (line in c("first", "second", "third", "other")) {
     style <- episodic_ui_care_line_style(line)
     background <- style$background %||% pal$surface
-    expect_gte(episodic_colour_contrast(style$text_colour, background), 4.5)
+    expect_gte(episodic_colour_contrast(style$text_colour, background), episodic_contrast_text)
   }
   # The tint is the colour itself over the panel, not a second colour.
   tinted <- episodic_ui_care_line_style("second")
@@ -416,14 +411,14 @@ test_that("one accent colours every screen, and no screen is tinted", {
     collapse = "\n"
   )
   # The accent is defined once, as primary, and never per screen.
-  expect_true(grepl("--episodic-accent: var(--episodic-primary);", css, fixed = TRUE))
+  expect_true(grepl("--episodic-accent: var(--episodic-primary-bright);", css, fixed = TRUE))
   expect_false(grepl("\\[data-nav=\"[a-z]+\"\\] \\{ --episodic-accent", css))
   expect_false(grepl("--episodic-tint-", css, fixed = TRUE))
   expect_false(grepl(".episodic-screens { background", css, fixed = TRUE))
   # Nor does any section colour its navigation link.
   expect_false(grepl("nav-link[data-view=\"outbreaks\"] { box-shadow", css, fixed = TRUE))
   expect_true(grepl(
-    "background: var(--episodic-accent, var(--episodic-primary));",
+    "background: var(--episodic-accent, var(--episodic-primary-bright));",
     css,
     fixed = TRUE
   ))

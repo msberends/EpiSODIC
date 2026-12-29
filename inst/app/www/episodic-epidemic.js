@@ -249,9 +249,9 @@
         lowerPts.unshift(x(i).toFixed(1) + "," + y(t.lower[i]).toFixed(1));
       });
       if (area) {
-        s.appendChild(svg("path", { d: area + "L" + lowerPts.join("L") + "Z", fill: cssVar("primary"), "fill-opacity": hl === "typical" ? 0.25 : 0.14 }));
+        s.appendChild(svg("path", { d: area + "L" + lowerPts.join("L") + "Z", fill: cssVar("primary-bright"), "fill-opacity": hl === "typical" ? 0.25 : 0.14 }));
       }
-      s.appendChild(svg("path", { d: path(t.middle), fill: "none", stroke: hl === "typical" ? accent : cssVar("primary"), "stroke-width": hl === "typical" ? 2.4 : 1.6, "stroke-dasharray": "5 3" }));
+      s.appendChild(svg("path", { d: path(t.middle), fill: "none", stroke: hl === "typical" ? accent : cssVar("primary-bright"), "stroke-width": hl === "typical" ? 2.4 : 1.6, "stroke-dasharray": "5 3" }));
     }
     ov.seasons.forEach(function (se) {
       if (se.current || !se.used) { return; }

@@ -8,3 +8,4 @@
 ^CLAUDE\.md$
 ^\.claude$
 ^index\.md$
+^vignettes/styling.*$

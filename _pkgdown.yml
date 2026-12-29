@@ -60,6 +60,9 @@ navbar:
       - text: Deployment
         icon: fa-server
         href: articles/deployment.html
+      - text: Styling
+        icon: fa-palette
+        href: articles/styling.html
       - text: Pathogen names
         icon: fa-bacterium
         href: articles/pathogen-names.html
@@ -108,6 +111,7 @@ articles:
   contents:
   - data-format
   - deployment
+  - styling
   - pathogen-names
   - notifications
   - scheduled-reports

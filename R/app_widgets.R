@@ -984,7 +984,7 @@ episodic_ui_part_of_note <- function(con,
   }
   chip <- episodic_ui_chip_link(
     episodic_object_ref(target$cluster_id[1], target$scale[1], lang = lang),
-    episodic_palette()$primary,
+    episodic_palette()$primary_bright,
     cluster_id = target$cluster_id[1],
     lang = lang,
     scale = target$scale[1]

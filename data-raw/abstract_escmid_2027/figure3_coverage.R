@@ -173,7 +173,7 @@ no_strips <- theme(strip.text = element_blank(), panel.spacing.y = unit(5, "pt")
 
 # The deepest fill is softened until ink reads on it, so every count in
 # panel A is written in the same colour.
-blue <- episodic_colour_readable(style$primary, style$ink, min_ratio = 4.5)
+blue <- episodic_colour_readable(style$primary_bright, style$ink, min_ratio = 4.5)
 
 # The best cell of each column of panel A, ties included.
 best <- do.call(rbind, lapply(split(coverage, coverage$type, drop = TRUE), function(d) {
@@ -184,7 +184,7 @@ base <- episodic_theme(style) +
   theme(axis.text.y = element_text(size = 9.5, lineheight = 0.95, hjust = 1, colour = style$muted))
 
 # EpiSODIC in the brand colour, alike in every other way.
-blue_text <- episodic_colour_readable(style$primary, style$surface, min_ratio = 4.5)
+blue_text <- episodic_colour_readable(style$primary_bright, style$surface, min_ratio = 4.5)
 # The axis labels are drawn as text, so that one of them can be coloured
 # within a facet.
 row_labels <- data.frame(strategy = factor(strategies$label, levels = rev(strategies$label)), method = method_of(strategies$label))
@@ -222,7 +222,7 @@ panel_a <- ggplot(coverage, aes(x = type, y = strategy, fill = share)) +
 
 panel_b <- ggplot(workload, aes(x = per_run, y = strategy)) +
   geom_col(aes(fill = strategy == "EpiSODIC"), width = 0.62) +
-  scale_fill_manual(values = c(`FALSE` = style$muted, `TRUE` = style$primary), guide = "none") +
+  scale_fill_manual(values = c(`FALSE` = style$muted, `TRUE` = style$primary_bright), guide = "none") +
   geom_text(
     aes(label = sprintf(
       "%.2f  (precision %.0f%%)",

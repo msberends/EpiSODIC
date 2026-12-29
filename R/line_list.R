@@ -234,7 +234,7 @@ episodic_line_list_xlsx <- function(line_list, path, lang = Sys.getenv("EPISODIC
   wb$add_filter(rows = 1, cols = seq_along(shown))
   for (column in names(line_list)) {
     head <- at(column, 1L, 1L)
-    fill <- if (column %in% ask) episodic_palette()$warning else episodic_palette()$primary_strong
+    fill <- if (column %in% ask) episodic_palette()$warning else episodic_palette()$primary
     wb$add_fill(dims = head, color = openxlsx2::wb_color(hex = fill))
     wb$add_font(dims = head, bold = TRUE, color = openxlsx2::wb_color(hex = episodic_ui_text_on(fill)))
     # To the last case only: a cell with a format counts as a row when the

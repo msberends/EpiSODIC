@@ -176,7 +176,7 @@ weeks <- as.integer(meta$value[meta$key == "evaluation_weeks"])
 if (length(weeks) != 1 || is.na(weeks) || seeds * weeks != tally$runs[1]) {
   stop("the weekly runs do not add up to seeds times evaluation weeks", call. = FALSE)
 }
-found_fill <- style$primary
+found_fill <- style$primary_bright
 alarm_fill <- style$danger
 figure <- ggplot(cells, aes(x = x, y = y)) +
   annotate("segment",

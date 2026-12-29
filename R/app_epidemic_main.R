@@ -744,7 +744,7 @@ episodic_ui_ev_seasons <- function(m, lang) {
             lang = lang
           )
         },
-        "var(--episodic-primary)"
+        "var(--episodic-primary-bright)"
       )
     },
     if (!is.null(typ) && !is.na(typ$peak_from)) {
@@ -888,7 +888,7 @@ episodic_ui_ev_season_table <- function(m, lang) {
             shiny::tags$td(""),
             shiny::tags$td(class = "episodic-ev-num", episodic_ov_num(typ$peak, lang = lang)),
             shiny::tags$td(if (!is.na(typ$peak_after_from)) episodic_tr("ev.table.after_onset", from = typ$peak_after_from, to = typ$peak_after_to, lang = lang) else episodic_tr("misc.dash", lang = lang)),
-            shiny::tags$td(episodic_ev_spark_svg(typ$middle, top, "var(--episodic-primary)", dash = TRUE)),
+            shiny::tags$td(episodic_ev_spark_svg(typ$middle, top, "var(--episodic-primary-bright)", dash = TRUE)),
             level_cell(typ$level)
           )
         },

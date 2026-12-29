@@ -169,19 +169,12 @@ test_that("episodic_palette() returns every role, component and derived variant 
   expect_true(all(grepl("^#[0-9A-Fa-f]{6}$", bar)))
 })
 
-test_that("the shipped palette and the template both resolve without a problem, and hold the same keys", {
-  shipped <- episodic_palette_shipped()
-  expect_true(is.list(shipped))
-  template <- system.file("config", "episodic_style_template.yaml", package = "EpiSODIC")
-  expect_true(nzchar(template))
-  expect_no_warning(pal <- episodic_palette_config_resolve(template))
-  expect_length(episodic_palette_problems(template), 0)
-  expect_equal(pal, shipped)
-  # Every key the shipped file has, the template has, at the same place.
-  expect_equal(
-    names(unlist(yaml::read_yaml(template))),
-    names(unlist(episodic_palette_shipped_tree()))
-  )
+test_that("the shipped file holds the nine colours and the font, and copying it changes nothing", {
+  shipped <- system.file("config", "episodic_default_style.yaml", package = "EpiSODIC")
+  expect_equal(names(yaml::read_yaml(shipped)), c(episodic_palette_nine, "font", "font_size_base"))
+  expect_no_warning(pal <- episodic_palette_config_resolve(shipped))
+  expect_length(episodic_palette_problems(shipped), 0)
+  expect_equal(pal, episodic_palette_shipped())
 })
 
 test_that("episodic_app_palette_css() injects colours, derived variants and typography, and no sequence", {
@@ -209,84 +202,66 @@ test_that("every CSS custom property the stylesheet reads from the palette is de
 })
 
 test_that("a role set in the file reaches every component that names it", {
-  pal <- episodic_palette_config_resolve(palette_file(list(brand = list(primary = "#123456"))))
+  pal <- episodic_palette_config_resolve(palette_file(list(primary = "#123456")))
   expect_equal(pal$primary, "#123456")
-  expect_equal(pal$state_assessing, "#123456")
-  expect_equal(pal$care_line_first, "#123456")
-  expect_equal(pal$chip_level, "#123456")
+  expect_equal(pal$state_assessing, pal$primary_bright)
+  expect_equal(pal$care_line_first, pal$primary_bright)
+  # The shipped blues: the navigation bar's, and the brighter one of charts.
+  shipped <- episodic_palette_shipped()
+  expect_equal(c(shipped$header_navbar, shipped$chart_bars), c("#005F7E", "#008CBA"))
   # Untouched keys keep the shipped default.
   expect_equal(pal$secondary, episodic_palette_shipped()$secondary)
-  # Its shades come along; white already reads on it, so it is used as given.
+  # Its shades come along, and the navigation bar is the colour as given.
   expect_equal(pal$primary_strong, "#123456")
   expect_equal(pal$header_navbar, "#123456")
 })
 
 test_that("one house colour, dark or pale, restyles the app and stays readable", {
-  for (house in c("#7A1F3D", "#008CBA", "#FFD100", "#F8BBD0", "#777777")) {
+  for (house in c("#7A1F3D", "#005F7E", "#FFD100", "#F8BBD0", "#777777")) {
     # The colours with a meaning follow the operator too, so the same one
     # is tried for every colour there is.
-    all_nine <- list(
-      brand = stats::setNames(as.list(rep(house, 5)), c("primary", "secondary", "tertiary", "quaternary", "quinary")),
-      status = stats::setNames(as.list(rep(house, 4)), c("success", "warning", "danger", "critical"))
-    )
+    all_nine <- stats::setNames(as.list(rep(house, 9)), episodic_palette_nine)
     pal <- episodic_palette_config_resolve(palette_file(all_nine))
     fills <- sub("_on$", "", grep("_on$", names(pal), value = TRUE))
     on_fill <- vapply(fills, function(f) episodic_colour_contrast(pal[[f]], pal[[paste0(f, "_on")]]), numeric(1))
     expect_gte(min(on_fill), episodic_contrast_text)
     expect_gte(episodic_colour_contrast(pal$header_navbar, pal$header_navbar_muted), episodic_contrast_text)
-    path <- palette_file(list(brand = list(primary = house)))
+    expect_gte(episodic_colour_contrast(pal$header_navbar_lit, pal$header_navbar_on), episodic_contrast_text)
+    expect_equal(pal$header_navbar, house)
+    path <- palette_file(list(primary = house))
     expect_length(episodic_palette_problems(path), 0)
     pal <- episodic_palette_config_resolve(path)
     on_page <- vapply(c("surface", "bg", "primary_tint"), function(b) {
-      episodic_colour_contrast(pal$primary_strong_text, pal[[b]])
+      episodic_colour_contrast(pal$primary_text, pal[[b]])
     }, numeric(1))
     expect_gte(min(on_page), episodic_contrast_text)
     # Nothing of the shipped blue is left behind.
-    if (house != "#008CBA") {
-      shipped <- episodic_palette_shipped()
-      blues <- unlist(shipped[c("primary", "primary_strong", "primary_soft", "primary_tint", "primary_text")])
+    shipped <- episodic_palette_shipped()
+    if (house != shipped$primary) {
+      blues <- unlist(shipped[c("primary", "primary_bright", "primary_strong", "primary_soft", "primary_tint", "primary_text")])
       expect_length(intersect(unlist(pal), blues), 0)
     }
   }
-  # A shade set in the file is used as given.
-  pal <- episodic_palette_config_resolve(palette_file(list(brand = list(primary = "#7A1F3D", primary_soft = "#ABCDEF"))))
-  expect_equal(pal$state_new, "#ABCDEF")
 })
 
-test_that("no colour is written outside the palette: five house colours, three with a meaning and the neutrals", {
+test_that("no colour is written outside the palette, and only the scale uses the colours with a meaning", {
   hex <- "#[0-9A-Fa-f]{3}([0-9A-Fa-f]{3})?\\b"
   www <- system.file("app", "www", package = "EpiSODIC")
   for (file in list.files(www, "^episodic.*\\.(css|js)$", full.names = TRUE)) {
     expect_false(any(grepl(hex, readLines(file))), info = basename(file))
   }
-  tree <- episodic_palette_shipped_tree()
-  expect_length(tree$brand, 5)
-  expect_length(tree$status, 3)
-  expect_false(any(grepl(hex, unlist(tree[c("severity", "components")]))))
-})
-
-test_that("swatches are named once and followed by every role and component that names them", {
-  path <- palette_file(list(
-    swatches = list(house_blue = "#4A647D", house_lilac = "#CEB9D6"),
-    brand = list(primary = "house_blue", secondary = "house_lilac"),
-    components = list(chip = list(level = "brand.secondary"))
-  ))
-  expect_no_warning(pal <- episodic_palette_config_resolve(path))
-  expect_length(episodic_palette_problems(path), 0)
-  expect_equal(pal$primary, "#4A647D")
-  expect_equal(pal$state_assessing, "#4A647D")
-  expect_equal(pal$secondary, "#CEB9D6")
-  expect_equal(pal$chip_level, "#CEB9D6")
-  expect_equal(pal$care_line_second, "#CEB9D6")
-  # A severity step is named with its section.
-  pal <- episodic_palette_config_resolve(palette_file(list(
-    components = list(trend = list(rising = "severity.high"))
-  )))
-  expect_equal(pal$trend_rising, pal$severity_high)
+  components <- unlist(episodic_palette_components)
+  expect_true(all(components %in% names(episodic_palette_shipped())))
+  # The severity steps and the classifications that keep an outbreak open.
+  scale <- episodic_palette_components[c(
+    paste0("severity_", episodic_severity_steps[-1]),
+    paste0("verdict_", c("cluster_not_yet", "possible_epidemic", "confirmed_epidemic"))
+  )]
+  expect_true(all(unlist(scale) %in% c(episodic_palette_meaning, "warning_danger")))
 })
 
 test_that("an instance palette override can change typography without touching colours", {
-  path <- palette_file(list(typography = list(font = "Arial, sans-serif", font_size_base = "15px")))
+  path <- palette_file(list(font = "Arial, sans-serif", font_size_base = "15px"))
   pal <- episodic_palette_config_resolve(path)
   expect_equal(pal$font, "Arial, sans-serif")
   expect_equal(pal$font_size_base, "15px")
@@ -297,14 +272,13 @@ test_that("an instance palette override can change typography without touching c
   expect_true(grepl("--episodic-font-size-base: 15px;", css, fixed = TRUE))
 })
 
-test_that("an invalid value keeps the shipped value for that key alone, and says so by its path", {
+test_that("a value or key that cannot be used is named, and leaves every other key as set", {
   shipped <- episodic_palette_shipped()
   path <- palette_file(c(
-    "brand:",
-    "  primary: \"blue-ish\"",
-    "  secondary: \"#123456\"",
-    "typography:",
-    "  font_size_base: \"13\""
+    "primary: \"blue-ish\"",
+    "secondary: \"#123456\"",
+    "dangr: \"#123456\"",
+    "font_size_base: \"13\""
   ))
   expect_warning(pal <- episodic_palette_config_resolve(path), "EPISODIC_STYLE")
   expect_equal(pal$primary, shipped$primary)
@@ -312,108 +286,10 @@ test_that("an invalid value keeps the shipped value for that key alone, and says
   expect_equal(pal$secondary, "#123456")
 
   problems <- episodic_palette_problems(path)
-  expect_setequal(problem_reasons(path), c("invalid_colour", "invalid_size"))
+  expect_setequal(problem_reasons(path), c("invalid_colour", "unknown_key", "invalid_size"))
   expect_setequal(
     vapply(problems, function(p) p$key, character(1)),
-    c("brand.primary", "typography.font_size_base")
-  )
-})
-
-test_that("a name that names nothing falls back to the shipped value, and the components following it do too", {
-  path <- palette_file(list(brand = list(primary = "house_blue")))
-  expect_warning(pal <- episodic_palette_config_resolve(path))
-  expect_equal(pal$primary, episodic_palette_shipped()$primary)
-  expect_equal(pal$state_assessing, episodic_palette_shipped()$primary)
-  # Reported once, for the key that holds the name, not again by every
-  # component that follows it.
-  expect_equal(problem_reasons(path), "unresolved_reference")
-  expect_equal(episodic_palette_problems(path)[[1]]$key, "brand.primary")
-})
-
-test_that("names that lead back to themselves are reported once and resolve to a colour", {
-  path <- palette_file(list(brand = list(primary = "secondary", secondary = "primary")))
-  expect_warning(pal <- episodic_palette_config_resolve(path))
-  expect_equal(problem_reasons(path), "circular_reference")
-  expect_match(pal$primary, "^#[0-9A-Fa-f]{6}$")
-  expect_match(pal$secondary, "^#[0-9A-Fa-f]{6}$")
-
-  path <- palette_file(list(brand = list(primary = "primary")))
-  expect_warning(pal <- episodic_palette_config_resolve(path))
-  expect_equal(problem_reasons(path), "circular_reference")
-  expect_equal(pal$primary, episodic_palette_shipped()$primary)
-})
-
-test_that("a key of the earlier flat format is reported with where it now lives, and not read", {
-  path <- palette_file(list(
-    primary = "#123456",
-    primary_dark = "#000000",
-    danger_dark = "#000000"
-  ))
-  expect_warning(pal <- episodic_palette_config_resolve(path))
-  expect_equal(pal, episodic_palette_shipped())
-  problems <- episodic_palette_problems(path)
-  by_key <- stats::setNames(problems, vapply(problems, function(p) p$key, character(1)))
-  expect_equal(by_key$primary$reason, "moved_key")
-  expect_equal(by_key$primary$target, "brand.primary")
-  expect_equal(by_key$primary_dark$target, "brand.primary_strong")
-  expect_equal(by_key$danger_dark$reason, "retired_key")
-  expect_match(
-    episodic_palette_problem_texts(list(by_key$primary), lang = "en"),
-    "brand.primary",
-    fixed = TRUE
-  )
-})
-
-test_that("a swatch may not take a role's name or an unusable one, and holds hex colours only", {
-  path <- palette_file(list(swatches = list(
-    primary = "#123456",
-    House = "#123456",
-    plum = "primary",
-    teal = "#008080"
-  )))
-  expect_warning(pal <- episodic_palette_config_resolve(path))
-  problems <- episodic_palette_problems(path)
-  keys <- vapply(problems, function(p) p$key, character(1))
-  reasons <- stats::setNames(problem_reasons(path), keys)
-  expect_equal(unname(reasons["swatches.primary"]), "invalid_swatch_name")
-  expect_equal(unname(reasons["swatches.House"]), "invalid_swatch_name")
-  expect_equal(unname(reasons["swatches.plum"]), "invalid_colour")
-  expect_false("swatches.teal" %in% keys)
-  expect_equal(pal$primary, episodic_palette_shipped()$primary)
-})
-
-test_that("a section that is not a mapping, and a key no section has, are reported and ignored", {
-  path <- palette_file(list(
-    brand = "#123456",
-    status = list(dangr = "#123456"),
-    components = list(statez = list(new = "primary"), state = list(neww = "primary")),
-    colours = list(primary = "#123456")
-  ))
-  expect_warning(pal <- episodic_palette_config_resolve(path))
-  problems <- episodic_palette_problems(path)
-  got <- stats::setNames(problem_reasons(path), vapply(problems, function(p) p$key, character(1)))
-  expect_equal(unname(got["brand"]), "invalid_section")
-  expect_equal(unname(got["status.dangr"]), "unknown_key")
-  expect_equal(unname(got["components.statez"]), "unknown_key")
-  expect_equal(unname(got["components.state.neww"]), "unknown_key")
-  expect_equal(unname(got["colours"]), "unknown_key")
-  expect_equal(pal, episodic_palette_shipped())
-})
-
-test_that("an ink or muted too light to read is reported and used as set", {
-  path <- palette_file(list(neutral = list(ink = "#CCCCCC")))
-  expect_warning(pal <- episodic_palette_config_resolve(path))
-  expect_equal(pal$ink, "#CCCCCC")
-  problems <- episodic_palette_problems(path)
-  expect_true(all(problem_reasons(path) == "low_contrast"))
-  expect_setequal(
-    vapply(problems, function(p) p$against, character(1)),
-    c("neutral.surface", "neutral.bg")
-  )
-  expect_match(
-    episodic_palette_problem_texts(problems[1], lang = "nl"),
-    "1,6:1",
-    fixed = TRUE
+    c("primary", "dangr", "font_size_base")
   )
 })
 
@@ -435,7 +311,7 @@ test_that("a colour too light to read is darkened just enough, keeping its hue",
 })
 
 test_that("a pale role's text variant reads on the page, and chart colours reach 3:1", {
-  path <- palette_file(list(brand = list(quinary = "#CEB9D6", secondary = "#D4C230")))
+  path <- palette_file(list(quinary = "#CEB9D6", secondary = "#D4C230"))
   pal <- episodic_palette_config_resolve(path)
   expect_equal(pal$quinary, "#CEB9D6")
   for (role in c("quinary_text", "secondary_text")) {
@@ -448,7 +324,7 @@ test_that("a pale role's text variant reads on the page, and chart colours reach
 })
 
 test_that("an outlined chip in a pale colour still has readable text", {
-  path <- palette_file(list(brand = list(quinary = "#CEB9D6")))
+  path <- palette_file(list(quinary = "#CEB9D6"))
   withr::local_envvar(EPISODIC_STYLE = path)
   pal <- episodic_palette()
   html <- as.character(episodic_ui_chip("During E-1", pal$chip_during_epidemic))
@@ -456,17 +332,6 @@ test_that("an outlined chip in a pale colour still has readable text", {
   expect_false(identical(toupper(text), "#CEB9D6"))
   expect_gte(episodic_colour_contrast(text, pal$surface), episodic_contrast_text)
   expect_gte(episodic_colour_contrast(text, pal$bg), episodic_contrast_text)
-})
-
-test_that("the brand bar takes any number of stripes, and is kept whole when one cannot be used", {
-  path <- palette_file(list(components = list(header = list(brand_bar = c("primary", "#000000")))))
-  pal <- episodic_palette_config_resolve(path)
-  expect_equal(pal$header_brand_bar, c(pal$primary, "#000000"))
-
-  path <- palette_file(list(components = list(header = list(brand_bar = c("primary", "nothing")))))
-  expect_warning(pal <- episodic_palette_config_resolve(path))
-  expect_equal(pal$header_brand_bar, episodic_palette_shipped()$header_brand_bar)
-  expect_equal(problem_reasons(path), "unresolved_reference")
 })
 
 test_that("the severity scale ships five steps, from the neutral grey to critical", {
@@ -511,18 +376,16 @@ test_that("the scale runs from success to critical, and no house colour reaches 
   }
 
   # All five house colours changed: the scale stays as it was.
-  house <- c("primary", "secondary", "tertiary", "quaternary", "quinary")
-  path <- palette_file(list(brand = stats::setNames(as.list(c("#7A1F3D", "#FF0000", "#00FF00", "#FFFF00", "#0000FF")), house)))
+  house <- c("#7A1F3D", "#FF0000", "#00FF00", "#FFFF00", "#0000FF")
+  path <- palette_file(stats::setNames(as.list(house), episodic_palette_house))
   withr::local_envvar(EPISODIC_STYLE = path)
   expect_equal(episodic_palette()$tertiary, "#00FF00")
   expect_equal(scale(), shipped)
 
-  # The mix and `critical` follow the colours they are made of, and stay
-  # apart from a red dark enough to carry white text itself.
-  withr::local_envvar(EPISODIC_STYLE = palette_file(list(status = list(danger = "#A01010"))))
+  # The mix follows the colours it is made of.
+  withr::local_envvar(EPISODIC_STYLE = palette_file(list(danger = "#A01010")))
   pal <- episodic_palette()
   expect_equal(episodic_ui_verdict_colour("possible_epidemic"), episodic_colour_mix(pal$warning, "#A01010", 0.5))
-  expect_false(pal$critical == pal$danger)
 })
 
 test_that("text on a filled colour is whichever of ink, white and black reads on it", {
@@ -570,7 +433,7 @@ test_that("a filled chip and a selected picker button carry text that reads on t
 })
 
 test_that("an unquoted hex colour, read by YAML as a comment, is reported rather than taken as empty", {
-  path <- palette_file(c("brand:", "  primary: #123456"))
+  path <- palette_file("primary: #123456")
   expect_warning(pal <- episodic_palette_config_resolve(path))
   expect_equal(pal$primary, episodic_palette_shipped()$primary)
   problem <- episodic_palette_problems(path)[[1]]
@@ -579,7 +442,7 @@ test_that("an unquoted hex colour, read by YAML as a comment, is reported rather
 })
 
 test_that("a three-digit hex colour is accepted and written out in full", {
-  path <- palette_file(list(brand = list(primary = "#1a2"), status = list(danger = "#11223380")))
+  path <- palette_file(list(primary = "#1a2", danger = "#11223380"))
   expect_no_warning(pal <- episodic_palette_config_resolve(path))
   expect_equal(pal$primary, "#11aa22")
   expect_equal(pal$danger, "#11223380")
@@ -588,7 +451,7 @@ test_that("a three-digit hex colour is accepted and written out in full", {
 
 test_that("a font stack that could end a CSS declaration is refused", {
   for (font in c("Arial; color: red", "Arial} body {", "<b>Arial</b>", "")) {
-    path <- palette_file(list(typography = list(font = font)))
+    path <- palette_file(list(font = font))
     expect_warning(pal <- episodic_palette_config_resolve(path))
     expect_equal(pal$font, episodic_palette_shipped()$font, info = font)
     expect_equal(problem_reasons(path), "invalid_font")
@@ -603,7 +466,7 @@ test_that("a palette file that is missing, unreadable or not a mapping keeps the
   expect_equal(pal, shipped)
   expect_equal(problem_reasons(missing), "missing_file")
 
-  unreadable <- palette_file("brand: [unclosed")
+  unreadable <- palette_file("primary: [unclosed")
   expect_warning(pal <- episodic_palette_config_resolve(unreadable))
   expect_equal(pal, shipped)
   expect_equal(problem_reasons(unreadable), "unreadable")
@@ -625,20 +488,10 @@ test_that("every palette problem is described in every shipped language", {
     list(reason = "missing_file", key = NA_character_, value = NA_character_),
     list(reason = "unreadable", key = NA_character_, value = "bad"),
     list(reason = "not_a_mapping", key = NA_character_, value = NA_character_),
-    list(reason = "invalid_section", key = "brand", value = "#123456"),
-    list(reason = "unknown_key", key = "brand.primry", value = "#123456"),
-    list(reason = "moved_key", key = "primary", value = "#123456", target = "brand.primary"),
-    list(reason = "retired_key", key = "danger_dark", value = "#123456"),
-    list(reason = "invalid_swatch_name", key = "swatches.Primary", value = "#123456"),
-    list(reason = "invalid_colour", key = "brand.primary", value = "blue"),
-    list(reason = "invalid_font", key = "typography.font", value = ""),
-    list(reason = "invalid_size", key = "typography.font_size_base", value = "13"),
-    list(reason = "unresolved_reference", key = "brand.primary", value = "house"),
-    list(reason = "circular_reference", key = "brand.primary", value = "secondary"),
-    list(
-      reason = "low_contrast", key = "neutral.ink", value = "#CCCCCC",
-      against = "neutral.surface", ratio = 1.6
-    )
+    list(reason = "unknown_key", key = "primry", value = "#123456"),
+    list(reason = "invalid_colour", key = "primary", value = "blue"),
+    list(reason = "invalid_font", key = "font", value = ""),
+    list(reason = "invalid_size", key = "font_size_base", value = "13")
   )
   expect_setequal(
     vapply(problems, function(p) p$reason, character(1)),
@@ -652,14 +505,14 @@ test_that("every palette problem is described in every shipped language", {
   }
   # the shipped value that stands in is named
   expect_match(
-    episodic_palette_problem_texts(problems[9], lang = "en"),
+    episodic_palette_problem_texts(problems[5], lang = "en"),
     episodic_palette_shipped()$primary,
     fixed = TRUE
   )
 })
 
 test_that("a render process draws in the palette it is handed, not one it resolves itself", {
-  path <- palette_file(list(brand = list(primary = "#123456")))
+  path <- palette_file(list(primary = "#123456"))
   withr::local_envvar(EPISODIC_STYLE = path)
 
   handed <- episodic_palette_shipped()
@@ -673,11 +526,11 @@ test_that("a render process draws in the palette it is handed, not one it resolv
 })
 
 test_that("the cron run log names what is wrong with the palette, as a warning line", {
-  path <- palette_file(list(brand = list(primary = "blue-ish")))
+  path <- palette_file(list(primary = "blue-ish"))
   withr::local_envvar(EPISODIC_STYLE = path)
   suppressWarnings(episodic_palette())
 
-  expect_message(episodic_palette_trace(), "EPISODIC_STYLE: .*brand\\.primary")
+  expect_message(episodic_palette_trace(), "EPISODIC_STYLE: .*`primary`")
 
   withr::local_envvar(EPISODIC_STYLE = NA)
   expect_silent(episodic_palette_trace())

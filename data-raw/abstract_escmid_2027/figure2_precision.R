@@ -203,7 +203,7 @@ ours <- methods[methods$role == "EpiSODIC", ]
 # right edge, where a label to its right would run out of the panel.
 ours$label_hjust <- ifelse(ours$sensitivity > 0.9, 1.15, -0.15)
 
-blue <- style$primary
+blue <- style$primary_bright
 blue_text <- episodic_colour_readable(blue, style$surface, min_ratio = 4.5)
 mark <- function(colour) episodic_colour_readable(colour, style$surface, min_ratio = 3)
 pct <- function(x) paste0(round(x * 100), "%")

@@ -46,8 +46,8 @@
      that changes with the screen stops saying anything about what it
      marks. The status colours (warning, success, danger) are kept for
      status alone. */
-  --episodic-accent: var(--episodic-primary);
-  --episodic-accent-text: var(--episodic-primary-strong-text);
+  --episodic-accent: var(--episodic-primary-bright);
+  --episodic-accent-text: var(--episodic-primary-text);
   /* The palest blue, behind what is selected: a lighter tint. */
   --episodic-primary-wash: color-mix(in srgb, var(--episodic-primary-tint) 45%, var(--episodic-surface));
   /* The shape of everything that can be pressed or filled in, and of the
@@ -73,7 +73,7 @@
   cursor: pointer;
 }
 :is(.episodic-btn, .episodic-ov-btn, .episodic-picker-btn):where(:hover:not(:disabled)) {
-  border-color: var(--episodic-primary);
+  border-color: var(--episodic-primary-bright);
 }
 /* Shiny's download buttons are Bootstrap's as well, with hover colours of
    their own. */
@@ -82,13 +82,12 @@
   color: var(--episodic-ink);
 }
 input:is([type="checkbox"], [type="radio"]) {
-  accent-color: var(--episodic-primary-strong);
+  accent-color: var(--episodic-primary);
 }
 a:not([class]) {
   color: var(--episodic-accent-text);
 }
-/* The filled button, and the choice that is on. The strong blue carries
-   white text; the lighter one does not. */
+/* The filled button, and the choice that is on: the house colour as set. */
 .episodic-btn.episodic-btn-primary,
 .btn.episodic-btn.episodic-btn-primary:is(:hover, :focus, :active),
 .episodic-ov-btn.episodic-ov-btn-primary,
@@ -96,9 +95,9 @@ a:not([class]) {
 .episodic-ov-seg button[aria-pressed="true"],
 .episodic-ov-filter[aria-pressed="true"],
 .episodic-ov-bulk-switch[aria-pressed="true"] {
-  background: var(--episodic-primary-strong);
-  border-color: var(--episodic-primary-strong);
-  color: var(--episodic-primary-strong-on);
+  background: var(--episodic-primary);
+  border-color: var(--episodic-primary);
+  color: var(--episodic-primary-on);
 }
 .episodic-btn-primary,
 .episodic-ov-btn-primary {
@@ -218,13 +217,13 @@ body {
 .episodic-shell[data-nav="pathogens"] .episodic-nav-link[data-view="pathogens"],
 .episodic-shell[data-nav="institutions"] .episodic-nav-link[data-view="institutions"],
 .episodic-shell[data-nav="instance"] .episodic-nav-link[data-view="instance"] {
-  background: color-mix(in srgb, var(--episodic-header-navbar-on) 16%, transparent);
+  background: var(--episodic-header-navbar-lit);
   color: var(--episodic-header-navbar-on);
 }
 /* A press has to look like it landed before the screen has had time to
    change, or it reads as a press that missed and gets repeated. */
 .episodic-nav-link:active {
-  background: color-mix(in srgb, var(--episodic-header-navbar-on) 28%, transparent);
+  background: var(--episodic-header-navbar-lit);
 }
 .episodic-nav-link:focus-visible {
   outline: 2px solid var(--episodic-header-navbar-on);
@@ -244,7 +243,7 @@ body {
   gap: 18px;
   font-size: 0.885rem;
   color: var(--episodic-header-navbar-on);
-  background: color-mix(in srgb, var(--episodic-header-navbar-on) 10%, var(--episodic-header-navbar));
+  background: var(--episodic-header-navbar-strip);
   border-radius: 999px;
   padding-block: 4px;
   padding-inline: 12px;
@@ -589,7 +588,7 @@ body {
   font-size: 0.923rem;
   color: var(--episodic-ink);
   background: var(--episodic-primary-tint);
-  border-inline-start: 3px solid var(--episodic-primary);
+  border-inline-start: 3px solid var(--episodic-primary-bright);
   padding: 8px 12px;
   margin-block-end: 12px;
   line-height: 1.5;
@@ -699,7 +698,7 @@ body {
 .episodic-chip-care-tinted { font-weight: 600; }
 
 :focus-visible {
-  outline-color: var(--episodic-primary) !important;
+  outline-color: var(--episodic-primary-bright) !important;
 }
 
 /* A chip that goes somewhere. Underlined on hover and given a focus ring
@@ -708,7 +707,7 @@ body {
 .episodic-chip-link { cursor: pointer; }
 .episodic-chip-link:hover { text-decoration: underline; }
 .episodic-chip-link:focus-visible {
-  outline: 2px solid var(--episodic-primary);
+  outline: 2px solid var(--episodic-primary-bright);
   outline-offset: 1px;
 }
 
@@ -721,7 +720,7 @@ body {
 }
 .episodic-cluster-link:hover { text-decoration: underline; }
 .episodic-cluster-link:focus-visible {
-  outline: 2px solid var(--episodic-primary);
+  outline: 2px solid var(--episodic-primary-bright);
   outline-offset: 1px;
 }
 
@@ -740,7 +739,7 @@ body {
 }
 .episodic-detector-link:hover { text-decoration: underline; }
 .episodic-detector-link:focus-visible {
-  outline: 2px solid var(--episodic-primary);
+  outline: 2px solid var(--episodic-primary-bright);
   outline-offset: 1px;
 }
 
@@ -753,8 +752,8 @@ body {
   scroll-margin-block: 12px;
 }
 .episodic-detector-entry[aria-current="true"] {
-  border-inline-start-color: var(--episodic-primary);
-  background: color-mix(in srgb, var(--episodic-primary) 6%, var(--episodic-surface));
+  border-inline-start-color: var(--episodic-primary-bright);
+  background: color-mix(in srgb, var(--episodic-primary-bright) 6%, var(--episodic-surface));
 }
 .episodic-detector-entry p { margin-block: 0 8px; }
 .episodic-detector-entry p:last-child { margin-block-end: 0; }
@@ -1010,7 +1009,7 @@ body {
    (a report rendered outside the app shell). */
 .episodic-bar-fill {
   height: 100%;
-  background: var(--episodic-accent, var(--episodic-primary));
+  background: var(--episodic-accent, var(--episodic-primary-bright));
 }
 .episodic-bar-value {
   width: 30px;
@@ -1171,24 +1170,24 @@ dl.episodic-settings dd { margin: 0; }
 .episodic-info-about-name {
   font-size: 2rem;
   font-weight: 700;
-  color: var(--episodic-primary-strong-text);
+  color: var(--episodic-primary-text);
 }
 .episodic-info-about-full-name {
   font-size: 1.385rem;
   font-weight: 700;
-  color: var(--episodic-primary-strong-text);
+  color: var(--episodic-primary-text);
 }
 .episodic-info-about-version {
   margin-inline-start: 8px;
   font-size: 1rem;
   font-weight: 400;
-  color: var(--episodic-primary-strong-text);
+  color: var(--episodic-primary-text);
 }
 .episodic-info-about-desc {
   margin-top: 8px;
   font-size: 1.077rem;
   line-height: 1.5;
-  color: var(--episodic-primary-strong-text);
+  color: var(--episodic-primary-text);
   max-width: 640px;
 }
 .episodic-info-about-links {
@@ -1255,7 +1254,7 @@ dl.episodic-settings dd { margin: 0; }
    suggests closing) rather than the epidemiologist's own click -
    episodicAssessVerdictChanged() in R/app_dossier.R toggles this class. */
 .episodic-close-suggested {
-  outline: 2px solid var(--episodic-primary);
+  outline: 2px solid var(--episodic-primary-bright);
   outline-offset: 3px;
   border-radius: 6px;
 }
@@ -1633,7 +1632,7 @@ dl.episodic-settings dd { margin: 0; }
   transition: transform 0.15s ease;
 }
 .episodic-toggle input:checked + .episodic-toggle-track {
-  background: var(--episodic-primary-strong);
+  background: var(--episodic-primary);
 }
 /* `translateX` is a physical direction, so the knob would slide off the
    left edge of a right-to-left track; the logical equivalent is to
@@ -1645,7 +1644,7 @@ dl.episodic-settings dd { margin: 0; }
   transform: translateX(-13px);
 }
 .episodic-toggle input:focus-visible + .episodic-toggle-track {
-  outline: 2px solid var(--episodic-primary);
+  outline: 2px solid var(--episodic-primary-bright);
   outline-offset: 2px;
 }
 .episodic-toggle-label {
@@ -2111,7 +2110,7 @@ dl.episodic-settings dd { margin: 0; }
     cursor: pointer;
   }
   .episodic-rail-toggle:focus-visible {
-    outline: 2px solid var(--episodic-primary);
+    outline: 2px solid var(--episodic-primary-bright);
     outline-offset: 2px;
   }
   .episodic-pane-rail {
@@ -2367,7 +2366,7 @@ dl.episodic-settings dd { margin: 0; }
   min-height: 44px;
   background: var(--episodic-surface);
   border: 1px solid var(--episodic-border);
-  border-inline-start: 3px solid var(--episodic-primary);
+  border-inline-start: 3px solid var(--episodic-primary-bright);
   border-radius: var(--episodic-radius-card);
   color: inherit;
   text-decoration: none;
@@ -2379,7 +2378,7 @@ dl.episodic-settings dd { margin: 0; }
   background: var(--episodic-primary-tint);
 }
 .episodic-instance-card:focus-visible {
-  outline: 2px solid var(--episodic-primary);
+  outline: 2px solid var(--episodic-primary-bright);
   outline-offset: 2px;
 }
 .episodic-instance-card-title {
@@ -2393,7 +2392,7 @@ dl.episodic-settings dd { margin: 0; }
 }
 .episodic-instance-card-meta {
   font-size: 0.846rem;
-  color: var(--episodic-primary-strong-text);
+  color: var(--episodic-primary-text);
   font-variant-numeric: tabular-nums;
   margin-top: 4px;
 }
@@ -2603,7 +2602,7 @@ dl.episodic-settings dd { margin: 0; }
   font-weight: 600;
 }
 .episodic-ov-cap-brand {
-  color: var(--episodic-primary-strong-text);
+  color: var(--episodic-primary-text);
 }
 .episodic-ov-card {
   padding: 18px 20px;
@@ -2621,7 +2620,7 @@ dl.episodic-settings dd { margin: 0; }
 }
 .episodic-ov-chip-level {
   background: var(--episodic-primary-tint);
-  color: var(--episodic-primary-strong-text);
+  color: var(--episodic-primary-text);
 }
 .episodic-ov-chip-state {
   background: var(--episodic-state-new);
@@ -2681,7 +2680,7 @@ dl.episodic-settings dd { margin: 0; }
   font-size: 0.962rem;
 }
 .episodic-ov-btn[aria-pressed="true"] {
-  border: 2px solid var(--episodic-primary);
+  border: 2px solid var(--episodic-primary-bright);
   background: color-mix(in srgb, var(--episodic-primary-tint) 45%, white);
   font-weight: 600;
 }
@@ -2922,10 +2921,10 @@ dl.episodic-settings dd { margin: 0; }
 .episodic-ov-row[aria-current="true"],
 .episodic-ov-row[aria-current="true"]:hover {
   background: var(--episodic-primary-wash);
-  box-shadow: inset 3px 0 0 var(--episodic-primary);
+  box-shadow: inset 3px 0 0 var(--episodic-primary-bright);
 }
 [dir="rtl"] .episodic-ov-row[aria-current="true"] {
-  box-shadow: inset -3px 0 0 var(--episodic-primary);
+  box-shadow: inset -3px 0 0 var(--episodic-primary-bright);
 }
 .episodic-ov-row.episodic-ov-row-picked {
   background: var(--episodic-primary-wash);
@@ -2956,12 +2955,12 @@ dl.episodic-settings dd { margin: 0; }
   font-size: 0.885rem;
 }
 .episodic-ov-score-high {
-  background: var(--episodic-primary-strong);
-  color: var(--episodic-primary-strong-on);
+  background: var(--episodic-primary);
+  color: var(--episodic-primary-on);
 }
 .episodic-ov-score-mid {
   background: var(--episodic-primary-tint);
-  color: var(--episodic-primary-strong-text);
+  color: var(--episodic-primary-text);
 }
 .episodic-ov-score-low {
   background: var(--episodic-bg-subtle);
@@ -3136,8 +3135,8 @@ dl.episodic-settings dd { margin: 0; }
   color: var(--episodic-muted);
 }
 .episodic-ov-tabs button[aria-selected="true"] {
-  color: var(--episodic-primary-strong-text);
-  border-block-end-color: var(--episodic-primary);
+  color: var(--episodic-primary-text);
+  border-block-end-color: var(--episodic-primary-bright);
   font-weight: 600;
 }
 .episodic-ov-tabpanel {
@@ -3283,7 +3282,7 @@ dl.episodic-settings dd { margin: 0; }
   display: flex;
 }
 .episodic-ov-span-running {
-  border-block-start: 2px solid var(--episodic-primary);
+  border-block-start: 2px solid var(--episodic-primary-bright);
 }
 .episodic-ov-span-free {
   border-block-start: 2px dashed var(--episodic-success);
@@ -3296,7 +3295,7 @@ dl.episodic-settings dd { margin: 0; }
   min-width: max-content;
 }
 .episodic-ov-span-running-label {
-  color: var(--episodic-primary-strong-text);
+  color: var(--episodic-primary-text);
   white-space: nowrap;
 }
 .episodic-ov-span-free-label {
@@ -3741,7 +3740,7 @@ dl.episodic-settings dd { margin: 0; }
   resize: vertical;
 }
 .episodic-ov-rationale-chosen {
-  border: 2px solid var(--episodic-primary);
+  border: 2px solid var(--episodic-primary-bright);
   box-shadow: 0 0 0 3px var(--episodic-primary-tint);
 }
 .episodic-ov-suggestions {
@@ -3811,7 +3810,7 @@ dl.episodic-settings dd { margin: 0; }
   block-size: 28px;
   border-radius: 7px;
   background: var(--episodic-primary-wash);
-  color: var(--episodic-primary-strong-text);
+  color: var(--episodic-primary-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4255,7 +4254,7 @@ dl.episodic-settings dd { margin: 0; }
 .episodic-ev-inst-bar {
   block-size: 7px;
   margin-block-start: 5px;
-  background: var(--episodic-primary);
+  background: var(--episodic-primary-bright);
   border-radius: 4px;
 }
 .episodic-ev-pyramid {
@@ -4310,7 +4309,7 @@ dl.episodic-settings dd { margin: 0; }
 .episodic-ev-pc-track > span {
   display: block;
   block-size: 7px;
-  background: var(--episodic-primary);
+  background: var(--episodic-primary-bright);
   border-radius: 4px;
 }
 .episodic-ev-pc-n {
@@ -4372,7 +4371,7 @@ dl.episodic-settings dd { margin: 0; }
   border-block-start: 2px solid var(--episodic-faint);
 }
 .episodic-ev-line-typical {
-  border-block-start: 2px dashed var(--episodic-primary);
+  border-block-start: 2px dashed var(--episodic-primary-bright);
 }
 .episodic-ev-bands-swatch {
   background: linear-gradient(90deg, var(--episodic-success-tint), var(--episodic-warning-tint), var(--episodic-danger-tint));
@@ -4562,7 +4561,7 @@ span.episodic-in-dot-open {
   opacity: 0.35;
 }
 .episodic-in-peer-me {
-  fill: var(--episodic-primary);
+  fill: var(--episodic-primary-bright);
   opacity: 1;
 }
 .episodic-in-peer-label {

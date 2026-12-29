@@ -66,7 +66,7 @@ cumulative <- do.call(rbind, lapply(split(outbreaks, outbreaks$strategy), functi
   )
 }))
 
-blue <- style$primary
+blue <- style$primary_bright
 palette <- episodic_series_colours(style, levels(strategies$label))
 
 base <- episodic_theme(style)

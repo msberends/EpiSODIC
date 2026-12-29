@@ -447,7 +447,7 @@ compared_with <- sprintf(
 )
 # One colour for the best of each measure, dark enough to read as text.
 style <- episodic_style(file.path("inst", "config", "episodic_default_style.yaml"))
-accent <- episodic_colour_readable(style$primary, "#FFFFFF", min_ratio = 4.5)
+accent <- episodic_colour_readable(style$primary_bright, "#FFFFFF", min_ratio = 4.5)
 
 table <- gt::gt(shown) |>
   gt::tab_header(
