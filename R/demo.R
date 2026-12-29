@@ -454,7 +454,7 @@ episodic_demo_pathogen_config <- function() {
 
 #' The demo's synthetic cases
 #'
-#' Five years of cases from the outbreak generator,
+#' Five years of cases from the EpiSODIC Generator,
 #' [episodic_simulate_cases()], whose outbreaks are sized, timed and
 #' spread after published outbreak studies: 10,000 cases in all, 15
 #' outbreaks among them, and eight more outbreaks that began in the ten

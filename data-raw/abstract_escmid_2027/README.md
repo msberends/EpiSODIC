@@ -134,7 +134,7 @@ the supplementary version (`figure_board.R "" "" 2`). `data-raw/validation/resul
 holds the results of the latest study only; those of 0.28.0 are in tag
 `v0.28.0`.
 
-## Results of the outbreak generator
+## Results of the EpiSODIC Generator
 
 [`generator_results.md`](generator_results.md) sets what
 `episodic_simulate_outbreaks()` returns against what outbreak

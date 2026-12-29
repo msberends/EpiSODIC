@@ -1,4 +1,4 @@
-# Results of the outbreak generator
+# Results of the EpiSODIC Generator
 
 What `episodic_simulate_outbreaks()` and `episodic_simulate_cases()`
 return, set against what outbreak surveillance reports. EpiSODIC 0.30.0,
