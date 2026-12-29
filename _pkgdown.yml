@@ -45,7 +45,7 @@ navbar:
         icon: fa-circle-question
         href: articles/faq.html
       - text: ---------
-      - text: From R, without the app
+      - text: The Detector and the Generator
       - text: Detecting without the app
         icon: fa-magnifying-glass-chart
         href: articles/detecting-without-the-app.html
@@ -53,7 +53,7 @@ navbar:
         icon: fa-dice
         href: articles/outbreak-simulation.html
       - text: ---------
-      - text: Running the app
+      - text: The EpiSODIC App
       - text: Getting your data in
         icon: fa-file-import
         href: articles/data-format.html
@@ -99,12 +99,12 @@ articles:
   - overview
   - faq
 
-- title: From R, without the app
+- title: The EpiSODIC Detector and the EpiSODIC Generator
   contents:
   - detecting-without-the-app
   - outbreak-simulation
 
-- title: Running the app
+- title: The EpiSODIC App
   contents:
   - data-format
   - deployment
@@ -130,7 +130,7 @@ reference:
   contents:
   - episodic_demo
 
-- title: The outbreak generator
+- title: The EpiSODIC Generator
   desc: >
     Laboratory cases with a known number of outbreaks in them, or the
     outbreaks alone, as one data frame - sized, spread and timed after
@@ -141,7 +141,7 @@ reference:
   - episodic_simulate_outbreaks
   - episodic_simulation_parameters
 
-- title: The outbreak detector
+- title: The EpiSODIC Detector
   desc: >
     A data frame of laboratory cases in, a data frame of outbreaks and
     epidemics out - week by week over a period, or the situation on one
@@ -149,9 +149,9 @@ reference:
   contents:
   - episodic_detect
 
-- title: The app, for daily use
+- title: The EpiSODIC App
   desc: >
-    Detect on a schedule, and assess every outbreak and epidemic in the
+    For daily use: detect on a schedule, and assess every outbreak and epidemic in the
     dashboard, with a full audit trail.
   contents:
   - episodic_run_cron

@@ -2,7 +2,7 @@
 % Please edit documentation in R/run_cron.R
 \name{episodic_run_cron}
 \alias{episodic_run_cron}
-\title{Run One Surveillance Detection Cycle}
+\title{The EpiSODIC App: Run One Detection Cycle}
 \usage{
 episodic_run_cron(
   cases,

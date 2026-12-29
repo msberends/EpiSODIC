@@ -61,7 +61,7 @@ One row per confirmed-positive laboratory result. This is the complete, allow-li
   practice is in, not the practice's own identity: a single-handed GP
   practice is not a transmission unit, and its name adds identifiability
   without adding epidemiological information.
-- `ooh_service` — an out-of-hours GP service (*huisartsenpost*), kept as a
+- `ooh_service` — an out-of-hours GP service, kept as a
   first-class institution like a hospital.
 - `other` — anything that does not fit the above; institution identity is
   dropped (stored as `NULL`) for this category.

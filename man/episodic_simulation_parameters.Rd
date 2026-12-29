@@ -2,7 +2,7 @@
 % Please edit documentation in R/simulate_outbreaks.R
 \name{episodic_simulation_parameters}
 \alias{episodic_simulation_parameters}
-\title{Sizes and Durations of Outbreaks, with Their Sources}
+\title{The EpiSODIC Generator: Sizes and Durations, with Their Sources}
 \usage{
 episodic_simulation_parameters()
 }

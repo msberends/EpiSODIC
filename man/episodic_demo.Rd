@@ -2,7 +2,7 @@
 % Please edit documentation in R/demo.R
 \name{episodic_demo}
 \alias{episodic_demo}
-\title{Try EpiSODIC With Synthetic Outbreak Data}
+\title{Try the EpiSODIC App with Synthetic Outbreak Data}
 \usage{
 episodic_demo(
   db_path = tempfile(fileext = ".sqlite"),
@@ -73,7 +73,7 @@ that is unset.}
 \item{cases, denominators}{The data to generate the demo
 from - normally data frames (or tibbles), passed on unchanged to
 \code{\link[=episodic_run_cron]{episodic_run_cron()}}. Default to five years of synthetic data from
-the outbreak generator, \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}, whose outbreaks
+the EpiSODIC Generator, \code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}, whose outbreaks
 are sized, timed and spread after published outbreak studies;
 generate a narrower date range yourself and pass it here for a
 quicker demo. Trying the demo with your own extract is a good way to see

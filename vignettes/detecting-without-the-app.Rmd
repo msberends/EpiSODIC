@@ -11,7 +11,7 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-`episodic_detect()` is EpiSODIC's detection as one function: a data frame of cases in, a data frame of outbreaks and epidemics out. It needs no database, dashboard or configuration, and sends nothing anywhere.
+`episodic_detect()` is the EpiSODIC Detector as one function: a data frame of cases in, a data frame of outbreaks and epidemics out. It needs no database, dashboard or configuration, and sends nothing anywhere.
 
 ## In short
 
@@ -43,13 +43,13 @@ cases <- episodic_simulate_cases(
 outbreaks <- episodic_detect(cases)
 
 outbreaks[15:20, c("type", "pathogen", "place", "first_day", "n_cases", "detected_on")]
-#>        type                 pathogen          place  first_day n_cases detected_on
-#> 15 outbreak Clostridioides difficile Zorgcentrum 11 2025-07-05      11  2025-07-06
-#> 16 epidemic Clostridioides difficile   whole region 2025-07-03      32  2025-07-06
-#> 17 outbreak Clostridioides difficile     Hospital B 2025-07-03      21  2025-07-06
-#> 18 epidemic                Norovirus   whole region 2025-08-05      46  2025-08-10
-#> 19 outbreak                Norovirus  Zorgcentrum 9 2025-08-05      29  2025-08-10
-#> 20 outbreak               Salmonella       Tynaarlo 2025-08-05       3  2025-08-10
+#>        type                 pathogen        place  first_day n_cases detected_on
+#> 15 outbreak Clostridioides difficile Care Home 11 2025-07-05      11  2025-07-06
+#> 16 epidemic Clostridioides difficile whole region 2025-07-03      32  2025-07-06
+#> 17 outbreak Clostridioides difficile   Hospital B 2025-07-03      21  2025-07-06
+#> 18 epidemic                Norovirus whole region 2025-08-05      46  2025-08-10
+#> 19 outbreak                Norovirus  Care Home 9 2025-08-05      29  2025-08-10
+#> 20 outbreak               Salmonella     Tynaarlo 2025-08-05       3  2025-08-10
 ```
 
 By default this is the last year, week by week, as a surveillance system would have seen it: each week is judged on the cases known by then, and `detected_on` is the week an outbreak was first shown. Earlier cases serve as history. It takes a few minutes; choose another period with `from` and `to`.
@@ -83,6 +83,6 @@ This detects once, on the last day, and takes seconds. It looks back up to 90 da
 - **History.** Improved Farrington and the Moving Epidemic Method need three years of cases. With fewer, the other detectors do the work, and a message says so.
 - **Pathogen names.** Names that are not recognised give a warning, as their cases are in no outbreak.
 - **Settings.** `config = list(farrington = list(alpha = 0.05))` changes a setting; [Tuning detection](https://msberends.github.io/EpiSODIC/articles/tuning-detection.html) lists them all. The validation results belong to the settings EpiSODIC ships with.
-- **To the app.** With `db_path = "outbreaks.sqlite"` the database is kept, and `episodic_run_app("outbreaks.sqlite")` opens it in the dashboard.
+- **To the EpiSODIC App.** With `db_path = "outbreaks.sqlite"` the database is kept, and `episodic_run_app("outbreaks.sqlite")` opens it in the dashboard.
 
 How the detectors work is in [Detection and reconciliation](https://msberends.github.io/EpiSODIC/articles/detection-reconciliation.html), and how well in [Measuring detection against known truth](https://msberends.github.io/EpiSODIC/articles/detection-validation.html).

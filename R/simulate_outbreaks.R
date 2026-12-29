@@ -16,10 +16,13 @@
 #  research and it was publicly released in the hope that it will be    #
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 # ===================================================================== #
-#' Simulate Laboratory Cases with Outbreaks in Them
+#' The EpiSODIC Generator: Simulate Laboratory Cases with Outbreaks
 #'
-#' Returns one data frame of laboratory-confirmed cases, one row per case,
-#' with a known number of outbreaks hidden in an endemic background. The
+#' The EpiSODIC Generator is one of the three parts of EpiSODIC, beside the
+#' EpiSODIC Detector ([episodic_detect()]) and the EpiSODIC App
+#' ([episodic_run_app()]). It returns one data frame of
+#' laboratory-confirmed cases, one row per case, with a known number of
+#' outbreaks hidden in an endemic background. The
 #' column `outbreak_id` says which outbreak a case belongs to, and is `NA`
 #' for the background. Use it to test or compare methods for outbreak
 #' detection, to train or evaluate a model, to teach, or to try a report
@@ -455,7 +458,7 @@ episodic_simulate_outbreaks <- function(n_outbreaks = 100,
   )
 }
 
-#' Sizes and Durations of Outbreaks, with Their Sources
+#' The EpiSODIC Generator: Sizes and Durations, with Their Sources
 #'
 #' The figures [episodic_simulate_cases()] and
 #' [episodic_simulate_outbreaks()] draw outbreaks from: for every setting

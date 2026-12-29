@@ -2,7 +2,7 @@
 % Please edit documentation in R/run_app.R
 \name{episodic_run_app}
 \alias{episodic_run_app}
-\title{Open the EpiSODIC Dashboard}
+\title{The EpiSODIC App: Open the Dashboard}
 \usage{
 episodic_run_app(
   db_path = Sys.getenv("EPISODIC_DB", unset = NA),
@@ -36,13 +36,17 @@ Invisible; called for its side effect of starting the app. This
 call blocks until the app is stopped.
 }
 \description{
+The EpiSODIC App is one of the three parts of EpiSODIC, beside the
+EpiSODIC Generator (\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}) and the EpiSODIC
+Detector (\code{\link[=episodic_detect]{episodic_detect()}}).
+}
+\details{
 Launches the Shiny dashboard against a database already populated by
 \code{\link[=episodic_run_cron]{episodic_run_cron()}}: an overview of monitored surveillance streams and
 each cluster's dossier, with charts, its narrative interpretation, and
 an assessment form. Anyone can browse the dashboard; signing in is only
 required to record an assessment or classify a cluster.
-}
-\details{
+
 If you just want to explore EpiSODIC without setting anything up first,
 use \code{\link[=episodic_demo]{episodic_demo()}} instead - it populates a database with synthetic
 data and calls this function for you.

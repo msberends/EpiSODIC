@@ -3,7 +3,7 @@
 \name{episodic_detect}
 \alias{episodic_detect}
 \alias{episodic_detected_cases}
-\title{Detect Outbreaks and Epidemics in a Data Frame}
+\title{The EpiSODIC Detector: Find Outbreaks and Epidemics in a Data Frame}
 \usage{
 episodic_detect(
   cases,
@@ -89,7 +89,9 @@ an epidemic is there twice, and a repeated positive of a patient within
 one episode is not.
 }
 \description{
-EpiSODIC's detection without the dashboard: laboratory cases go in as a
+The EpiSODIC Detector is one of the three parts of EpiSODIC, beside the
+EpiSODIC Generator (\code{\link[=episodic_simulate_cases]{episodic_simulate_cases()}}) and the EpiSODIC App
+(\code{\link[=episodic_run_app]{episodic_run_app()}}). It works without the App: laboratory cases go in as a
 data frame, and the outbreaks and epidemics found in them come out as
 one, a row each. Nothing has to be set up first, and nothing is sent
 anywhere.

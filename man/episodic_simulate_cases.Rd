@@ -3,7 +3,7 @@
 \name{episodic_simulate_cases}
 \alias{episodic_simulate_cases}
 \alias{episodic_simulate_outbreaks}
-\title{Simulate Laboratory Cases with Outbreaks in Them}
+\title{The EpiSODIC Generator: Simulate Laboratory Cases with Outbreaks}
 \usage{
 episodic_simulate_cases(
   n_rows = 2000,
@@ -139,8 +139,11 @@ when there were several.}
 }
 }
 \description{
-Returns one data frame of laboratory-confirmed cases, one row per case,
-with a known number of outbreaks hidden in an endemic background. The
+The EpiSODIC Generator is one of the three parts of EpiSODIC, beside the
+EpiSODIC Detector (\code{\link[=episodic_detect]{episodic_detect()}}) and the EpiSODIC App
+(\code{\link[=episodic_run_app]{episodic_run_app()}}). It returns one data frame of
+laboratory-confirmed cases, one row per case, with a known number of
+outbreaks hidden in an endemic background. The
 column \code{outbreak_id} says which outbreak a case belongs to, and is \code{NA}
 for the background. Use it to test or compare methods for outbreak
 detection, to train or evaluate a model, to teach, or to try a report

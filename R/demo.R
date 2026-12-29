@@ -17,7 +17,7 @@
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 # ===================================================================== #
 
-#' Try EpiSODIC With Synthetic Outbreak Data
+#' Try the EpiSODIC App with Synthetic Outbreak Data
 #'
 #' The fastest way to see what EpiSODIC does: this single call creates a
 #' fresh database, generates several years of synthetic laboratory data,
@@ -78,7 +78,7 @@
 #' @param cases,denominators The data to generate the demo
 #'   from - normally data frames (or tibbles), passed on unchanged to
 #'   [episodic_run_cron()]. Default to five years of synthetic data from
-#'   the outbreak generator, [episodic_simulate_cases()], whose outbreaks
+#'   the EpiSODIC Generator, [episodic_simulate_cases()], whose outbreaks
 #'   are sized, timed and spread after published outbreak studies;
 #'   generate a narrower date range yourself and pass it here for a
 #'   quicker demo. Trying the demo with your own extract is a good way to see

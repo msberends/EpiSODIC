@@ -17,7 +17,11 @@
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 # ===================================================================== #
 
-#' Open the EpiSODIC Dashboard
+#' The EpiSODIC App: Open the Dashboard
+#'
+#' The EpiSODIC App is one of the three parts of EpiSODIC, beside the
+#' EpiSODIC Generator ([episodic_simulate_cases()]) and the EpiSODIC
+#' Detector ([episodic_detect()]).
 #'
 #' Launches the Shiny dashboard against a database already populated by
 #' [episodic_run_cron()]: an overview of monitored surveillance streams and

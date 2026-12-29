@@ -17,9 +17,11 @@
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 # ===================================================================== #
 
-#' Detect Outbreaks and Epidemics in a Data Frame
+#' The EpiSODIC Detector: Find Outbreaks and Epidemics in a Data Frame
 #'
-#' EpiSODIC's detection without the dashboard: laboratory cases go in as a
+#' The EpiSODIC Detector is one of the three parts of EpiSODIC, beside the
+#' EpiSODIC Generator ([episodic_simulate_cases()]) and the EpiSODIC App
+#' ([episodic_run_app()]). It works without the App: laboratory cases go in as a
 #' data frame, and the outbreaks and epidemics found in them come out as
 #' one, a row each. Nothing has to be set up first, and nothing is sent
 #' anywhere.

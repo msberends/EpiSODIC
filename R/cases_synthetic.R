@@ -92,7 +92,7 @@ episodic_synthetic_institutions <- function() {
   )
   ltc <- data.frame(
     institution_key = sprintf("LTC-%02d", 1:20),
-    institution_display_name = paste("Zorgcentrum", 1:20),
+    institution_display_name = paste("Care Home", 1:20),
     institution_type = "ltc_institution",
     care_line = "first",
     municipality = NA_character_,

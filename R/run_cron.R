@@ -171,7 +171,7 @@ episodic_pkg_versions_extended <- function() {
   )
 }
 
-#' Run One Surveillance Detection Cycle
+#' The EpiSODIC App: Run One Detection Cycle
 #'
 #' This is the function you schedule to run regularly (e.g. daily, via
 #' cron): it pulls in new laboratory data, checks every monitored stream
