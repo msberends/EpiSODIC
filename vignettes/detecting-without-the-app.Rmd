@@ -56,13 +56,15 @@ outbreaks[15:20, c("type", "pathogen", "place", "first_day", "n_cases", "detecte
 
 By default this is the last year, week by week, as a surveillance system would have seen it: each week is judged on the cases known by then, and `detected_on` is the week an outbreak was first shown. Earlier cases serve as history. It takes a few minutes; choose another period with `from` and `to`.
 
-`case_rows` says which rows of your data an outbreak consists of, so its cases, with all your own columns, are:
+For the investigation of an outbreak, make its line list:
 
 ```{r}
-cases[outbreaks$case_rows[[1]], ]
+line_list <- episodic_line_list(outbreaks[1, ], cases)
 ```
 
-Simulated cases say which outbreak they belong to, so the result can be compared with the truth, here for the first:
+It has a row per case, by person, place and time, with all your own columns. What a laboratory does not know, such as the day of onset, symptoms, admission and exposures, is there as empty columns; `to_complete` sets which.
+
+`case_rows` says which rows of your data an outbreak consists of. Simulated cases say which outbreak they belong to, so the result can be compared with the truth, here for the first:
 
 ```{r}
 table(cases$outbreak_id[outbreaks$case_rows[[1]]], useNA = "ifany")

@@ -164,6 +164,7 @@ outbreaks <- episodic_detector(cases)
 }
 }
 \seealso{
+\code{\link[=episodic_line_list]{episodic_line_list()}} for the line list of an outbreak,
 \code{\link[=episodic_generator]{episodic_generator()}} for cases with known outbreaks,
 \code{\link[=episodic_validate_detection]{episodic_validate_detection()}} to measure detection against them, and
 \code{\link[=episodic_cron]{episodic_cron()}} for detection on a schedule, behind the

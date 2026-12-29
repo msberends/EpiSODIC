@@ -87,6 +87,20 @@ test_that("a date, a pathogen and a ward are enough", {
   expect_equal(found$case_rows[[1]], 1:4)
 })
 
+test_that("a line list has the cases of an outbreak and room for what is not known", {
+  days <- as.Date("2025-06-02") + c(5, 0, 3, 2)
+  few <- rbind(cluster("B2", "2025-05-01"), cluster("A1", days))
+  few$serovar <- letters[1:5]
+  few$notes <- "own"
+  found <- episodic_detector(few, weekly = FALSE, quiet = TRUE)
+  lines <- episodic_line_list(found, few)
+  expect_equal(lines$case_number, 1:4)
+  expect_equal(lines$serovar, c("c", "e", "d", "b"))
+  expect_true(all(is.na(lines$onset_date)) && all(lines$notes == "own"))
+  expect_equal(nrow(episodic_line_list(found[0, ], few)), 0)
+  expect_error(episodic_line_list(found, few[order(few$sample_date), ][-1, ]), "sorted or filtered")
+})
+
 test_that("cases without a ward or an institution are not one place", {
   area <- cluster("1", as.Date("2025-06-02") + 0:5)
   names(area)[3] <- "pc"

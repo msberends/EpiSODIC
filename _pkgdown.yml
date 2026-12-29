@@ -160,11 +160,13 @@ reference:
     - **Five detectors in one**: Improved Farrington, a same-place rule, a trigger for rare pathogens, the Moving Epidemic Method and CUSUM.
     - **Every level at once**: ward, institution, area, province and the region as a whole.
     - **One event is one outbreak**, also when it shows in several weeks or at several levels.
+    - **Ready for the investigation**: a line list of any outbreak, by person, place and time, with columns for what is still to be asked.
     - **Your own data frame is enough**: a date, a pathogen and a place. No database, dashboard or configuration needed.
 
     [Detecting without the app](../articles/detecting-without-the-app.html) shows how, and [Measuring detection against known truth](../articles/detection-validation.html) gives all results, also where other methods do better.
   contents:
   - episodic_detector
+  - episodic_line_list
 
 - title: The EpiSODIC App
   desc: |

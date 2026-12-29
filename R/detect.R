@@ -134,7 +134,8 @@
 #'   }
 #'   What was detected before `from` is left out, unless it has a case in
 #'   the period.
-#' @seealso [episodic_generator()] for cases with known outbreaks,
+#' @seealso [episodic_line_list()] for the line list of an outbreak,
+#'   [episodic_generator()] for cases with known outbreaks,
 #'   [episodic_validate_detection()] to measure detection against them, and
 #'   [episodic_cron()] for detection on a schedule, behind the
 #'   dashboard.
