@@ -4,7 +4,7 @@
 
 EpiSODIC is an R package that provides three things:
 
-1. **An outbreak generator**, informed by 27 published sources: `episodic_generator()`
+1. **An outbreak generator**, built on 27 published sources: 22 scientific studies and 5 publications by public health agencies such as ECDC, RIVM and UKHSA: `episodic_generator()`
 2. **An outbreak detector**, with the highest F1 and F2 score of all methods measured: `episodic_detector()`
 3. **An app for daily use**, in which infectious disease epidemiologists assess every outbreak and epidemic, with a permanent audit trail: `episodic_app()`
 
