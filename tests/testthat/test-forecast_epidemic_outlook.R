@@ -442,7 +442,7 @@ test_that("a run forecasts each open epidemic, stores it by week, and scores it 
   expect_equal(row$relative_wis, scored$wis / scored$wis_baseline)
 })
 
-test_that("the dossier shows an outlook with a track record as a table, its note and its marks on the curve", {
+test_that("the dossier shows an outlook with a track record as a table with its note", {
   weeks <- data.frame(
     target_date = as.Date("2025-02-17") + 7 * 0:1,
     horizon = 1:2,
@@ -518,18 +518,6 @@ test_that("the dossier shows an outlook with a track record as a table, its note
       expect_no_error(episodic_ui_epidemic_outlook_panel(insufficient, lang = lang))
     }
   }
-
-  weekly <- data.frame(
-    week_start = as.Date("2025-01-20") + 7 * 0:3,
-    n_cases = c(30, 45, 60, 55),
-    incomplete = FALSE
-  )
-  chart <- episodic_ui_pathogen_curve_chart(weekly, lang = "en", outlook = weeks)
-  expect_identical(
-    as.character(ggplot2::get_guide_data(chart, "shape")$.label),
-    "Outlook (90% interval)"
-  )
-  expect_true("GeomLinerange" %in% vapply(chart$layers, function(l) class(l$geom)[1], character(1)))
 })
 
 test_that("the Performance screen lists the outlook's scores, or says there are none", {

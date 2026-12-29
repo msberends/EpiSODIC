@@ -15,6 +15,7 @@
 - The navigation bar and filled buttons are in `primary` exactly as set, and the text on them turns dark or white by itself
 - The article "Styling" on the website shows what each colour does
 - US English says "artifact" throughout, and no longer falls back to British spelling for other words
+- The Rt, tests and positivity, and multi-year trend charts are drawn in the browser like the other charts, with the exact values on hover; the map and the reports keep `ggplot2`
 - Classifications and epidemic intensity share one scale, green, yellow, orange, red and dark red, that the house colours never affect
 - A classification has the same colour on every screen
 - The line list of an outbreak can be downloaded in the app, for Excel or as CSV, with empty columns to fill in; in Excel these have drop-down lists and accept only valid dates (needs the package openxlsx2)

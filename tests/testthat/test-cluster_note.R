@@ -70,19 +70,6 @@ test_that("episodic_ui_render_markdown() renders markdown but neutralises embedd
   expect_true(grepl("&lt;script&gt;", unsafe, fixed = TRUE))
 })
 
-test_that("the dossier wires the notes panel behind its own uiOutput", {
-  # episodic_ui_notes_panel() itself is exercised below; what belongs to
-  # episodic_ui_dossier() is only that the placeholder is there for
-  # output$notes_pane (see app_server.R) to fill in - not the panel's
-  # content, which a note save must be able to redraw without the rest of
-  # the dossier (several panels of which are plots) redrawing with it.
-  env <- app_read_setup()
-  on.exit(DBI::dbDisconnect(env$con))
-
-  html <- as.character(episodic_ui_dossier(env$con, env$cluster_id, lang = "en"))
-  expect_true(grepl("notes_pane", html, fixed = TRUE))
-})
-
 test_that("the notes panel is shown to any signed-in role and hidden from an anonymous visitor", {
   env <- app_read_setup()
   on.exit(DBI::dbDisconnect(env$con))

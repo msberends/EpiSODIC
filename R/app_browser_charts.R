@@ -151,7 +151,8 @@ episodic_ui_rt_values <- function(rt, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 #' Positivity has its own axis, up to the highest the series reaches: on
 #' 0-100%, a change from 2% to 6% would be a flat line. A positivity above
 #' 100% is not drawn: the test volumes then do not cover every case, and it
-#' is not a measurement. A week without test volume stays empty.
+#' is not a measurement. A week without test volume stays empty, and with no
+#' positivity in any week its axis is left out.
 #'
 #' @param series A data frame with `week_start`, `n_tests`, `positivity`.
 #' @param lang Session language.
@@ -163,13 +164,14 @@ episodic_ui_tests_values <- function(series, lang = Sys.getenv("EPISODIC_LANGUAG
   tests <- as.numeric(series$n_tests)
   positivity <- as.numeric(series$positivity) * 100
   positivity[!is.finite(positivity) | positivity > 100] <- NA_real_
-  highest <- suppressWarnings(max(positivity, na.rm = TRUE))
+  measured <- !all(is.na(positivity))
   # Every measured week at 0% is a measurement, along the bottom.
-  if (!is.finite(highest) || highest <= 0) {
+  highest <- if (measured) max(positivity, na.rm = TRUE) else NA_real_
+  if (isTRUE(highest <= 0)) {
     highest <- 100
   }
   y <- episodic_ui_axis_breaks(max(c(tests, 0), na.rm = TRUE))
-  right <- pretty(c(0, highest), n = length(y) - 1)
+  right <- if (measured) pretty(c(0, highest), n = length(y) - 1)
   number <- function(x, ...) episodic_format_number(x, lang = lang, ...)
   tests_label <- episodic_tr("panel.denominator.legend_tests", lang = lang)
   positivity_label <- episodic_tr("panel.denominator.legend_positivity", lang = lang)
@@ -181,7 +183,7 @@ episodic_ui_tests_values <- function(series, lang = Sys.getenv("EPISODIC_LANGUAG
   )
   list(
     y = list(at = y, label = number(y)),
-    right = list(at = right, label = number(right)),
+    right = if (measured) list(at = right, label = number(right)),
     ticks = episodic_ui_chart_week_ticks(weeks, lang),
     points = data.frame(
       x = episodic_ui_chart_days(weeks),
@@ -244,14 +246,16 @@ episodic_ui_rt_plot <- function(rt, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 #' @keywords internal
 #' @noRd
 episodic_ui_tests_plot <- function(series, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  values <- episodic_ui_tests_values(series, lang = lang)
+  legend <- list(bars = episodic_tr("panel.denominator.legend_tests", lang = lang))
+  if (!is.null(values$right)) {
+    legend$points <- episodic_tr("panel.denominator.legend_positivity", lang = lang)
+  }
   shiny::tagList(
-    episodic_ui_chart_legend(
-      bars = episodic_tr("panel.denominator.legend_tests", lang = lang),
-      points = episodic_tr("panel.denominator.legend_positivity", lang = lang)
-    ),
+    do.call(episodic_ui_chart_legend, legend),
     episodic_ui_browser_chart(
       "tests",
-      episodic_ui_tests_values(series, lang = lang),
+      values,
       label = episodic_tr("panel.denominator.title", lang = lang)
     )
   )

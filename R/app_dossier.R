@@ -17,114 +17,6 @@
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 # ===================================================================== #
 
-#' The dossier pane
-#'
-#' Assembles the full cluster dossier: header, stat grid, status
-#' trajectory band, interpretation, then the analytical panels in a fixed
-#' order (evidence before context, context before administration).
-#'
-#' @param con A [DBI::DBIConnection-class].
-#' @param cluster_id A cluster id.
-#' @param lang Session language.
-#' @param current_user The session's signed-in user row, or `NULL` for a
-#'   signed-out visitor. Read access (including epidemiologist vs. viewer) is
-#'   otherwise unrestricted throughout; the line list is the one panel
-#'   gated on sign-in, and the classification form and report-render
-#'   button are further gated on the `"epidemiologist"` role.
-#' @param obj The cluster object from `episodic_cluster_object()`, or
-#'   `NULL` to build one. It is a parameter because that object is
-#'   the expensive part of drawing a cluster - the density baseline, the
-#'   denominator series, the demography baseline, the completion curve
-#'   and the Rt fit are all in it - while the dossier, the assessment
-#'   rail and the settings panel are three separate renders of the same
-#'   cluster. Built once per selection by the server and handed to each
-#'   of them, it is computed once rather than three times; the default
-#'   keeps every other caller working unchanged.
-#' @param report_href A function of one `report_id` returning the URL that
-#'   serves that rendered report (`episodic_app_report_href()`), or `NULL`
-#'   to list report versions without links.
-#' @return A `shiny::tagList`.
-#' @keywords internal
-#' @noRd
-episodic_ui_dossier <- function(con,
-                                cluster_id,
-                                lang = Sys.getenv("EPISODIC_LANGUAGE"),
-                                current_user = NULL,
-                                obj = NULL,
-                                report_href = NULL) {
-  if (is.null(obj)) {
-    obj <- episodic_cluster_object(con, cluster_id, lang = lang)
-  }
-  state <- episodic_app_derive_state_for_cluster(con, cluster_id)
-  timeline <- episodic_app_assessment_timeline(
-    con,
-    cluster_id,
-    lang = lang,
-    level = obj$level
-  )
-  linked <- episodic_db_clusters_linked_to(con, cluster_id)
-  concurrent <- episodic_db_clusters_concurrent_with(con, cluster_id)
-  during <- episodic_db_epidemics_during_for_outbreak(con, cluster_id)
-  pal <- episodic_palette()
-
-  # A tagList: the dossier's own box is `output$dossier_pane`'s container
-  # (see `episodic_app_ui()`), which is what `.episodic-body` lays out
-  # and what scrolls.
-  shiny::tagList(
-    episodic_ui_dossier_header(
-      obj,
-      state,
-      lang = lang,
-      linked = linked,
-      during = during,
-      concurrent = concurrent
-    ),
-    episodic_ui_stat_grid(obj, lang = lang),
-    episodic_ui_trajectory(obj, timeline, lang = lang),
-    shiny::tags$div(
-      class = "episodic-split-row",
-      shiny::tags$div(
-        class = "episodic-split-col-wide",
-        episodic_ui_interpretation_panel(obj, lang = lang)
-      ),
-      shiny::tags$div(
-        class = "episodic-split-col",
-        shiny::uiOutput("notes_pane")
-      )
-    ),
-    episodic_ui_epicurve_panel(con, cluster_id, obj, lang = lang),
-    episodic_ui_rt_panel(obj, lang = lang),
-    episodic_ui_trend_panel(con, obj, lang = lang),
-    episodic_ui_denominator_panel(obj, lang = lang),
-    episodic_ui_demography_panel(obj, lang = lang),
-    # Geography gets the full width of the dossier pane rather than
-    # sharing a row with the demography pyramid. Half a pane is enough
-    # for a bar breakdown but not for a map: at that size the postcode
-    # labels the panel exists to convey are not readable, which is the
-    # whole question it is meant to answer.
-    episodic_ui_geo_panel(obj, lang = lang),
-    episodic_ui_places_panel(con, cluster_id, obj, lang = lang),
-    episodic_ui_related_panel(con, cluster_id, lang = lang),
-    episodic_ui_similar_clusters_panel(con, cluster_id, lang = lang),
-    # Its own output, filled by episodic_app_server_plugins(), so the
-    # dossier itself knows nothing about plugins.
-    shiny::uiOutput("plugin_buttons_outbreak"),
-    episodic_ui_report_panel(
-      con,
-      cluster_id,
-      current_user,
-      lang = lang,
-      report_href = report_href
-    ),
-    if (is.null(current_user)) {
-      episodic_ui_linelist_locked_panel(lang = lang)
-    } else {
-      episodic_ui_linelist_panel(con, cluster_id, obj, lang = lang)
-    },
-    episodic_ui_settings_panel(con, cluster_id, lang = lang, obj = obj)
-  )
-}
-
 #' The line list panel's locked state for signed-out visitors
 #'
 #' Rendered as a locked panel explaining that signing in reveals it,
@@ -515,7 +407,7 @@ episodic_ui_interpretation_panel <- function(obj,
 #' saved note on a real save and the unchanged one on a Save that wrote
 #' nothing, so no client-side "cancel" path is needed. Keeping this panel
 #' behind its own
-#' `uiOutput()` rather than inline in `episodic_ui_dossier()` is what
+#' `uiOutput()` rather than inline in the pane is what
 #' makes that possible: the dossier's other panels, several of them
 #' plots, are otherwise untouched by a note save.
 #' @param prefix The id prefix for this panel's elements. Both
@@ -661,72 +553,6 @@ episodic_ui_notes_history_modal <- function(con,
         )
       })
     }
-  )
-}
-
-#' @keywords internal
-#' @noRd
-episodic_ui_epicurve_panel <- function(con,
-                                       cluster_id,
-                                       obj,
-                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  graphics_issue <- episodic_graphics_probe()
-  if (!is.null(graphics_issue)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("panel.epicurve.title", lang = lang),
-      episodic_graphics_error_message(graphics_issue, lang = lang)
-    ))
-  }
-  curve <- episodic_app_epi_curve(
-    con,
-    cluster_id,
-    completeness = obj$completeness,
-    nowcast = obj$nowcast
-  )
-  # Not `%||% 0`: `%||%` swallows `NA` as well as `NULL` (see
-  # `R/interpretation.R`), and `NA` here is the one case that has to be
-  # told apart - no reporting delay was ever measured for this stream,
-  # so `episodic_app_epi_curve()` has shaded the whole curve and this
-  # note is what explains it.
-  incomplete_days <- obj$completeness$incomplete_days
-  note <- if (length(incomplete_days) != 1 || is.na(incomplete_days)) {
-    episodic_tr("panel.epicurve.note_unknown", lang = lang)
-  } else if (incomplete_days > 0) {
-    episodic_tr(
-      "panel.epicurve.note",
-      days_phrase = episodic_count_phrase(
-        incomplete_days,
-        episodic_tr("unit.day", lang = lang),
-        episodic_tr("unit.days", lang = lang),
-        lang = lang
-      ),
-      lang = lang
-    )
-  } else {
-    NULL
-  }
-  nowcast_note <- episodic_ui_nowcast_note(
-    obj$nowcast,
-    drawn = any(!is.na(curve$nowcast_mid)),
-    lang = lang
-  )
-  if (!is.null(nowcast_note)) {
-    note <- shiny::HTML(paste(
-      c(
-        if (!is.null(note)) htmltools::htmlEscape(note),
-        htmltools::htmlEscape(nowcast_note)
-      ),
-      collapse = "<br>"
-    ))
-  }
-
-  episodic_ui_panel(
-    episodic_tr("panel.epicurve.title", lang = lang),
-    note = note,
-    shiny::renderPlot(
-      episodic_ui_epi_curve_chart(curve, lang = lang),
-      height = 210
-    )
   )
 }
 
@@ -948,23 +774,6 @@ episodic_ui_denominator_panel <- function(obj,
     aside = episodic_tr("panel.denominator.aside", lang = lang),
     note = episodic_tr("panel.denominator.note", lang = lang),
     episodic_ui_tests_plot(obj$denominator$series, lang = lang)
-  )
-}
-
-#' @keywords internal
-#' @noRd
-episodic_ui_demography_panel <- function(obj,
-                                         lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  if (is.null(obj$demography) || is.null(obj$demography$bands)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("panel.demography.title", lang = lang),
-      episodic_tr("misc.none", lang = lang)
-    ))
-  }
-  episodic_ui_panel(
-    episodic_tr("panel.demography.title", lang = lang),
-    note = episodic_tr("panel.demography.note", lang = lang),
-    episodic_ui_pyramid(obj$demography$bands, lang = lang)
   )
 }
 
@@ -1846,8 +1655,7 @@ episodic_ui_report_schedule_form <- function(cluster_id, available_channels, lan
 #' @param cluster_id A cluster id.
 #' @param lang Session language.
 #' @param obj The cluster object from `episodic_cluster_object()`, or
-#'   `NULL` to build one - see `episodic_ui_dossier()`, which passes its
-#'   own rather than having this panel rebuild it.
+#'   `NULL` to build one.
 #' @param scale `"outbreak"` or `"epidemic"`, for the panel's title.
 #' @keywords internal
 #' @noRd

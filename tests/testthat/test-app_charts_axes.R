@@ -21,15 +21,6 @@ y_scale <- function(p) {
   ggplot2::ggplot_build(p)$layout$panel_scales_y[[1]]
 }
 
-axes_series <- function(positivity = c(0.02, 0.03, 0.06, 0.04)) {
-  data.frame(
-    week_start = as.Date("2025-01-06") + (seq_along(positivity) - 1) * 7,
-    n_tests = c(200, 190, 210, 205)[seq_along(positivity)],
-    n_cases = round(positivity * 200),
-    positivity = positivity
-  )
-}
-
 test_that("every chart's y axis starts at its data and leaves a quarter of headroom", {
   expected <- episodic_chart_y_expand()
   expect_equal(as.numeric(expected), c(0, 0, 0.25, 0))
@@ -45,11 +36,6 @@ test_that("every chart's y axis starts at its data and leaves a quarter of headr
     expected = 1,
     upperbound = 2
   )
-  weekly <- data.frame(
-    week_start = as.Date("2025-01-06") + (0:3) * 7,
-    n_cases = c(4, 8, 6, 2),
-    incomplete = FALSE
-  )
   rt <- data.frame(
     window_end = as.Date("2025-01-08") + 0:3,
     mean = c(1.4, 1.2, 0.9, 0.8),
@@ -59,8 +45,6 @@ test_that("every chart's y axis starts at its data and leaves a quarter of headr
   charts <- list(
     epi_curve = episodic_ui_epi_curve_chart(curve, lang = "en"),
     trend = episodic_ui_trend_chart(trend, lang = "en"),
-    pathogen_curve = episodic_ui_pathogen_curve_chart(weekly, lang = "en"),
-    denominator = episodic_ui_denominator_chart(axes_series(), lang = "en"),
     rt = episodic_ui_rt_chart(rt, lang = "en")
   )
   for (name in names(charts)) {
@@ -79,86 +63,14 @@ test_that("episodic_chart_count_breaks() keeps whole numbers only", {
   expect_equal(episodic_chart_count_breaks(c(NA, 3)), numeric(0))
 })
 
-test_that("episodic_chart_log_count_breaks() steps 1-2-5 per decade from zero", {
-  expect_equal(episodic_chart_log_count_breaks(c(0, 30)), c(0, 1, 2, 5, 10, 20))
-  expect_equal(episodic_chart_log_count_breaks(c(0, 1)), c(0, 1))
-  # Past eight labels only zero and the powers of ten remain.
-  expect_equal(
-    episodic_chart_log_count_breaks(c(0, 5000)),
-    c(0, 1, 10, 100, 1000)
-  )
-  expect_equal(episodic_chart_log_count_breaks(c(NA, 3)), numeric(0))
-})
-
-test_that("the pathogen curve draws on a log(1 + n) axis when asked, in whole counts", {
-  weekly <- data.frame(
-    week_start = as.Date("2025-01-06") + (0:4) * 7,
-    n_cases = c(0, 3, 40, 250, 12),
-    incomplete = FALSE
-  )
-  linear <- episodic_ui_pathogen_curve_chart(weekly, lang = "en")
-  log <- episodic_ui_pathogen_curve_chart(weekly, lang = "en", y_scale = "log")
-
-  expect_identical(y_scale(linear)$get_transformation()$name, "identity")
-  # Checked by what it does, not by its name, which differs between
-  # versions of `scales`: zero stays at zero and e - 1 maps to 1.
-  transformation <- y_scale(log)$get_transformation()
-  expect_equal(transformation$transform(c(0, exp(1) - 1)), c(0, 1))
-  expect_equal(transformation$inverse(c(0, 1)), c(0, exp(1) - 1))
-
-  # The axis is labelled in counts, every one a whole number of cases.
-  breaks <- y_scale(log)$get_breaks()
-  counts <- expm1(breaks[!is.na(breaks)])
-  expect_gt(length(counts), 1)
-  expect_equal(counts, round(counts))
-
-  # A week with no cases stays a bar of height zero at the baseline,
-  # rather than a value a plain log axis could not place.
-  bars <- ggplot2::layer_data(log, 1)
-  expect_equal(bars$ymax[bars$x == min(bars$x)], 0)
-  expect_true(all(is.finite(bars$ymax)))
-})
-
-test_that("the pathogen curve refuses a y axis it does not know", {
-  weekly <- data.frame(
-    week_start = as.Date("2025-01-06") + (0:1) * 7,
-    n_cases = c(1, 2),
-    incomplete = FALSE
-  )
-  expect_error(
-    episodic_ui_pathogen_curve_chart(weekly, lang = "en", y_scale = "sqrt"),
-    "`y_scale` must be one of"
-  )
-  expect_error(
-    episodic_ui_pathogen_curve_chart(weekly, lang = "en", y_scale = NA_character_),
-    "`y_scale` must be one of"
-  )
-})
-
-test_that("the curve's y axis switch marks the scale drawn and sends the other", {
-  html <- as.character(episodic_ui_curve_scale_picker("log", lang = "en"))
-  expect_match(html, "Linear")
-  expect_match(html, "Logarithmic")
-  expect_match(html, "pathogen_curve_scale")
-  pressed <- regmatches(html, gregexpr("aria-pressed=\"[a-z]+\"", html))[[1]]
-  expect_equal(pressed, c("aria-pressed=\"false\"", "aria-pressed=\"true\""))
-})
-
 test_that("a count axis is never labelled with a fraction of a case", {
   curve <- data.frame(
     sample_date = as.Date("2025-01-01") + 0:3,
     n_cases = c(1, 1, 0, 3),
     incomplete = FALSE
   )
-  weekly <- data.frame(
-    week_start = as.Date("2025-01-06") + (0:3) * 7,
-    n_cases = c(1, 3, 2, 1),
-    incomplete = FALSE
-  )
   charts <- list(
-    epi_curve = episodic_ui_epi_curve_chart(curve, lang = "en"),
-    pathogen_curve = episodic_ui_pathogen_curve_chart(weekly, lang = "en"),
-    denominator = episodic_ui_denominator_chart(axes_series(), lang = "en")
+    epi_curve = episodic_ui_epi_curve_chart(curve, lang = "en")
   )
   for (name in names(charts)) {
     scale <- y_scale(charts[[name]])
@@ -167,35 +79,6 @@ test_that("a count axis is never labelled with a fraction of a case", {
     expect_gt(length(breaks), 1, label = name)
     expect_true(all(breaks == round(breaks)), info = name)
   }
-})
-
-test_that("positivity is scaled to its own maximum, not to a fixed 0-100% axis", {
-  series <- axes_series()
-  p <- episodic_ui_denominator_chart(series, lang = "en")
-  line <- ggplot2::layer_data(p, 2)
-  # The week with the highest positivity sits level with the tallest bar.
-  expect_equal(max(line$y, na.rm = TRUE), max(series$n_tests))
-
-  # The secondary axis reads positivity in per cent, over the range the
-  # series actually covers (6% at most here, plus the headroom).
-  labels <- as.numeric(ggplot2::get_guide_data(p, "y.sec")$.label)
-  expect_true(max(labels) < 10)
-  expect_true(max(labels) >= 5)
-})
-
-test_that("a positivity above 100% is left out rather than drawn at 100%", {
-  series <- axes_series(c(0.02, 1.4, 0.06, 0.04))
-  p <- episodic_ui_denominator_chart(series, lang = "en")
-  line <- ggplot2::layer_data(p, 2)
-  expect_true(is.na(line$y[2]))
-  expect_equal(max(line$y, na.rm = TRUE), max(series$n_tests))
-})
-
-test_that("a series measured at 0% throughout is drawn along the floor", {
-  series <- axes_series(c(0, 0, 0, 0))
-  p <- episodic_ui_denominator_chart(series, lang = "en")
-  line <- ggplot2::layer_data(p, 2)
-  expect_equal(line$y, c(0, 0, 0, 0))
 })
 
 test_that("Rt is drawn on a log2 axis labelled in Rt itself", {

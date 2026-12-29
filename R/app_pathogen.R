@@ -1002,7 +1002,7 @@ episodic_app_pathogen_denominator <- function(con,
 #'
 #' @param all_cases Every case of the pathogen.
 #' @param window_cases Those inside the period.
-#' @return A list with `bands` (for `episodic_ui_pyramid()`),
+#' @return A list with `bands`,
 #'   `median_age`, `baseline_median_age`, and `n_unknown_age`, or `NULL`.
 #' @keywords internal
 #' @noRd

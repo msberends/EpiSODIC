@@ -80,17 +80,6 @@ test_that("nowcast marks are drawn only where a curve has them", {
   expect_length(built$data, 3)
   expect_identical(nrow(built$data[[2]]), 3L)
   expect_gte(max(built$layout$panel_params[[1]]$y.range), 7)
-
-  weekly <- data.frame(
-    week_start = seq(as.Date("2025-01-06"), by = "week", length.out = 3),
-    n_cases = c(10L, 12L, 6L),
-    incomplete = c(FALSE, TRUE, TRUE),
-    nowcast_low = c(NA, 12, 8),
-    nowcast_mid = c(NA, 13, 11),
-    nowcast_high = c(NA, 15, 16)
-  )
-  built <- ggplot2::ggplot_build(episodic_ui_pathogen_curve_chart(weekly, lang = "en"))
-  expect_identical(nrow(built$data[[length(built$data)]]), 2L)
 })
 
 test_that("the dossier curve carries the stream's latest nowcast from the cluster's first case on", {
@@ -126,9 +115,6 @@ test_that("the dossier curve carries the stream's latest nowcast from the cluste
     as.Date(days$target_date),
     as.Date(episodic_db_cluster_cases(con, cluster_id)$sample_date)
   )))
-
-  html <- as.character(episodic_ui_epicurve_panel(con, cluster_id, obj, lang = "en"))
-  expect_match(html, "median and 90% interval", fixed = TRUE)
 })
 
 test_that("a closed cluster does not carry its stream's nowcast", {
@@ -164,6 +150,4 @@ test_that("a curve without a nowcast has the columns, all NA", {
   expect_identical(obj$nowcast$status, "insufficient_data")
   curve <- episodic_app_epi_curve(con, cluster_id, nowcast = obj$nowcast)
   expect_true(all(is.na(curve$nowcast_mid)))
-  html <- as.character(episodic_ui_epicurve_panel(con, cluster_id, obj, lang = "en"))
-  expect_match(html, "too few cases", fixed = TRUE)
 })

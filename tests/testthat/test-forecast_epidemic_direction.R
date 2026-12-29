@@ -474,29 +474,6 @@ test_that("the typical past season is placed on the epidemic's own weeks, and sa
   expect_identical(typical$curve$lower[1], 0)
   expect_identical(typical$n_seasons, 3L)
   expect_identical(typical$statistic, "median")
-  # The chart note names the statistic, in every language.
-  for (lang in c("en", "nl", "de", "fr", "es", "ar", "hi", "zh")) {
-    for (statistic in names(episodic_mem_typical_curves)) {
-      note <- episodic_tr(
-        "epidemics.panel.curve.typical_note",
-        seasons = "3",
-        statistic = episodic_tr(paste0("epidemics.typical_statistic.", statistic), lang = lang),
-        lang = lang
-      )
-      expect_false(grepl("{", note, fixed = TRUE), info = paste(lang, statistic))
-    }
-  }
-  expect_match(
-    episodic_tr(
-      "epidemics.panel.curve.typical_note",
-      seasons = "3",
-      statistic = episodic_tr("epidemics.typical_statistic.median", lang = "en"),
-      lang = "en"
-    ),
-    "3 past seasons (median)",
-    fixed = TRUE
-  )
-
   html <- as.character(episodic_ui_epidemic_typical_stat(typical, lang = "en"))
   expect_match(html, "Typical epidemic", fixed = TRUE)
   expect_match(html, "in 3 past seasons, not a forecast", fixed = TRUE)
@@ -515,25 +492,6 @@ test_that("the typical past season is placed on the epidemic's own weeks, and sa
   expect_null(episodic_epidemic_typical(season, weeks))
   expect_null(episodic_epidemic_typical(NULL, weeks))
   expect_null(episodic_ui_epidemic_typical_stat(NULL, lang = "en"))
-})
-
-test_that("the weekly curve draws the typical season behind its bars only when it has one", {
-  weekly <- data.frame(
-    week_start = as.Date("2025-01-06") + 7 * 0:3,
-    n_cases = c(3, 8, 12, 9),
-    incomplete = FALSE
-  )
-  plain <- episodic_ui_pathogen_curve_chart(weekly, lang = "en")
-  weekly$typical_low <- c(NA, 1, 3, 2)
-  weekly$typical_mid <- c(NA, 4, 8, 6)
-  weekly$typical_high <- c(NA, 7, 14, 10)
-  with <- episodic_ui_pathogen_curve_chart(weekly, lang = "en")
-  geoms <- function(p) vapply(p$layers, function(l) class(l$geom)[1], character(1))
-  expect_false("GeomLine" %in% geoms(plain))
-  # Behind the bars, each line with its key.
-  expect_identical(unname(head(geoms(with), 4)), c("GeomLine", "GeomLine", "GeomLine", "GeomCol"))
-  keys <- as.character(ggplot2::get_guide_data(with, "linetype")$.label)
-  expect_identical(keys, c("Typical season", "95% interval"))
 })
 
 test_that("the Performance screen lists the direction's scores, or says there are none", {

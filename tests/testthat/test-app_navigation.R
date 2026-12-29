@@ -631,12 +631,6 @@ test_that("a rendered clusters screen carries exactly one of each assessment inp
       lang = "en",
       current_user = fake_user
     )),
-    as.character(episodic_ui_dossier(
-      env$con,
-      env$cluster_id,
-      lang = "en",
-      current_user = fake_user
-    )),
     as.character(episodic_ui_assessment_rail(
       env$con,
       env$cluster_id,

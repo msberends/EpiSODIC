@@ -800,56 +800,6 @@ episodic_ui_bars <- function(rows,
   )
 }
 
-#' @param demo A data frame with `band`, `m`, `v` (male/female counts), one
-#'   row per age band in ascending order (youngest first).
-#' @param lang Session language, for the axis labels.
-#' @keywords internal
-#' @noRd
-episodic_ui_pyramid <- function(demo, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  if (nrow(demo) == 0 || sum(demo$m, demo$v) == 0) {
-    return(shiny::tags$p(class = "episodic-panel-empty", "..."))
-  }
-  max_n <- max(c(demo$m, demo$v), 1)
-  # Rendered oldest-band-first (top) to youngest-band-last (bottom), the
-  # conventional age-sex pyramid orientation - `demo` itself stays
-  # youngest-first, since that is the natural order for the underlying data.
-  demo <- demo[rev(seq_len(nrow(demo))), ]
-  rows <- lapply(seq_len(nrow(demo)), function(i) {
-    shiny::tags$div(
-      class = "episodic-pyramid-row",
-      shiny::tags$div(
-        class = "episodic-pyramid-side-left",
-        shiny::tags$div(
-          class = "episodic-pyramid-bar-m",
-          style = sprintf(
-            "width:%s;",
-            episodic_css_pct(100 * demo$m[i] / max_n)
-          )
-        )
-      ),
-      shiny::tags$div(class = "episodic-pyramid-band", demo$band[i]),
-      shiny::tags$div(
-        class = "episodic-pyramid-side-right",
-        shiny::tags$div(
-          class = "episodic-pyramid-bar-f",
-          style = sprintf(
-            "width:%s;",
-            episodic_css_pct(100 * demo$v[i] / max_n)
-          )
-        )
-      )
-    )
-  })
-  shiny::tagList(
-    rows,
-    shiny::tags$div(
-      style = "display:flex;justify-content:space-between;font-size:11px;color:var(--episodic-muted);margin-top:4px;",
-      shiny::tags$span(episodic_tr("panel.demography.male", lang = lang)),
-      shiny::tags$span(episodic_tr("panel.demography.female", lang = lang))
-    )
-  )
-}
-
 #' @param state One of `episodic_derive_state()`'s state strings.
 #' @keywords internal
 #' @noRd

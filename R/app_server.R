@@ -266,44 +266,6 @@ episodic_app_server_factory <- function(db_path,
       )
     })
 
-    # Pathogen screen selection. Held here rather than derived from the
-    # inputs at render time so that switching away to a cluster dossier
-    # and back does not silently reset the pathogen and period an
-    # epidemiologist was part-way through reading.
-    pathogen_selected <- shiny::reactiveVal(NULL)
-    pathogen_period <- shiny::reactiveVal("year_current")
-    pathogen_range <- shiny::reactiveVal(list(from = NULL, to = NULL))
-    pathogen_curve_scale <- shiny::reactiveVal("linear")
-    shiny::observeEvent(input$pathogen_curve_scale, {
-      # The value comes from the browser: anything but a known scale is
-      # refused here rather than handed to the chart to fail on.
-      shiny::req(
-        is.character(input$pathogen_curve_scale),
-        length(input$pathogen_curve_scale) == 1,
-        input$pathogen_curve_scale %in% episodic_chart_y_scales
-      )
-      pathogen_curve_scale(input$pathogen_curve_scale)
-    })
-    shiny::observeEvent(
-      input$pathogen_select,
-      pathogen_selected(input$pathogen_select)
-    )
-    shiny::observeEvent(input$pathogen_period, {
-      pathogen_period(input$pathogen_period)
-      if (!identical(input$pathogen_period, "custom")) {
-        pathogen_range(list(from = NULL, to = NULL))
-      }
-    })
-    shiny::observeEvent(input$pathogen_custom_range, {
-      # Picking dates *is* the request to use them, so this selects the
-      # custom period rather than requiring a separate click on it.
-      pathogen_range(list(
-        from = input$pathogen_custom_range$from,
-        to = input$pathogen_custom_range$to
-      ))
-      pathogen_period("custom")
-    })
-
     output$auth_control <- shiny::renderUI({
       episodic_ui_auth_control(current_user(), lang = lang)
     })
@@ -438,33 +400,6 @@ episodic_app_server_factory <- function(db_path,
       )
     })
 
-    # Computed apart from the rendering, so switching the curve's y axis
-    # redraws the screen without reading the pathogen's cases again.
-    pathogen_screen_data <- shiny::reactive({
-      range <- pathogen_range()
-      episodic_app_pathogen_screen(
-        con,
-        pathogen = pathogen_selected(),
-        period = pathogen_period(),
-        from = range$from,
-        to = range$to,
-        lang = lang
-      )
-    })
-
-    # The earlier Pathogen screen, read from the cases: shown in the main
-    # pane until a run has summarised the pathogens.
-    output$pathogen_screen <- shiny::renderUI({
-      if (!access_granted()) {
-        return(NULL)
-      }
-      episodic_ui_pathogen_screen(
-        pathogen_screen_data(),
-        lang = lang,
-        curve_scale = pathogen_curve_scale()
-      )
-    })
-
     # -- Pathogens screen ---------------------------------------------------
 
     # Every pathogen the last run summarised, read once per database
@@ -534,7 +469,7 @@ episodic_app_server_factory <- function(db_path,
         return(NULL)
       }
       if (is.null(pathogens_data())) {
-        return(shiny::tags$div(class = "episodic-pv-legacy", shiny::uiOutput("pathogen_screen")))
+        return(shiny::tags$p(class = "episodic-panel-empty", episodic_tr("status.no_run", lang = lang)))
       }
       m <- pv_model()
       if (is.null(m)) {

@@ -260,7 +260,7 @@ test_that("a manual cluster is excluded from episodic_reconcile_stream()'s match
   expect_equal(nrow(states), 0L)
 })
 
-test_that("episodic_ui_dossier() renders a manual cluster with the origin badge", {
+test_that("the outbreak header shows a manual cluster with the origin badge", {
   db_path <- episodic_test_db_path()
   con <- episodic_db_connect(db_path)
   user_id <- episodic_db_app_user_insert(
@@ -288,8 +288,9 @@ test_that("episodic_ui_dossier() renders a manual cluster with the origin badge"
   con <- episodic_db_connect(db_path)
   on.exit(DBI::dbDisconnect(con))
 
-  html_nl <- as.character(episodic_ui_dossier(con, ids[1], lang = "nl"))
-  html_en <- as.character(episodic_ui_dossier(con, ids[1], lang = "en"))
+  obj <- episodic_cluster_object(con, ids[1], lang = "en")
+  html_nl <- as.character(episodic_ui_dossier_header(obj, "new", lang = "nl"))
+  html_en <- as.character(episodic_ui_dossier_header(obj, "new", lang = "en"))
   expect_true(grepl(episodic_tr("dossier.manual_badge", lang = "nl"), html_nl, fixed = TRUE))
   expect_true(grepl(episodic_tr("dossier.manual_badge", lang = "en"), html_en, fixed = TRUE))
 })

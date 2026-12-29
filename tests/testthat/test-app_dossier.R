@@ -17,28 +17,7 @@
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 # ===================================================================== #
 
-test_that("episodic_ui_dossier() and episodic_ui_assessment_rail() render the fixture cluster without error, in both languages", {
-  env <- app_read_setup()
-  on.exit(DBI::dbDisconnect(env$con))
-
-  # A tagList, not a tag: the dossier's and the assessment rail's own
-  # wrapping div was moved to the output container in episodic_app_ui()
-  # so each pane carries its geometry there instead of one level in.
-  expect_s3_class(
-    episodic_ui_dossier(env$con, env$cluster_id, lang = "nl"),
-    "shiny.tag.list"
-  )
-  expect_s3_class(
-    episodic_ui_dossier(env$con, env$cluster_id, lang = "en"),
-    "shiny.tag.list"
-  )
-  expect_s3_class(
-    episodic_ui_assessment_rail(env$con, env$cluster_id, lang = "nl"),
-    "shiny.tag.list"
-  )
-})
-
-test_that("the dossier, its settings panel and the assessment rail all draw the cluster object they are given", {
+test_that("the settings panel and the assessment rail draw the cluster object they are given", {
   env <- app_read_setup()
   on.exit(DBI::dbDisconnect(env$con))
 
@@ -49,20 +28,8 @@ test_that("the dossier, its settings panel and the assessment rail all draw the 
   # than having three of them build their own. A marked object proves it
   # is used rather than rebuilt.
   obj <- episodic_cluster_object(env$con, env$cluster_id, lang = "en")
-  obj$pathogen <- "Marked pathogen"
   obj$detectors <- "marked_detector"
 
-  html <- as.character(episodic_ui_dossier(
-    env$con,
-    env$cluster_id,
-    lang = "en",
-    obj = obj
-  ))
-  expect_true(grepl("Marked pathogen", html, fixed = TRUE))
-
-  # The settings panel is one of the three, reached through the dossier
-  # rather than called directly in the app - it takes the same object
-  # instead of building a second one for the same cluster.
   settings <- as.character(episodic_ui_settings_panel(
     env$con,
     env$cluster_id,
@@ -81,17 +48,9 @@ test_that("the dossier, its settings panel and the assessment rail all draw the 
     obj = obj
   ))
   expect_true(grepl(">marked_detector</button>", rail, fixed = TRUE))
-
-  # And with no object given, each still builds its own, so every other
-  # caller is unaffected.
-  expect_false(grepl(
-    "Marked pathogen",
-    as.character(episodic_ui_dossier(env$con, env$cluster_id, lang = "en")),
-    fixed = TRUE
-  ))
 })
 
-test_that("episodic_ui_dossier() renders the new M5 panels (Rt, similar clusters, report) with their expected content", {
+test_that("the report panel offers to render a report only to someone signed in", {
   env <- app_read_setup()
   on.exit(DBI::dbDisconnect(env$con))
   fake_user <- data.frame(
@@ -102,20 +61,11 @@ test_that("episodic_ui_dossier() renders the new M5 panels (Rt, similar clusters
     stringsAsFactors = FALSE
   )
 
-  html_anon <- as.character(episodic_ui_dossier(
+  html_anon <- as.character(episodic_ui_report_panel(
     env$con,
     env$cluster_id,
+    NULL,
     lang = "nl"
-  ))
-  expect_true(grepl(
-    episodic_tr("panel.rt.title", lang = "nl"),
-    html_anon,
-    fixed = TRUE
-  ))
-  expect_true(grepl(
-    episodic_tr("panel.similar.title", lang = "nl"),
-    html_anon,
-    fixed = TRUE
   ))
   expect_true(grepl(
     episodic_tr("panel.report.title", lang = "nl"),
@@ -130,11 +80,11 @@ test_that("episodic_ui_dossier() renders the new M5 panels (Rt, similar clusters
   # anonymous viewer gets no render button
   expect_false(grepl("report_render_submit", html_anon, fixed = TRUE))
 
-  html_signed_in <- as.character(episodic_ui_dossier(
+  html_signed_in <- as.character(episodic_ui_report_panel(
     env$con,
     env$cluster_id,
-    lang = "nl",
-    current_user = fake_user
+    fake_user,
+    lang = "nl"
   ))
   expect_true(grepl("report_render_submit", html_signed_in, fixed = TRUE))
   expect_true(grepl(
@@ -427,34 +377,6 @@ test_that("episodic_ui_streams_screen() and episodic_ui_status_strip() render th
 
   status <- episodic_app_status(env$con)
   expect_s3_class(episodic_ui_status_strip(status, lang = "nl"), "shiny.tag")
-})
-
-test_that("the dossier title carries the cluster id beside the pathogen name", {
-  env <- app_read_setup()
-  on.exit(DBI::dbDisconnect(env$con))
-  html <- as.character(episodic_ui_dossier(
-    env$con,
-    env$cluster_id,
-    lang = "en"
-  ))
-
-  expect_true(grepl("episodic-dossier-id", html, fixed = TRUE))
-  # as a text node: a bare "#1" also matches the palette's #1A1A1A
-  expect_true(grepl(
-    paste0(
-      ">",
-      episodic_tr("dossier.outbreak_ref", id = env$cluster_id, lang = "en"),
-      "<"
-    ),
-    html,
-    fixed = TRUE
-  ))
-  # inside the title element, not further down the meta line
-  title_pos <- regexpr("episodic-dossier-title", html, fixed = TRUE)
-  meta_pos <- regexpr("episodic-dossier-meta", html, fixed = TRUE)
-  id_pos <- regexpr("episodic-dossier-id", html, fixed = TRUE)
-  expect_gt(id_pos, title_pos)
-  expect_lt(id_pos, meta_pos)
 })
 
 test_that("the settings panel names the versions the detecting run recorded, and says unknown when it recorded none", {

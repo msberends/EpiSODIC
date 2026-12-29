@@ -177,90 +177,6 @@ episodic_ui_epidemic_rail_row <- function(row,
   )
 }
 
-#' The epidemic dossier
-#'
-#' Ordered by the questions an epidemiologist brings to an epidemic, in
-#' the order they are asked:
-#'
-#' 1. Where is it in its course? The stat grid: the latest complete week
-#'    against the one before, the peak so far, the MEM intensity now and
-#'    at the peak, the latest Rt, the season.
-#' 2. What does its curve look like? Weekly cases with the MEM thresholds
-#'    drawn on, the weeks before it began included so the rise is on the
-#'    chart.
-#' 3. Is this season unusual? Every earlier season on one axis.
-#' 4. Is it still growing? Rt, on the area's whole incidence.
-#' 5. Is the rise real? Tests and positivity.
-#' 6. Where is it? The choropleth and the postcode bars.
-#' 7. Who does it affect, and where are they found? Age and sex against
-#'    the area's own baseline, beside the care lines.
-#' 8. Which institutions carry it, and which outbreaks ran during it?
-#'
-#' No patient-level line list: at region level that is the whole
-#' catchment, which is a case register rather than a dossier.
-#'
-#' The notes panel is behind its own `uiOutput()`, for the reason the
-#' Outbreaks dossier's is - saving a note re-renders that one panel and
-#' leaves the plots beside it alone.
-#'
-#' @param con A [DBI::DBIConnection-class].
-#' @param obj The epidemic object from `episodic_epidemic_object()`.
-#' @param lang Session language.
-#' @return A `shiny::tagList`.
-#' @keywords internal
-#' @noRd
-episodic_ui_epidemic_dossier <- function(con,
-                                         obj,
-                                         lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  # Resolved up front, as every other function taking `obj` does: the
-  # server passes `epidemic_object()` unevaluated, and building it here,
-  # before the dossier's own reads, keeps the two sets of queries apart
-  # (`R/db_query.R` says what interleaving them costs on MariaDB).
-  force(obj)
-  state <- episodic_app_derive_state_for_cluster(con, obj$id)
-  shiny::tagList(
-    episodic_ui_epidemic_header(obj, state, lang = lang),
-    episodic_ui_epidemic_history_problem(obj, lang = lang),
-    episodic_ui_epidemic_stat_grid(obj, lang = lang),
-    shiny::uiOutput("epidemic_notes_pane"),
-    episodic_ui_epidemic_curve_panel(obj, lang = lang),
-    episodic_ui_epidemic_outlook_panel(obj, lang = lang),
-    episodic_ui_epidemic_overlay_panel(obj, lang = lang),
-    # Both full width: each is a weekly series over months, and at half
-    # width its week axis has no room for the labels it needs.
-    episodic_ui_epidemic_rt_panel(obj, lang = lang),
-    episodic_ui_epidemic_denominator_panel(obj, lang = lang),
-    episodic_ui_epidemic_geo_panel(obj, lang = lang),
-    shiny::tags$div(
-      class = "episodic-split-row",
-      shiny::tags$div(
-        class = "episodic-split-col",
-        episodic_ui_epidemic_demography_panel(obj, lang = lang)
-      ),
-      shiny::tags$div(
-        class = "episodic-split-col",
-        episodic_ui_epidemic_care_line_panel(obj, lang = lang)
-      )
-    ),
-    episodic_ui_epidemic_institutions_panel(obj, lang = lang),
-    episodic_ui_epidemic_during_panel(obj, lang = lang),
-    # Its own output, filled by episodic_app_server_plugins(), so the
-    # dossier itself knows nothing about plugins.
-    shiny::uiOutput("plugin_buttons_epidemic"),
-    # The epidemic object carries every field the panel reads (the
-    # detectors, whether Rt applies, the case-free requirement, and no
-    # patient-day density), so it is handed over rather than an outbreak
-    # object being built for an epidemic.
-    episodic_ui_settings_panel(
-      con,
-      obj$id,
-      lang = lang,
-      obj = obj,
-      scale = "epidemic"
-    )
-  )
-}
-
 #' Say so when the stream's history is missing cases the epidemic holds
 #'
 #' See `episodic_epidemic_object()`: the curve then falls back to the
@@ -790,93 +706,6 @@ episodic_ui_epidemic_typical_stat <- function(typical,
   )
 }
 
-#' The seasonal curve panel with MEM thresholds
-#' @keywords internal
-#' @noRd
-episodic_ui_epidemic_curve_panel <- function(obj,
-                                             lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  if (is.null(obj$weekly) || nrow(obj$weekly) == 0 || sum(obj$weekly$n_cases) == 0) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("epidemics.panel.curve.title", lang = lang),
-      episodic_tr("epidemics.panel.curve.empty", lang = lang)
-    ))
-  }
-  graphics_issue <- episodic_graphics_probe()
-  if (!is.null(graphics_issue)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("epidemics.panel.curve.title", lang = lang),
-      episodic_graphics_error_message(graphics_issue, lang = lang)
-    ))
-  }
-
-  note <- if (!is.null(obj$thresholds)) {
-    episodic_tr(
-      "epidemics.panel.curve.threshold_note",
-      lang = lang,
-      seasons = length(obj$thresholds$seasons_used),
-      pre = episodic_format_number(
-        obj$thresholds$pre_epidemic,
-        digits = 1,
-        lang = lang
-      ),
-      post = episodic_format_number(
-        obj$thresholds$post_epidemic,
-        digits = 1,
-        lang = lang
-      )
-    )
-  } else if (!is.null(obj$season)) {
-    episodic_tr("epidemics.panel.curve.no_thresholds", lang = lang)
-  } else {
-    episodic_tr("epidemics.panel.curve.not_seasonal", lang = lang)
-  }
-  nowcast_note <- episodic_ui_nowcast_note(
-    obj$nowcast,
-    drawn = any(!is.na(obj$weekly$nowcast_mid)),
-    lang = lang
-  )
-  typical_note <- if (any(!is.na(obj$weekly$typical_mid))) {
-    episodic_tr(
-      "epidemics.panel.curve.typical_note",
-      seasons = episodic_format_number(obj$typical$n_seasons, lang = lang),
-      statistic = episodic_tr(
-        paste0("epidemics.typical_statistic.", obj$typical$statistic),
-        lang = lang
-      ),
-      lang = lang
-    )
-  }
-  note <- paste(
-    c(
-      note,
-      episodic_ui_mem_no_low_band_note(obj$thresholds, lang = lang),
-      if (!is.null(typical_note)) htmltools::htmlEscape(typical_note),
-      if (!is.null(nowcast_note)) htmltools::htmlEscape(nowcast_note)
-    ),
-    collapse = "<br>"
-  )
-
-  episodic_ui_panel(
-    episodic_tr("epidemics.panel.curve.title", lang = lang),
-    aside = episodic_tr(
-      "pathogen.panel.curve.aside",
-      weeks = episodic_format_number(nrow(obj$weekly), lang = lang),
-      lang = lang
-    ),
-    note = shiny::HTML(note),
-    shiny::renderPlot(
-      episodic_ui_pathogen_curve_chart(
-        obj$weekly,
-        obj$thresholds,
-        lang = lang,
-        outlook = if (isTRUE(obj$outlook$shown)) obj$outlook$forecast$weeks
-      ),
-      # Taller with the outlook's key, so the legend's four groups fit.
-      height = if (isTRUE(obj$outlook$shown)) 360 else 300
-    )
-  )
-}
-
 #' The epidemic's outlook for the weeks ahead
 #'
 #' Each week ahead with its expected count and 90% interval, and, for an
@@ -1043,39 +872,6 @@ episodic_ui_epidemic_outlook_panel <- function(obj,
   )
 }
 
-#' This epidemic's season against the earlier ones
-#' @keywords internal
-#' @noRd
-episodic_ui_epidemic_overlay_panel <- function(obj,
-                                               lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  overlay <- obj$overlay
-  if (is.null(overlay)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("pathogen.panel.overlay.title", lang = lang),
-      episodic_tr("pathogen.panel.overlay.empty", lang = lang)
-    ))
-  }
-  graphics_issue <- episodic_graphics_probe()
-  if (!is.null(graphics_issue)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("pathogen.panel.overlay.title", lang = lang),
-      episodic_graphics_error_message(graphics_issue, lang = lang)
-    ))
-  }
-  episodic_ui_panel(
-    episodic_tr("pathogen.panel.overlay.title", lang = lang),
-    aside = episodic_tr(
-      paste0("pathogen.panel.overlay.kind.", overlay$kind),
-      lang = lang
-    ),
-    note = episodic_tr("epidemics.panel.overlay.note", lang = lang),
-    shiny::renderPlot(
-      episodic_ui_pathogen_overlay_chart(overlay, lang = lang),
-      height = 280
-    )
-  )
-}
-
 #' Rt on the epidemic area's whole incidence
 #' @keywords internal
 #' @noRd
@@ -1158,39 +954,6 @@ episodic_ui_epidemic_geo_panel <- function(obj,
     # One map: an epidemic's cases span its region or province, so the
     # cropped frame is already the whole of it.
     context_map = FALSE
-  )
-}
-
-#' Age and sex, against the area's own baseline
-#' @keywords internal
-#' @noRd
-episodic_ui_epidemic_demography_panel <- function(obj,
-                                                  lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  demo <- obj$demography
-  if (is.null(demo)) {
-    return(episodic_ui_panel_empty(
-      episodic_tr("panel.demography.title", lang = lang),
-      episodic_tr("misc.none", lang = lang)
-    ))
-  }
-  note <- if (is.na(demo$baseline_median_age)) {
-    episodic_tr("panel.demography.note", lang = lang)
-  } else {
-    episodic_tr(
-      "epidemics.panel.demography.note",
-      median = episodic_format_number(demo$median_age, digits = 0, lang = lang),
-      baseline = episodic_format_number(
-        demo$baseline_median_age,
-        digits = 0,
-        lang = lang
-      ),
-      lang = lang
-    )
-  }
-  episodic_ui_panel(
-    episodic_tr("panel.demography.title", lang = lang),
-    note = note,
-    episodic_ui_pyramid(demo$bands, lang = lang)
   )
 }
 

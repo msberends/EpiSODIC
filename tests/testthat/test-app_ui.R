@@ -618,17 +618,6 @@ test_that("app widgets render to shiny tags without error, including empty-data 
     "shiny.tag"
   )
 
-  demo <- data.frame(band = c("0-19", "20-39"), m = c(2, 1), v = c(1, 3))
-  expect_s3_class(episodic_ui_pyramid(demo), "shiny.tag.list")
-  expect_s3_class(
-    episodic_ui_pyramid(data.frame(
-      band = character(0),
-      m = integer(0),
-      v = integer(0)
-    )),
-    "shiny.tag"
-  )
-
   expect_s3_class(episodic_ui_state_dot("new"), "shiny.tag")
   expect_type(episodic_ui_state_colour("new"), "character")
   expect_type(episodic_ui_state_colour("unknown_state"), "character")
@@ -666,14 +655,6 @@ test_that("chart builders produce ggplot objects for typical and edge-case input
     upperbound = c(2, 2, 2, 2, 2, 2)
   )
   expect_s3_class(episodic_ui_trend_chart(trend), "ggplot")
-
-  series <- data.frame(
-    week_start = as.Date("2025-01-06") + (0:3) * 7,
-    n_tests = c(10, 12, 8, 15),
-    n_cases = c(1, 3, 2, 4),
-    positivity = c(0.1, 0.25, 0.25, 0.27)
-  )
-  expect_s3_class(episodic_ui_denominator_chart(series), "ggplot")
 
   # A week without an expectation is a gap in the line, not a warning.
   trend$expected[2] <- NA

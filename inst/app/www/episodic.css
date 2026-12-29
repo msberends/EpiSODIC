@@ -115,7 +115,6 @@ a:not([class]) {
 .episodic-form-group select,
 .episodic-search-input,
 .episodic-select,
-.episodic-date-input,
 .episodic-ov-find,
 .episodic-ov-rationale,
 .episodic-ov-note-form textarea,
@@ -129,7 +128,6 @@ a:not([class]) {
 .episodic-panel,
 .episodic-statgrid,
 .episodic-trajectory,
-.episodic-pathogen-controls,
 .episodic-locked-card,
 .episodic-ov-card {
   background: var(--episodic-surface);
@@ -437,9 +435,7 @@ body {
    real one for the recalculating spinner, so a pane being rebuilt says
    so in place rather than emptying.
 
-   Each of the three renderers (episodic_ui_rail(), episodic_ui_dossier(),
-   episodic_ui_assessment_rail()) hands its container a tagList of several
-   top-level tags rather than one wrapping div, for the same reason this
+   A renderer may hand its container a tagList of several top-level tags rather than one wrapping div, for the same reason this
    comment gives: a second div here would be the box, not this one. Shiny
    itself reacts to that shape by setting the container's own `display`
    to `contents` - the right default for an anonymous wrapper, but it
@@ -944,28 +940,6 @@ body {
   justify-content: center;
 }
 
-/* Two side-by-side panels that are otherwise unrelated: interpretation +
-   notes in the dossier, and care-line + institution breakdowns on the
-   Pathogen screen. Classes rather than each caller's own inline
-   `style="display:flex;..."`, for the same reason as
-   .episodic-header-right above - a media query cannot stack
-   them below 768px without reaching past an inline style's own
-   specificity. -wide keeps the interpretation column's 60% floor; the
-   plain column has none, since two equal-width breakdown panels do not
-   need one. */
-.episodic-split-row {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-}
-.episodic-split-col {
-  flex: 1;
-  min-width: 0;
-}
-.episodic-split-col-wide {
-  flex: 1;
-  min-width: 60%;
-}
 
 .episodic-interpretation p {
   font-size: 1.038rem;
@@ -1015,31 +989,6 @@ body {
   width: 30px;
   font-size: 0.923rem;
   text-align: end;
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
-}
-
-.episodic-pyramid-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 7px;
-}
-.episodic-pyramid-side-left {
-  flex: 1;
-  display: flex;
-  justify-content: flex-end;
-}
-.episodic-pyramid-side-right {
-  flex: 1;
-}
-.episodic-pyramid-bar-m { height: 15px; background: var(--episodic-chart-male); }
-.episodic-pyramid-bar-f { height: 15px; background: var(--episodic-chart-female); }
-.episodic-pyramid-band {
-  width: 56px;
-  text-align: center;
-  font-size: 0.846rem;
-  color: var(--episodic-muted);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
@@ -1470,16 +1419,6 @@ dl.episodic-settings dd { margin: 0; }
   margin-top: 16px;
 }
 
-/* Pathogen screen: pathogen + period selection.
-
-   The verdict picker in the assessment rail is a vertical stack of
-   full-width buttons, which is right for a 250px column and wrong for a
-   row of six period presets across a full-width screen - hence the
-   inline modifier rather than a second picker component. */
-.episodic-pathogen-controls {
-  padding: 14px 18px;
-  margin-bottom: 16px;
-}
 .episodic-picker-inline {
   display: flex;
   flex-wrap: wrap;
@@ -1492,17 +1431,7 @@ dl.episodic-settings dd { margin: 0; }
   margin-bottom: 0;
   white-space: nowrap;
 }
-/* The curve's y axis switch: at the end of the line, above the chart. */
-.episodic-curve-scale {
-  justify-content: flex-end;
-  margin-bottom: 8px;
-}
-.episodic-curve-scale .episodic-picker-btn {
-  font-size: 0.846rem;
-  padding: 4px 10px;
-}
-.episodic-select,
-.episodic-date-input {
+.episodic-select {
   font-family: var(--episodic-font);
   font-size: 0.962rem;
   padding: 6px 10px;
@@ -1512,11 +1441,6 @@ dl.episodic-settings dd { margin: 0; }
 .episodic-select {
   min-width: 320px;
   max-width: 100%;
-}
-.episodic-pathogen-period-label {
-  font-size: 0.885rem;
-  color: var(--episodic-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Cluster ids in tables: tabular figures so a column of them lines up,
@@ -1954,7 +1878,6 @@ dl.episodic-settings dd { margin: 0; }
   .episodic-form-group textarea,
   .episodic-form-group select,
   .episodic-select,
-  .episodic-date-input,
   .episodic-search-input,
   .episodic-form-group input[type="text"]::placeholder,
   .episodic-form-group textarea::placeholder {
@@ -2279,18 +2202,7 @@ dl.episodic-settings dd { margin: 0; }
     outline-offset: -2px;
   }
 
-  /* Two side-by-side pairs that otherwise never stack below 768px - see
-     .episodic-split-row's own comment further up for why these are
-     classes rather than each caller's inline style. */
-  .episodic-split-row {
-    flex-direction: column;
-  }
-  .episodic-split-col,
-  .episodic-split-col-wide {
-    width: 100%;
-    min-width: 0;
-  }
-
+  
   /* The Instance screen's cards go to one column. */
   .episodic-instance-cards {
     grid-template-columns: 1fr;
@@ -4734,12 +4646,6 @@ span.episodic-in-dot-open {
 }
 .episodic-pv-season-table .episodic-in-num {
   text-align: end;
-}
-/* Before a run has summarised the pathogens, the earlier screen fills
-   the whole width. */
-.episodic-body-pathogens:has(.episodic-pv-legacy) .episodic-pane-rail,
-.episodic-body-pathogens:has(.episodic-pv-legacy) .episodic-pane-assessment {
-  display: none !important;
 }
 .episodic-pv-sep,
 .episodic-pv-full {

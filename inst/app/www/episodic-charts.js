@@ -78,6 +78,7 @@
       data.points.forEach(function (p) {
         if (has(p.bar)) { s.appendChild(svg("rect", { x: x(p.x) - w / 2, y: y(p.bar), width: w, height: Math.max(0, y(0) - y(p.bar)), "class": "episodic-chart-bar" })); }
       });
+      if (!right) { return; }
       s.appendChild(svg("path", { d: line(data.points, "line", x, right), "class": "episodic-chart-positivity" }));
       data.points.forEach(function (p) {
         if (has(p.line)) { s.appendChild(svg("circle", { cx: x(p.x), cy: right(p.line), r: Math.min(2.6, Math.max(1, step / 3)), "class": "episodic-chart-point" })); }
