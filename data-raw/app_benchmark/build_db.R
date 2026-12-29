@@ -77,7 +77,7 @@ if (grepl("^mysql://", target)) {
 for (i in seq_along(run_dates)) {
   day <- run_dates[[i]]
   t1 <- Sys.time()
-  episodic_run_cron(
+  episodic_cron(
     cases = cases[which(as.Date(cases$receipt_date) <= day), , drop = FALSE],
     db_path = target,
     denominators = denominators[which(as.Date(denominators$sample_date) <= day), , drop = FALSE],

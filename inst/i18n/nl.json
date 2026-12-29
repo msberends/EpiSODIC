@@ -858,6 +858,7 @@
   "ov.as.actions": "Acties",
   "ov.as.add_note": "+ Notitie toevoegen (geen beoordeling; zichtbaar voor collega's)",
   "ov.as.autoclose": "Nog niet beoordeeld: sluit vanzelf na {n} runs zonder detectie ({part} van {n} tot nu toe).",
+  "ov.as.by_detector": "Door {detector}",
   "ov.as.cancel": "Annuleren",
   "ov.as.changed": "Gewijzigd sinds de beoordeling",
   "ov.as.changed_since": "Gewijzigd sinds {date}",

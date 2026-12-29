@@ -94,7 +94,7 @@ CREATE TABLE episodic_detection_run (
   host              TEXT NOT NULL,
   account           TEXT NOT NULL,
   started_at        TEXT NOT NULL,
-  -- The run's own business date, as passed to episodic_run_cron(). Nearly
+  -- The run's own business date, as passed to episodic_cron(). Nearly
   -- always the date part of started_at, but not by construction: a
   -- backfill or a replay names the date it is standing in for, and the
   -- reporting-delay calculation reads this, not the wall clock.
@@ -1150,7 +1150,7 @@ CREATE TABLE episodic_import_event (
   import_id               INTEGER PRIMARY KEY AUTOINCREMENT,
   run_id                  INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
   imported_at             TEXT NOT NULL,
-  -- The registered source, NULL for a file handed to episodic_run_cron()
+  -- The registered source, NULL for a file handed to episodic_cron()
   -- through `imports`.
   source_name             TEXT,
   location                TEXT,

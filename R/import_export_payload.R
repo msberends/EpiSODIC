@@ -51,7 +51,7 @@ episodic_import_export_columns_after <- function(version) {
 #' The columns of the `cases` table in this payload version, and their types
 #'
 #' Exactly the case data columns (`episodic_case_columns`), so an import
-#' hands `episodic_run_cron()` the shape any other feed has. `age` is the
+#' hands `episodic_cron()` the shape any other feed has. `age` is the
 #' one integer column; every other is text, dates as `YYYY-MM-DD`.
 #' @keywords internal
 #' @noRd

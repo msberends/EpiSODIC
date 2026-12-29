@@ -65,7 +65,7 @@ episodic_scheduled_report_terminal <- function(cluster_row) {
 
 #' Send every scheduled report that is due, after a cron run commits
 #'
-#' Called by [episodic_run_cron()] once the detection transaction has
+#' Called by [episodic_cron()] once the detection transaction has
 #' committed and `episodic_notify()` has run, on the same "never block
 #' the run" footing: one subscription's failure (a misconfigured
 #' channel, an unreachable SMTP relay) is logged and skipped, never

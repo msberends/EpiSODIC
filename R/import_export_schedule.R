@@ -18,7 +18,7 @@
 # ===================================================================== #
 
 # Export schedules and import sources: registered on the dashboard by an
-# admin, carried out by episodic_run_cron().
+# admin, carried out by episodic_cron().
 #
 # Both are app-owned and event-sourced (episodic_export_schedule_event,
 # episodic_import_source_event), the pattern scheduled reports follow:

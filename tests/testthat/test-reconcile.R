@@ -345,7 +345,7 @@ test_that("a failed run inside the cron transaction leaves no partial state", {
   # The run refuses out loud - the operator whose extract this is has to
   # hear about it - and still records the attempt.
   expect_error(
-    episodic_run_cron(
+    episodic_cron(
       db_path = path,
       cases = bad_source,
       run_date = as.Date("2024-01-05")
@@ -1079,7 +1079,7 @@ test_that("a scoring closure that queries the database is scored and stored corr
   on.exit(DBI::dbDisconnect(env$con))
 
   # The behavioural companion to test-db_reentrancy.R. The real
-  # priority_score_fn (episodic_run_cron()) queries `con` itself, via
+  # priority_score_fn (episodic_cron()) queries `con` itself, via
   # episodic_app_density(). Passed inline as an argument to the cluster
   # write, that query would be a promise forced inside dbExecute() after
   # the driver had already prepared the statement - which on MariaDB frees

@@ -310,7 +310,7 @@ test_that("a run after an epidemic is confirmed expects a usual season, and reco
   other <- tempfile(fileext = ".sqlite")
   on.exit(unlink(c(path, other)))
   run <- function(db_path, run_date) {
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       db_path = db_path,
       cases = cases[as.Date(cases$sample_date) <= run_date, ],
       run_date = run_date

@@ -31,7 +31,7 @@ blank.
 \details{
 This function is a synthetic example showing the expected shape: weekly
 counts of a multiplex GI PCR panel that also reports Norovirus. Use it as
-a template for your own data, which you pass to \code{\link[=episodic_run_cron]{episodic_run_cron()}} as
+a template for your own data, which you pass to \code{\link[=episodic_cron]{episodic_cron()}} as
 \code{denominators} - a data frame or \code{tibble} with the same five
 columns: \code{pathogen}, \code{sample_date} (week start), \code{care_line},
 \code{area_code} (may be \code{NA}), and \code{n_tests}.

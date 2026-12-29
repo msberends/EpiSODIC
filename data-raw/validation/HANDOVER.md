@@ -844,7 +844,7 @@ The study of 0.9 ran on commit `047708f1` (seeds 103 to 170, code digest
 `*_0.30.0.*`; it stands on its own.
 
 Added after it: `R/detect.R`, with `episodic_detector()`, which replays
-`episodic_run_cron()` week by week in a database of its own. No file that
+`episodic_cron()` week by week in a database of its own. No file that
 detects was changed, so the study stands, though the code digest, which
 covers all of `R/`, is another. On development seeds 1011, 1012 and 1013
 (four years of history, 13 and 8 weekly runs) its clusters, the cases in
@@ -1025,7 +1025,7 @@ log-uniformly from 3 to 84 days, whatever the pathogen and setting
 l. 1961 to 2041). `episodic_generator()` (`R/simulate_outbreaks.R`)
 uses the same spread model and draws size and duration per setting and
 pathogen from surveillance studies (`inst/extdata/outbreak_parameters.csv`,
-`episodic_simulation_parameters()`). The manuscript describes the
+`episodic_generator_parameters()`). The manuscript describes the
 generator as drawing "sizes, durations and spread by setting and
 pathogen" from the literature: that is the second, not the one every
 result was measured with. The 0.28.0 study (seeds 1 to 34) and both
@@ -1258,7 +1258,7 @@ others served only the `reference_shapes` scenario, below).
   `man/episodic_validate_comparator.Rd`) describe the old ones.
 - Density: `c(half = 3, single = 6, double = 12)` outbreaks per history
   (l. 108). With realistic sizes most outbreaks are small. Before the
-  study, compute from `episodic_simulation_parameters()` the expected
+  study, compute from `episodic_generator_parameters()` the expected
   share of outbreaks of 5 or more cases, and from it the number of
   histories or the density that gives the 5-or-more group a usable
   interval (decision 4). How many is the maintainer's choice.
@@ -1409,7 +1409,7 @@ at the same instant as its first, so it can say nothing about timeliness.
 The harness therefore steps `run_date` forward one week at a time and
 hands each run **only the cases with `sample_date <= run_date`** - what a
 laboratory extract taken that day would actually have contained. Each run
-is a full `episodic_run_cron()`: detection, reconciliation, priority
+is a full `episodic_cron()`: detection, reconciliation, priority
 scoring, lattice suppression. Clusters persist between runs exactly as
 they do in production.
 

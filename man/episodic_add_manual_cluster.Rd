@@ -117,7 +117,7 @@ filtering, sorting and geography panels, exactly like a detected
 cluster), but its case-level detail, if you supply any, is stored
 separately in \code{episodic_cluster_manual_case} and never touches
 \code{episodic_case}. It is therefore also never picked up by
-\code{\link[=episodic_run_cron]{episodic_run_cron()}}'s reconciliation or automatic closure - a manual
+\code{\link[=episodic_cron]{episodic_cron()}}'s reconciliation or automatic closure - a manual
 cluster only closes when an epidemiologist records that verdict.
 }
 \details{

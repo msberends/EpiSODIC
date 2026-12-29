@@ -603,9 +603,19 @@
     var rowY = function (i) { return 10 + i * 20; };
     var fired = {};
     (data.detections || []).forEach(function (d) { (fired[d.k] = fired[d.k] || []).push(d); });
-    var root = svg("svg", { viewBox: "0 0 352 150", role: "img", "class": "episodic-ov-track-svg" });
+    var root = svg("svg", { viewBox: "0 0 352 150", role: "group", "class": "episodic-ov-track-svg" });
     keys.forEach(function (k, i) {
-      root.appendChild(svg("text", { x: 0, y: rowY(i), "font-size": 10.5, "dominant-baseline": "middle", "class": fired[k] ? "episodic-ov-track-on" : "episodic-ov-track-off", text: data.detectorNames[k] }));
+      /* The same button as a detector's name in the text: it opens the
+         detectors modal. */
+      var name = svg("foreignObject", { x: 0, y: rowY(i) - 8, width: 76, height: 16 });
+      name.appendChild(el("button", {
+        type: "button",
+        "class": "episodic-detector-link episodic-ov-track-name" + (fired[k] ? "" : " episodic-ov-track-off"),
+        "data-episodic-detector": k,
+        "aria-haspopup": "dialog",
+        text: data.detectorNames[k]
+      }));
+      root.appendChild(name);
       root.appendChild(svg("line", { x1: 78, x2: 346, y1: rowY(i), y2: rowY(i), "class": "episodic-ov-track-lane" }));
     });
     var seen = {};

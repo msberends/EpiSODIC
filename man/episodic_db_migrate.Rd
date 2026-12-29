@@ -30,7 +30,7 @@ brings your existing database along - in one transaction per step, so
 a failed migration leaves the database exactly as it was.
 }
 \details{
-You rarely need to call this yourself: \code{\link[=episodic_run_cron]{episodic_run_cron()}} does it
+You rarely need to call this yourself: \code{\link[=episodic_cron]{episodic_cron()}} does it
 at the start of every run that finds the database behind the installed
 package, unless \code{database.auto_migrate} is set to \code{false} in your
 configuration. Call it directly where schema changes go through change
@@ -61,7 +61,7 @@ A database from before schema version 25 was written by a pre-release
 EpiSODIC and cannot be brought forward: it is refused, with an error
 saying so, whether it carries an older version or none at all.
 Recreate it with \code{\link[=episodic_db_create]{episodic_db_create()}} (\code{overwrite = TRUE}) and run
-\code{\link[=episodic_run_cron]{episodic_run_cron()}}, whose first run backfills the case history.
+\code{\link[=episodic_cron]{episodic_cron()}}, whose first run backfills the case history.
 Assessments, declarations and dashboard accounts in the old database
 are not carried over.
 }

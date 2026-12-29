@@ -58,7 +58,7 @@ episodic_config_resolve <- function(episodic_config_path = Sys.getenv("EPISODIC_
 # and a detection run each do it dozens of times for a value that is a
 # function of the files alone. Cached per instance path *and* per file
 # stamp, so an operator who edits their YAML between two
-# `episodic_run_cron()` calls in one R session gets the file they just
+# `episodic_cron()` calls in one R session gets the file they just
 # wrote rather than the one this session happened to read first.
 episodic_config_cache <- new.env(parent = emptyenv())
 

@@ -135,7 +135,7 @@ test_that("a run counts genogroup II towards Norovirus, and the dashboard reads 
     # The same patient as K1, a few days on: one Norovirus episode.
     pathogen_family_case("K4", "2025-01-06", "Norovirus genogroup I", patient_key = "P-K1")
   )
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     cases = cases,
     db_path = path,
     run_date = as.Date("2025-01-10"),

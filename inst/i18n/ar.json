@@ -858,6 +858,7 @@
   "ov.as.actions": "إجراءات",
   "ov.as.add_note": "+ إضافة ملاحظة (ليست تقييمًا؛ مرئية للزملاء)",
   "ov.as.autoclose": "لم يُقيَّم بعد: يُغلق تلقائيًا بعد {n} تشغيلات دون كشف ({part} من {n} حتى الآن).",
+  "ov.as.by_detector": "بواسطة {detector}",
   "ov.as.cancel": "إلغاء",
   "ov.as.changed": "تغيّر منذ التقييم",
   "ov.as.changed_since": "تغيّر منذ {date}",

@@ -219,7 +219,7 @@ episodic_farrington_tested <- function(x) {
 #' continuous expected/upperbound series rather than only the current
 #' week's alarm status (see `episodic_detect_farrington()`). This
 #' function returns that series; the caller
-#' (`episodic_run_cron()`) is responsible for upserting it into
+#' (`episodic_cron()`) is responsible for upserting it into
 #' `episodic_stream_trend`.
 #'
 #' Only the trailing `n_weeks_to_compute` weeks are (re-)evaluated per call,

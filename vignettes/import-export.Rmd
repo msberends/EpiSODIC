@@ -101,10 +101,10 @@ partner <- episodic_cases_import(
   trusted_senders = "keys/partner_signing.pub"
 )
 
-episodic_run_cron(cases = my_cases, imports = partner)
+episodic_cron(cases = my_cases, imports = partner)
 ```
 
-`episodic_cases_import()` opens the file with the key in `EPISODIC_IMPORT_KEY` (or the `passphrase`), verifies it in full, and returns its cases as a validated data frame in the case data format. It does not write to the database. The case tables belong to the detection run, so imported cases enter the way all cases do, through `episodic_run_cron()`, with the same checks, deduplication and audit trail, and each import is recorded in `episodic_import_event` against the run that consumed it.
+`episodic_cases_import()` opens the file with the key in `EPISODIC_IMPORT_KEY` (or the `passphrase`), verifies it in full, and returns its cases as a validated data frame in the case data format. It does not write to the database. The case tables belong to the detection run, so imported cases enter the way all cases do, through `episodic_cron()`, with the same checks, deduplication and audit trail, and each import is recorded in `episodic_import_event` against the run that consumed it.
 
 What the import does to the cases:
 
@@ -138,7 +138,7 @@ A partner's postcodes may fall outside your `EPISODIC_PC_PROVINCE_MAP` or your a
 
 An admin account reaches the Import and export screen from its card on the Instance screen. It shows the instance identifier, offers a download of an export (built with the dashboard process's own `EPISODIC_EXPORT_SIGNING_KEY`), and lists the export schedules, the import sources and the audit trail of every export and import. Non-admin accounts see neither the card nor the screen.
 
-**Export schedules** are carried out by `episodic_run_cron()` after its detection transaction has committed, the way scheduled reports are. Each covers a rolling window, the last N days up to the run date, every M days; the window must be at least as long as the interval, and is best somewhat longer, so consecutive exports overlap. The overlap is harmless: imports are append-only on prefixed keys, so a case carried by two files is taken in once. An export that fails is recorded and logged and never fails the run.
+**Export schedules** are carried out by `episodic_cron()` after its detection transaction has committed, the way scheduled reports are. Each covers a rolling window, the last N days up to the run date, every M days; the window must be at least as long as the interval, and is best somewhat longer, so consecutive exports overlap. The overlap is harmless: imports are append-only on prefixed keys, so a case carried by two files is taken in once. An export that fails is recorded and logged and never fails the run.
 
 **Import sources** are fetched by every run before detection, and their cases enter in the same transaction as your own. A source that fails (unreachable, a wrong key, a forged file) is recorded with its reason and marks the run `partial`, with the source and the reason on the run row; the run goes on with everything else. It is never skipped in silence.
 
@@ -219,7 +219,7 @@ Nothing else is in plaintext. The sender, the range, the row counts and the sche
 ## See also
 
 - [**Getting your data in**](https://msberends.github.io/EpiSODIC/articles/data-format.html) for the case data format an import returns, and the geographic reference data that decides where a partner's cases can be placed.
-- [**Deployment**](https://msberends.github.io/EpiSODIC/articles/deployment.html) for scheduling `episodic_run_cron()`, which fetches the import sources and carries out the export schedules, and for admin accounts.
+- [**Deployment**](https://msberends.github.io/EpiSODIC/articles/deployment.html) for scheduling `episodic_cron()`, which fetches the import sources and carries out the export schedules, and for admin accounts.
 - [**Environment variables**](https://msberends.github.io/EpiSODIC/articles/environment-variables.html) for `EPISODIC_IMPORT_KEY`, `EPISODIC_EXPORT_SIGNING_KEY` and every other `EPISODIC_*` variable.
 - [**Tuning detection for your catchment**](https://msberends.github.io/EpiSODIC/articles/tuning-detection.html) for the `export.fields` and `export.pc_characters` configuration keys.
 - `?episodic_cases_export` and `?episodic_cases_import` for the API-level documentation.

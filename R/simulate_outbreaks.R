@@ -31,8 +31,8 @@
 #' detection, to train or evaluate a model, to teach, or to try a report
 #' on, without any patient data.
 #'
-#' [episodic_simulate_outbreaks()] returns the outbreaks alone, one row
-#' per outbreak.
+#' `episodic_synthetic_ground_truth(cases)$outbreaks` lists the outbreaks
+#' themselves, one row each.
 #'
 #' @section What an outbreak is based on:
 #'
@@ -47,7 +47,7 @@
 #' the trigger condition of a detector; `vignette("detection-validation")`
 #' gives each element against its sources. Its size and duration follow surveillance
 #' figures for its own pathogen and setting, and
-#' [episodic_simulation_parameters()] gives each figure with its source,
+#' [episodic_generator_parameters()] gives each figure with its source,
 #' and says which are reported, derived or assumed. It begins on a day
 #' drawn from the season of its own pathogen, so influenza outbreaks come
 #' in winter.
@@ -102,7 +102,7 @@
 #'   today by default.
 #' @param pathogens Pathogens to include, in the background and the
 #'   outbreaks: `NULL` (the default) for all eight, or some of those named
-#'   in [episodic_simulation_parameters()].
+#'   in [episodic_generator_parameters()].
 #' @param settings Where outbreaks may begin: any of `"hospital"`, `"ltc"`
 #'   (long-term care) and `"community"`; `NULL` (the default) for all
 #'   three. The background always covers the whole region.
@@ -123,7 +123,7 @@
 #'   municipalities dominated by one, and about ten postcode areas instead
 #'   of thirty.
 #' @param parameters The size and duration of outbreaks by setting and
-#'   pathogen, as [episodic_simulation_parameters()] returns them. Change
+#'   pathogen, as [episodic_generator_parameters()] returns them. Change
 #'   its quartiles to simulate outbreaks of other sizes or durations.
 #' @param seed A whole number for the same data every time. `NULL` (the
 #'   default) draws from the session's own random stream. One seed gives
@@ -162,24 +162,9 @@
 #'   `outbreak_id`, the answer no detector may see, it satisfies
 #'   [episodic_check_cases()], so EpiSODIC itself can run on it:
 #'   `cases$outbreak_id <- NULL`.
-#'
-#'   `episodic_simulate_outbreaks()`: a data frame of `n_outbreaks` rows:
-#'   \describe{
-#'     \item{`outbreak_id`}{`"OB001"` and so on.}
-#'     \item{`pathogen`, `setting`}{What it was, and where it began.}
-#'     \item{`first_day`, `last_day`, `duration_days`}{The sample dates of
-#'       its first and last case, and the days from one to the other with
-#'       both counted.}
-#'     \item{`n_patients`, `n_cases`}{Patients in the outbreak, and those
-#'       of them with a laboratory-confirmed result (see `confirmed`).}
-#'     \item{`n_institutions`, `n_places`}{Institutions with a case, and
-#'       places with one, where each ward of a hospital is a place.}
-#'     \item{`institution_key`, `ward`}{The institution and ward, `NA`
-#'       when there were several.}
-#'   }
 #' @references
 #' The sources of size and duration are at
-#' [episodic_simulation_parameters()]. Those of spread and confirmation:
+#' [episodic_generator_parameters()]. Those of spread and confirmation:
 #'
 #' ARHAI Scotland. Annual Report 2024, chapter Incidents and outbreaks.
 #' NHS National Services Scotland; 2025.
@@ -281,7 +266,7 @@
 #' resistant) microorganisms in the Netherlands: characteristics of
 #' outbreaks in 2012-2021. Antimicrob Resist Infect Control 2023;12:143.
 #' \doi{10.1186/s13756-023-01350-9}
-#' @seealso [episodic_simulation_parameters()], [episodic_synthetic_ground_truth()],
+#' @seealso [episodic_generator_parameters()], [episodic_synthetic_ground_truth()],
 #'   [episodic_validate_detection()]
 #' @examples
 #' cases <- episodic_generator(n_rows = 500, n_outbreaks = 5, seed = 1)
@@ -290,13 +275,13 @@
 #' # Which cases belong to an outbreak
 #' table(cases$outbreak_id, useNA = "ifany")
 #'
-#' # Outbreaks only, one row each
-#' episodic_simulate_outbreaks(n_outbreaks = 5, seed = 1)
+#' # The outbreaks themselves, one row each
+#' episodic_synthetic_ground_truth(cases)$outbreaks
 #'
 #' # Norovirus in care homes, a third of the patients confirmed
-#' episodic_simulate_outbreaks(
-#'   n_outbreaks = 5, pathogens = "Norovirus", settings = "ltc",
-#'   confirmed = 1 / 3, seed = 1
+#' norovirus <- episodic_generator(
+#'   n_rows = 500, n_outbreaks = 5, pathogens = "Norovirus",
+#'   settings = "ltc", confirmed = 1 / 3, seed = 1
 #' )
 #' @export
 episodic_generator <- function(n_rows = 2000,
@@ -307,7 +292,7 @@ episodic_generator <- function(n_rows = 2000,
                                     settings = NULL,
                                     confirmed = 1,
                                     geography = "northern",
-                                    parameters = episodic_simulation_parameters(),
+                                    parameters = episodic_generator_parameters(),
                                     seed = NULL,
                                     onset_window = NULL,
                                     outbreaks_per_month = NULL,
@@ -407,8 +392,13 @@ episodic_generator <- function(n_rows = 2000,
   cases
 }
 
-#' @rdname episodic_generator
-#' @export
+#' The outbreaks of the generator without a background, one row each
+#'
+#' For the generator's own results (`data-raw/abstract_escmid_2027`), its
+#' tests and the demo, which need outbreaks in numbers and no cases.
+#' @inheritParams episodic_generator
+#' @keywords internal
+#' @noRd
 episodic_simulate_outbreaks <- function(n_outbreaks = 100,
                                         start_date = end_date - 729,
                                         end_date = Sys.Date(),
@@ -416,7 +406,7 @@ episodic_simulate_outbreaks <- function(n_outbreaks = 100,
                                         settings = NULL,
                                         confirmed = 1,
                                         geography = "northern",
-                                        parameters = episodic_simulation_parameters(),
+                                        parameters = episodic_generator_parameters(),
                                         seed = NULL,
                                         onset_window = NULL,
                                         outbreaks_per_month = NULL,
@@ -463,8 +453,7 @@ episodic_simulate_outbreaks <- function(n_outbreaks = 100,
 
 #' The EpiSODIC Generator: Sizes and Durations, with Their Sources
 #'
-#' The figures [episodic_generator()] and
-#' [episodic_simulate_outbreaks()] draw outbreaks from: for every setting
+#' The figures [episodic_generator()] draws outbreaks from: for every setting
 #' and pathogen, the quartiles of the number of patients and of the days
 #' from the first case to the last, and the source of each.
 #'
@@ -557,19 +546,19 @@ episodic_simulate_outbreaks <- function(n_outbreaks = 100,
 #' \doi{10.1186/s13756-023-01350-9}
 #' @seealso [episodic_generator()]
 #' @examples
-#' parameters <- episodic_simulation_parameters()
+#' parameters <- episodic_generator_parameters()
 #' parameters[, c("setting", "pathogen", "size_median", "size_source", "size_basis")]
 #'
 #' # Hospital norovirus outbreaks twice as large
 #' larger <- parameters$setting == "hospital" & parameters$pathogen == "Norovirus"
 #' size <- c("size_q25", "size_median", "size_q75")
 #' parameters[larger, size] <- 2 * parameters[larger, size]
-#' episodic_simulate_outbreaks(
-#'   n_outbreaks = 5, pathogens = "Norovirus", settings = "hospital",
-#'   parameters = parameters, seed = 1
+#' cases <- episodic_generator(
+#'   n_rows = 500, n_outbreaks = 5, pathogens = "Norovirus",
+#'   settings = "hospital", parameters = parameters, seed = 1
 #' )
 #' @export
-episodic_simulation_parameters <- function() {
+episodic_generator_parameters <- function() {
   path <- system.file("extdata", "outbreak_parameters.csv", package = "EpiSODIC")
   if (!nzchar(path)) {
     stop(
@@ -698,7 +687,7 @@ episodic_simulation_design <- function(start_date,
   if (nrow(pairs) == 0) {
     stop(
       "No outbreaks of ", paste(pathogens, collapse = ", "), " are described for ",
-      paste(settings, collapse = ", "), "; see episodic_simulation_parameters().",
+      paste(settings, collapse = ", "), "; see episodic_generator_parameters().",
       call. = FALSE
     )
   }
@@ -899,7 +888,7 @@ episodic_simulation_check_parameters <- function(parameters, pathogens) {
   )
   needed <- c("setting", "pathogen", numbers)
   problem <- function(...) {
-    stop("`parameters` ", ..., "; see episodic_simulation_parameters().", call. = FALSE)
+    stop("`parameters` ", ..., "; see episodic_generator_parameters().", call. = FALSE)
   }
   if (!is.data.frame(parameters) || nrow(parameters) == 0) {
     problem("must be a data frame")

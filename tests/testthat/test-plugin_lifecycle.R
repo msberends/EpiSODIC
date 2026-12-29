@@ -213,7 +213,7 @@ test_that("plugins enabled for after a run run once the run has committed, and c
 
   path <- tempfile(fileext = ".sqlite")
   withr::defer(unlink(path))
-  log <- testthat::capture_messages(run_id <- episodic_run_cron(
+  log <- testthat::capture_messages(run_id <- episodic_cron(
     db_path = path,
     cases = function() episodic_test_cases(start_date = as.Date("2024-06-01"), end_date = as.Date("2024-08-31"), seed = 3),
     run_date = as.Date("2024-08-31"),

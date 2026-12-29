@@ -38,13 +38,13 @@
 #'   they are counted, warned about, and recorded against the run, which
 #'   finishes `partial` rather than `success`.
 #'
-#' Not exported: an operator supplies a source to [episodic_run_cron()] via
+#' Not exported: an operator supplies a source to [episodic_cron()] via
 #' `institution_activity`; this is the internal write step run
 #' against it.
 #' @keywords internal
 #' @noRd
 episodic_institution_activity_load <- function(con, activity) {
-  # Checked by episodic_run_cron() before the run starts as well, so a
+  # Checked by episodic_cron() before the run starts as well, so a
   # problem with this feed reaches the operator the same way a problem
   # with the case and denominator feeds does.
   episodic_validate_institution_activity(activity)
@@ -129,7 +129,7 @@ episodic_institution_activity_load <- function(con, activity) {
 
 #' Check the optional institution activity feed against its own requirements
 #'
-#' Split out of the load step so [episodic_run_cron()] can run it before
+#' Split out of the load step so [episodic_cron()] can run it before
 #' the run writes anything, mirroring `episodic_validate_denominators()`.
 #'
 #' @param activity A data frame (or tibble) with `institution_key`,
@@ -181,7 +181,7 @@ episodic_validate_institution_activity <- function(activity) {
 #'
 #' The same purpose as [episodic_check_cases()], for the optional
 #' `institution_activity` feed: every check
-#' [episodic_run_cron()] would refuse a run over, reported instead of
+#' [episodic_cron()] would refuse a run over, reported instead of
 #' thrown, plus a couple of things worth a look. Nothing is written, no
 #' database is needed.
 #'
@@ -473,7 +473,7 @@ episodic_check_institution_activity_advice <- function(activity) {
 #' This function is a synthetic example showing the expected shape: weekly
 #' patient-days per hospital, modelled as bed count times occupancy, with a
 #' realistic winter peak. Use it as a template for your own data, which you
-#' pass to [episodic_run_cron()] as `institution_activity` -
+#' pass to [episodic_cron()] as `institution_activity` -
 #' normally a data frame or `tibble`.
 #'
 #' @param institutions A data frame (or tibble) of institutions from

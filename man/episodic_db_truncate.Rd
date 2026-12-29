@@ -20,7 +20,7 @@ no EpiSODIC tables to begin with.
 A hard reset back to "freshly created, no data" - every row in every
 EpiSODIC table is deleted, but the tables, indexes and constraints
 stay exactly as \code{\link[=episodic_db_create]{episodic_db_create()}} built them, so the database is
-immediately ready for a new \code{\link[=episodic_run_cron]{episodic_run_cron()}} without a schema
+immediately ready for a new \code{\link[=episodic_cron]{episodic_cron()}} without a schema
 migration. This includes \code{episodic_app_user}: dashboard accounts are
 data too, and are deleted along with everything else - there is
 nothing this function leaves behind to sign in with afterwards. The

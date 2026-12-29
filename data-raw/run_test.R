@@ -32,7 +32,7 @@ if (!file.exists(db_path)) {
   # seasonal baseline across every institution/pathogen/PC combination,
   # with simulated outbreaks in it - and one epidemiologist account to
   # sign in with.
-  episodic_run_cron(
+  episodic_cron(
     db_path,
     cases = simulated_cases,
     denominators = episodic_synthetic_denominators
@@ -57,7 +57,7 @@ if (!file.exists(db_path)) {
 # reconciliation across runs, the Activiteit log with more than one run
 # recorded, and the Prestatie screen's timeliness figures once a few
 # clusters have been assessed:
-# episodic_run_cron(db_path, cases = simulated_cases,
+# episodic_cron(db_path, cases = simulated_cases,
 #                   denominators = episodic_synthetic_denominators)
 
 # review the simulated data

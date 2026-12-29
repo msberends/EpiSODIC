@@ -43,7 +43,7 @@ EpiSODIC Generator (\code{\link[=episodic_generator]{episodic_generator()}}) and
 Detector (\code{\link[=episodic_detector]{episodic_detector()}}).
 
 Launches the Shiny dashboard against a database already populated by
-\code{\link[=episodic_run_cron]{episodic_run_cron()}}: an overview of monitored surveillance streams and
+\code{\link[=episodic_cron]{episodic_cron()}}: an overview of monitored surveillance streams and
 each cluster's dossier, with charts, its narrative interpretation, and
 an assessment form. Anyone can browse the dashboard; signing in is only
 required to record an assessment or classify a cluster.

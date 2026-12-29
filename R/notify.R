@@ -19,7 +19,7 @@
 
 #' How notifications work
 #'
-#' When [episodic_run_cron()] detects new clusters or fails, it can
+#' When [episodic_cron()] detects new clusters or fails, it can
 #' notify your team through one or more channels: ntfy, SMTP, sendmail,
 #' Microsoft 365, Teams (Power Automate Workflow webhook), or Slack.
 #' Notifications are configured in the instance YAML configuration file
@@ -38,7 +38,7 @@ NULL
 
 #' Dispatch notifications after a cron run
 #'
-#' Called by [episodic_run_cron()] after the transaction commits. Checks
+#' Called by [episodic_cron()] after the transaction commits. Checks
 #' which triggers fired (new clusters, run failure, stale data), builds
 #' the message, and sends it through every enabled channel.
 #'
@@ -1351,7 +1351,7 @@ episodic_notify_test <- function(episodic_config_path = Sys.getenv("EPISODIC_CON
 #' Set Up Microsoft 365 Authentication for Notifications
 #'
 #' Runs an interactive Azure AD login and caches the refresh token for
-#' subsequent unattended use by [episodic_run_cron()]. You only need to
+#' subsequent unattended use by [episodic_cron()]. You only need to
 #' run this once per server, unless the token expires. Requires the
 #' `Microsoft365R` and `AzureGraph` packages.
 #'

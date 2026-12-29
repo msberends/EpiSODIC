@@ -58,7 +58,7 @@
 #' @return Invisibly, a list with `n_supplied`, `n_deduplicated` and `n_inserted`.
 #'
 #' Not exported: an operator's own transform step supplies the case data
-#' to [episodic_run_cron()] via `cases`, which calls this internally
+#' to [episodic_cron()] via `cases`, which calls this internally
 #' with the pieces (`pathogen_config`, `run_id`) only a run in progress has
 #' - never something a caller assembles by hand.
 #' @keywords internal
@@ -69,7 +69,7 @@ episodic_cases_load <- function(con,
                                 run_id,
                                 origin_instance_id = NA_character_,
                                 resolved = NULL) {
-  # Validated by episodic_run_cron() before the run starts, so that a
+  # Validated by episodic_cron() before the run starts, so that a
   # data problem reaches the operator who can fix it rather than only the
   # run row - kept here as the last guard for any other caller.
   episodic_validate_cases(cases)
@@ -115,7 +115,7 @@ episodic_cases_load <- function(con,
       stop(
         "Pathogen name(s) that do not resolve to a known pathogen: ",
         paste0("\"", open, "\"", collapse = ", "),
-        ". Only episodic_run_cron() holds such cases until an admin decides.",
+        ". Only episodic_cron() holds such cases until an admin decides.",
         call. = FALSE
       )
     }

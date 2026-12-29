@@ -21,7 +21,7 @@ data set passed every check.
 \description{
 The same purpose as \code{\link[=episodic_check_cases]{episodic_check_cases()}}, for the optional
 \code{institution_activity} feed: every check
-\code{\link[=episodic_run_cron]{episodic_run_cron()}} would refuse a run over, reported instead of
+\code{\link[=episodic_cron]{episodic_cron()}} would refuse a run over, reported instead of
 thrown, plus a couple of things worth a look. Nothing is written, no
 database is needed.
 }

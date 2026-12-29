@@ -490,7 +490,7 @@ episodic_db_export_record <- function(con,
 #'   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
 #' )
 #' cases$outbreak_id <- NULL # the answer, which no detector may see
-#' episodic_run_cron(
+#' episodic_cron(
 #'   cases = cases,
 #'   db_path = db_path,
 #'   run_date = as.Date("2025-03-31")

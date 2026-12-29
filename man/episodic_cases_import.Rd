@@ -39,7 +39,7 @@ the case data columns, and the \code{"import"} attribute.
 Opens a file written by \code{\link[=episodic_cases_export]{episodic_cases_export()}} at another
 instance, verifies it in full, and returns its cases as a validated
 data frame in the case data format. It does \strong{not} write to the
-database: hand the result to \code{\link[=episodic_run_cron]{episodic_run_cron()}} as \code{imports}, and
+database: hand the result to \code{\link[=episodic_cron]{episodic_cron()}} as \code{imports}, and
 the cases are loaded, deduplicated, detected on and recorded like
 every other case, with the import itself recorded against that run.
 }
@@ -48,7 +48,7 @@ every other case, with the import itself recorded against that run.
   "partner.episodic",
   trusted_senders = "keys/partner_signing.pub"
 )
-episodic_run_cron(cases = my_cases, imports = partner)
+episodic_cron(cases = my_cases, imports = partner)
 }\if{html}{\out{</div>}}
 
 Nothing in the file is returned unless all of it holds: it must open
@@ -91,10 +91,10 @@ partner <- episodic_cases_import(
   trusted_senders = "keys/partner_signing.pub"
 )
 attr(partner, "import")$omitted_fields
-episodic_run_cron(cases = my_cases, imports = partner)
+episodic_cron(cases = my_cases, imports = partner)
 }
 }
 \seealso{
-\code{\link[=episodic_cases_export]{episodic_cases_export()}}, \code{\link[=episodic_run_cron]{episodic_run_cron()}},
+\code{\link[=episodic_cases_export]{episodic_cases_export()}}, \code{\link[=episodic_cron]{episodic_cron()}},
 \code{vignette("import-export")}
 }

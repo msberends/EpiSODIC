@@ -304,7 +304,7 @@ episodic_ui_ev_headline <- function(m, lang) {
     class = "episodic-ov-headline episodic-ev-headline",
     shiny::tags$div(
       class = "episodic-ev-headline-row",
-      shiny::tags$div(class = "episodic-ov-headline-text", episodic_ev_headline_text(m, lang = lang)),
+      shiny::tags$div(class = "episodic-ov-headline-text", episodic_ui_mem_link(episodic_ev_headline_text(m, lang = lang), lang = lang)),
       meter
     ),
     shiny::tags$div(class = "episodic-ov-headline-sub", paste(parts, collapse = " \u00b7 "))
@@ -526,7 +526,7 @@ episodic_ui_ev_weekly_card <- function(m, lang) {
       )
     ),
     shiny::tags$div(class = "episodic-ev-weekly", `data-ev-chart` = "weekly"),
-    shiny::tags$div(class = "episodic-ov-hint episodic-ov-curve-note", note)
+    shiny::tags$div(class = "episodic-ov-hint episodic-ov-curve-note", episodic_ui_mem_link(note, lang = lang))
   )
 }
 
@@ -798,7 +798,7 @@ episodic_ui_ev_seasons <- function(m, lang) {
           )
         },
         if (!is.null(typ)) shiny::tags$span(shiny::tags$span(class = "episodic-ev-line episodic-ev-line-typical"), episodic_tr("ev.seasons.typical_legend", lang = lang)),
-        if (!is.null(m$thresholds$intensity)) shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-bands-swatch"), episodic_tr("ev.seasons.bands_legend", lang = lang))
+        if (!is.null(m$thresholds$intensity)) shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-bands-swatch"), episodic_ui_mem_link(episodic_tr("ev.seasons.bands_legend", lang = lang), lang = lang))
       )
     ),
     episodic_ui_ev_season_table(m, lang = lang)
@@ -910,7 +910,7 @@ episodic_ui_ev_season_table <- function(m, lang) {
     ),
     shiny::tags$div(
       class = "episodic-ov-hint episodic-ov-curve-note",
-      paste(c(
+      episodic_ui_mem_link(paste(c(
         if (!is.null(m$thresholds$intensity)) {
           th <- m$thresholds
           episodic_tr(
@@ -927,7 +927,7 @@ episodic_ui_ev_season_table <- function(m, lang) {
           episodic_tr("ev.table.unused", season = r$season, lang = lang)
         }, character(1)),
         episodic_tr("ev.table.stored", lang = lang)
-      ), collapse = " ")
+      ), collapse = " "), lang = lang)
     )
   )
 }
@@ -1090,7 +1090,7 @@ episodic_ui_ev_declaration <- function(m, lang) {
         `data-ov-template` = episodic_tr("ev.as.to_record", lang = lang)
       )
     ),
-    shiny::tags$div(class = "episodic-ev-declare-text", paste(evidence, episodic_tr("ev.as.apart", lang = lang))),
+    shiny::tags$div(class = "episodic-ev-declare-text", episodic_ui_mem_link(paste(evidence, episodic_tr("ev.as.apart", lang = lang)), lang = lang)),
     shiny::tags$div(
       class = "episodic-ev-declare-buttons",
       lapply(episodic_ev_declarations, function(d) {

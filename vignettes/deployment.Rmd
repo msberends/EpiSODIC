@@ -20,7 +20,7 @@ EpiSODIC never connects to a laboratory information system, data warehouse, or a
 ```r
 cases <- my_extract_and_transform_function()   # a data frame or tibble
 
-episodic_run_cron(
+episodic_cron(
   db_path = "/path/to/episodic.sqlite",
   cases = cases,
   denominators = NULL  # optional
@@ -39,9 +39,9 @@ episodic_check_denominators(denominators)                  # if you supply posit
 episodic_check_institution_activity(institution_activity)  # if you supply activity data
 ```
 
-All three need no database and change nothing, and report everything wrong with the data at once - the column, the number of rows affected, which rows those are, the offending values, and what to do about each - along with what is merely worth a look (one pathogen spelled two ways, no `ward` on any hospital row, a `patient_key` that never repeats). Setting `episodic_check_cases(cases, stop_on_problem = TRUE)` makes the checks return an error if there is at least one problem, for use in a script. `episodic_run_cron()` runs that before every run.
+All three need no database and change nothing, and report everything wrong with the data at once - the column, the number of rows affected, which rows those are, the offending values, and what to do about each - along with what is merely worth a look (one pathogen spelled two ways, no `ward` on any hospital row, a `patient_key` that never repeats). Setting `episodic_check_cases(cases, stop_on_problem = TRUE)` makes the checks return an error if there is at least one problem, for use in a script. `episodic_cron()` runs that before every run.
 
-Schedule `episodic_run_cron()` however your environment normally schedules R jobs (cron, a Windows scheduled task, a CI pipeline) - there is nothing EpiSODIC-specific about the scheduling itself. It validates the case data itself before writing anything: a run on data that does not satisfy the requirements stops with that same message, records it on the run row, and leaves the database untouched, so a scheduled job fails visibly (a non-zero exit, an error in the job's log) rather than completing over data it could not read. The recorded message is what the dashboard's status strip and activity screen show, so whoever notices the empty dashboard first learns why without going near a log file.
+Schedule `episodic_cron()` however your environment normally schedules R jobs (cron, a Windows scheduled task, a CI pipeline) - there is nothing EpiSODIC-specific about the scheduling itself. It validates the case data itself before writing anything: a run on data that does not satisfy the requirements stops with that same message, records it on the run row, and leaves the database untouched, so a scheduled job fails visibly (a non-zero exit, an error in the job's log) rather than completing over data it could not read. The recorded message is what the dashboard's status strip and activity screen show, so whoever notices the empty dashboard first learns why without going near a log file.
 
 ## Configuration lives outside the repository
 
@@ -168,7 +168,7 @@ Anything other than `r EpiSODIC:::doc_foreign_key_count()` means the schema and 
 
 ## Upgrading EpiSODIC
 
-The database records which version of EpiSODIC's schema it was built with. When an upgraded package meets a database whose schema is behind it, the next `episodic_run_cron()` brings the database forward itself, before it does anything else, and says so in its log:
+The database records which version of EpiSODIC's schema it was built with. When an upgraded package meets a database whose schema is behind it, the next `episodic_cron()` brings the database forward itself, before it does anything else, and says so in its log:
 
 ```
 Database migrated from schema version 25 to schema version 26
@@ -178,11 +178,11 @@ So upgrading an instance is upgrading the package: `update.packages()`, a rebuil
 
 ### Databases from before schema version 25
 
-Schema version 25 is where the migration path begins. A database from before it was written by a pre-release EpiSODIC, whether it carries an older schema version or none at all, and is not brought forward: connecting to it, `episodic_db_migrate()` and `episodic_run_cron()` all refuse it, say why, and change nothing. Recreate it, and let the first run rebuild the surveillance history:
+Schema version 25 is where the migration path begins. A database from before it was written by a pre-release EpiSODIC, whether it carries an older schema version or none at all, and is not brought forward: connecting to it, `episodic_db_migrate()` and `episodic_cron()` all refuse it, say why, and change nothing. Recreate it, and let the first run rebuild the surveillance history:
 
 ```r
 episodic_db_create(db_path, overwrite = TRUE)
-episodic_run_cron(cases = your_cases, db_path = db_path)
+episodic_cron(cases = your_cases, db_path = db_path)
 ```
 
 The first run against a new database backfills the whole case history it is given. Assessments, declarations and dashboard accounts held in the old database are not carried over.
@@ -278,7 +278,7 @@ EpiSODIC can notify your team, through ntfy, email, Teams, or Slack, whenever ne
 
 ## See also
 
-- [**Getting your data in**](https://msberends.github.io/EpiSODIC/articles/data-format.html) for the case data requirements this vignette's `episodic_run_cron()` calls expect.
+- [**Getting your data in**](https://msberends.github.io/EpiSODIC/articles/data-format.html) for the case data requirements this vignette's `episodic_cron()` calls expect.
 - [**Environment variables**](https://msberends.github.io/EpiSODIC/articles/environment-variables.html) for the full `EPISODIC_*` reference table, including every variable named above.
 - [**Notifications**](https://msberends.github.io/EpiSODIC/articles/notifications.html) for setting up alerts on new clusters and run failures.
 - [**Scheduled reports**](https://msberends.github.io/EpiSODIC/articles/scheduled-reports.html) for emailing a recurring outbreak report to colleagues without a dashboard account.

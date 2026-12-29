@@ -351,7 +351,7 @@ test_that("a run forecasts each open epidemic, stores it by week, and scores it 
   utils::write.csv(pc, pathogen_config, row.names = FALSE)
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(c(path, pathogen_config)))
-  log <- testthat::capture_messages(episodic_run_cron(
+  log <- testthat::capture_messages(episodic_cron(
     db_path = path,
     cases = cases,
     pathogen_config_path = pathogen_config,

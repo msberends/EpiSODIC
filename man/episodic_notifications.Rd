@@ -4,7 +4,7 @@
 \alias{episodic_notifications}
 \title{How notifications work}
 \description{
-When \code{\link[=episodic_run_cron]{episodic_run_cron()}} detects new clusters or fails, it can
+When \code{\link[=episodic_cron]{episodic_cron()}} detects new clusters or fails, it can
 notify your team through one or more channels: ntfy, SMTP, sendmail,
 Microsoft 365, Teams (Power Automate Workflow webhook), or Slack.
 Notifications are configured in the instance YAML configuration file

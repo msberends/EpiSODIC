@@ -112,7 +112,7 @@ In short: send what you reliably have. `episodic_check_cases()` will flag missin
 <details>
 <summary><strong>How do I know whether a scheduled run actually succeeded, partially loaded, or failed?</strong></summary>
 
-You do not have to go near a log file for this - it is recorded on every run and surfaced in the dashboard itself. Every `episodic_run_cron()` call writes a `status` of `success`, `partial`, or `failed`, along with exactly what each feed delivered (`n_cases_supplied`, `n_cases_inserted`, and the equivalent for denominators/institution activity). The dashboard's Activity screen shows this under each run, so "did last night's extract arrive in full?" is answerable at a glance. A `failed` run means nothing was written at all (the whole run is one transaction, so it is always safe to just retry); a `partial` run means everything supplied was validated and detections are valid, but some optional-feed rows were skipped (e.g. institution activity for an institution EpiSODIC does not know) - both `success` and `partial` are usable runs.
+You do not have to go near a log file for this - it is recorded on every run and surfaced in the dashboard itself. Every `episodic_cron()` call writes a `status` of `success`, `partial`, or `failed`, along with exactly what each feed delivered (`n_cases_supplied`, `n_cases_inserted`, and the equivalent for denominators/institution activity). The dashboard's Activity screen shows this under each run, so "did last night's extract arrive in full?" is answerable at a glance. A `failed` run means nothing was written at all (the whole run is one transaction, so it is always safe to just retry); a `partial` run means everything supplied was validated and detections are valid, but some optional-feed rows were skipped (e.g. institution activity for an institution EpiSODIC does not know) - both `success` and `partial` are usable runs.
 
 </details>
 
@@ -127,7 +127,7 @@ Every run after the first is bounded again, so none of that is reported twice. T
 
 Note what a backfilled cluster's `opened_at` means. It is the day the archive was imported, not the day anything was noticed, so the Performance screen leaves these clusters out of time-to-detection. They still count towards positive predictive value if a person assesses one, because that is a judgement about the detectors like any other.
 
-To override the decision, pass `backfill` to `episodic_run_cron()` explicitly. `FALSE` bounds even the first run, which is what a prospective replay needs.
+To override the decision, pass `backfill` to `episodic_cron()` explicitly. `FALSE` bounds even the first run, which is what a prospective replay needs.
 
 </details>
 
@@ -151,7 +151,7 @@ The run's own log says which bound you met.
   `mem.levels`), for pathogens whose own data show a seasonal pattern
   (or overridden per pathogen via `mem_mode`).
 
-If your extract does not run up to today, a run dated today sees a catchment that stopped weeks ago. It says so outright when the newest case on file is older than every rule-based lookback. Give `episodic_run_cron()` a `run_date` inside the extract's own window, and run it one date at a time if the dates a cluster was opened on need to mean anything - which is how `episodic_validate_detection()` replays a generated history week by week.
+If your extract does not run up to today, a run dated today sees a catchment that stopped weeks ago. It says so outright when the newest case on file is older than every rule-based lookback. Give `episodic_cron()` a `run_date` inside the extract's own window, and run it one date at a time if the dates a cluster was opened on need to mean anything - which is how `episodic_validate_detection()` replays a generated history week by week.
 
 </details>
 
@@ -201,7 +201,7 @@ Point `EPISODIC_CONFIG` at a YAML file with only the keys you want to change; it
 <details>
 <summary><strong>I have more than one laboratory system or data source - can I combine them into one feed?</strong></summary>
 
-Yes - EpiSODIC only ever sees the single data frame (or tibble) your own transform step hands to `episodic_run_cron()`, so combining several source systems is exactly that: your transform step's job, done before EpiSODIC is ever called. Bring each source into the shared column requirements, `rbind()` (or `dplyr::bind_rows()`) them together, and check the combined result with `episodic_check_cases()` as normal. The one thing to get right across sources is `source_key`: it needs to be unique *per row of the combined data set*, so if two systems could otherwise produce the same key (e.g. both use a simple incrementing lab accession number), prefix each system's keys with something that tells them apart (e.g. `"LIS1-482910"` vs. `"LIS2-482910"`) before combining, so a later re-run cannot collide two genuinely different results into one. `lab_number` itself needs no such treatment - unlike `source_key` it is never required to be unique, so your lab's own accession number can go into it verbatim regardless of how many systems you combine. See [**Getting your data in**](https://msberends.github.io/EpiSODIC/articles/data-format.html)'s "`source_key`: one identifier per *result*, not per specimen" section for the same idea applied within one source system, where a bare accession number repeats for other reasons (e.g. one culture yielding more than one reported result).
+Yes - EpiSODIC only ever sees the single data frame (or tibble) your own transform step hands to `episodic_cron()`, so combining several source systems is exactly that: your transform step's job, done before EpiSODIC is ever called. Bring each source into the shared column requirements, `rbind()` (or `dplyr::bind_rows()`) them together, and check the combined result with `episodic_check_cases()` as normal. The one thing to get right across sources is `source_key`: it needs to be unique *per row of the combined data set*, so if two systems could otherwise produce the same key (e.g. both use a simple incrementing lab accession number), prefix each system's keys with something that tells them apart (e.g. `"LIS1-482910"` vs. `"LIS2-482910"`) before combining, so a later re-run cannot collide two genuinely different results into one. `lab_number` itself needs no such treatment - unlike `source_key` it is never required to be unique, so your lab's own accession number can go into it verbatim regardless of how many systems you combine. See [**Getting your data in**](https://msberends.github.io/EpiSODIC/articles/data-format.html)'s "`source_key`: one identifier per *result*, not per specimen" section for the same idea applied within one source system, where a bare accession number repeats for other reasons (e.g. one culture yielding more than one reported result).
 
 </details>
 
@@ -242,11 +242,11 @@ Either is genuinely fine - EpiSODIC does not assume one or the other, and plenty
 
 - **On your own machine**: `episodic_app()` opens the dashboard
   locally, and you (or a scheduled task on that same machine) run
-  `episodic_run_cron()` on whatever cadence suits you. This is the
+  `episodic_cron()` on whatever cadence suits you. This is the
   simplest way to get started, and exactly what `episodic_demo()` does
   under the hood.
 - **Hosted somewhere shared**: a server running `episodic_app()`
-  behind your organisation's usual access setup, with `episodic_run_cron()`
+  behind your organisation's usual access setup, with `episodic_cron()`
   scheduled separately (cron, a Windows scheduled task, a CI pipeline -
   there is nothing EpiSODIC-specific about the scheduling mechanism
   itself). This is the natural choice once more than one person needs to

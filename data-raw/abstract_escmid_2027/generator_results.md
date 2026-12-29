@@ -104,5 +104,5 @@ was not fitted to data.
 ## References
 
 Those the generator draws from are listed at
-`?episodic_simulation_parameters`. What was read of each source, and what
+`?episodic_generator_parameters`. What was read of each source, and what
 was not, is in `data-raw/validation/outbreak_realism_literature.md`.

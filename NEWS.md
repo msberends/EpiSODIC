@@ -3,13 +3,13 @@
 ## New
 
 - EpiSODIC is presented as three parts: the EpiSODIC Generator (`episodic_generator()`), the EpiSODIC Detector (`episodic_detector()`) and the EpiSODIC App (`episodic_app()`), each with a logo
-- `episodic_simulate_cases()` is now `episodic_generator()`, `episodic_detect()` is `episodic_detector()` and `episodic_run_app()` is `episodic_app()`: one function for each part, by its name
+- `episodic_simulate_cases()` is now `episodic_generator()`, `episodic_detect()` is `episodic_detector()` and `episodic_run_app()` is `episodic_app()`: one function for each part, by its name; `episodic_run_cron()` is now `episodic_cron()`
 - The checkboxes for assessing several outbreaks at once appear in the rail only after the "Bulk assessment" switch above it is turned on
+- A detector's name is a link to its explanation wherever the app shows one, now also in the assessment pane, its history and chart, and for MEM in the text on Epidemics and Pathogens
 - `episodic_detector()` detects outbreaks and epidemics in a data frame of cases and returns them as one, a row each, without a database, dashboard or configuration: week by week over a period, or once for the situation on one day; a date, a pathogen and a place are enough
 - `episodic_detected_cases()` returns the cases of each outbreak and epidemic found
 - `episodic_generator()` returns one data frame of laboratory cases with a known number of outbreaks among them, and names the outbreak of each case, for testing detection methods, training models and teaching
-- `episodic_simulate_outbreaks()` returns the outbreaks alone, one row each
-- `episodic_simulation_parameters()` gives the size and duration of outbreaks by setting and pathogen, with the source of each figure and whether it is reported, derived or assumed; a changed table can be passed back
+- `episodic_generator_parameters()` gives the size and duration of outbreaks by setting and pathogen, with the source of each figure and whether it is reported, derived or assumed; a changed table can be passed back
 - `vignette("detecting-without-the-app")` shows how to detect outbreaks in your own data from R
 - `vignette("outbreak-simulation")` describes the generator, and where it agrees with sources it does not draw from and where it does not
 - `vignette("external-validation")` is the guideline for a laboratory that validates EpiSODIC on its own data; the scripts in `inst/validation` replay a past year week by week, give each assessor a board of their own, and file and analyse results that hold no dates, places, patients or free text
@@ -133,7 +133,7 @@
 - A suggestion's score on the Pathogen names screen is a "Match score" linked to `AMR::as.mo()`, and the screen names the AMR package as a package wherever it is meant
 
 - The database schema starts again at version 19, the baseline from which every later schema change is migrated
-- A database from before schema version 19, or with no schema version, is refused as pre-release by `episodic_db_connect()`, `episodic_db_migrate()` and `episodic_run_cron()`, and must be recreated with `episodic_db_create()`
+- A database from before schema version 19, or with no schema version, is refused as pre-release by `episodic_db_connect()`, `episodic_db_migrate()` and `episodic_cron()`, and must be recreated with `episodic_db_create()`
 - Schema migrations 2 to 18 are removed, with the adoption of databases that carry no schema version
 - The retired table of notification settings once saved from the Settings screen, `episodic_app_config_event`, is removed, with the dashboard's move of its last row into the configuration file
 
@@ -237,7 +237,7 @@
 - `episodic_cases_export()` writes this instance's own cases for a sample-date range to an encrypted, signed export file, to recipients' public keys or with a passphrase
 - An export carries the optional case columns in `export.fields` and cuts postcodes to `export.pc_characters`; a column left out is absent from the file and recorded in it
 - `episodic_cases_import()` verifies an export file in full and returns its cases with `source_key`, `patient_key` and `lab_number` prefixed by the sender's instance identifier
-- `episodic_run_cron()` takes imported cases through its new `imports` argument and records each import against the run in `episodic_import_event`
+- `episodic_cron()` takes imported cases through its new `imports` argument and records each import against the run in `episodic_import_event`
 - An import warns, per lattice level, about cases whose postcode this instance's reference data cannot place, and keeps them
 - Export files go to and come from a file path or HTTP(S) `PUT` and `GET`, with credentials named by environment variable only
 - The admin-only Import and export screen, reached from the Instance screen, downloads an export, registers export schedules and import sources, tests their connections and shows the audit trail of every export and import
@@ -389,7 +389,7 @@
 
 - A detection run logs the time its stream loop spent per stage
 - MEM fits are cached per stream in `episodic_detector_cache` and reused only when their exact input is unchanged (schema version 8)
-- `episodic_run_cron()` migrates a database behind the installed package before running, unless `database.auto_migrate` is `false`
+- `episodic_cron()` migrates a database behind the installed package before running, unless `database.auto_migrate` is `false`
 - `episodic_db_migrate()` copies a SQLite database beside itself before the first step (`backup = TRUE`)
 - A run that refuses a database records the refusal as a failed run
 - A run that stops before it begins (database refused, case data failing its checks) sends the `run_failure` notification
@@ -620,7 +620,7 @@
 
 - The first run against a database reports the whole case history it is given, so importing years of history fills the Archive instead of leaving an empty dashboard
 - Clusters a backfill opens whose last case is past `reconciliation.stale_open_days` close in that same run, and go straight to the Archive
-- `episodic_run_cron(backfill =)` overrides that decision; `episodic_validate_detection()` passes `FALSE`, so a replay still measures detection delay rather than an import
+- `episodic_cron(backfill =)` overrides that decision; `episodic_validate_detection()` passes `FALSE`, so a replay still measures detection delay rather than an import
 - Schema version 4: `episodic_cluster.opened_in_backfill` and `episodic_detection_run.is_backfill`
 
 ## Changed
@@ -644,7 +644,7 @@
 
 ## Fixed
 
-- `episodic_run_cron()` failed on any case data at all, reading the case data itself where the check report was expected
+- `episodic_cron()` failed on any case data at all, reading the case data itself where the check report was expected
 
 # EpiSODIC 0.17.1
 
@@ -734,16 +734,16 @@
 - The dashboard sets `lang` and `dir` on the document, and the stylesheet uses logical properties, so Arabic renders right to left
 - Mail headers are RFC 2047 encoded and message bodies base64 encoded, so non-ASCII subjects and reports survive every relay
 - `episodic_demo()` configures its geography through the documented environment variables rather than relying on built-in defaults
-- `episodic_demo()` dates its run from the last day a supplied `cases` extract covers, and says so; `episodic_run_cron()` still dates every run from the system date
+- `episodic_demo()` dates its run from the last day a supplied `cases` extract covers, and says so; `episodic_cron()` still dates every run from the system date
 - An explicit YAML `null` now keeps its key during the configuration merge instead of removing it
 - Sign-in rows on the Activity screen are withheld from a reader who has not signed in
-- `episodic_run_cron(debug = TRUE)` no longer prints per-query SQL and encoding dumps; it reports phase and per-stream progress
+- `episodic_cron(debug = TRUE)` no longer prints per-query SQL and encoding dumps; it reports phase and per-stream progress
 
 ## Fixed
 
 - `same_place` and `rare_trigger` re-emitted every hit in the entire case history on every run, which reset `runs_since_detected` so `close_after_runs` could never fire and grew `episodic_detection` without bound
 - Farrington aggregated to the week containing `run_date`, testing a partial week against full-week baselines, so it was near-blind on every day except Sunday
-- `episodic_run_cron(run_date = ...)` was ignored by reconciliation, which judged staleness against the wall clock
+- `episodic_cron(run_date = ...)` was ignored by reconciliation, which judged staleness against the wall clock
 - An already-closed cluster was closed again on every subsequent run, filling `episodic_cluster_state` with duplicate closures
 - A closed cluster that was re-detected went on absorbing cases silently instead of returning to the board for reassessment
 - A merge into an already-assessed cluster did not flag it as changed since assessment
@@ -830,7 +830,7 @@
 ## New
 
 - Clusters can now carry a scheduled-report subscription: an epidemiologist sets an every-N-days cadence and a list of recipient email addresses from the Reports panel, for colleagues without an EpiSODIC account (or only a viewer one) who need updates without opening the dashboard
-- `episodic_run_cron()` sends every due scheduled report after each run, as a self-contained HTML attachment through an already-configured, email-capable notification channel (SMTP, sendmail or Microsoft 365); every attempt, sent or failed, is logged
+- `episodic_cron()` sends every due scheduled report after each run, as a self-contained HTML attachment through an already-configured, email-capable notification channel (SMTP, sendmail or Microsoft 365); every attempt, sent or failed, is logged
 - A schedule sends its first report on the very next cron run, then every N days after the last successful send; it stops automatically, after one final report, once its cluster closes, merges, or is suppressed
 - Every outbreak report now shows what changed since the previous version - new cases, and the priority score, ratio and case period deltas - in Quarto callout boxes
 - New `vignette("scheduled-reports")` documenting the cadence, closure and delivery rules
@@ -1036,7 +1036,7 @@
 
 ## Changed
 
-- `episodic_run_cron()` now batches writes instead of row-by-row, cutting MariaDB round trips from 12,549 to 1,868 on a synthetic run
+- `episodic_cron()` now batches writes instead of row-by-row, cutting MariaDB round trips from 12,549 to 1,868 on a synthetic run
 - Note: chunked `dbBind()` is not a true batch; single multi-row statements via new `episodic_db_write_many()` are what collapse round trips
 
 
@@ -1071,7 +1071,7 @@
 
 ## Changed
 
-- `episodic_run_cron(debug = TRUE)` now logs SQL and bound parameters before each call, aiding the ongoing MariaDB crash investigation
+- `episodic_cron(debug = TRUE)` now logs SQL and bound parameters before each call, aiding the ongoing MariaDB crash investigation
 
 
 # EpiSODIC 0.8.7
@@ -1099,7 +1099,7 @@
 
 ## Changed
 
-- Reverted 0.8.5's `gc(full = TRUE)` forcing in `episodic_run_cron(debug = TRUE)`: a second lab reproduction, with that forcing in place, showed a
+- Reverted 0.8.5's `gc(full = TRUE)` forcing in `episodic_cron(debug = TRUE)`: a second lab reproduction, with that forcing in place, showed a
   `gc()` completing cleanly immediately after `episodic_growth_slope()` and then the crash landing on the very next call,
   `episodic_spatial_concentration()` - ruling out delayed-onset corruption from an earlier call and pointing at that one call on that specific data
   instead, which the extra `gc()` calls were never able to help with and were only slowing every run down (~600-1000ms added per stream, a ~5 minute
@@ -1108,7 +1108,7 @@
   locale-aware string collation - not guaranteed safe against a string whose declared encoding does not match its actual bytes, which is exactly what
   a client/server character-set mismatch can hand back from a MariaDB connection. Counts via `tabulate(match(pc, unique(pc)))` instead, which only
   ever hashes and byte-compares the strings themselves and sorts nothing but the resulting integer codes
-- `episodic_run_cron(debug = TRUE)` now dumps each reconciliation candidate's `pc` values (encoding, validity, raw bytes) immediately before
+- `episodic_cron(debug = TRUE)` now dumps each reconciliation candidate's `pc` values (encoding, validity, raw bytes) immediately before
   `episodic_spatial_concentration()` runs, in place of the removed `gc()` forcing - cheap (a handful of values at most) and aimed squarely at
   confirming or ruling out the character-encoding hypothesis above
 
@@ -1117,7 +1117,7 @@
 
 ## Changed
 
-- `episodic_run_cron(debug = TRUE)` now forces a full garbage collection (`gc(full = TRUE)`) immediately after every database round trip inside the
+- `episodic_cron(debug = TRUE)` now forces a full garbage collection (`gc(full = TRUE)`) immediately after every database round trip inside the
   per-stream reconciliation loop. A fatal crash from corrupted memory typically surfaces later than its actual cause - whenever R's own, otherwise
   lazily scheduled, garbage collector happens to stumble on the damage - so forcing one right after each call is what lets the trace log land on the
   actual culprit instead of a downstream symptom several calls away. Confirmed necessary: a lab reproduction of the ongoing MariaDB crash showed the
@@ -1161,7 +1161,7 @@
 
 ## Changed
 
-- `episodic_run_cron(debug = TRUE)` traces every sub-step inside a stream's own reconciliation (triangle update, MEM/Farrington detection, baseline
+- `episodic_cron(debug = TRUE)` traces every sub-step inside a stream's own reconciliation (triangle update, MEM/Farrington detection, baseline
   exclusion, population vector, trend caching, detection insert, and each reconciliation candidate's priority-score components) instead of only the
   stream as a whole - narrows a crash or a stall down to the exact call inside a single stream's processing, not just which stream
 
@@ -1172,9 +1172,9 @@
 
 - `episodic_check_denominators()` and `episodic_check_institution_activity()`: the same non-throwing pre-flight report `episodic_check_cases()` gives
   the case feed, now available for the optional positivity and hospital-activity feeds too
-- `episodic_run_cron()` now refuses on a malformed `institution_activity` feed before writing anything (when handed as a plain data frame), instead
+- `episodic_cron()` now refuses on a malformed `institution_activity` feed before writing anything (when handed as a plain data frame), instead
   of only mid-transaction
-- `episodic_run_cron()` writes a timestamped `message()` at every phase of a run (config resolution, DB connect, each feed load, lattice enumeration,
+- `episodic_cron()` writes a timestamped `message()` at every phase of a run (config resolution, DB connect, each feed load, lattice enumeration,
   each detector, and each stream's reconciliation), always on - useful in any interactive load-through and in a real cron job's own log. A new `debug
   = TRUE` argument adds `sessionInfo()`, package/driver versions, memory snapshots, and per-stream detail on top, for chasing a failure (including a
   crashed session) that leaves no R-level error behind
@@ -1256,7 +1256,7 @@ recreated or migrated before running against this version.
 
 - Accounts now have exactly two roles: `"epidemiologist"` (read/write) and `"viewer"` (read-only)
 - `episodic_validate_cases()` reports all problems in one error, not just the first
-- `episodic_run_cron()` checks feeds before writing and stops cleanly on failure
+- `episodic_cron()` checks feeds before writing and stops cleanly on failure
 - Status strip and Activity screen show why a run failed
 - Farrington now retests every week since the last completed run, capped at 8 weeks
 - `config$effect_size_floor` now gates new-cluster candidates against borderline signals
@@ -1276,7 +1276,7 @@ recreated or migrated before running against this version.
 - Reconciliation no longer opens duplicate dossiers for an ageing cluster
 - Translation placeholders no longer break on backslashes
 - Epidemic curve thousands separator now follows the language by default
-- `episodic_run_cron()` no longer corrupts `sample_date`/`receipt_date`/`period_start`/`period_end` when the operator supplies them as `Date` columns
+- `episodic_cron()` no longer corrupts `sample_date`/`receipt_date`/`period_start`/`period_end` when the operator supplies them as `Date` columns
   (as `episodic_case_data` explicitly allows) - RSQLite was binding them by their raw numeric epoch value instead of `YYYY-MM-DD` text, so a later
   read failed with "character string is not in a standard unambiguous format"
 - `episodic_check_cases()`'s allowed-value messages (`care_line`, `institution_type`, `sex`) now quote each value, and its `?episodic_case_data`

@@ -9,7 +9,7 @@
 
 EpiSODIC is three things:
 
-1. **An outbreak generator**, built on 27 published sources: 22 scientific studies and 5 publications by public health agencies such as ECDC, RIVM and UKHSA. It returns laboratory cases in which every outbreak is known, to test detection methods, train models and teach, without any patient data.
+1. **An outbreak generator**, built on 27 published sources: 22 scientific studies and 5 publications by public health agencies such as <a href="https://www.ecdc.europa.eu/en" target="_blank" rel="noopener">ECDC</a>, <a href="https://www.rivm.nl/en" target="_blank" rel="noopener">RIVM</a> and <a href="https://www.gov.uk/government/organisations/uk-health-security-agency" target="_blank" rel="noopener">UKHSA</a>. It returns laboratory cases in which every outbreak is known, to test detection methods, train models and teach, without any patient data.
 2. **An outbreak detector**, with the highest F1 and F2 score of all methods measured. No method with a workable number of false alarms finds more outbreaks.
 3. **An app for daily use**, in which infectious disease epidemiologists assess every outbreak and epidemic. Each assessment is recorded in a permanent audit trail.
 
@@ -41,7 +41,7 @@ EpiSODIC is, and will always remain, free and open-source under the GNU GPL-2.
 
 One call returns a data frame of cases, and says of each which outbreak it belongs to. The size, duration, season and spread of an outbreak follow its pathogen and setting, after registries, surveillance reports, genomic studies and a database of 1,430 published hospital outbreaks. Where no source gives a figure, the choice made is stated as such. No outbreak is written with a detector in mind.
 
-[Simulating outbreaks](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html) shows how to use it and where it agrees with other sources and where it does not. The sources are listed in [What the generated outbreaks are based on](https://msberends.github.io/EpiSODIC/articles/detection-validation.html#what-the-generated-outbreaks-are-based-on) and at [`episodic_simulation_parameters()`](https://msberends.github.io/EpiSODIC/reference/episodic_simulation_parameters.html).
+[Simulating outbreaks](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html) shows how to use it and where it agrees with other sources and where it does not. The sources are listed in [What the generated outbreaks are based on](https://msberends.github.io/EpiSODIC/articles/detection-validation.html#what-the-generated-outbreaks-are-based-on) and at [`episodic_generator_parameters()`](https://msberends.github.io/EpiSODIC/reference/episodic_generator_parameters.html).
 
 <h2 id="the-episodic-detector"><img src="man/figures/episodic_detector.svg" alt="The EpiSODIC Detector" style="height: 130px;"></h2>
 

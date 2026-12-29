@@ -348,7 +348,7 @@ test_that("the marker is on file as delivered, and one that cannot be read is sa
     marker_case("A3", "2025-03-05", "Escherichia coli", marker = "mecA")
   )
   path <- episodic_test_db_path()
-  said <- testthat::capture_messages(suppressWarnings(episodic_run_cron(
+  said <- testthat::capture_messages(suppressWarnings(episodic_cron(
     cases = cases, db_path = path, run_date = as.Date("2025-03-07"),
     episodic_config_path = NA, pathogen_config_path = NA
   )))

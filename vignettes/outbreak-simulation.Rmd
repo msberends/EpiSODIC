@@ -29,14 +29,10 @@ Every row is a case: sample and receipt date, pathogen, institution, ward, speci
 
 `episodic_detector(cases)` finds outbreaks in these cases as they are (see [Detecting without the app](detecting-without-the-app.html)).
 
-When only the outbreaks matter, `episodic_simulate_outbreaks()` returns one row for each:
+The outbreaks themselves, one row each, are read from the same data:
 
 ```{r}
-outbreaks <- episodic_simulate_outbreaks(
-  n_outbreaks = 100,
-  start_date = as.Date("2024-01-01"), end_date = as.Date("2025-12-31"),
-  seed = 1
-)
+outbreaks <- episodic_synthetic_ground_truth(cases)$outbreaks
 head(outbreaks[c("outbreak_id", "pathogen", "setting", "first_day", "duration_days", "n_patients")], 4)
 #>  outbreak_id        pathogen   setting  first_day duration_days n_patients
 #>        OB001     Influenza A       ltc 2024-04-21             5          8
@@ -70,7 +66,7 @@ Ten outbreaks are too few to judge a method by; repeat it over many seeds. A bac
 ```{r}
 input <- cases
 input$outbreak_id <- NULL
-episodic_run_cron(cases = input, db_path = "simulated.sqlite", run_date = as.Date("2025-12-31"))
+episodic_cron(cases = input, db_path = "simulated.sqlite", run_date = as.Date("2025-12-31"))
 ```
 
 Two years is enough to see it work, but not for every detector: with the shipped settings Farrington needs three years of history before the weeks it tests, and has nothing to fit on less. Simulate four years or more, with `n_rows` raised to match, before drawing any conclusion about detection.
@@ -81,10 +77,10 @@ Two years is enough to see it work, but not for every detector: with the shipped
 
 ```{r}
 # Norovirus in long-term care only
-episodic_simulate_outbreaks(pathogens = "Norovirus", settings = "ltc")
+episodic_generator(pathogens = "Norovirus", settings = "ltc")
 
 # The size and duration of every kind of outbreak, with its source
-parameters <- episodic_simulation_parameters()
+parameters <- episodic_generator_parameters()
 
 # MRSA outbreaks in hospitals as large as published ones (Hurford 2015)
 mrsa <- parameters$setting == "hospital" & parameters$pathogen == "MRSA"
@@ -120,7 +116,7 @@ What that share should be depends on how a laboratory's clients test. Set it bef
 
 | Element | How it is drawn | Basis |
 |---|---|---|
-| Size | Lognormal per setting and pathogen, at least 2 patients, at most the largest reported | Quartiles from outbreak surveillance; see `episodic_simulation_parameters()` |
+| Size | Lognormal per setting and pathogen, at least 2 patients, at most the largest reported | Quartiles from outbreak surveillance; see `episodic_generator_parameters()` |
 | Duration | Lognormal per setting and pathogen; for MRSA it grows with size | As above |
 | Onset | A day drawn from the pathogen's own season | The endemic season of the synthetic region, which was not fitted to data |
 | Epidemic curve | First and last case on the first and last day, the others over the days between by a beta distribution of random shape | Modelling choice |
@@ -140,7 +136,7 @@ Sources that were not used say more. Simulated and reported agree on norovirus i
 
 ## References
 
-The sources of size and duration are listed at `?episodic_simulation_parameters`, those of spread in `vignette("detection-validation")`. Also cited here:
+The sources of size and duration are listed at `?episodic_generator_parameters`, those of spread in `vignette("detection-validation")`. Also cited here:
 
 - Lopman BA, Adak GK, Reacher MH, Brown DWG. Two epidemiologic patterns of norovirus outbreaks: surveillance in England and Wales, 1992-2000. *Emerg Infect Dis* 2003;9(1):71-7. [doi:10.3201/eid0901.020175](https://doi.org/10.3201/eid0901.020175)
 - McGeoch L, Stoker K, Rome M, et al. What is the burden of respiratory syncytial virus outbreaks in care homes? An enhanced surveillance study in England, winter 2024/25. *Epidemiol Infect* 2026;154:e99. [doi:10.1017/S0950268826101770](https://doi.org/10.1017/S0950268826101770)

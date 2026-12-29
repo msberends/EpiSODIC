@@ -87,7 +87,7 @@ nowcast_cron_database <- function(config_lines = character(0),
   run_dates <- as.Date("2025-01-04") + seq_len(n_runs) - 1L
   log <- character(0)
   for (i in seq_along(run_dates)) {
-    log <- c(log, testthat::capture_messages(episodic_run_cron(
+    log <- c(log, testthat::capture_messages(episodic_cron(
       db_path = path,
       cases = as_cases(truth[truth$report_date <= run_dates[i], ]),
       episodic_config_path = config_path,

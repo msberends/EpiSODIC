@@ -141,7 +141,7 @@
 #'   one episode is not.
 #' @seealso [episodic_generator()] for cases with known outbreaks,
 #'   [episodic_validate_detection()] to measure detection against them, and
-#'   [episodic_run_cron()] for detection on a schedule, behind the
+#'   [episodic_cron()] for detection on a schedule, behind the
 #'   dashboard.
 #' @examples
 #' cases <- episodic_generator(n_rows = 1000, n_outbreaks = 10, seed = 1)
@@ -231,7 +231,7 @@ episodic_detector <- function(cases,
     run_date <- run_dates[i]
     new <- sampled > previous & sampled <= run_date
     withCallingHandlers(
-      run_id <- suppressMessages(episodic_run_cron(
+      run_id <- suppressMessages(episodic_cron(
         cases = cases[new, , drop = FALSE],
         db_path = db_path,
         episodic_config_path = config_path,

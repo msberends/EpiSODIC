@@ -134,22 +134,34 @@ reference:
   desc: |
     <p><img src="figures/episodic_generator.svg" alt="The EpiSODIC Generator"></p>
 
-    Laboratory cases with a known number of outbreaks in them, or the
-    outbreaks alone, as one data frame - sized, spread and timed after
-    published outbreak surveillance. For testing detection methods,
-    training models and teaching, without any patient data.
+    **Outbreaks of which everything is known, in data you can share.**
+
+    Built on 27 published sources: 22 scientific studies and 5 publications by public health agencies such as <a href="https://www.ecdc.europa.eu/en" target="_blank" rel="noopener">ECDC</a>, <a href="https://www.rivm.nl/en" target="_blank" rel="noopener">RIVM</a> and <a href="https://www.gov.uk/government/organisations/uk-health-security-agency" target="_blank" rel="noopener">UKHSA</a>.
+
+    - **One call** returns a data frame of laboratory cases, and says of each which outbreak it belongs to.
+    - **Grounded in the literature.** The size, duration, season and spread of an outbreak follow its pathogen and setting, after registries, surveillance reports, genomic studies and a database of 1,430 published hospital outbreaks. Where no source gives a figure, the choice made is stated as such.
+    - **Fair to every method.** No outbreak is written with a detector in mind.
+    - **Without any patient data**, to test detection methods, train models and teach.
+
+    [Simulating outbreaks](../articles/outbreak-simulation.html) shows how.
   contents:
   - episodic_generator
-  - episodic_simulate_outbreaks
-  - episodic_simulation_parameters
+  - episodic_generator_parameters
 
 - title: The EpiSODIC Detector
   desc: |
     <p><img src="figures/episodic_detector.svg" alt="The EpiSODIC Detector"></p>
 
-    A data frame of laboratory cases in, a data frame of outbreaks and
-    epidemics out - week by week over a period, or the situation on one
-    day. No database, dashboard or configuration needed.
+    **The highest F1 and F2 score of all methods measured.**
+
+    Tested against eight other methods at 30 settings, on 355 simulated outbreaks of three or more cases. EpiSODIC found 83.1% of them at a precision of 78%, with 5 false alarms per 100 weekly runs: about 3 a year for a whole region. No method with a workable number of false alarms finds more outbreaks.
+
+    - **Five detectors in one**: Improved Farrington, a same-place rule, a trigger for rare pathogens, the Moving Epidemic Method and CUSUM.
+    - **Every level at once**: ward, institution, area, province and the region as a whole.
+    - **One event is one outbreak**, also when it shows in several weeks or at several levels.
+    - **Your own data frame is enough**: a date, a pathogen and a place. No database, dashboard or configuration needed.
+
+    [Detecting without the app](../articles/detecting-without-the-app.html) shows how, and [Measuring detection against known truth](../articles/detection-validation.html) gives all results, also where other methods do better.
   contents:
   - episodic_detector
 
@@ -157,10 +169,20 @@ reference:
   desc: |
     <p><img src="figures/episodic_app.svg" alt="The EpiSODIC App"></p>
 
-    For daily use: detect on a schedule, and assess every outbreak and epidemic in the
-    dashboard, with a full audit trail.
+    **From a signal to a documented decision, every day.**
+
+    The App runs detection on a schedule and puts every outbreak and epidemic before the epidemiologists who assess them.
+
+    <p><img src="figures/outbreaks_screen.png" alt="An outbreak dossier in the EpiSODIC App" width="100%"></p>
+
+    - **Assess.** Each outbreak has a dossier with an automatically written interpretation. Every classification is stored with its author, time and rationale, and is never overwritten.
+    - **Report.** An assessed outbreak becomes a report for clinical microbiologists and infection prevention, on request or on a schedule.
+    - **Notify.** New outbreaks reach your team by email, Microsoft Teams, Slack or ntfy.
+    - **Adapt.** It works with any laboratory information system, coding system and geography, in eight languages.
+
+    The [Overview](../articles/overview.html) shows it screen by screen.
   contents:
-  - episodic_run_cron
+  - episodic_cron
   - episodic_app
 
 - title: Connect your own data

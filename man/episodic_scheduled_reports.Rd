@@ -5,7 +5,7 @@
 \title{How scheduled reports work}
 \description{
 A scheduled report is a standing subscription on one cluster: every
-\code{interval_days}, \code{\link[=episodic_run_cron]{episodic_run_cron()}} emails the outbreak report -
+\code{interval_days}, \code{\link[=episodic_cron]{episodic_cron()}} emails the outbreak report -
 the same self-contained HTML \code{\link[=episodic_report_render]{episodic_report_render()}} produces on
 demand - to a list of addresses, as an attachment. It exists for
 people who need to follow a cluster without an EpiSODIC account, or

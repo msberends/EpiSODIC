@@ -35,7 +35,7 @@ make when a run did not produce what you expected.
 \details{
 Use \code{episodic_check_cases()} plainly when you want to \emph{look}, or
 \code{episodic_check_cases(..., stop_on_problem = TRUE)} when you want a script
-to stop. The latter is what \code{\link[=episodic_run_cron]{episodic_run_cron()}} itself calls before a run.
+to stop. The latter is what \code{\link[=episodic_cron]{episodic_cron()}} itself calls before a run.
 
 None of this applies to a cluster added with \code{\link[=episodic_add_manual_cluster]{episodic_add_manual_cluster()}}:
 it is never connected to your own case data, so it never goes through these

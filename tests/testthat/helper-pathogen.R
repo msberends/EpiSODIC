@@ -54,7 +54,7 @@ marker_case <- function(key,
 }
 
 marker_run <- function(cases, run_date, path = episodic_test_db_path(), config = NA, pathogens = NA) {
-  suppressWarnings(suppressMessages(episodic_run_cron(
+  suppressWarnings(suppressMessages(episodic_cron(
     cases = cases,
     db_path = path,
     run_date = as.Date(run_date),

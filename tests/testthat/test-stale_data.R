@@ -134,7 +134,7 @@ test_that("a scheduled run warns in its log once the feed has been quiet for too
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(path))
   run <- function(date) {
-    testthat::capture_messages(episodic_run_cron(
+    testthat::capture_messages(episodic_cron(
       db_path = path,
       cases = stale_data_cases,
       run_date = date
@@ -173,7 +173,7 @@ test_that("a stale feed is notified through the configured channels on every run
     }
   )
   run <- function(date) {
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       db_path = path,
       cases = stale_data_cases,
       episodic_config_path = config_path,

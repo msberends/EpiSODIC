@@ -11,7 +11,7 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-[**Notifications**](https://msberends.github.io/EpiSODIC/articles/notifications.html) is for your epidemiologists: it alerts them the moment a cluster needs assessing. Scheduled reports are for everyone else who needs to follow a cluster without ever opening the dashboard - a ward manager, a department head, a referring physician, or any colleague with no EpiSODIC account, or only a `viewer` one. An epidemiologist puts a cluster on a recurring schedule from its dossier; from then on, `episodic_run_cron()` emails the outbreak report to a list of addresses, every N days, for as long as the cluster stays active.
+[**Notifications**](https://msberends.github.io/EpiSODIC/articles/notifications.html) is for your epidemiologists: it alerts them the moment a cluster needs assessing. Scheduled reports are for everyone else who needs to follow a cluster without ever opening the dashboard - a ward manager, a department head, a referring physician, or any colleague with no EpiSODIC account, or only a `viewer` one. An epidemiologist puts a cluster on a recurring schedule from its dossier; from then on, `episodic_cron()` emails the outbreak report to a list of addresses, every N days, for as long as the cluster stays active.
 
 ## Setting up a schedule
 

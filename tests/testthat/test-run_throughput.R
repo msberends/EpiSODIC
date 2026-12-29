@@ -830,7 +830,7 @@ test_that("a run logs its stream loop time by stage", {
     end_date = as.Date("2024-08-31"),
     seed = 3
   )
-  log <- testthat::capture_messages(episodic_run_cron(
+  log <- testthat::capture_messages(episodic_cron(
     db_path = path,
     cases = cases,
     run_date = as.Date("2024-08-31")
@@ -855,7 +855,7 @@ test_that("no table but the run log grows when the same input is run again and a
   pathogen_config <- throughput_mem_yes_config()
   on.exit(unlink(pathogen_config), add = TRUE)
   run <- function() {
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       db_path = path,
       cases = cases,
       pathogen_config_path = pathogen_config,
@@ -915,7 +915,7 @@ test_that("a run that reuses cached MEM fits writes what a run fitting afresh wr
   pathogen_config <- throughput_mem_yes_config()
   base <- tempfile(fileext = ".sqlite")
   on.exit(unlink(c(base, pathogen_config)))
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     db_path = base,
     cases = cases[as.Date(cases$sample_date) <= as.Date("2025-02-09"), ],
     pathogen_config_path = pathogen_config,
@@ -948,14 +948,14 @@ test_that("a run that reuses cached MEM fits writes what a run fitting afresh wr
   DBI::dbExecute(con, "DELETE FROM episodic_detector_cache")
   DBI::dbDisconnect(con)
 
-  log <- testthat::capture_messages(episodic_run_cron(
+  log <- testthat::capture_messages(episodic_cron(
     db_path = with_cache,
     cases = cases,
     pathogen_config_path = pathogen_config,
     run_date = as.Date("2025-02-16")
   ))
   expect_match(grep("MEM fits:", log, value = TRUE), "[1-9][0-9]* reused")
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     db_path = without_cache,
     cases = cases,
     pathogen_config_path = pathogen_config,

@@ -1992,6 +1992,11 @@ dl.episodic-settings dd { margin: 0; }
     height: max(44px, 100%);
     transform: translate(-50%, -50%);
   }
+  /* The rows of the detections chart are closer together than a touch
+     target: enlarged, a name would cover its neighbours. */
+  .episodic-ov-track-name::after {
+    content: none;
+  }
 
   /* The Info screen's logo + name/description row: a fixed 200px logo
      in a row that never wrapped. Left as a flex row - a two-column
@@ -3598,11 +3603,14 @@ dl.episodic-settings dd { margin: 0; }
   margin-block-start: 10px;
   font-family: var(--episodic-font);
 }
-.episodic-ov-track-on {
-  fill: var(--episodic-ink);
+.episodic-ov-track-name {
+  display: block;
+  font-size: 10.5px;
+  line-height: 16px;
+  white-space: nowrap;
 }
-.episodic-ov-track-off {
-  fill: var(--episodic-faint);
+.episodic-ov-track-name.episodic-ov-track-off {
+  color: var(--episodic-faint);
 }
 .episodic-ov-track-lane {
   stroke: #F1F3F5;

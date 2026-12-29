@@ -29,7 +29,7 @@
 #' This measures the detectors against outbreaks that are known to be
 #' there because they were put there. It generates synthetic history with
 #' [episodic_generator()], replays it week by week through
-#' [episodic_run_cron()] against a throwaway database, and compares the
+#' [episodic_cron()] against a throwaway database, and compares the
 #' clusters that came out against the ground truth that went in.
 #'
 #' @section How a cluster is matched to an outbreak:
@@ -168,7 +168,7 @@
 #'   synthetic region. A seed has the same outbreaks (pathogen, size and
 #'   days) under every value of either.
 #' @param quiet If `TRUE` (the default), the per-run progress
-#'   [episodic_run_cron()] writes is suppressed; a replay is hundreds of
+#'   [episodic_cron()] writes is suppressed; a replay is hundreds of
 #'   lines of it. Warnings and errors are not suppressed.
 #' @return An `episodic_validation` object: a list of
 #'   \describe{
@@ -211,7 +211,7 @@
 #'       on.}
 #'   }
 #' @seealso [episodic_synthetic_ground_truth()] for what is being
-#'   measured against, and [episodic_run_cron()] for the detection run
+#'   measured against, and [episodic_cron()] for the detection run
 #'   this replays.
 #' @examples
 #' \donttest{
@@ -572,7 +572,7 @@ episodic_validation_replicate <- function(seed,
   for (run_date in as.list(c(warmup_dates, run_dates))) {
     extract <- cases[available <= run_date, , drop = FALSE]
     run <- function() {
-      episodic_run_cron(
+      episodic_cron(
         cases = extract,
         db_path = db_path,
         episodic_config_path = config_path,
@@ -1025,7 +1025,7 @@ episodic_validation_rbind <- function(parts, columns) {
 #' Written into a temporary directory of its own and removed afterwards,
 #' so a harness run leaves nothing behind and cannot pick up an
 #' operator's `EPISODIC_CONFIG` by accident: the path is handed to
-#' [episodic_run_cron()] directly.
+#' [episodic_cron()] directly.
 #'
 #' It goes through `episodic_config_validate()` like any operator's file,
 #' so a misspelled key in `config` stops the study before it has spent an

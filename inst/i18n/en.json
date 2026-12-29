@@ -858,6 +858,7 @@
   "ov.as.actions": "Actions",
   "ov.as.add_note": "+ Add a note (not an assessment; visible to colleagues)",
   "ov.as.autoclose": "Not yet assessed: closes by itself after {n} runs without a detection ({part} of {n} so far).",
+  "ov.as.by_detector": "By {detector}",
   "ov.as.cancel": "Cancel",
   "ov.as.changed": "Changed since assessment",
   "ov.as.changed_since": "Changed since {date}",

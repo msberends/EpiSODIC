@@ -361,7 +361,7 @@ ev_replay <- function(data, dir) {
     started <- Sys.time()
     new <- data$available <= run_date & (is.na(last) | data$available > last)
     run <- function() {
-      suppressMessages(episodic_run_cron(
+      suppressMessages(episodic_cron(
         cases = data$cases[new, , drop = FALSE],
         db_path = db_path,
         episodic_config_path = NA,

@@ -517,7 +517,7 @@ episodic_plugin_run_summary <- function(run, new_cluster_ids) {
 
 #' Run the plugins enabled for after a detection run commits
 #'
-#' Called by `episodic_run_cron()` after its transaction has committed
+#' Called by `episodic_cron()` after its transaction has committed
 #' and its notifications are sent. Each plugin's outcome is logged; an
 #' error of any kind is caught and logged, never raised, so a plugin can
 #' neither fail the run nor stop the plugins after it.

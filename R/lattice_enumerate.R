@@ -320,7 +320,7 @@ episodic_pc_to_province <- function(pc,
 #' empty province level with nothing anywhere to say why.
 #'
 #' Stated as a returned message rather than thrown, so that the one
-#' description of the problem serves both sides. `episodic_run_cron()`
+#' description of the problem serves both sides. `episodic_cron()`
 #' refuses on it before the run has written anything, the same as any
 #' other structural problem with a feed; the dashboard shows it in the
 #' geography panel, where the reader is the first to notice the
@@ -397,7 +397,7 @@ episodic_pc_province_map_problem <- function(path = Sys.getenv("EPISODIC_PC_PROV
 #' mid-render is a dashboard that goes blank instead of explaining
 #' itself. Refusing on an unusable mapping is
 #' `episodic_pc_province_map_problem()`'s job, and both sides call it -
-#' `episodic_run_cron()` before writing anything, the dashboard where it
+#' `episodic_cron()` before writing anything, the dashboard where it
 #' shows the geography panel.
 #'
 #' @param path Path to the CSV, or `NA`/`""` for "not configured".

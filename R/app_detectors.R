@@ -140,6 +140,26 @@ episodic_ui_detector_links <- function(detectors,
   episodic_list_phrase(links, lang = lang)
 }
 
+#' MEM as a link in a sentence that names it
+#'
+#' Sentences on seasons write "MEM" in full in every language, being the
+#' name of the method. The first one in `text` becomes the link that
+#' `episodic_ui_detector_links()` makes.
+#'
+#' @param text A single string, plain or marked with [shiny::HTML()], or
+#'   anything else, which is returned as it is.
+#' @param lang Session language.
+#' @return HTML, with `text` escaped where it was plain.
+#' @keywords internal
+#' @noRd
+episodic_ui_mem_link <- function(text, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  if (!is.character(text) || length(text) != 1) {
+    return(text)
+  }
+  html <- if (inherits(text, "html")) as.character(text) else htmltools::htmlEscape(text)
+  shiny::HTML(sub("MEM", episodic_ui_detector_links("mem", lang = lang), html, fixed = TRUE))
+}
+
 #' The settings that make Farrington the improved method
 #'
 #' Noufaily and colleagues (2013), as `surveillance::farringtonFlexible()`

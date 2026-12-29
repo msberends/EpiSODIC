@@ -797,7 +797,7 @@ episodic_app_concentration <- function(cases) {
 #' cosmetic notion of where it is.
 #'
 #' A misconfigured `EPISODIC_PC_PROVINCE_MAP` stops a detection run
-#' (`episodic_run_cron()`). The dashboard cannot take that literally - a
+#' (`episodic_cron()`). The dashboard cannot take that literally - a
 #' dossier that refuses to render says less about the problem than a
 #' dossier that renders and names it - so the same message is read here
 #' and handed back to be shown in the panel. Read, not swallowed: it

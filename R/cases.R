@@ -22,7 +22,7 @@
 #' EpiSODIC does not connect to any laboratory or hospital system itself.
 #' Instead, you extract and transform your own positive-result data
 #' beforehand - with whatever tooling you already use - and hand the result
-#' to [episodic_run_cron()] as a plain data frame (a `tibble` is equally
+#' to [episodic_cron()] as a plain data frame (a `tibble` is equally
 #' fine) in the shape described here. This keeps EpiSODIC decoupled from
 #' any specific laboratory information system: whatever your source system
 #' is, your own extract step is the only place that needs to know about it.
@@ -210,7 +210,7 @@
 #' counts towards its species only), a `patient_key` that never repeats (no
 #' deduplication), postcodes the map cannot place, sample dates in the
 #' future. `episodic_check_cases(..., stop_on_problem = TRUE)` runs the same checks but throws an error,
-#' for use in a script. [episodic_run_cron()] runs that before every
+#' for use in a script. [episodic_cron()] runs that before every
 #' run, and refuses to start on data it cannot use, naming what to fix.
 #'
 #' @examples

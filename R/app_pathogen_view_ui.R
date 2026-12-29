@@ -456,7 +456,7 @@ episodic_pv_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 episodic_ui_pv_header <- function(m, lang) {
   p <- m$pathogen
   r <- m$period
-  chips <- if (m$seasonal) shiny::tags$span(class = "episodic-ov-chip episodic-ov-chip-level", episodic_tr("pv.chip.seasonal", lang = lang))
+  chips <- if (m$seasonal) shiny::tags$span(class = "episodic-ov-chip episodic-ov-chip-level", episodic_ui_mem_link(episodic_tr("pv.chip.seasonal", lang = lang), lang = lang))
   season <- if (m$kind %in% c("season", "season_prev") && !is.na(r$season %||% NA)) {
     shiny::tags$div(
       shiny::tags$span(
@@ -538,7 +538,7 @@ episodic_ui_pv_headline <- function(m, lang) {
     levels <- c("low", "medium", "high", "very_high")
     shiny::tags$div(
       class = "episodic-ev-meter",
-      shiny::tags$div(class = "episodic-ov-cap", episodic_tr("pv.meter", lang = lang)),
+      shiny::tags$div(class = "episodic-ov-cap", episodic_ui_mem_link(episodic_tr("pv.meter", lang = lang), lang = lang)),
       shiny::tags$div(
         class = "episodic-ev-meter-bar",
         lapply(levels, function(lv) {
@@ -557,7 +557,7 @@ episodic_ui_pv_headline <- function(m, lang) {
       class = "episodic-ev-headline-row",
       shiny::tags$div(
         class = "episodic-ov-headline-text",
-        lapply(seq_along(sentences), function(i) shiny::tagList(if (i > 1) " ", sentences[[i]]))
+        lapply(seq_along(sentences), function(i) shiny::tagList(if (i > 1) " ", episodic_ui_mem_link(sentences[[i]], lang = lang)))
       ),
       meter
     ),
@@ -640,7 +640,7 @@ episodic_ui_pv_kpis <- function(m, lang) {
       episodic_ui_ov_kpi(
         episodic_tr("pv.kpi.season_week", lang = lang),
         big(dash),
-        sub(episodic_tr(if (is.null(mem$thresholds)) "pv.kpi.no_mem" else "pv.kpi.below_start", lang = lang))
+        sub(episodic_ui_mem_link(episodic_tr(if (is.null(mem$thresholds)) "pv.kpi.no_mem" else "pv.kpi.below_start", lang = lang), lang = lang))
       )
     }
   } else {
@@ -725,7 +725,7 @@ episodic_ui_pv_weekly_card <- function(m, lang) {
     ),
     if (nrow(w) == 0) shiny::tags$p(class = "episodic-ov-muted", episodic_tr("pv.kpi.no_weeks", lang = lang)),
     shiny::tags$div(class = "episodic-ev-weekly", `data-ev-chart` = "weekly"),
-    shiny::tags$div(class = "episodic-ov-hint episodic-ov-curve-note", note)
+    shiny::tags$div(class = "episodic-ov-hint episodic-ov-curve-note", episodic_ui_mem_link(note, lang = lang))
   )
 }
 
@@ -942,7 +942,7 @@ episodic_ui_pv_unavailable <- function(m, lang) {
     class = "episodic-ov-unavailable",
     shiny::tags$strong(episodic_tr("ev.na.title", lang = lang)),
     " ",
-    paste(items, collapse = " \u00b7 ")
+    episodic_ui_mem_link(paste(items, collapse = " \u00b7 "), lang = lang)
   )
 }
 
@@ -1047,12 +1047,12 @@ episodic_ui_pv_side <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       episodic_ui_in_section(
         episodic_tr("pv.side.season", lang = lang),
         episodic_ui_in_kv(season_rows),
-        aside = episodic_tr("pv.side.season_aside", season = p$season_label %||% "", lang = lang)
+        aside = episodic_ui_mem_link(episodic_tr("pv.side.season_aside", season = p$season_label %||% "", lang = lang), lang = lang)
       )
     } else if (m$seasonal && !is.na(m$mem$unavailable)) {
       episodic_ui_in_section(
         episodic_tr("pv.side.season", lang = lang),
-        shiny::tags$p(class = "episodic-ov-muted", episodic_tr(paste0("pv.na.mem.", m$mem$unavailable), lang = lang)),
+        shiny::tags$p(class = "episodic-ov-muted", episodic_ui_mem_link(episodic_tr(paste0("pv.na.mem.", m$mem$unavailable), lang = lang), lang = lang)),
         aside = "MEM"
       )
     },

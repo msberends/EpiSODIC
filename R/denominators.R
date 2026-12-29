@@ -41,12 +41,12 @@
 #'   `n_written` plus `n_skipped`; re-sending a feed unchanged writes
 #'   nothing, and `n_written` says so.
 #'
-#' Not exported: an operator supplies a source to [episodic_run_cron()] via
+#' Not exported: an operator supplies a source to [episodic_cron()] via
 #' `denominators`; this is the internal write step run against it.
 #' @keywords internal
 #' @noRd
 episodic_denominators_load <- function(con, denominators, names = NULL) {
-  # Checked by episodic_run_cron() before the run starts as well, so a
+  # Checked by episodic_cron() before the run starts as well, so a
   # problem with this feed reaches the operator the same way a problem
   # with the case feed does.
   episodic_validate_denominators(denominators)
@@ -180,7 +180,7 @@ episodic_denominator_key <- function(rows) {
 
 #' Check the optional denominator feed against its own requirements
 #'
-#' Split out of the load step so [episodic_run_cron()] can run it before
+#' Split out of the load step so [episodic_cron()] can run it before
 #' the run writes anything: an operator who supplies a testing-volume feed
 #' should learn what is wrong with it where they can fix it, not from a
 #' rolled-back transaction.
@@ -514,7 +514,7 @@ episodic_check_denominators_advice <- function(denominators) {
 #'
 #' This function is a synthetic example showing the expected shape: weekly
 #' counts of a multiplex GI PCR panel that also reports Norovirus. Use it as
-#' a template for your own data, which you pass to [episodic_run_cron()] as
+#' a template for your own data, which you pass to [episodic_cron()] as
 #' `denominators` - a data frame or `tibble` with the same five
 #' columns: `pathogen`, `sample_date` (week start), `care_line`,
 #' `area_code` (may be `NA`), and `n_tests`.

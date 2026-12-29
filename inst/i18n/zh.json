@@ -858,6 +858,7 @@
   "ov.as.actions": "操作",
   "ov.as.add_note": "+ 添加备注（不是评估；同事可见）",
   "ov.as.autoclose": "尚未评估：连续 {n} 次运行无检测后将自动关闭（目前 {part}/{n}）。",
+  "ov.as.by_detector": "由 {detector}",
   "ov.as.cancel": "取消",
   "ov.as.changed": "评估后有变化",
   "ov.as.changed_since": "自 {date} 起有变化",

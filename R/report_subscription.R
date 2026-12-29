@@ -20,7 +20,7 @@
 #' How scheduled reports work
 #'
 #' A scheduled report is a standing subscription on one cluster: every
-#' `interval_days`, [episodic_run_cron()] emails the outbreak report -
+#' `interval_days`, [episodic_cron()] emails the outbreak report -
 #' the same self-contained HTML [episodic_report_render()] produces on
 #' demand - to a list of addresses, as an attachment. It exists for
 #' people who need to follow a cluster without an EpiSODIC account, or

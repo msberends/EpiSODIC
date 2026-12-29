@@ -139,7 +139,7 @@ test_that("the demo dates its run from the extract it was given, not from today"
   # on the Pathogen screen, the weeks Farrington aggregates to. Dated
   # from today against last year's export, all of them sit months past
   # the last case and show a flat run of empty weeks. The demo therefore
-  # dates itself from the data it was given. `episodic_run_cron()`
+  # dates itself from the data it was given. `episodic_cron()`
   # deliberately does not: a real surveillance run is always as of today,
   # and reaches a historical extract through `backfill` instead, which
   # reports the archive without pretending the archive is the present.

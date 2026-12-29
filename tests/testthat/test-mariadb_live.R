@@ -220,7 +220,7 @@ test_that("a schema shared with another application is not mistaken for ours", {
   # So a first run creates the schema rather than refusing it for having
   # no schema version.
   end_date <- as.Date("2025-06-29")
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     cases = mariadb_cases(end_date),
     db_path = dsn,
     run_date = end_date
@@ -239,7 +239,7 @@ test_that("a full detection run completes against MariaDB", {
   skip_on_cran()
   dsn <- mariadb_fresh()
   end_date <- as.Date("2025-06-29")
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     cases = mariadb_cases(end_date),
     db_path = dsn,
     run_date = end_date
@@ -285,7 +285,7 @@ test_that("a run migrates a database one schema version behind, against MariaDB"
   )
 
   end_date <- as.Date("2025-06-29")
-  log <- testthat::capture_messages(episodic_run_cron(
+  log <- testthat::capture_messages(episodic_cron(
     cases = mariadb_cases(end_date),
     db_path = dsn,
     run_date = end_date
@@ -411,7 +411,7 @@ test_that("the dashboard reads what the run wrote, against MariaDB", {
   skip_on_cran()
   dsn <- mariadb_fresh()
   end_date <- as.Date("2025-06-29")
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     cases = mariadb_cases(end_date),
     db_path = dsn,
     run_date = end_date

@@ -858,6 +858,7 @@
   "ov.as.actions": "Aktionen",
   "ov.as.add_note": "+ Notiz hinzufügen (keine Bewertung; für Kolleginnen und Kollegen sichtbar)",
   "ov.as.autoclose": "Noch nicht bewertet: schließt sich nach {n} Läufen ohne Erkennung von selbst ({part} von {n} bisher).",
+  "ov.as.by_detector": "Durch {detector}",
   "ov.as.cancel": "Abbrechen",
   "ov.as.changed": "Seit der Bewertung geändert",
   "ov.as.changed_since": "Geändert seit {date}",

@@ -858,6 +858,7 @@
   "ov.as.actions": "कार्रवाइयाँ",
   "ov.as.add_note": "+ नोट जोड़ें (यह आकलन नहीं है; सहकर्मियों को दिखता है)",
   "ov.as.autoclose": "अभी आकलन नहीं हुआ: बिना संसूचन के {n} रन के बाद अपने आप बंद हो जाएगा (अब तक {n} में से {part})।",
+  "ov.as.by_detector": "{detector} द्वारा",
   "ov.as.cancel": "रद्द करें",
   "ov.as.changed": "आकलन के बाद बदला",
   "ov.as.changed_since": "{date} से बदला",

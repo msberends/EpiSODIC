@@ -38,7 +38,7 @@ test_that("detection week by week is the scheduled run, week by week", {
   replay <- withr::local_tempfile(fileext = ".sqlite")
   # Six Sundays with cases come before the first run of the period.
   for (day in as.list(c(runs[1] - 7 * (6:1), runs))) {
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       cases[cases$sample_date <= day, setdiff(names(cases), "outbreak_id")],
       db_path = replay, episodic_config_path = NA, pathogen_config_path = NA,
       run_date = day, backfill = FALSE

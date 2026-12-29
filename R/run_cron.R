@@ -19,7 +19,7 @@
 
 #' Emit a timestamped progress line
 #'
-#' `episodic_run_cron()` writes one of these at every phase of a run, so
+#' `episodic_cron()` writes one of these at every phase of a run, so
 #' a scheduled cron job's own log - and a console watching an interactive
 #' one - shows where the run currently is. Unconditional, not gated
 #' behind `debug`: this is the trail that lets "the run got stuck" or "R
@@ -117,7 +117,7 @@ episodic_trace_memory <- function() {
 #' actually depend on, and the database dialect in play - printed once,
 #' so whoever reads the log afterwards does not have to ask the operator
 #' what they were running.
-#' @param db_path The `db_path` argument as given to `episodic_run_cron()`.
+#' @param db_path The `db_path` argument as given to `episodic_cron()`.
 #' @keywords internal
 #' @noRd
 episodic_trace_session_info <- function(db_path) {
@@ -309,11 +309,11 @@ episodic_pkg_versions_extended <- function() {
 #'   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
 #' )
 #' cases$outbreak_id <- NULL # the answer, which no detector may see
-#' run_id <- episodic_run_cron(db_path = db_path, cases = cases)
+#' run_id <- episodic_cron(db_path = db_path, cases = cases)
 #' file.remove(db_path)
 #' }
 #' @export
-episodic_run_cron <- function(cases,
+episodic_cron <- function(cases,
                               denominators = NULL,
                               institution_activity = NULL,
                               imports = NULL,
@@ -327,7 +327,7 @@ episodic_run_cron <- function(cases,
                               debug = FALSE) {
   start_time <- Sys.time()
   episodic_trace(
-    "episodic_run_cron() starting (host=",
+    "episodic_cron() starting (host=",
     host,
     ", account=",
     account,
@@ -510,7 +510,7 @@ episodic_run_cron <- function(cases,
   # but never something to discover from an empty dashboard either.
   if (nrow(combined$cases) == 0) {
     warning(
-      "The case data supplied to episodic_run_cron() has no rows, so this ",
+      "The case data supplied to episodic_cron() has no rows, so this ",
       "run has nothing to detect on and writes no cases. Check the date ",
       "and positives-only filters in your own extract step.",
       call. = FALSE
@@ -686,7 +686,7 @@ episodic_run_cron <- function(cases,
     1
   )
   episodic_trace(
-    "episodic_run_cron() finished in ",
+    "episodic_cron() finished in ",
     elapsed,
     "s (status: ",
     result$status %||% "success",
@@ -1120,7 +1120,7 @@ episodic_run_statuses_complete <- c("success", "partial")
 
 #' Resolve a data source argument to a data frame
 #'
-#' A small helper behind [episodic_run_cron()]'s `cases`,
+#' A small helper behind [episodic_cron()]'s `cases`,
 #' `denominators`, and `institution_activity` arguments, each
 #' of which accepts a data frame or `tibble` directly - the normal case -
 #' or, if producing the data only makes sense at run time (a live database

@@ -58,7 +58,7 @@
 #'   lookback window around `run_date`, so a run dated today against an
 #'   extract from last year correctly finds nothing - which is right for
 #'   a scheduled run and useless for someone trying the system out on a
-#'   historical export. [episodic_run_cron()] therefore keeps dating its
+#'   historical export. [episodic_cron()] therefore keeps dating its
 #'   runs from the system date, as a real surveillance run must.
 #' @param replay_days For the bundled synthetic data, how many of its
 #'   last days are replayed as daily runs, each loading only the cases
@@ -77,7 +77,7 @@
 #'   that is unset.
 #' @param cases,denominators The data to generate the demo
 #'   from - normally data frames (or tibbles), passed on unchanged to
-#'   [episodic_run_cron()]. Default to five years of synthetic data from
+#'   [episodic_cron()]. Default to five years of synthetic data from
 #'   the EpiSODIC Generator, [episodic_generator()], whose outbreaks
 #'   are sized, timed and spread after published outbreak studies;
 #'   generate a narrower date range yourself and pass it here for a
@@ -169,7 +169,7 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
   supplied_denominators <- !missing(denominators)
 
   # `cases` is resolved to a data frame once, and the data frame is what
-  # goes to `episodic_run_cron()`. Resolving a generator function twice
+  # goes to `episodic_cron()`. Resolving a generator function twice
   # would produce two different data sets, and date the run from one of
   # them while detecting on the other.
   if (supplied_cases) {
@@ -326,7 +326,7 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
 episodic_demo_detect <- function(db_path, cases, denominators, run_dates) {
   replay <- length(run_dates) > 1
   for (day in as.list(as.Date(run_dates))) {
-    episodic_run_cron(
+    episodic_cron(
       cases = if (replay) {
         cases[which(as.Date(cases$receipt_date) <= day), , drop = FALSE]
       } else {
@@ -551,7 +551,7 @@ episodic_demo_pc_province_map <- function() {
 #' The last day the extract covers. Anything later is a run that looks
 #' back at data older than its own detection window and finds nothing,
 #' which is correct behaviour and a poor first impression - and the
-#' reason `episodic_demo()` does this while `episodic_run_cron()`
+#' reason `episodic_demo()` does this while `episodic_cron()`
 #' deliberately does not.
 #'
 #' @param cases A resolved case data frame.

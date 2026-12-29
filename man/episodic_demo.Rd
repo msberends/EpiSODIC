@@ -50,7 +50,7 @@ That second rule is the demo's alone. Detection is bounded to a
 lookback window around \code{run_date}, so a run dated today against an
 extract from last year correctly finds nothing - which is right for
 a scheduled run and useless for someone trying the system out on a
-historical export. \code{\link[=episodic_run_cron]{episodic_run_cron()}} therefore keeps dating its
+historical export. \code{\link[=episodic_cron]{episodic_cron()}} therefore keeps dating its
 runs from the system date, as a real surveillance run must.}
 
 \item{replay_days}{For the bundled synthetic data, how many of its
@@ -72,7 +72,7 @@ that is unset.}
 
 \item{cases, denominators}{The data to generate the demo
 from - normally data frames (or tibbles), passed on unchanged to
-\code{\link[=episodic_run_cron]{episodic_run_cron()}}. Default to five years of synthetic data from
+\code{\link[=episodic_cron]{episodic_cron()}}. Default to five years of synthetic data from
 the EpiSODIC Generator, \code{\link[=episodic_generator]{episodic_generator()}}, whose outbreaks
 are sized, timed and spread after published outbreak studies;
 generate a narrower date range yourself and pass it here for a
@@ -143,7 +143,7 @@ ward-level detection), a \code{marker} that cannot be read (the case
 counts towards its species only), a \code{patient_key} that never repeats (no
 deduplication), postcodes the map cannot place, sample dates in the
 future. \code{episodic_check_cases(..., stop_on_problem = TRUE)} runs the same checks but throws an error,
-for use in a script. \code{\link[=episodic_run_cron]{episodic_run_cron()}} runs that before every
+for use in a script. \code{\link[=episodic_cron]{episodic_cron()}} runs that before every
 run, and refuses to start on data it cannot use, naming what to fix.
 }
 

@@ -118,7 +118,7 @@ episodic_detection_none <- function() {
 #' no seasonal detector at all needs too.
 #'
 #' It lives in the configuration rather than in an argument to
-#' `episodic_run_cron()` deliberately: which detectors ran changes what a
+#' `episodic_cron()` deliberately: which detectors ran changes what a
 #' run computes, so it belongs inside `config_hash`, where two runs over
 #' the same data with different detectors on cannot come out looking
 #' identical.
@@ -344,7 +344,7 @@ episodic_detector_trace_lookback <- function(x, detector) {
 #' is beyond every rule-based lookback there is, names the reason before
 #' they go looking for a defect in the detectors.
 #'
-#' A historical extract is detected against by giving `episodic_run_cron()`
+#' A historical extract is detected against by giving `episodic_cron()`
 #' a `run_date` inside the extract's own window, which is what a
 #' prospective replay (`episodic_validate_detection()`) does week by week.
 #'
@@ -418,7 +418,7 @@ episodic_trace_case_recency <- function(cases,
     format(earliest),
     ") - same_place and rare_trigger can report nothing this run, ",
     "whatever the case history contains. Detect against a historical ",
-    "extract by giving episodic_run_cron() a run_date inside the ",
+    "extract by giving episodic_cron() a run_date inside the ",
     "extract's own window.",
     severity = "warn"
   )

@@ -93,7 +93,7 @@ test_that("one seed gives the same outbreaks whatever the rows, and in both func
 })
 
 test_that("outbreaks are sized and last as their parameters say", {
-  parameters <- episodic_simulation_parameters()
+  parameters <- episodic_generator_parameters()
   outbreaks <- simulate_outbreaks(n_outbreaks = 4000)
   for (i in seq_len(nrow(parameters))) {
     p <- parameters[i, ]
@@ -201,7 +201,7 @@ test_that("a background without outbreaks, and no outbreaks at all, keep their s
 })
 
 test_that("changed parameters change the outbreaks", {
-  parameters <- episodic_simulation_parameters()
+  parameters <- episodic_generator_parameters()
   size <- c("size_q25", "size_median", "size_q75")
   parameters[size] <- 4 * parameters[size]
   parameters$size_max <- NA
@@ -210,7 +210,7 @@ test_that("changed parameters change the outbreaks", {
 })
 
 test_that("every parameter has a source, and says how it was had", {
-  parameters <- episodic_simulation_parameters()
+  parameters <- episodic_generator_parameters()
   basis <- c("reported", "derived", "assumed")
   expect_true(all(parameters$size_basis %in% basis & parameters$duration_basis %in% basis))
   expect_true(all(grepl("^[A-Z][a-z]+ [0-9]{4}$", c(parameters$size_source, parameters$duration_source))))
@@ -228,7 +228,7 @@ test_that("a request that cannot be met is refused, saying why", {
   expect_error(simulate(confirmed = 0), "above 0")
   expect_error(simulate(confirmed = c(Measles = 0.5)), "named by pathogen")
   expect_error(simulate(start_date = as.Date("2026-01-01")), "not after")
-  parameters <- episodic_simulation_parameters()
+  parameters <- episodic_generator_parameters()
   expect_error(simulate(parameters = parameters[-3]), "no column size_q25")
   parameters$size_q25 <- 100
   expect_error(simulate(parameters = parameters), "ascending order")
@@ -258,7 +258,7 @@ test_that("EpiSODIC runs on simulated cases", {
     start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-30")
   )
   cases$outbreak_id <- NULL
-  episodic_run_cron(cases, db_path = path, run_date = as.Date("2025-03-30"))
+  episodic_cron(cases, db_path = path, run_date = as.Date("2025-03-30"))
   con <- episodic_db_connect(path)
   on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
   expect_equal(episodic_db_latest_run(con)$status, "success")

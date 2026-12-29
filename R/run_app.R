@@ -27,7 +27,7 @@
 #' Detector ([episodic_detector()]).
 #'
 #' Launches the Shiny dashboard against a database already populated by
-#' [episodic_run_cron()]: an overview of monitored surveillance streams and
+#' [episodic_cron()]: an overview of monitored surveillance streams and
 #' each cluster's dossier, with charts, its narrative interpretation, and
 #' an assessment form. Anyone can browse the dashboard; signing in is only
 #' required to record an assessment or classify a cluster.

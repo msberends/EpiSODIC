@@ -163,7 +163,7 @@ episodic_ui_ov_status <- function(m, rec, lang) {
         shiny::HTML(episodic_tr(
           "ov.as.detected_on",
           date = htmltools::htmlEscape(episodic_format_date(first_run, lang = lang)),
-          detectors = episodic_ui_detector_names(m$detectors, lang = lang),
+          detectors = episodic_ui_detector_links(m$detectors, lang = lang),
           lang = lang
         )),
         shiny::tags$br(),
@@ -198,19 +198,19 @@ episodic_ui_ov_status <- function(m, rec, lang) {
         shiny::tags$div(
           class = "episodic-ov-changed",
           shiny::tags$strong(episodic_tr("ov.as.changed_since", date = episodic_ov_day(when, lang = lang), lang = lang)),
-          shiny::tags$div(paste(c(
+          shiny::tags$div(shiny::HTML(paste(c(
             if (added > 0) episodic_tr("ov.as.more_cases", n = added, lang = lang),
             if (nrow(later) > 0) {
               vapply(seq_len(nrow(later)), function(i) {
                 episodic_tr(
                   "ov.as.new_detection",
-                  detector = episodic_detector_label(later$detector[i], lang = lang),
+                  detector = episodic_ui_detector_links(later$detector[i], lang = lang),
                   date = episodic_ov_day(later$run_date[i], lang = lang),
                   lang = lang
                 )
               }, character(1))
             }
-          ), collapse = " \u00b7 "))
+          ), collapse = " \u00b7 ")))
         )
       }
     )
@@ -283,7 +283,11 @@ episodic_ui_ov_detections <- function(m, rec, lang) {
           }
         ),
         shiny::tags$span(
-          shiny::tags$strong(episodic_detector_label(det$detector[i], lang = lang)),
+          shiny::HTML(episodic_tr(
+            "ov.as.by_detector",
+            detector = episodic_ui_detector_links(det$detector[i], lang = lang),
+            lang = lang
+          )),
           " \u00b7 ",
           paste0(
             episodic_ov_count(det$n_cases[i], "case", lang = lang),
@@ -563,7 +567,7 @@ episodic_ov_history_rows <- function(m, rec, lang) {
         "detection",
         episodic_tr(
           if (i == 1) "ov.as.h_detected" else "ov.as.h_detection",
-          detectors = episodic_list_phrase(episodic_detector_label(fired, lang = lang), lang = lang),
+          detectors = episodic_ui_detector_links(fired, lang = lang),
           lang = lang
         ),
         episodic_ov_day(runs[i], lang = lang)
@@ -656,7 +660,10 @@ episodic_ui_ov_history <- function(m, rec, can_assess, lang) {
           ),
           shiny::tags$div(
             class = "episodic-ov-tl-body",
-            shiny::tags$div(shiny::tags$strong(rows$what[i]), " ", shiny::tags$span(class = "episodic-ov-hint", rows$when[i])),
+            shiny::tags$div(shiny::tags$strong(
+              # A detection names its detectors as links; the rest is text.
+              if (rows$kind[i] == "detection") shiny::HTML(rows$what[i]) else rows$what[i]
+            ), " ", shiny::tags$span(class = "episodic-ov-hint", rows$when[i])),
             if (!is.na(rows$text[i]) && nzchar(rows$text[i])) shiny::tags$div(class = "episodic-ov-muted", rows$text[i])
           )
         )

@@ -103,7 +103,7 @@ Carlo replicates. The smallest p-value \code{scan_mcsim} replicates can
 give is 1 / (\code{scan_mcsim} + 1), so it must leave room below \code{alpha}.}
 
 \item{quiet}{If \code{TRUE} (the default), the per-run progress
-\code{\link[=episodic_run_cron]{episodic_run_cron()}} writes is suppressed; a replay is hundreds of
+\code{\link[=episodic_cron]{episodic_cron()}} writes is suppressed; a replay is hundreds of
 lines of it. Warnings and errors are not suppressed.}
 }
 \value{

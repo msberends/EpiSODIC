@@ -46,9 +46,9 @@ version <- as.character(utils::packageVersion("EpiSODIC"))
 out <- function(name, extension) file.path(script_dir, sprintf("%s_%s.%s", name, version, extension))
 
 period <- list(start_date = as.Date("2016-01-01"), end_date = as.Date("2025-12-31"))
-parameters <- episodic_simulation_parameters()
+parameters <- episodic_generator_parameters()
 simulated <- do.call(rbind, lapply(seq_len(nrow(parameters)), function(i) {
-  do.call(episodic_simulate_outbreaks, c(period, list(
+  do.call(EpiSODIC:::episodic_simulate_outbreaks, c(period, list(
     n_outbreaks = per_pair, pathogens = parameters$pathogen[i],
     settings = parameters$setting[i], seed = seed + i
   )))

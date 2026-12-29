@@ -29,7 +29,7 @@
 #' cluster), but its case-level detail, if you supply any, is stored
 #' separately in `episodic_cluster_manual_case` and never touches
 #' `episodic_case`. It is therefore also never picked up by
-#' [episodic_run_cron()]'s reconciliation or automatic closure - a manual
+#' [episodic_cron()]'s reconciliation or automatic closure - a manual
 #' cluster only closes when an epidemiologist records that verdict.
 #'
 #' Every argument is vectorised: pass a single value to add one cluster,

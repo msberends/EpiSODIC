@@ -2,7 +2,6 @@
 % Please edit documentation in R/simulate_outbreaks.R
 \name{episodic_generator}
 \alias{episodic_generator}
-\alias{episodic_simulate_outbreaks}
 \title{The EpiSODIC Generator: Simulate Laboratory Cases with Outbreaks}
 \usage{
 episodic_generator(
@@ -14,27 +13,12 @@ episodic_generator(
   settings = NULL,
   confirmed = 1,
   geography = "northern",
-  parameters = episodic_simulation_parameters(),
+  parameters = episodic_generator_parameters(),
   seed = NULL,
   onset_window = NULL,
   outbreaks_per_month = NULL,
   baseline = list(),
   pathogen_copies = 1,
-  paired = FALSE
-)
-
-episodic_simulate_outbreaks(
-  n_outbreaks = 100,
-  start_date = end_date - 729,
-  end_date = Sys.Date(),
-  pathogens = NULL,
-  settings = NULL,
-  confirmed = 1,
-  geography = "northern",
-  parameters = episodic_simulation_parameters(),
-  seed = NULL,
-  onset_window = NULL,
-  outbreaks_per_month = NULL,
   paired = FALSE
 )
 }
@@ -50,7 +34,7 @@ today by default.}
 
 \item{pathogens}{Pathogens to include, in the background and the
 outbreaks: \code{NULL} (the default) for all eight, or some of those named
-in \code{\link[=episodic_simulation_parameters]{episodic_simulation_parameters()}}.}
+in \code{\link[=episodic_generator_parameters]{episodic_generator_parameters()}}.}
 
 \item{settings}{Where outbreaks may begin: any of \code{"hospital"}, \code{"ltc"}
 (long-term care) and \code{"community"}; \code{NULL} (the default) for all
@@ -75,7 +59,7 @@ municipalities dominated by one, and about ten postcode areas instead
 of thirty.}
 
 \item{parameters}{The size and duration of outbreaks by setting and
-pathogen, as \code{\link[=episodic_simulation_parameters]{episodic_simulation_parameters()}} returns them. Change
+pathogen, as \code{\link[=episodic_generator_parameters]{episodic_generator_parameters()}} returns them. Change
 its quartiles to simulate outbreaks of other sizes or durations.}
 
 \item{seed}{A whole number for the same data every time. \code{NULL} (the
@@ -122,21 +106,6 @@ outbreaks, including their excess over the background. Without
 \code{outbreak_id}, the answer no detector may see, it satisfies
 \code{\link[=episodic_check_cases]{episodic_check_cases()}}, so EpiSODIC itself can run on it:
 \code{cases$outbreak_id <- NULL}.
-
-\code{episodic_simulate_outbreaks()}: a data frame of \code{n_outbreaks} rows:
-\describe{
-\item{\code{outbreak_id}}{\code{"OB001"} and so on.}
-\item{\code{pathogen}, \code{setting}}{What it was, and where it began.}
-\item{\code{first_day}, \code{last_day}, \code{duration_days}}{The sample dates of
-its first and last case, and the days from one to the other with
-both counted.}
-\item{\code{n_patients}, \code{n_cases}}{Patients in the outbreak, and those
-of them with a laboratory-confirmed result (see \code{confirmed}).}
-\item{\code{n_institutions}, \code{n_places}}{Institutions with a case, and
-places with one, where each ward of a hospital is a place.}
-\item{\code{institution_key}, \code{ward}}{The institution and ward, \code{NA}
-when there were several.}
-}
 }
 \description{
 \if{html}{\figure{episodic_generator.svg}{options: style="height: 130px;" alt="The EpiSODIC Generator"}}
@@ -151,8 +120,8 @@ for the background. Use it to test or compare methods for outbreak
 detection, to train or evaluate a model, to teach, or to try a report
 on, without any patient data.
 
-\code{\link[=episodic_simulate_outbreaks]{episodic_simulate_outbreaks()}} returns the outbreaks alone, one row
-per outbreak.
+\code{episodic_synthetic_ground_truth(cases)$outbreaks} lists the outbreaks
+themselves, one row each.
 }
 \section{What an outbreak is based on}{
 
@@ -168,7 +137,7 @@ no source gives them as a distribution, and no part of the model encodes
 the trigger condition of a detector; \code{vignette("detection-validation")}
 gives each element against its sources. Its size and duration follow surveillance
 figures for its own pathogen and setting, and
-\code{\link[=episodic_simulation_parameters]{episodic_simulation_parameters()}} gives each figure with its source,
+\code{\link[=episodic_generator_parameters]{episodic_generator_parameters()}} gives each figure with its source,
 and says which are reported, derived or assumed. It begins on a day
 drawn from the season of its own pathogen, so influenza outbreaks come
 in winter.
@@ -227,18 +196,18 @@ head(cases)
 # Which cases belong to an outbreak
 table(cases$outbreak_id, useNA = "ifany")
 
-# Outbreaks only, one row each
-episodic_simulate_outbreaks(n_outbreaks = 5, seed = 1)
+# The outbreaks themselves, one row each
+episodic_synthetic_ground_truth(cases)$outbreaks
 
 # Norovirus in care homes, a third of the patients confirmed
-episodic_simulate_outbreaks(
-  n_outbreaks = 5, pathogens = "Norovirus", settings = "ltc",
-  confirmed = 1 / 3, seed = 1
+norovirus <- episodic_generator(
+  n_rows = 500, n_outbreaks = 5, pathogens = "Norovirus",
+  settings = "ltc", confirmed = 1 / 3, seed = 1
 )
 }
 \references{
 The sources of size and duration are at
-\code{\link[=episodic_simulation_parameters]{episodic_simulation_parameters()}}. Those of spread and confirmation:
+\code{\link[=episodic_generator_parameters]{episodic_generator_parameters()}}. Those of spread and confirmation:
 
 ARHAI Scotland. Annual Report 2024, chapter Incidents and outbreaks.
 NHS National Services Scotland; 2025.
@@ -342,6 +311,6 @@ outbreaks in 2012-2021. Antimicrob Resist Infect Control 2023;12:143.
 \doi{10.1186/s13756-023-01350-9}
 }
 \seealso{
-\code{\link[=episodic_simulation_parameters]{episodic_simulation_parameters()}}, \code{\link[=episodic_synthetic_ground_truth]{episodic_synthetic_ground_truth()}},
+\code{\link[=episodic_generator_parameters]{episodic_generator_parameters()}}, \code{\link[=episodic_synthetic_ground_truth]{episodic_synthetic_ground_truth()}},
 \code{\link[=episodic_validate_detection]{episodic_validate_detection()}}
 }

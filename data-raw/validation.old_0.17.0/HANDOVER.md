@@ -70,7 +70,7 @@ at the same instant as its first, so it can say nothing about timeliness.
 The harness therefore steps `run_date` forward one week at a time and
 hands each run **only the cases with `sample_date <= run_date`** - what a
 laboratory extract taken that day would actually have contained. Each run
-is a full `episodic_run_cron()`: detection, reconciliation, priority
+is a full `episodic_cron()`: detection, reconciliation, priority
 scoring, lattice suppression. Clusters persist between runs exactly as
 they do in production.
 

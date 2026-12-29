@@ -281,7 +281,7 @@ test_that("a receiving run keeps both laboratories' colliding keys, and does not
 
   # The receiver's own cases use the very same source_key, patient_key and
   # lab_number values as the sender's.
-  suppressMessages(suppressWarnings(episodic_run_cron(
+  suppressMessages(suppressWarnings(episodic_cron(
     cases = import_export_test_cases(),
     imports = imported,
     db_path = receiver_db,
@@ -322,12 +322,12 @@ test_that("an imported institution never renames one the receiver already knows"
   receiver_db <- episodic_test_db_path()
   on.exit(unlink(c(sender$dir, receiver$dir, db, receiver_db), recursive = TRUE))
   imported <- import_export_test_import(import_export_test_export(db, receiver, sender)$file, receiver, sender)
-  suppressMessages(suppressWarnings(episodic_run_cron(
+  suppressMessages(suppressWarnings(episodic_cron(
     cases = import_export_test_cases(),
     db_path = receiver_db,
     run_date = as.Date("2025-04-29")
   )))
-  suppressMessages(suppressWarnings(episodic_run_cron(
+  suppressMessages(suppressWarnings(episodic_cron(
     cases = import_export_test_cases()[0, ],
     imports = imported,
     db_path = receiver_db,
@@ -350,13 +350,13 @@ test_that("the same file imported twice, in one run or in two, is taken in once"
   receiver_db <- episodic_test_db_path()
   on.exit(unlink(c(sender$dir, receiver$dir, db, receiver_db), recursive = TRUE))
   imported <- import_export_test_import(import_export_test_export(db, receiver, sender)$file, receiver, sender)
-  suppressMessages(suppressWarnings(episodic_run_cron(
+  suppressMessages(suppressWarnings(episodic_cron(
     cases = import_export_test_cases()[0, ],
     imports = list(imported, imported),
     db_path = receiver_db,
     run_date = as.Date("2025-04-29")
   )))
-  suppressMessages(suppressWarnings(episodic_run_cron(
+  suppressMessages(suppressWarnings(episodic_cron(
     cases = import_export_test_cases()[0, ],
     imports = imported,
     db_path = receiver_db,
@@ -376,7 +376,7 @@ test_that("a run refuses an import of its own export, and one whose keys lost th
   out <- import_export_test_export(db, sender, sender)
   own <- import_export_test_import(out$file, sender, sender)
   expect_error(
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       cases = import_export_test_cases()[0, ], imports = own, db_path = db,
       run_date = as.Date("2025-04-30")
     )),
@@ -387,7 +387,7 @@ test_that("a run refuses an import of its own export, and one whose keys lost th
   altered <- own
   altered$source_key <- sub("^[0-9a-f]{10}:", "", altered$source_key)
   expect_error(
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       cases = import_export_test_cases()[0, ], imports = altered, db_path = receiver_db,
       run_date = as.Date("2025-04-30")
     )),
@@ -453,7 +453,7 @@ test_that("a sender's own pathogen arrives by name, is held at the receiver, and
   expect_identical(unique(imported$pathogen), "Klebsiella pneumoniae ST307")
 
   run <- function(imports, run_date) {
-    suppressMessages(suppressWarnings(episodic_run_cron(
+    suppressMessages(suppressWarnings(episodic_cron(
       cases = import_export_test_cases(),
       imports = imports,
       db_path = receiver_db,

@@ -29,7 +29,7 @@
 #'
 #' Use `episodic_check_cases()` plainly when you want to *look*, or
 #' `episodic_check_cases(..., stop_on_problem = TRUE)` when you want a script
-#' to stop. The latter is what [episodic_run_cron()] itself calls before a run.
+#' to stop. The latter is what [episodic_cron()] itself calls before a run.
 #'
 #' None of this applies to a cluster added with [episodic_add_manual_cluster()]:
 #' it is never connected to your own case data, so it never goes through these
@@ -1549,7 +1549,7 @@ print.episodic_case_check <- function(x, ...) {
     if (is_cases) {
       cat(
         "v This data set satisfies the case data requirements, and is ready ",
-        "for\n  episodic_run_cron(). See ",
+        "for\n  episodic_cron(). See ",
         episodic_check_case_data_link(),
         " for what each\n  column means.\n",
         sep = ""
@@ -1558,7 +1558,7 @@ print.episodic_case_check <- function(x, ...) {
       cat(
         "v ",
         what,
-        " satisfies its requirements, and is ready for episodic_run_cron().\n",
+        " satisfies its requirements, and is ready for episodic_cron().\n",
         sep = ""
       )
     }

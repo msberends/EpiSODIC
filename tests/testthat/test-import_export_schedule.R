@@ -18,7 +18,7 @@
 # ===================================================================== #
 
 # Export schedules and import sources: registered by an admin, carried
-# out by episodic_run_cron(). Helpers in helper-import_export.R.
+# out by episodic_cron(). Helpers in helper-import_export.R.
 
 schedule_test_set <- function(con, user_id, sender, receiver, file, ...) {
   args <- list(
@@ -131,7 +131,7 @@ test_that("a run carries out a due schedule after it commits, and records it aga
   DBI::dbDisconnect(con)
   withr::local_envvar(IMPORT_EXPORT_TEST_SIGNING_KEY = sender$signing_secret)
 
-  run_id <- suppressMessages(suppressWarnings(episodic_run_cron(
+  run_id <- suppressMessages(suppressWarnings(episodic_cron(
     cases = import_export_test_cases()[0, ],
     db_path = db,
     run_date = as.Date("2025-04-30")
@@ -158,7 +158,7 @@ test_that("a run carries out a due schedule after it commits, and records it aga
   expect_identical(row$destination, file)
 
   # Not due again the next day.
-  suppressMessages(suppressWarnings(episodic_run_cron(
+  suppressMessages(suppressWarnings(episodic_cron(
     cases = import_export_test_cases()[0, ],
     db_path = db,
     run_date = as.Date("2025-05-01")
@@ -175,7 +175,7 @@ test_that("a schedule that fails is recorded and logged, and the run is unaffect
   schedule_test_set(con, import_export_test_admin(con), NULL, receiver, file)
   DBI::dbDisconnect(con)
   withr::local_envvar(IMPORT_EXPORT_TEST_SIGNING_KEY = NA)
-  log <- testthat::capture_messages(suppressWarnings(episodic_run_cron(
+  log <- testthat::capture_messages(suppressWarnings(episodic_cron(
     cases = import_export_test_cases()[0, ],
     db_path = db,
     run_date = as.Date("2025-04-30")
@@ -243,7 +243,7 @@ test_that("a run takes in a registered source's cases and records the import", {
   DBI::dbDisconnect(con)
   withr::local_envvar(IMPORT_EXPORT_TEST_KEY = receiver$encryption_secret)
 
-  suppressMessages(suppressWarnings(episodic_run_cron(
+  suppressMessages(suppressWarnings(episodic_cron(
     cases = import_export_test_cases(),
     db_path = receiver_db,
     run_date = as.Date("2025-04-30")
@@ -269,7 +269,7 @@ test_that("a source that fails marks the run partial, says why, and the run goes
   source_test_set(con, import_export_test_admin(con), sender, tempfile(fileext = ".episodic"))
   DBI::dbDisconnect(con)
   withr::local_envvar(IMPORT_EXPORT_TEST_KEY = NA)
-  log <- testthat::capture_messages(suppressWarnings(episodic_run_cron(
+  log <- testthat::capture_messages(suppressWarnings(episodic_cron(
     cases = import_export_test_cases(),
     db_path = receiver_db,
     run_date = as.Date("2025-04-30")

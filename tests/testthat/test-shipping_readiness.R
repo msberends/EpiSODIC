@@ -197,7 +197,7 @@ test_that("a database below the baseline is refused as pre-release by connect, m
   expect_error(episodic_db_connect(path), "pre-release EpiSODIC")
   expect_error(episodic_db_migrate(path), "cannot be brought forward")
   expect_error(
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       cases = episodic_test_cases(
         start_date = as.Date("2024-06-01"),
         end_date = as.Date("2024-08-31"),
@@ -225,7 +225,7 @@ test_that("the pre-release refusal names the remedy and what is not carried over
   expect_match(message, "schema version 7", fixed = TRUE)
   expect_match(message, paste0("before schema version ", episodic_schema_baseline), fixed = TRUE)
   expect_match(message, "episodic_db_create(path, overwrite = TRUE)", fixed = TRUE)
-  expect_match(message, "episodic_run_cron()", fixed = TRUE)
+  expect_match(message, "episodic_cron()", fixed = TRUE)
   expect_match(message, "not carried over", fixed = TRUE)
   expect_match(episodic_db_schema_prerelease_message(NA_integer_), "carries no schema version")
 })

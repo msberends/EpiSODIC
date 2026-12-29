@@ -29,7 +29,7 @@
 #  - a download of an encrypted export, built in this process with the
 #    signing key in its own EPISODIC_EXPORT_SIGNING_KEY;
 #  - export schedules and import sources, recorded as app-owned events
-#    and carried out by episodic_run_cron(), never by the dashboard;
+#    and carried out by episodic_cron(), never by the dashboard;
 #  - a connection test per schedule and source;
 #  - the audit trail of every export and import.
 #

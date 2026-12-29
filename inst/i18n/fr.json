@@ -858,6 +858,7 @@
   "ov.as.actions": "Actions",
   "ov.as.add_note": "+ Ajouter une note (pas une évaluation ; visible par les collègues)",
   "ov.as.autoclose": "Pas encore évaluée : se ferme d'elle-même après {n} exécutions sans détection ({part} sur {n} jusqu'ici).",
+  "ov.as.by_detector": "Par {detector}",
   "ov.as.cancel": "Annuler",
   "ov.as.changed": "Modifiée depuis l'évaluation",
   "ov.as.changed_since": "Modifiée depuis le {date}",

@@ -107,7 +107,7 @@ synthetic region. A seed has the same outbreaks (pathogen, size and
 days) under every value of either.}
 
 \item{quiet}{If \code{TRUE} (the default), the per-run progress
-\code{\link[=episodic_run_cron]{episodic_run_cron()}} writes is suppressed; a replay is hundreds of
+\code{\link[=episodic_cron]{episodic_cron()}} writes is suppressed; a replay is hundreds of
 lines of it. Warnings and errors are not suppressed.}
 
 \item{x}{An \code{episodic_validation} object.}
@@ -168,7 +168,7 @@ about, so sensitivity cannot be measured that way at all.
 This measures the detectors against outbreaks that are known to be
 there because they were put there. It generates synthetic history with
 \code{\link[=episodic_generator]{episodic_generator()}}, replays it week by week through
-\code{\link[=episodic_run_cron]{episodic_run_cron()}} against a throwaway database, and compares the
+\code{\link[=episodic_cron]{episodic_cron()}} against a throwaway database, and compares the
 clusters that came out against the ground truth that went in.
 }
 \section{How a cluster is matched to an outbreak}{
@@ -261,6 +261,6 @@ result$summary[result$summary$metric == "sensitivity", ]
 }
 \seealso{
 \code{\link[=episodic_synthetic_ground_truth]{episodic_synthetic_ground_truth()}} for what is being
-measured against, and \code{\link[=episodic_run_cron]{episodic_run_cron()}} for the detection run
+measured against, and \code{\link[=episodic_cron]{episodic_cron()}} for the detection run
 this replays.
 }
