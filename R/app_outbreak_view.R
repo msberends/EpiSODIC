@@ -57,7 +57,7 @@ episodic_ov_model <- function(con,
   if (nrow(head) == 0) {
     stop("No such cluster: ", cluster_id, call. = FALSE)
   }
-  head <- head[1, ]
+  head <- episodic_app_filed_cases(con, head[1, ])
   if (is.null(open)) {
     open <- episodic_app_open_clusters(con, lang = lang)
   }
@@ -145,8 +145,8 @@ episodic_ov_model <- function(con,
         ORDER BY month_start",
       params = list(cluster_id)
     ),
-    epidemics = episodic_db_epidemics_during_for_outbreak(con, cluster_id),
-    linked = episodic_db_clusters_linked_to(con, cluster_id),
+    epidemics = episodic_app_filed_cases(con, episodic_db_epidemics_during_for_outbreak(con, cluster_id)),
+    linked = episodic_app_filed_cases(con, episodic_db_clusters_linked_to(con, cluster_id)),
     shown_under = if (!is.na(head$suppressed_by)) head$suppressed_by else NA_integer_,
     concentration = episodic_app_concentration(cases),
     has_denominator = episodic_ov_has_denominator(con, head$pathogen)
@@ -256,7 +256,7 @@ episodic_ov_scope <- function(con, cluster_id, head) {
     window_to = as.Date(scope$window_to),
     area_code = scope$area_code,
     cases = cases,
-    clusters = unique(member[member$cluster_id != cluster_id, c(
+    clusters = episodic_app_filed_cases(con, unique(member[member$cluster_id != cluster_id, c(
       "cluster_id",
       "suppressed_by",
       "suppressed_by_scale",
@@ -269,7 +269,7 @@ episodic_ov_scope <- function(con, cluster_id, head) {
       "n_cases",
       "first_day",
       "last_day"
-    ), drop = FALSE])
+    ), drop = FALSE]))
   )
 }
 
@@ -318,7 +318,7 @@ episodic_ov_earlier <- function(con, head, open) {
       ORDER BY last_day DESC, cluster_id DESC",
     params = list(head$stream_id, head$cluster_id, head$first_day)
   )
-  rows <- rows[!rows$cluster_id %in% open$cluster_id, , drop = FALSE]
+  rows <- episodic_app_filed_cases(con, rows[!rows$cluster_id %in% open$cluster_id, , drop = FALSE])
   rows$verdict <- rep(NA_character_, nrow(rows))
   if (nrow(rows) == 0) {
     return(rows)

@@ -319,6 +319,7 @@ episodic_app_archive_load <- function(con,
     closed$last_day
   )
   closed <- episodic_db_attach_case_days(con, closed)
+  closed <- episodic_app_filed_cases(con, closed)
 
   # Sorted the way every cluster table in the app is sorted - most recent
   # last case day first - rather than on closed_at: an operator scanning

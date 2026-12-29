@@ -69,6 +69,7 @@
 ## Fixed
 
 - Every taxon name in the dashboard, the report and the new-cluster email is set in italics, also abbreviated (*C. difficile*) or inside a longer name (Methicillin-resistant *Staphylococcus aureus*), from family down, as taxonomy has it; a *Salmonella* serovar keeps its serovar upright (*Salmonella* Typhimurium), and virus names are never italicised (Norovirus)
+- An outbreak or epidemic shows the number of cases filed under it on every screen and in reports, emails and plugins; for an area, province or region the number could be lower than its line list
 - The weeks of a confirmed epidemic are missing from the baseline Farrington and CUSUM fit, instead of counted as weeks without any cases, which lowered what they expected of the next season
 - A season declared after an epidemic was confirmed no longer returns the weeks of that epidemic to the baseline, nor hides a classification from the cool-down period
 - Weeks under test, and the weekly counts recorded for a stream, keep their real number of cases when they fall inside a confirmed epidemic

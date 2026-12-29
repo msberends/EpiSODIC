@@ -88,7 +88,7 @@ episodic_db_pathogen_signals <- function(con) {
       WHERE c.merged_into IS NULL AND c.suppressed_by IS NULL"
   )
   rows$cluster_id <- as.integer(rows$cluster_id)
-  rows$n_cases <- as.integer(rows$n_cases)
+  rows <- episodic_app_filed_cases(con, rows)
   rows$first_day <- as.Date(substr(rows$first_day, 1, 10))
   rows$last_day <- as.Date(substr(rows$last_day, 1, 10))
   rows$is_open <- as.integer(rows$is_open) == 1L

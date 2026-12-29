@@ -57,6 +57,28 @@ test_that("episodic_app_open_clusters() lists the cluster with derived state new
   expect_equal(open$pathogen[1], "Norovirus")
 })
 
+test_that("an outbreak shows the cases filed under it, not the stored count", {
+  env <- app_read_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  # Reconciliation stores the count of its latest candidate episode, which can
+  # be lower than the cases filed over the outbreak's life.
+  DBI::dbExecute(env$con, "UPDATE episodic_cluster SET n_cases = 4")
+  # Nothing filed: the number stored is the only one there is.
+  bare_id <- episodic_db_cluster_insert(
+    env$con,
+    stream_id = env$stream_id,
+    first_day = "2025-01-01",
+    last_day = "2025-01-02",
+    n_cases = 2,
+    priority_score = 9,
+    detector_agreement = 1,
+    run_id = env$run_id
+  )
+  open <- episodic_app_open_clusters(env$con)
+  expect_equal(open$n_cases[match(c(env$cluster_id, bare_id), open$cluster_id)], c(6, 2))
+  expect_equal(episodic_cluster_object(env$con, env$cluster_id)$n_cases, 6)
+})
+
 test_that("episodic_app_open_clusters() sorts by last_day descending, not priority_score", {
   env <- app_read_setup()
   on.exit(DBI::dbDisconnect(env$con))

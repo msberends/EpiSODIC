@@ -290,7 +290,7 @@ episodic_plugin_cluster_summary <- function(con, cluster_id, lang = Sys.getenv("
       ORDER BY created_at DESC, event_id DESC LIMIT 1",
     params = list(as.integer(cluster_id))
   )
-  summary <- as.list(row[1, ])
+  summary <- as.list(episodic_app_filed_cases(con, row[1, ]))
   summary$label <- episodic_object_ref(summary$cluster_id, summary$scale, lang = lang)
   summary$verdict <- if (nrow(verdict) == 1) verdict$verdict else NA_character_
   summary

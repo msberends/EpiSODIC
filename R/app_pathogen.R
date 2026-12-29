@@ -1161,6 +1161,7 @@ episodic_app_pathogen_clusters <- function(con,
   events_all <- episodic_db_assessment_events_batch(con, clusters$cluster_id)
   states <- episodic_app_derive_states_batch(con, clusters)
   clusters <- episodic_db_attach_case_days(con, clusters)
+  clusters <- episodic_app_filed_cases(con, clusters)
 
   rows <- lapply(seq_len(nrow(clusters)), function(i) {
     row <- clusters[i, ]

@@ -90,7 +90,7 @@ episodic_app_similar_clusters <- function(con,
   if (nrow(target) == 0) {
     return(empty)
   }
-  target <- target[1, ]
+  target <- episodic_app_filed_cases(con, target[1, ])
   target_stream <- episodic_db_get_query(
     con,
     "SELECT * FROM episodic_stream WHERE stream_id = ?",
@@ -125,6 +125,7 @@ episodic_app_similar_clusters <- function(con,
   if (nrow(clusters) == 0) {
     return(empty)
   }
+  clusters <- episodic_app_filed_cases(con, clusters)
 
   clusters$level <- streams$level[match(clusters$stream_id, streams$stream_id)]
   clusters$care_line <- streams$care_line[match(

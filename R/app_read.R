@@ -24,6 +24,35 @@
 # This is the layer that turns raw tables into the shapes the Shiny UI
 # and the interpretation engine consume.
 
+#' Show clusters with the number of cases filed under them
+#'
+#' What screens, reports and messages give as the size of an outbreak or
+#' epidemic. The stored `n_cases` is counted over the places that carry
+#' the excess in the latest run, while the cases filed under a cluster
+#' accumulate, so for an area or an epidemic it can be the lower of the
+#' two. It is left as it is, because reconciliation compares with it.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param clusters A data frame with `cluster_id` and `n_cases`.
+#' @return `clusters` with `n_cases` replaced. A cluster without filed
+#'   cases, such as one added by hand, keeps its own.
+#' @keywords internal
+#' @noRd
+episodic_app_filed_cases <- function(con, clusters) {
+  if (nrow(clusters) == 0) {
+    return(clusters)
+  }
+  filed <- episodic_db_get_query_in(
+    con,
+    "SELECT cluster_id, COUNT(*) AS n FROM episodic_cluster_case
+      WHERE cluster_id IN (%s) GROUP BY cluster_id",
+    as.integer(clusters$cluster_id)
+  )
+  n <- as.integer(filed$n[match(clusters$cluster_id, filed$cluster_id)])
+  clusters$n_cases <- ifelse(is.na(n), as.integer(clusters$n_cases), n)
+  clusters
+}
+
 #' Open clusters for the rail
 #'
 #' @param con A [DBI::DBIConnection-class].
@@ -38,6 +67,7 @@ episodic_app_open_clusters <- function(con,
   if (nrow(clusters) == 0) {
     return(clusters[, c("cluster_id", "priority_score"), drop = FALSE])
   }
+  clusters <- episodic_app_filed_cases(con, clusters)
   streams <- episodic_db_streams(con, active_only = FALSE)
   clusters$pathogen <- streams$pathogen[match(
     clusters$stream_id,
@@ -297,7 +327,7 @@ episodic_cluster_object <- function(con,
   if (nrow(cluster) == 0) {
     stop("No such cluster: ", cluster_id, call. = FALSE)
   }
-  cluster <- cluster[1, ]
+  cluster <- episodic_app_filed_cases(con, cluster[1, ])
 
   stream <- episodic_db_get_query(
     con,
@@ -1675,6 +1705,7 @@ episodic_app_open_epidemics <- function(con,
   if (nrow(clusters) == 0) {
     return(clusters[, c("cluster_id", "priority_score"), drop = FALSE])
   }
+  clusters <- episodic_app_filed_cases(con, clusters)
   streams <- episodic_db_streams(con, active_only = FALSE)
   clusters$pathogen <- streams$pathogen[match(
     clusters$stream_id,
@@ -1764,7 +1795,7 @@ episodic_epidemic_object <- function(con,
   if (nrow(cluster) == 0) {
     stop("No such cluster: ", cluster_id, call. = FALSE)
   }
-  cluster <- cluster[1, ]
+  cluster <- episodic_app_filed_cases(con, cluster[1, ])
 
   stream <- episodic_db_get_query(
     con,
@@ -1988,6 +2019,7 @@ episodic_epidemic_object <- function(con,
       character(1)
     )
     during_outbreaks <- episodic_db_attach_case_days(con, during_outbreaks)
+    during_outbreaks <- episodic_app_filed_cases(con, during_outbreaks)
   }
 
   concentration <- if (nrow(institutions) > 0) {

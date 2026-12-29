@@ -207,7 +207,8 @@ episodic_notify_cluster_details <- function(con, cluster_ids) {
   )
   params <- as.list(as.integer(cluster_ids))
   details <- episodic_db_get_query(con, sql, params = params)
-  episodic_db_attach_case_days(con, details)
+  details <- episodic_db_attach_case_days(con, details)
+  episodic_app_filed_cases(con, details)
 }
 
 #' A cluster's deep link into the dashboard's Outbreaks screen

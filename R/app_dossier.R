@@ -1449,6 +1449,7 @@ episodic_ui_related_panel <- function(con,
     }
   )
   related <- episodic_db_attach_case_days(con, related)
+  related <- episodic_app_filed_cases(con, related)
   # Named only where one of them is another pathogen than the dossier's.
   own <- episodic_db_get_query(
     con,

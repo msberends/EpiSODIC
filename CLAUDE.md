@@ -158,6 +158,8 @@ The external validation at a site (`vignette("external-validation")`) runs from 
 
 `episodic_detect()` (`R/detect.R`) is the detector for use without the app. It only prepares the data, calls `episodic_run_cron()` for each week and reads the result: it holds no detection rule of its own, and must keep giving exactly what the scheduled run gives (`test-detect.R`). It never writes to a database that exists, and never reads an instance's configuration, notifications or plugins.
 
+`episodic_cluster.n_cases` belongs to reconciliation, which compares with it, and can be lower than the cases filed under a cluster. Anything that shows a number of cases takes it through `episodic_app_filed_cases()`, so that it equals the line list.
+
 The multi-seed study and operating-point sweep live in `data-raw/validation/run_study.R` (in `.Rbuildignore`): nothing that takes minutes may reach the suite, CI, an example or a vignette.
 
 ## Development

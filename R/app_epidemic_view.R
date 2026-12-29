@@ -69,9 +69,8 @@ episodic_ev_model <- function(con,
   weekly$week_start <- as.Date(weekly$week_start)
   weekly$counted <- vapply(format(weekly$week_start), function(w) sum(own_weeks == w), integer(1))
   weekly$counted <- pmin(weekly$counted, weekly$n_cases)
-  # The cases linked to the epidemic: what its rail row, its chart and
-  # its "counted" figure all show. The stored count is the largest
-  # window a detector judged, which is smaller.
+  # The cases filed under the epidemic: what its rail row, its chart and
+  # its "counted" figure all show.
   n_linked <- nrow(own)
   weekly$week <- as.integer(format(weekly$week_start, "%V"))
   th <- obj$thresholds
@@ -242,14 +241,7 @@ episodic_ev_rail_data <- function(con, open, asof = episodic_app_data_asof(con),
     ids
   )
   rail$declared <- ids %in% declared$cluster_id
-  linked <- episodic_db_get_query_in(
-    con,
-    "SELECT cluster_id, COUNT(*) AS n FROM episodic_cluster_case
-      WHERE cluster_id IN (%s) GROUP BY cluster_id",
-    ids
-  )
-  n <- linked$n[match(ids, linked$cluster_id)]
-  rail$n_cases <- ifelse(is.na(n), rail$n_cases, as.integer(n))
+  rail <- episodic_app_filed_cases(con, rail)
   region <- rail$level == "pathogen_region"
   rail$place[region] <- episodic_tr("ev.level.pathogen_region", lang = lang)
   rail

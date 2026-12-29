@@ -294,7 +294,9 @@ ev_last_run <- function(db_path) {
 ev_snapshot <- function(db_path, run_date) {
   board <- ev_query(
     db_path,
-    "SELECT cluster_id, n_cases, priority_score,
+    "SELECT cluster_id, priority_score,
+            (SELECT COUNT(*) FROM episodic_cluster_case cc
+              WHERE cc.cluster_id = episodic_cluster.cluster_id) AS n_cases,
             (suppressed_by IS NULL AND merged_into IS NULL) AS shown
        FROM episodic_cluster WHERE origin = 'detected'"
   )
@@ -424,7 +426,8 @@ ev_board <- function(dir) {
   snapshots <- do.call(rbind, log$snapshots)
   board <- ev_query(
     db_path,
-    "SELECT c.cluster_id, c.first_day, c.last_day, c.n_cases, c.scale, s.level, s.pathogen,
+    "SELECT c.cluster_id, c.first_day, c.last_day, c.scale, s.level, s.pathogen,
+            (SELECT COUNT(*) FROM episodic_cluster_case cc WHERE cc.cluster_id = c.cluster_id) AS n_cases,
             s.region_code, s.ward, i.display_name AS institution,
             (c.suppressed_by IS NULL AND c.merged_into IS NULL) AS shown
        FROM episodic_cluster c

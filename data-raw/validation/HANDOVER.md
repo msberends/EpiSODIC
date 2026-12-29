@@ -851,11 +851,14 @@ covers all of `R/`, is another. On development seeds 1011, 1012 and 1013
 them and every detection were identical to those of the study's replay.
 
 Known since: `episodic_cluster.n_cases` can be lower than the number of
-cases filed under an epidemic, because it is recomputed over the places
-that carry the excess in the latest week, while cases accumulate. The
-Epidemics screen and `episodic_detect()` count the filed cases. Correcting
-the stored number changes when a closed cluster reopens, so it is a change
-to detection.
+cases filed under a cluster of an area or higher, because it is recomputed
+over the places that carry the excess in the latest week, while cases
+accumulate. All that is shown counts the filed cases: the screens, reports,
+emails and plugins through `episodic_app_filed_cases()`, and
+`episodic_detect()` and the scripts of the external validation by
+themselves. The stored number is left alone: correcting it changes when a
+closed cluster reopens, so it is a change to detection. The replay of
+development seed 1012 is identical before and after.
 
 ### 0.9 One generator: the study moves to `episodic_simulate_cases()` (decided and built 28 December 2026)
 
