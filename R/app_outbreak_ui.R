@@ -1485,11 +1485,16 @@ episodic_ov_history_tips <- function(m, lang) {
   h <- m$history
   d <- as.Date(h$month_start)
   short <- episodic_ov_short_name(m$pathogen)
+  # The month the data run up to, unless they reach its last day.
+  asof <- as.Date(m$asof)
+  h$partial <- !is.na(asof) & d == episodic_view_month_start(asof) &
+    format(asof + 1L, "%m") == format(asof, "%m")
   h$tip <- vapply(seq_len(nrow(h)), function(i) {
     episodic_ui_chart_tip(
       paste(episodic_tr(paste0("date.month.", format(d[i], "%m")), lang = lang), format(d[i], "%Y")),
       sprintf("%s: %s", short, episodic_format_number(h$n_pathogen[i], lang = lang)),
-      episodic_tr("ov.hist.tip_other", n = episodic_format_number(h$n_other[i], lang = lang), lang = lang)
+      episodic_tr("ov.hist.tip_other", n = episodic_format_number(h$n_other[i], lang = lang), lang = lang),
+      if (h$partial[i]) episodic_tr("ov.hist.tip_partial", date = episodic_ov_day(asof, lang = lang), lang = lang)
     )
   }, character(1))
   h

@@ -108,7 +108,7 @@ episodic_ui_rt_values <- function(rt, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     ifelse(!is.na(x) & x > 0, log2(pmax(x, .Machine$double.xmin)), NA_real_)
   }
   shown <- log2_or_na(c(rt$mean, rt$lower, rt$upper))
-  axis <- episodic_chart_rt_axis(shown, lang = lang)
+  axis <- episodic_chart_rt_axis(shown, lang = lang, log_estimates = log2_or_na(rt$mean))
   bottom <- axis$limits[1]
   # Zero is a value, drawn at the bottom; a missing one is not drawn.
   place <- function(x) {

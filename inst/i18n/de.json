@@ -935,6 +935,7 @@
   "ov.hist.other": "andere Erreger",
   "ov.hist.sub": "alle positiven Fälle dieses Ortes, pro Monat",
   "ov.hist.tip_other": "Andere Erreger: {n}",
+  "ov.hist.tip_partial": "Bis {date}: der Monat ist nicht vollständig",
   "ov.hist.title": "{place} über fünf Jahre",
   "ov.insttype.gp_municipality": "Hausarztpraxen",
   "ov.insttype.hospital": "Krankenhaus",

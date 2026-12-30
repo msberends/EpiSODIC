@@ -935,6 +935,7 @@
   "ov.hist.other": "autres pathogènes",
   "ov.hist.sub": "tous les cas positifs de ce lieu, par mois",
   "ov.hist.tip_other": "Autres pathogènes : {n}",
+  "ov.hist.tip_partial": "Jusqu'au {date} : le mois n'est pas complet",
   "ov.hist.title": "{place} sur cinq ans",
   "ov.insttype.gp_municipality": "cabinets de médecine générale",
   "ov.insttype.hospital": "hôpital",

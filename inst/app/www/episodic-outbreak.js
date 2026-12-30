@@ -285,6 +285,8 @@
     var plot = el("div", { "class": "episodic-ov-curve-plot" });
     var cols = el("div", { "class": "episodic-ov-curve-cols" });
     var ticks = el("div", { "class": "episodic-ov-curve-ticks" });
+    /* At most ten dates, every one, two, four or more weeks. */
+    var tickEvery = [1, 2, 4, 8, 13, 26, 52].filter(function (k) { return nd / 7 / k <= 10; })[0] || 52;
     for (var i = 0; i < nd; i++) {
       var ms = start + i * DAY;
       var col = el("div", { "class": "episodic-ov-col" + (i >= nd - data.incomplete ? " episodic-ov-col-delay" : "") });
@@ -310,7 +312,8 @@
       });
       cols.appendChild(col);
       var d = new Date(ms);
-      var label = d.getUTCDay() === 1 && (nd <= 120 || Math.round((ms - day(data.first)) / DAY / 7) % 2 === 0) ? dayMonth(ms) : "";
+      var wk = Math.round((ms - day(data.first)) / DAY / 7);
+      var label = d.getUTCDay() === 1 && ((wk % tickEvery) + tickEvery) % tickEvery === 0 ? dayMonth(ms) : "";
       ticks.appendChild(el("div", { text: label }));
     }
     plot.appendChild(cols);
@@ -417,9 +420,13 @@
 
     var grid = el("div", { "class": "episodic-ov-lane-grid" });
     var axis = el("div", { "class": "episodic-ov-lane-axis" });
+    /* At most seven dates, about what the track holds in the dossier's
+       width, every one, two, four or more weeks. */
+    var every = [1, 2, 4, 8, 13, 26, 52].filter(function (k) { return span / 7 / k <= 7; })[0] || 52;
     for (var t = start; t <= end; t += DAY) {
       var d = new Date(t);
-      if (d.getUTCDay() === 1 && Math.round((t - day(data.first)) / DAY / 7) % 2 === 0) {
+      var wk = Math.round((t - day(data.first)) / DAY / 7);
+      if (d.getUTCDay() === 1 && ((wk % every) + every) % every === 0) {
         axis.appendChild(el("span", { style: "inset-inline-start:" + pos(t) + "%", text: dayMonth(t) }));
       }
     }
@@ -440,13 +447,20 @@
     }
 
     function lane(name, chip, chipClass, sub, list, colour, self, of, chipLink, chipEpidemic) {
+      /* A day's cases stack 8px apart, the track growing to hold them up
+         to 120px; beyond that they move closer together. */
+      var perDay = {};
+      list.forEach(function (c) { perDay[c.d] = (perDay[c.d] || 0) + 1; });
+      var most = Math.max.apply(null, [1].concat(Object.keys(perDay).map(function (k) { return perDay[k]; })));
+      var trackH = Math.max(62, Math.min(120, 12 + most * 8 + 6));
+      var step = most > 1 ? Math.min(8, (trackH - 12 - 8 - 4) / (most - 1)) : 8;
       var seen = {};
       var dots = list.map(function (c) {
         seen[c.d] = (seen[c.d] || 0) + 1;
         return el("span", {
           "class": "episodic-ov-lane-dot",
           "data-episodic-tip": caseTip(c),
-          style: "inset-inline-start:" + pos(day(c.d)) + "%;inset-block-end:" + (12 + (seen[c.d] - 1) * 8) + "px;background:" + colour
+          style: "inset-inline-start:" + pos(day(c.d)) + "%;inset-block-end:" + (12 + (seen[c.d] - 1) * step).toFixed(1) + "px;background:" + colour
         });
       });
       var cls = self ? " episodic-ov-lane-self" : "";
@@ -458,7 +472,7 @@
         ]),
         el("div", { "class": "episodic-ov-hint", text: sub })
       ]));
-      grid.appendChild(el("div", { "class": "episodic-ov-lane-track" + cls }, [
+      grid.appendChild(el("div", { "class": "episodic-ov-lane-track" + cls, style: "min-block-size:" + trackH + "px" }, [
         el("div", { "class": "episodic-ov-lane-window", style: "inset-inline-start:" + winL + "%;inline-size:" + winW + "%" })
       ].concat(dots)));
       grid.appendChild(el("div", { "class": "episodic-ov-lane-n" + cls, text: of ? fmt(data.t["lanes.k_of_n"], { part: list.length, n: of }) : list.length }));
@@ -569,15 +583,22 @@
     h.forEach(function (r, i) {
       var x = x0 + i * bw + 1.5;
       var w = Math.max(1, bw - 3);
+      /* The month still running is drawn faint: a few days of it are
+         not a month with few cases. */
+      var partial = r.partial ? " episodic-ov-hist-partial" : "";
       if (r.n_other > 0) {
-        root.appendChild(svg("rect", { x: x, y: y(r.n_other), width: w, height: 160 - y(r.n_other), "class": "episodic-ov-hist-other" }));
+        root.appendChild(svg("rect", { x: x, y: y(r.n_other), width: w, height: 160 - y(r.n_other), "class": "episodic-ov-hist-other" + partial }));
       }
       if (r.n_pathogen > 0) {
-        root.appendChild(svg("rect", { x: x, y: y(r.n_other + r.n_pathogen), width: w, height: y(r.n_other) - y(r.n_other + r.n_pathogen), "class": "episodic-ov-hist-pathogen" }));
+        root.appendChild(svg("rect", { x: x, y: y(r.n_other + r.n_pathogen), width: w, height: y(r.n_other) - y(r.n_other + r.n_pathogen), "class": "episodic-ov-hist-pathogen" + partial }));
       }
       if (r.month_start.slice(5, 7) === "01") {
         root.appendChild(svg("line", { x1: x0 + i * bw, x2: x0 + i * bw, y1: 160, y2: 166, "class": "episodic-ov-hist-axis" }));
         root.appendChild(svg("text", { x: x0 + i * bw, y: 180, "font-size": 11.5, "class": "episodic-ov-hist-year", text: r.month_start.slice(0, 4) }));
+      } else if (i === 0 && 13 - +r.month_start.slice(5, 7) >= 4) {
+        /* A first year that starts after January is named too, where
+           there is room before the next. */
+        root.appendChild(svg("text", { x: x0, y: 180, "font-size": 11.5, "class": "episodic-ov-hist-year", text: r.month_start.slice(0, 4) }));
       }
     });
     root.appendChild(svg("line", { x1: x0, x2: x1, y1: 160, y2: 160, "class": "episodic-ov-hist-axis" }));
@@ -650,10 +671,19 @@
       root.appendChild(name);
       root.appendChild(svg("line", { x1: 78, x2: 346, y1: rowY(i), y2: rowY(i), "class": "episodic-ov-track-lane" }));
     });
+    /* The cases of a day stacked within the room under the last
+       detector's lane: 22 units, so a busy day is a column of thin boxes
+       rather than one that climbs into the detectors' rows. */
+    var own = data.cases.filter(function (c) { return c.self; });
+    var perDay = {};
+    own.forEach(function (c) { perDay[c.d] = (perDay[c.d] || 0) + 1; });
+    var most = Math.max.apply(null, [1].concat(Object.keys(perDay).map(function (k) { return perDay[k]; })));
+    var caseStep = Math.min(8, 22 / most);
+    var caseH = Math.max(1, caseStep - (caseStep >= 4 ? 1 : 0.4));
     var seen = {};
-    data.cases.filter(function (c) { return c.self; }).forEach(function (c) {
+    own.forEach(function (c) {
       seen[c.d] = (seen[c.d] || 0) + 1;
-      root.appendChild(svg("rect", { x: X(day(c.d)) - 2, y: 112 - (seen[c.d] - 1) * 8, width: 4, height: 7, rx: 1, "class": "episodic-ov-track-case", "data-episodic-tip": caseTip(c) }));
+      root.appendChild(svg("rect", { x: X(day(c.d)) - 2, y: 119 - seen[c.d] * caseStep, width: 4, height: caseH, rx: caseH >= 3 ? 1 : 0, "class": "episodic-ov-track-case", "data-episodic-tip": caseTip(c) }));
     });
     root.appendChild(svg("text", { x: 0, y: 112, "font-size": 10.5, "dominant-baseline": "middle", "class": "episodic-ov-track-label", text: data.t["lanes.cases"] }));
     root.appendChild(svg("line", { x1: X(end), x2: X(end), y1: 2, y2: 122, "class": "episodic-ov-track-now" }));
@@ -690,7 +720,8 @@
       });
     });
     var stepDays = Math.max(7, Math.ceil(span / 4 / 7) * 7);
-    for (var t = first + DAY; t < end - 3 * DAY; t += stepDays * DAY) {
+    /* Clear of the date at the end, which is labelled on its own. */
+    for (var t = first + DAY; t < end - Math.max(3, stepDays * 0.6) * DAY; t += stepDays * DAY) {
       root.appendChild(svg("text", { x: X(t), y: 134, "font-size": 10, "text-anchor": "middle", "class": "episodic-ov-track-tick", text: dayMonth(t) }));
     }
     host.appendChild(root);

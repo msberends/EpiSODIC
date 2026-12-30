@@ -935,6 +935,7 @@
   "ov.hist.other": "andere verwekkers",
   "ov.hist.sub": "alle positieve casussen van deze plaats, per maand",
   "ov.hist.tip_other": "Andere verwekkers: {n}",
+  "ov.hist.tip_partial": "Tot {date}: de maand is niet compleet",
   "ov.hist.title": "{place} over vijf jaar",
   "ov.insttype.gp_municipality": "huisartsenpraktijken",
   "ov.insttype.hospital": "ziekenhuis",

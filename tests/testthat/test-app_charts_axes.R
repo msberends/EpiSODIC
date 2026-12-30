@@ -140,3 +140,22 @@ test_that("the positivity feed is summed per ISO week, whatever its period start
   )
   expect_equal(nrow(none), 0)
 })
+
+test_that("an Rt axis reaches one doubling beyond the estimates, and an interval beyond it runs to the edge", {
+  rt <- data.frame(
+    window_end = as.Date("2025-01-08") + 0:2,
+    mean = c(4, 1.5, 0.8),
+    lower = c(0.03, 1, 0.5),
+    upper = c(40, 2.2, 1.3)
+  )
+  values <- episodic_ui_rt_values(rt, lang = "en")
+  expect_equal(range(values$y$at), c(-2, 3))
+  # The ggplot chart keeps the band, squeezed to the axis rather than dropped.
+  p <- episodic_ui_rt_chart(rt, lang = "en")
+  expect_equal(ggplot2::layer_scales(p)$y$limits, c(-2, 3))
+  ribbon <- ggplot2::layer_data(p, 2)
+  expect_equal(nrow(ribbon), 3L)
+  expect_equal(min(ribbon$ymin), -2)
+  # Without estimates given, every value stays on the axis.
+  expect_equal(range(episodic_chart_rt_axis(log2(c(0.03, 40)), lang = "en")$breaks), c(-6, 6))
+})

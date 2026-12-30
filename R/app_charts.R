@@ -545,7 +545,8 @@ episodic_ui_rt_chart <- function(rt,
   rt$log_upper <- log2_or_edge(rt$upper)
   axis <- episodic_chart_rt_axis(
     c(rt$log_mean, rt$log_lower, rt$log_upper),
-    lang = lang
+    lang = lang,
+    log_estimates = rt$log_mean
   )
 
   ggplot2::ggplot(rt, ggplot2::aes(x = .data$window_end)) +
@@ -571,6 +572,8 @@ episodic_ui_rt_chart <- function(rt,
       breaks = axis$breaks,
       labels = axis$labels,
       limits = axis$limits,
+      # An interval beyond the axis is drawn to its edge, not dropped.
+      oob = scales::squish,
       expand = episodic_chart_y_expand()
     ) +
     ggplot2::labs(y = "Rt") +
@@ -585,18 +588,29 @@ episodic_ui_rt_chart <- function(rt,
 #' lost its reference point. The labels are Rt itself (0.5, 1, 2), not
 #' its logarithm, in the session language's own number format.
 #'
+#' The axis reaches at most one doubling beyond the point estimates: the
+#' first windows of a series have credible intervals spanning a
+#' thousandfold, and an axis drawn around them flattens every estimate
+#' after them into a line. An interval that reaches further runs off the
+#' edge of the chart, which is what it means.
+#'
 #' @param log_values The plotted values, already `log2()`-transformed;
 #'   non-finite ones are ignored.
 #' @param lang Session language, for the labels.
+#' @param log_estimates The point estimates among them, `log2()`-
+#'   transformed; by default all of `log_values`, which leaves no value
+#'   off the axis.
 #' @return A list with `breaks`, `labels` and `limits`, all on the log2
 #'   scale except `labels`.
 #' @keywords internal
 #' @noRd
 episodic_chart_rt_axis <- function(log_values,
-                                   lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+                                   lang = Sys.getenv("EPISODIC_LANGUAGE"),
+                                   log_estimates = log_values) {
   finite <- log_values[is.finite(log_values)]
-  lo <- min(c(finite, -1))
-  hi <- max(c(finite, 1))
+  estimates <- log_estimates[is.finite(log_estimates)]
+  lo <- max(min(c(finite, -1)), min(c(estimates, -1)) - 1)
+  hi <- min(max(c(finite, 1)), max(c(estimates, 1)) + 1)
   breaks <- seq(floor(lo), ceiling(hi))
   list(
     breaks = breaks,

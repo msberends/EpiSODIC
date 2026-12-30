@@ -98,6 +98,10 @@
 
 ## Fixed
 
+- On the Epidemics screen the typical season beside the earlier ones starts at the typical onset, as its line and legend say, instead of at this epidemic's own onset
+- The five years at an outbreak's place start at the first case the database holds instead of counting the months before it as months without cases, and the month still running is drawn faint
+- The Rt axis reaches one doubling beyond the estimates, so the wide intervals of a series' first windows no longer flatten the rest
+- The dates under the epicurve, the lanes and the detection track no longer run into each other, the cases in the track stay below the detectors' rows, and a band's name is no longer cut off at the chart's edge
 - Every taxon name in the dashboard, the report and the new-cluster email is set in italics, also abbreviated (*C. difficile*) or inside a longer name (Methicillin-resistant *Staphylococcus aureus*), from family down, as taxonomy has it; a *Salmonella* serovar keeps its serovar upright (*Salmonella* Typhimurium), and virus names are never italicised (Norovirus)
 - An outbreak or epidemic shows the number of cases filed under it on every screen and in reports, emails and plugins; for an area, province or region the number could be lower than its line list
 - The weeks of a confirmed epidemic are missing from the baseline Farrington and CUSUM fit, instead of counted as weeks without any cases, which lowered what they expected of the next season

@@ -935,6 +935,7 @@
   "ov.hist.other": "عوامل ممرضة أخرى",
   "ov.hist.sub": "جميع الحالات الإيجابية من هذا المكان، شهريًا",
   "ov.hist.tip_other": "عوامل ممرضة أخرى: {n}",
+  "ov.hist.tip_partial": "حتى {date}: الشهر غير مكتمل",
   "ov.hist.title": "{place} على مدى خمس سنوات",
   "ov.insttype.gp_municipality": "عيادات الطب العام",
   "ov.insttype.hospital": "مستشفى",

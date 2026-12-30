@@ -935,6 +935,7 @@
   "ov.hist.other": "other pathogens",
   "ov.hist.sub": "all positive cases from this place, per month",
   "ov.hist.tip_other": "Other pathogens: {n}",
+  "ov.hist.tip_partial": "Up to {date}: the month is not complete",
   "ov.hist.title": "{place} over five years",
   "ov.insttype.gp_municipality": "general practices",
   "ov.insttype.hospital": "hospital",

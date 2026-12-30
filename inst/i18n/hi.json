@@ -935,6 +935,7 @@
   "ov.hist.other": "अन्य रोगजनक",
   "ov.hist.sub": "इस स्थान के सभी सकारात्मक मामले, प्रति माह",
   "ov.hist.tip_other": "अन्य रोगजनक: {n}",
+  "ov.hist.tip_partial": "{date} तक: महीना पूरा नहीं है",
   "ov.hist.title": "पाँच वर्षों में {place}",
   "ov.insttype.gp_municipality": "सामान्य चिकित्सक क्लिनिक",
   "ov.insttype.hospital": "अस्पताल",

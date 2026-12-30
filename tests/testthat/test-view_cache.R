@@ -140,9 +140,13 @@ test_that("the place history counts the outbreak's pathogen and all others at it
     "SELECT month_start, n_pathogen, n_other FROM episodic_cache_cluster_place_month WHERE cluster_id = ?",
     params = list(s$cluster_id)
   )
-  expect_equal(nrow(months), 61L)
-  expect_equal(min(months$month_start), "2020-01-01")
+  # From the month of the first case the database holds, not five years
+  # of months before the data begin.
+  first <- DBI::dbGetQuery(s$con, "SELECT MIN(sample_date) AS d FROM episodic_case")$d
+  expect_equal(min(months$month_start), format(episodic_view_month_start(as.Date(substr(first, 1, 10)))))
+  expect_gt(min(months$month_start), "2020-01-01")
   expect_equal(max(months$month_start), "2025-01-01")
+  expect_equal(nrow(months), length(seq(as.Date(min(months$month_start)), as.Date("2025-01-01"), by = "1 month")))
   at <- function(m) months[months$month_start == m, ]
   # January 2025: six outbreak cases, B6 and B7 at the institution (B7
   # after the run date still counts: the history is of the place, not of

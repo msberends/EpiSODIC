@@ -88,6 +88,15 @@ episodic_view_cache_run <- function(con,
     open$stream_id
   )
   place_from <- episodic_view_month_start(seq(run_date, by = "-5 years", length.out = 2)[2])
+  # Not before the first case the database holds: a month before the data
+  # begin is a month nobody counted, not one without cases, and written
+  # as zero it would widen the chart and count into "the months before
+  # this outbreak".
+  first_case <- episodic_db_get_query(con, "SELECT MIN(sample_date) AS d FROM episodic_case")$d
+  first_case <- if (length(first_case) == 1 && !is.na(first_case)) as.Date(substr(first_case, 1, 10)) else as.Date(NA)
+  if (!is.na(first_case)) {
+    place_from <- max(place_from, episodic_view_month_start(first_case))
+  }
 
   for (pathogen_id in unique(open$pathogen_id)) {
     cases <- episodic_db_cases_of_pathogen(

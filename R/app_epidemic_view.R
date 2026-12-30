@@ -183,6 +183,16 @@ episodic_ev_seasons <- function(obj, weekly) {
   typical <- NULL
   if (!is.null(obj$typical) && !is.na(season_start)) {
     tc <- obj$typical$curve
+    # Drawn beside the earlier seasons in their calendar weeks, the
+    # typical season starts at the typical onset, as the onset line and
+    # the legend say. An epidemic's stored curve starts at its own onset
+    # (`episodic_epidemic_typical()`), so it is moved back by the weeks
+    # this epidemic began later than usual; a pathogen's starts at the
+    # typical onset already and carries no shift.
+    shift <- obj$typical$onset_shift_weeks
+    if (length(shift) == 1 && !is.na(shift)) {
+      tc$week_start <- as.Date(tc$week_start) - 7L * as.integer(shift)
+    }
     idx <- as.integer(as.Date(tc$week_start) - season_start) %/% 7L + 1L
     keep <- idx >= 1 & idx <= length(labels)
     middle <- rep(NA_real_, length(labels))

@@ -140,3 +140,43 @@ test_that("no chart falls back on the browser's own title for its tooltip", {
   code <- paste(unlist(lapply(list.files(src, full.names = TRUE), readLines, warn = FALSE)), collapse = "\n")
   expect_no_match(code, "<title>")
 })
+
+test_that("the month the data run up to is marked as not complete, and a complete one is not", {
+  m <- list(
+    pathogen = "Norovirus",
+    asof = as.Date("2026-02-01"),
+    history = data.frame(month_start = c("2026-01-01", "2026-02-01"), n_pathogen = c(23L, 0L), n_other = c(25L, 2L))
+  )
+  h <- episodic_ov_history_tips(m, lang = "en")
+  expect_identical(h$partial, c(FALSE, TRUE))
+  expect_match(h$tip[2], "\nUp to 1 Feb: the month is not complete$")
+  expect_no_match(h$tip[1], "not complete")
+  m$asof <- as.Date("2026-02-28")
+  expect_false(any(episodic_ov_history_tips(m, lang = "en")$partial))
+})
+
+test_that("beside the earlier seasons, an epidemic's typical season starts at the typical onset, not at its own", {
+  labels <- as.character(c(40:52, 1:3))
+  weeks <- as.Date("2025-09-29") + 7L * (seq_along(labels) - 1L)
+  rows <- rbind(
+    data.frame(group = "2025/2026", week_label = labels, week_index = seq_along(labels), n_cases = c(rep(1, 15), 9)),
+    data.frame(group = "2024/2025", week_label = labels, week_index = seq_along(labels), n_cases = 2)
+  )
+  # Its own onset, week 50, came two weeks after the typical one, week 48;
+  # the stored curve starts at its own onset.
+  obj <- list(
+    overlay = list(kind = "season", rows = rows, groups = c("2024/2025", "2025/2026"), current = "2025/2026"),
+    thresholds = list(seasons_used = "2024/2025"),
+    typical = list(
+      onset_week = 48L,
+      onset_shift_weeks = 2L,
+      curve = data.frame(week_start = weeks[11] + 7L * 0:2, lower = 1, middle = c(5, 8, 6), upper = 10)
+    )
+  )
+  s <- episodic_ev_seasons(obj, data.frame(week_start = weeks))
+  expect_identical(which(!is.na(s$typical$middle)), 9:11)
+  expect_identical(labels[s$typical$onset_index], "48")
+  # A pathogen's curve carries no shift and stays where it is.
+  obj$typical$onset_shift_weeks <- NULL
+  expect_identical(which(!is.na(episodic_ev_seasons(obj, data.frame(week_start = weeks))$typical$middle)), 11:13)
+})

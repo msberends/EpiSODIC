@@ -935,6 +935,7 @@
   "ov.hist.other": "其他病原体",
   "ov.hist.sub": "此地点所有阳性病例，按月",
   "ov.hist.tip_other": "其他病原体：{n}",
+  "ov.hist.tip_partial": "截至 {date}：本月尚未结束",
   "ov.hist.title": "{place} 五年概况",
   "ov.insttype.gp_municipality": "全科诊所",
   "ov.insttype.hospital": "医院",

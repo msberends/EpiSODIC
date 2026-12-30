@@ -96,6 +96,17 @@
     ].filter(function (b) { return b.to > b.from; });
   }
 
+  /* Room on the right for the bands' names: the longest drawn under the
+     axis's top, at the axis text's size, or the given minimum. */
+  function bandRoom(min, top) {
+    var th = data.thresholds;
+    if (!th) { return min; }
+    var names = Object.keys(data.levels).map(function (k) { return data.levels[k]; });
+    if (th.very_high < top) { names.push(fmt(data.t.very_high_from, { x: Math.round(th.very_high * 10) / 10 })); }
+    var longest = Math.max.apply(null, names.map(function (n) { return String(n).length; }));
+    return Math.max(min, Math.ceil(longest * 6.2) + 10);
+  }
+
   function drawBands(g, y, x0, x1, top, label) {
     /* Labels are drawn top band first, and one that would overlap the
        label above it is left out (thresholds close together, or a tall
@@ -135,13 +146,13 @@
     var weeks = data.weeks || [];
     if (!weeks.length) { return; }
     var W = host.clientWidth, H = 250;
-    var L = 30, R = 78, T = 16, B = 40;
-    var pw = W - L - R, ph = H - T - B;
     var max = 0;
     weeks.forEach(function (w) { max = Math.max(max, w.n, w.e ? w.e.high : 0); });
     var th = data.thresholds;
     var breaks = axisBreaks("weekly", max);
     var top = breaks[breaks.length - 1];
+    var L = 30, R = bandRoom(78, top), T = 16, B = 40;
+    var pw = W - L - R, ph = H - T - B;
     var y = function (v) { return T + ph - Math.min(v, top) / top * ph; };
     var s = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "class": "episodic-ev-svg" });
     s.appendChild(svg("rect", { x: L, y: T, width: pw, height: ph, fill: cssVar("bg-subtle"), "fill-opacity": 0.55 }));
@@ -209,10 +220,7 @@
     if (!host || !ov || !host.clientWidth) { return; }
     host.textContent = "";
     var W = host.clientWidth, H = 270;
-    var L = 34, R = 70, T = 22, B = 40;
-    var pw = W - L - R, ph = H - T - B;
     var n = ov.labels.length;
-    var x = function (i) { return L + (i / Math.max(1, n - 1)) * pw; };
     var max = 0;
     ov.seasons.forEach(function (se) {
       if (!se.used && !se.current) { return; }
@@ -222,6 +230,9 @@
     var th = data.thresholds;
     var breaks = axisBreaks("overlay", max);
     var top = breaks[breaks.length - 1];
+    var L = 34, R = bandRoom(70, top), T = 22, B = 40;
+    var pw = W - L - R, ph = H - T - B;
+    var x = function (i) { return L + (i / Math.max(1, n - 1)) * pw; };
     var f = state.scale === "sqrt" ? Math.sqrt : function (v) { return v; };
     var y = function (v) { return T + ph - f(Math.min(Math.max(v, 0), top)) / f(top) * ph; };
     var s = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "class": "episodic-ev-svg" });
