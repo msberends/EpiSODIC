@@ -134,16 +134,54 @@ episodic_ui_rt_values <- function(rt, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       mid = place(rt$mean),
       low = place(rt$lower),
       high = place(rt$upper),
-      tip = paste0(
-        vapply(as.list(dates), episodic_format_date, character(1), lang = lang),
-        ifelse(
-          is.na(rt$mean),
-          "",
-          sprintf("\nRt %s (%s \u2013 %s)", number(rt$mean), number(rt$lower), number(rt$upper))
+      # Each estimate is over the seven days that end on its date
+      # (`episodic_compute_rt()`), so the heading names the days.
+      tip = vapply(seq_along(dates), function(i) {
+        episodic_ui_chart_tip(
+          episodic_format_date_range(dates[i] - 6L, dates[i], lang = lang),
+          if (!is.na(rt$mean[i])) paste("Rt", number(rt$mean[i])),
+          if (!is.na(rt$lower[i]) && !is.na(rt$upper[i])) {
+            episodic_tr("ev.kpi.rt_cri", lower = number(rt$lower[i]), upper = number(rt$upper[i]), lang = lang)
+          }
         )
-      )
+      }, character(1))
     )
   )
+}
+
+#' The text of a chart's tooltip
+#'
+#' One line each, the first the heading; a line that is `NULL`, `NA` or
+#' empty is left out, so that a value that is not there is not shown as
+#' one. `www/episodic-charts.js` shows it.
+#'
+#' @param head The heading, usually the date or the week.
+#' @param ... The lines under it.
+#' @return One string, the lines separated by a newline.
+#' @keywords internal
+#' @noRd
+episodic_ui_chart_tip <- function(head, ...) {
+  lines <- unlist(list(head, ...), use.names = FALSE)
+  lines <- lines[!is.na(lines) & nzchar(lines)]
+  paste(lines, collapse = "\n")
+}
+
+#' The heading of a tooltip about one week
+#'
+#' The week number as the screens give it (ISO 8601), with the date of its
+#' Monday.
+#' @keywords internal
+#' @noRd
+episodic_ui_chart_tip_week <- function(week_start, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  week_start <- as.Date(week_start)
+  vapply(seq_along(week_start), function(i) {
+    episodic_tr(
+      "chart.tip.week",
+      week = as.integer(format(week_start[i], "%V")),
+      date = episodic_format_date(week_start[i], lang = lang),
+      lang = lang
+    )
+  }, character(1))
 }
 
 #' The values of the tests and positivity chart
@@ -175,12 +213,21 @@ episodic_ui_tests_values <- function(series, lang = Sys.getenv("EPISODIC_LANGUAG
   number <- function(x, ...) episodic_format_number(x, lang = lang, ...)
   tests_label <- episodic_tr("panel.denominator.legend_tests", lang = lang)
   positivity_label <- episodic_tr("panel.denominator.legend_positivity", lang = lang)
-  tip <- vapply(as.list(weeks), episodic_format_date, character(1), lang = lang)
-  tip <- paste0(tip, ifelse(is.na(tests), "", sprintf("\n%s: %s", tests_label, number(tests))))
-  tip <- paste0(
-    tip,
-    ifelse(is.na(positivity), "", sprintf("\n%s: %s", positivity_label, number(positivity, digits = 1)))
-  )
+  # The positives the positivity is computed from, where the series
+  # carries them: a percentage of a handful of tests reads differently
+  # from the same percentage of hundreds.
+  positives <- if (!is.null(series$n_cases)) as.numeric(series$n_cases) else rep(NA_real_, length(weeks))
+  head <- episodic_ui_chart_tip_week(weeks, lang = lang)
+  tip <- vapply(seq_along(weeks), function(i) {
+    episodic_ui_chart_tip(
+      head[i],
+      if (!is.na(tests[i])) sprintf("%s: %s", tests_label, number(tests[i])),
+      if (!is.na(tests[i]) && !is.na(positives[i])) {
+        episodic_tr("panel.denominator.tip_positives", count = episodic_ov_count(positives[i], "positive", lang = lang), lang = lang)
+      },
+      if (!is.na(positivity[i])) sprintf("%s: %s", positivity_label, number(positivity[i], digits = 1))
+    )
+  }, character(1))
   list(
     y = list(at = y, label = number(y)),
     right = if (measured) list(at = right, label = number(right)),
@@ -210,9 +257,12 @@ episodic_ui_trend_values <- function(trend, lang = Sys.getenv("EPISODIC_LANGUAGE
     ifelse(
       is.na(x),
       "",
-      sprintf("\n%s: %s", episodic_tr(paste0("panel.trend.legend_", key), lang = lang), number(x, ...))
+      sprintf("%s: %s", episodic_tr(paste0("panel.trend.legend_", key), lang = lang), number(x, ...))
     )
   }
+  observed <- as.numeric(trend$n_cases)
+  upper <- as.numeric(trend$upperbound)
+  above <- !is.na(observed) & !is.na(upper) & observed > upper
   list(
     y = list(at = y, label = number(y)),
     ticks = episodic_ui_chart_week_ticks(weeks, lang),
@@ -221,12 +271,15 @@ episodic_ui_trend_values <- function(trend, lang = Sys.getenv("EPISODIC_LANGUAGE
       n = as.numeric(trend$n_cases),
       expected = as.numeric(trend$expected),
       upper = as.numeric(trend$upperbound),
-      tip = paste0(
-        vapply(as.list(weeks), episodic_format_date, character(1), lang = lang),
-        line("observed", trend$n_cases),
-        line("expected", trend$expected, digits = 1),
-        line("upperbound", trend$upperbound, digits = 1)
-      )
+      tip = vapply(seq_along(weeks), function(i) {
+        episodic_ui_chart_tip(
+          episodic_ui_chart_tip_week(weeks[i], lang = lang),
+          line("observed", observed[i]),
+          line("expected", trend$expected[i], digits = 1),
+          line("upperbound", upper[i], digits = 1),
+          if (above[i]) episodic_tr("panel.trend.tip_above", lang = lang)
+        )
+      }, character(1))
     )
   )
 }

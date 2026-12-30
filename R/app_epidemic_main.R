@@ -1038,10 +1038,90 @@ episodic_ui_axis_breaks <- function(max) {
   as.integer(candidates[[i]])
 }
 
-#' The values the browser draws the epidemic's charts from
+#' The tooltip of each week in the chart of confirmed cases per week
+#'
+#' @param w The weekly rows (`week_start`, `n_cases`, and optionally
+#'   `counted`, `level`, `incomplete` and the nowcast's `nowcast_low`,
+#'   `nowcast_mid`, `nowcast_high`).
+#' @param ref The epidemic's reference, for the cases it counted; `NULL`
+#'   where the chart is of a pathogen, which counts nothing.
+#' @param level_names The intensity bands' names, by level.
 #' @keywords internal
 #' @noRd
-episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+episodic_ev_weekly_tips <- function(w, ref, level_names, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  head <- episodic_ui_chart_tip_week(w$week_start, lang = lang)
+  num <- function(x) episodic_ov_num(x, lang = lang)
+  vapply(seq_len(nrow(w)), function(i) {
+    nowcast <- isTRUE(w$nowcast_mid[i] > w$n_cases[i])
+    level <- if (is.null(w$level)) NA_character_ else w$level[i]
+    episodic_ui_chart_tip(
+      head[i],
+      episodic_ov_count(w$n_cases[i], "case", lang = lang),
+      # Only a week with cases the epidemic counted: before it began,
+      # every week would say that it counted none.
+      if (!is.null(ref) && isTRUE(w$counted[i] > 0)) {
+        episodic_tr("ev.weekly.tip_counted", n = episodic_format_number(w$counted[i], lang = lang), ref = ref, lang = lang)
+      },
+      if (!is.na(level)) {
+        episodic_tr("ev.weekly.tip_band", band = level_names[[level]], lang = lang)
+      },
+      if (nowcast) {
+        episodic_tr(
+          "ov.curve.tip_nowcast",
+          mid = num(w$nowcast_mid[i]), low = num(w$nowcast_low[i]), high = num(w$nowcast_high[i]),
+          lang = lang
+        )
+      } else if (isTRUE(w$incomplete[i])) {
+        episodic_tr("ev.weekly.tip_incomplete", lang = lang)
+      }
+    )
+  }, character(1))
+}
+
+#' The tooltip of each week in the chart of this season against the
+#' earlier ones
+#'
+#' Every season drawn, at the same week: this season, the typical one and
+#' each earlier season MEM was fitted on, newest first.
+#' @param s The seasons, from `episodic_ev_seasons()`.
+#' @keywords internal
+#' @noRd
+episodic_ev_overlay_tips <- function(s, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  num <- function(x) episodic_ov_num(x, lang = lang)
+  drawn <- Filter(function(r) isTRUE(r$used) && !isTRUE(r$current), s$rows)
+  current <- Filter(function(r) isTRUE(r$current), s$rows)
+  vapply(seq_along(s$labels), function(i) {
+    head <- if (is.na(s$season_start)) {
+      episodic_tr("chart.tip.week_only", week = s$labels[i], lang = lang)
+    } else {
+      episodic_ui_chart_tip_week(s$season_start + (i - 1L) * 7L, lang = lang)
+    }
+    this <- lapply(current, function(r) {
+      if (!is.na(r$n[i])) {
+        episodic_tr("ev.seasons.tip_this", season = r$season, count = episodic_ov_count(r$n[i], "case", lang = lang), lang = lang)
+      }
+    })
+    typical <- if (!is.null(s$typical) && !is.na(s$typical$middle[i])) {
+      episodic_tr(
+        "ev.seasons.tip_typical",
+        n = num(s$typical$middle[i]), lower = num(s$typical$lower[i]), upper = num(s$typical$upper[i]),
+        lang = lang
+      )
+    }
+    earlier <- lapply(drawn, function(r) {
+      if (!is.na(r$n[i])) sprintf("%s: %s", r$season, episodic_format_number(r$n[i], lang = lang))
+    })
+    episodic_ui_chart_tip(head, this, typical, earlier)
+  }, character(1))
+}
+
+#' The values the browser draws the epidemic's charts from
+#'
+#' @param counted Whether the weekly bars show which cases the epidemic
+#'   counted: on the Epidemics screen, not on the Pathogens screen.
+#' @keywords internal
+#' @noRd
+episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE"), counted = TRUE) {
   w <- m$weekly
   th <- m$thresholds
   levels <- c("low", "medium", "high", "very_high", "baseline")
@@ -1057,9 +1137,11 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       seasons = unname(lapply(s$rows, function(r) list(season = r$season, current = r$current, used = r$used, n = r$n))),
       typical = if (!is.null(s$typical)) {
         list(middle = s$typical$middle, lower = s$typical$lower, upper = s$typical$upper, onset = s$typical$onset_index)
-      }
+      },
+      tips = episodic_ev_overlay_tips(s, lang = lang)
     )
   }
+  tips <- episodic_ev_weekly_tips(w, if (isTRUE(counted)) m$ref, level_names, lang = lang)
   months <- vapply(sprintf("%02d", 1:12), function(k) episodic_tr(paste0("date.month.", k), lang = lang), character(1))
   jsonlite::toJSON(
     list(
@@ -1075,7 +1157,8 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
           e = if (isTRUE(w$nowcast_mid[i] > w$n_cases[i])) {
             list(low = w$nowcast_low[i], mid = w$nowcast_mid[i], high = w$nowcast_high[i])
           },
-          l = if (is.na(w$level[i])) NULL else w$level[i]
+          l = if (is.na(w$level[i])) NULL else w$level[i],
+          tip = tips[i]
         )
       }),
       thresholds = if (!is.null(th$intensity)) {
@@ -1094,9 +1177,6 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       ),
       months = unname(months),
       t = list(
-        tip = episodic_tr("ev.weekly.tip", ref = m$ref, lang = lang),
-        tip_nowcast = episodic_tr("ov.curve.tip_nowcast", lang = lang),
-        tip_band = episodic_tr("ev.weekly.tip_band", lang = lang),
         very_high_from = episodic_tr("ev.weekly.very_high_from", lang = lang),
         week = episodic_tr("ev.week_short", lang = lang),
         typical_onset = episodic_tr("ev.seasons.typical_onset", lang = lang),

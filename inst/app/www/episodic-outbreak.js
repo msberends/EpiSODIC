@@ -215,21 +215,25 @@
     return cssVar("chart-bars");
   }
 
-  function caseTitle(c) {
-    var parts = [dayMonth(day(c.d))];
+  /* A case's tooltip (episodic-charts.js): its date, then the outbreak it
+     is in, where it was, and who. */
+  function caseTip(c) {
+    var lines = [dayMonth(day(c.d))];
     if (c.self) {
-      parts.push(fmt(data.t["curve.tip_this"], { ref: data.ref }));
+      lines.push(fmt(data.t["curve.this"], { ref: data.ref }));
     } else if (c.o !== null) {
       var cl = clusterById(c.o);
-      parts.push(fmt(data.t["curve.tip_other"], { ref: cl ? (cl.under || cl.ref) : "" }));
+      lines.push(fmt(data.t["curve.tip_other"], { ref: cl ? (cl.under || cl.ref) : "" }));
     } else {
-      parts.push(data.t["curve.tip_none"]);
+      lines.push(data.t["curve.tip_none"]);
     }
-    if (c.p) { parts.push(c.p); }
-    var who = [c.s === "U" ? "" : c.s, c.a === null ? "" : c.a].join(" ").trim();
-    if (who) { parts.push(who); }
-    if (c.self && c.x) { parts.push(data.t["curve.tip_wider"]); }
-    return parts.join(" \u00b7 ");
+    if (c.p) { lines.push(c.p); }
+    var sex = c.s === "F" ? data.t["curve.female"] : c.s === "M" ? data.t["curve.male"] : "";
+    var age = c.a === null || c.a === undefined ? "" : fmt(data.t["headline.aged_one"], { age: c.a });
+    var who = [sex, age].filter(function (x) { return x; }).join(" \u00b7 ");
+    if (who) { lines.push(who); }
+    if (c.self && c.x) { lines.push(data.t["curve.tip_wider"]); }
+    return lines.join("\n");
   }
 
   /* ------------------------------------------------------------ *
@@ -285,14 +289,14 @@
       var ms = start + i * DAY;
       var col = el("div", { "class": "episodic-ov-col" + (i >= nd - data.incomplete ? " episodic-ov-col-delay" : "") });
       if (marks[i]) {
-        col.appendChild(el("span", { "class": "episodic-ov-mark", title: fmt(data.t["curve.fired"], { detectors: marks[i].join(", ") }) }));
+        col.appendChild(el("span", { "class": "episodic-ov-mark", "data-episodic-tip": dayMonth(ms) + "\n" + fmt(data.t["curve.fired"], { detectors: marks[i].join(", ") }) }));
       }
       if (expected[i]) {
         var v = expected[i];
         col.appendChild(el("div", { "class": "episodic-ov-expected-line", style: "block-size:" + (v.high - v.mid) * (boxH + 2) + "px" }));
         col.appendChild(el("div", {
           "class": "episodic-ov-expected",
-          title: dayMonth(ms) + ": " + fmt(data.t["curve.tip_nowcast"], v),
+          "data-episodic-tip": v.tip,
           style: "block-size:" + ((v.mid - v.n) * (boxH + 2) - 2) + "px"
         }));
       }
@@ -300,7 +304,7 @@
       list.forEach(function (c) {
         col.appendChild(el("div", {
           "class": "episodic-ov-box",
-          title: caseTitle(c),
+          "data-episodic-tip": caseTip(c),
           style: "block-size:" + boxH + "px;background:" + boxColour(c, others)
         }));
       });
@@ -441,7 +445,7 @@
         seen[c.d] = (seen[c.d] || 0) + 1;
         return el("span", {
           "class": "episodic-ov-lane-dot",
-          title: caseTitle(c),
+          "data-episodic-tip": caseTip(c),
           style: "inset-inline-start:" + pos(day(c.d)) + "%;inset-block-end:" + (12 + (seen[c.d] - 1) * 8) + "px;background:" + colour
         });
       });
@@ -566,10 +570,10 @@
       var x = x0 + i * bw + 1.5;
       var w = Math.max(1, bw - 3);
       if (r.n_other > 0) {
-        root.appendChild(svg("rect", { x: x, y: y(r.n_other), width: w, height: 160 - y(r.n_other), "class": "episodic-ov-hist-other" }, svg("title", { text: r.month_start.slice(0, 7) + ": " + r.n_other })));
+        root.appendChild(svg("rect", { x: x, y: y(r.n_other), width: w, height: 160 - y(r.n_other), "class": "episodic-ov-hist-other" }));
       }
       if (r.n_pathogen > 0) {
-        root.appendChild(svg("rect", { x: x, y: y(r.n_other + r.n_pathogen), width: w, height: y(r.n_other) - y(r.n_other + r.n_pathogen), "class": "episodic-ov-hist-pathogen" }, svg("title", { text: r.month_start.slice(0, 7) + ": " + r.n_pathogen })));
+        root.appendChild(svg("rect", { x: x, y: y(r.n_other + r.n_pathogen), width: w, height: y(r.n_other) - y(r.n_other + r.n_pathogen), "class": "episodic-ov-hist-pathogen" }));
       }
       if (r.month_start.slice(5, 7) === "01") {
         root.appendChild(svg("line", { x1: x0 + i * bw, x2: x0 + i * bw, y1: 160, y2: 166, "class": "episodic-ov-hist-axis" }));
@@ -577,6 +581,10 @@
       }
     });
     root.appendChild(svg("line", { x1: x0, x2: x1, y1: 160, y2: 160, "class": "episodic-ov-hist-axis" }));
+    /* The whole month answers the pointer, with both its counts. */
+    h.forEach(function (r, i) {
+      root.appendChild(svg("rect", { x: x0 + i * bw, y: 10, width: bw, height: 150, "class": "episodic-chart-hit", "data-episodic-tip": r.tip }));
+    });
     host.appendChild(root);
     drawFacts(iFirst);
   }
@@ -645,7 +653,7 @@
     var seen = {};
     data.cases.filter(function (c) { return c.self; }).forEach(function (c) {
       seen[c.d] = (seen[c.d] || 0) + 1;
-      root.appendChild(svg("rect", { x: X(day(c.d)) - 2, y: 112 - (seen[c.d] - 1) * 8, width: 4, height: 7, rx: 1, "class": "episodic-ov-track-case" }));
+      root.appendChild(svg("rect", { x: X(day(c.d)) - 2, y: 112 - (seen[c.d] - 1) * 8, width: 4, height: 7, rx: 1, "class": "episodic-ov-track-case", "data-episodic-tip": caseTip(c) }));
     });
     root.appendChild(svg("text", { x: 0, y: 112, "font-size": 10.5, "dominant-baseline": "middle", "class": "episodic-ov-track-label", text: data.t["lanes.cases"] }));
     root.appendChild(svg("line", { x1: X(end), x2: X(end), y1: 2, y2: 122, "class": "episodic-ov-track-now" }));
@@ -665,15 +673,20 @@
       groups.forEach(function (g) {
         var x0 = X(day(g.from));
         var x1 = X(day(g.to));
-        var tip = data.detectorNames[k] + ", " + dayMonth(day(g.from)) + (g.runs > 1 ? " \u2013 " + dayMonth(day(g.to)) : "") + ": " + g.n;
-        var parts = [svg("title", { text: tip })];
+        var tip = [
+          data.detectorNames[k],
+          g.runs > 1 ? fmt(data.t["track.tip_span"], { from: dayMonth(day(g.from)), to: dayMonth(day(g.to)) }) : dayMonth(day(g.from)),
+          g.runs > 1 ? fmt(data.t["track.tip_runs"], { n: g.runs }) : data.t["track.tip_run"],
+          g.n === 1 ? data.t["track.tip_case"] : fmt(data.t["track.tip_cases"], { n: g.n })
+        ].join("\n");
+        var parts = [];
         if (x1 - x0 > 1) {
           parts.push(svg("rect", { x: x0 - 6.5, y: rowY(i) - 6.5, width: x1 - x0 + 13, height: 13, rx: 6.5, "class": "episodic-ov-track-dot" }));
         } else {
           parts.push(svg("circle", { cx: x0, cy: rowY(i), r: 6.5, "class": "episodic-ov-track-dot" }));
         }
         parts.push(svg("text", { x: x1, y: rowY(i), "font-size": 8.5, "font-weight": 700, "text-anchor": "middle", "dominant-baseline": "central", "class": "episodic-ov-track-dot-n", text: g.n }));
-        root.appendChild(svg("g", null, parts));
+        root.appendChild(svg("g", { "data-episodic-tip": tip }, parts));
       });
     });
     var stepDays = Math.max(7, Math.ceil(span / 4 / 7) * 7);

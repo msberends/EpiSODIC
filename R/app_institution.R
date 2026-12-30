@@ -330,6 +330,7 @@ episodic_in_model <- function(con, institution_id, data, period, lang = Sys.gete
     n_12m = row$n_12m,
     peers = data.frame(
       institution_id = peers$institution_id,
+      display_name = peers$display_name,
       n_12m = peers$n_12m,
       stringsAsFactors = FALSE
     ),

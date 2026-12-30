@@ -76,11 +76,6 @@
     return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
   }
 
-  function dayMonth(iso) {
-    var d = day(iso);
-    return d.getUTCDate() + " " + data.months[d.getUTCMonth()].slice(0, 3);
-  }
-
   function load() {
     var node = $(".episodic-ev-data");
     if (!node) { data = null; return false; }
@@ -163,10 +158,6 @@
     weeks.forEach(function (w, i) {
       var cx = L + band * (i + 0.5);
       var g = svg("g", { "class": "episodic-ev-bar" + (w.inc ? " episodic-ev-bar-incomplete" : "") });
-      var title = fmt(data.t.tip, { week: w.w, date: dayMonth(w.d), n: w.n, c: w.c });
-      if (w.l) { title += "; " + fmt(data.t.tip_band, { band: data.levels[w.l] }); }
-      if (w.e) { title += "; " + fmt(data.t.tip_nowcast, w.e); }
-      g.appendChild(svg("title", {}, title));
       var other_n = Math.max(0, w.n - w.c);
       if (w.c > 0) { g.appendChild(svg("rect", { x: cx - bw / 2, y: y(w.c), width: bw, height: y(0) - y(w.c), fill: counted })); }
       if (other_n > 0) { g.appendChild(svg("rect", { x: cx - bw / 2 + 0.5, y: y(w.n) + 0.5, width: bw - 1, height: Math.max(0, y(w.c) - y(w.n) - 1), fill: other, stroke: otherLine, "stroke-width": 1 })); }
@@ -200,6 +191,11 @@
       s.appendChild(g);
     });
     s.appendChild(svg("line", { x1: L, x2: L + pw, y1: y(0), y2: y(0), stroke: cssVar("muted"), "stroke-width": 1 }));
+    /* The whole week answers the pointer, not only its bar: a week of
+       two cases is a bar too short to find. */
+    weeks.forEach(function (w, i) {
+      s.appendChild(svg("rect", { x: L + band * i, y: T, width: band, height: ph, "class": "episodic-chart-hit", "data-episodic-tip": w.tip }));
+    });
     host.appendChild(s);
   }
 
@@ -274,9 +270,7 @@
     ov.seasons.forEach(function (se) {
       if (se.current || !se.used) { return; }
       var on = hl === se.season;
-      var p = svg("path", { d: path(se.n), fill: "none", stroke: on ? accent : cssVar("faint"), "stroke-width": on ? 2.6 : 1.3, "class": "episodic-ev-season-line" });
-      p.appendChild(svg("title", {}, se.season));
-      s.appendChild(p);
+      s.appendChild(svg("path", { d: path(se.n), fill: "none", stroke: on ? accent : cssVar("faint"), "stroke-width": on ? 2.6 : 1.3, "class": "episodic-ev-season-line" }));
     });
     var cur = ov.seasons.filter(function (se) { return se.current; })[0];
     if (ov.typical && ov.typical.onset) {
@@ -300,6 +294,13 @@
       }
     }
     s.appendChild(svg("line", { x1: L, x2: L + pw, y1: y(0), y2: y(0), stroke: cssVar("muted"), "stroke-width": 1 }));
+    /* One column per week, centred on it: every season at that week. */
+    var col = pw / Math.max(1, n - 1);
+    (ov.tips || []).forEach(function (text, i) {
+      var x0 = Math.max(L, x(i) - col / 2);
+      var x1 = Math.min(L + pw, x(i) + col / 2);
+      s.appendChild(svg("rect", { x: x0, y: T, width: Math.max(0, x1 - x0), height: ph, "class": "episodic-chart-hit", "data-episodic-tip": text }));
+    });
     host.appendChild(s);
   }
 

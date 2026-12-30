@@ -65,9 +65,11 @@ episodic_in_esc <- function(x) {
 }
 
 #' A row of small bars, one per value
+#'
+#' @param tip The tooltip (`episodic_ui_chart_tip()`), or `NULL` for none.
 #' @keywords internal
 #' @noRd
-episodic_ui_in_spark <- function(values, w = 60, h = 16) {
+episodic_ui_in_spark <- function(values, w = 60, h = 16, tip = NULL) {
   values <- as.numeric(values)
   if (length(values) == 0) {
     return(NULL)
@@ -82,9 +84,24 @@ episodic_ui_in_spark <- function(values, w = 60, h = 16) {
     )
   }, character(1))
   shiny::HTML(sprintf(
-    '<svg class="episodic-in-spark" width="%d" height="%d" viewBox="0 0 %d %d" aria-hidden="true">%s</svg>',
-    w, h, w, h, paste(rects, collapse = "")
+    '<svg class="episodic-in-spark" width="%d" height="%d" viewBox="0 0 %d %d" aria-hidden="true"%s>%s</svg>',
+    w, h, w, h,
+    if (is.null(tip)) "" else sprintf(' data-episodic-tip="%s"', htmltools::htmlEscape(tip, attribute = TRUE)),
+    paste(rects, collapse = "")
   ))
+}
+
+#' The tooltip of a rail's small bars: what they count, and the counts
+#'
+#' @param key The heading's key, which names what is counted and over
+#'   which period.
+#' @keywords internal
+#' @noRd
+episodic_ui_spark_tip <- function(values, key, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  episodic_ui_chart_tip(
+    episodic_tr(key, lang = lang),
+    paste(episodic_format_number(as.numeric(values), lang = lang), collapse = ", ")
+  )
 }
 
 #' The colour an outbreak is drawn in: open, its verdict, or none
@@ -286,7 +303,9 @@ episodic_ui_in_rail <- function(data, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       lang = lang
     )
     find <- tolower(paste(rows$display_name, ifelse(is.na(rows$municipality), "", rows$municipality)))
-    spark <- vapply(rows$spark, function(v) as.character(episodic_ui_in_spark(v)), character(1))
+    spark <- vapply(rows$spark, function(v) {
+      as.character(episodic_ui_in_spark(v, tip = episodic_ui_spark_tip(v, "chart.tip.spark_months", lang = lang)))
+    }, character(1))
     name <- episodic_in_esc(rows$display_name)
     paste0(
       '<div class="episodic-rail-item episodic-ov-row" role="link" tabindex="0" data-in-row="', rows$institution_id,
@@ -667,12 +686,15 @@ episodic_ui_in_timeline <- function(m, lang) {
   yy <- top + (match(ob$pathogen, lanes) - 1) * lh + lh / 2
   first_x <- x(pmax(ob$first_day, d0))
   last_x <- x(pmin(ob$last_day, d1))
-  tips <- paste(refs, shorts, spans, cases, statuses, sep = " \u00b7 ")
+  # The tooltip (episodic-charts.js) for the pointer, and the same as
+  # the link's name for a screen reader.
+  tips <- paste(paste(refs, shorts), spans, cases, statuses, sep = "\n")
+  names <- paste(refs, shorts, spans, cases, statuses, sep = " \u00b7 ")
   svg <- c(svg, sprintf(
-    '<circle class="episodic-in-dot%s" cx="%.1f" cy="%.1f" r="%.1f" fill="%s" role="link" tabindex="0" data-episodic-outbreak="%d"><title>%s</title></circle>',
+    '<circle class="episodic-in-dot%s" cx="%.1f" cy="%.1f" r="%.1f" fill="%s" role="link" tabindex="0" data-episodic-outbreak="%d" data-episodic-tip="%s" aria-label="%s"></circle>',
     ifelse(ob$is_open, " episodic-in-dot-open", ""),
     (first_x + last_x) / 2, yy, pmin(16, 4 + 2.4 * sqrt(ob$n_cases)), colours, ob$cluster_id,
-    htmltools::htmlEscape(tips)
+    htmltools::htmlEscape(tips, attribute = TRUE), htmltools::htmlEscape(names, attribute = TRUE)
   ))
   status <- ifelse(ob$is_open, "open", ifelse(is.na(ob$verdict), "none", ob$verdict))
   order_keys <- c("open", "confirmed_epidemic", "possible_epidemic", "cluster_not_yet", "expected_variation", "artefact", "none")
@@ -803,9 +825,15 @@ episodic_ui_in_peers_card <- function(m, lang) {
     for (j in seq_len(nrow(of))) {
       mine <- of$institution_id[j] == m$institution$institution_id
       cy <- 90 - (j - 1) * dy
+      # Which institution a dot is, and its own count rather than its
+      # bin's range.
+      tip <- episodic_ui_chart_tip(
+        of$display_name[j],
+        episodic_tr("in.peers.tip", count = episodic_ov_count(of$n_12m[j], "outbreak", lang = lang), lang = lang)
+      )
       svg <- c(svg, sprintf(
-        '<circle class="episodic-in-peer%s" cx="%.1f" cy="%.1f" r="6"/>',
-        if (mine) " episodic-in-peer-me" else "", cx, cy
+        '<circle class="episodic-in-peer%s" cx="%.1f" cy="%.1f" r="6" data-episodic-tip="%s"/>',
+        if (mine) " episodic-in-peer-me" else "", cx, cy, htmltools::htmlEscape(tip, attribute = TRUE)
       ))
       if (mine) {
         # Kept inside the chart at either end.

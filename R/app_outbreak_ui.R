@@ -481,6 +481,7 @@ episodic_ui_ov_rail_row <- function(row, lang, can_assess, kind = "outbreak") {
             class = "episodic-ov-spark",
             role = "img",
             `aria-label` = episodic_tr("ov.rail.spark", values = paste(spark, collapse = ", "), lang = lang),
+            `data-episodic-tip` = episodic_ui_spark_tip(spark, "chart.tip.spark_weeks", lang = lang),
             lapply(spark, function(v) {
               shiny::tags$span(
                 class = if (v == 0) "episodic-ov-spark-zero" else NULL,
@@ -771,13 +772,21 @@ episodic_ui_chance <- function(p, lang) {
 #'   (`n`), the median (`mid`) and the 90% interval (`low`, `high`).
 #' @keywords internal
 #' @noRd
-episodic_ov_nowcast <- function(m) {
+episodic_ov_nowcast <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   v <- episodic_app_nowcast_values(m$nowcast, "day")
   v <- v[v$q50 > v$n_observed, , drop = FALSE]
   if (nrow(v) == 0) {
     return(NULL)
   }
-  data.frame(d = format(v$target_date), n = v$n_observed, low = v$q05, mid = v$q50, high = v$q95)
+  num <- function(x) episodic_ov_num(x, lang = lang)
+  tip <- vapply(seq_len(nrow(v)), function(i) {
+    episodic_ui_chart_tip(
+      episodic_format_date(v$target_date[i], lang = lang),
+      episodic_tr("ov.curve.tip_reported", count = episodic_ov_count(v$n_observed[i], "case", lang = lang), lang = lang),
+      episodic_tr("ov.curve.tip_nowcast", mid = num(v$q50[i]), low = num(v$q05[i]), high = num(v$q95[i]), lang = lang)
+    )
+  }, character(1))
+  data.frame(d = format(v$target_date), n = v$n_observed, low = v$q05, mid = v$q50, high = v$q95, tip = tip)
 }
 
 #' @keywords internal
@@ -1438,7 +1447,7 @@ episodic_ov_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       scoped = !is.null(scope),
       expected = if (is.na(m$expected)) NULL else episodic_ov_num(m$expected, lang = lang),
       incomplete = if (is.na(m$incomplete_days)) 0L else m$incomplete_days,
-      nowcast = episodic_ov_nowcast(m),
+      nowcast = episodic_ov_nowcast(m, lang = lang),
       ownScope = episodic_ov_scopes(m, lang)$selected,
       caseFree = m$case_free$since,
       cases = cases,
@@ -1448,7 +1457,7 @@ episodic_ov_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       } else {
         NULL
       },
-      history = if (nrow(m$history) > 0) m$history else NULL,
+      history = if (nrow(m$history) > 0) episodic_ov_history_tips(m, lang),
       historyAxis = if (nrow(m$history) > 0) episodic_ui_axis_breaks(max(m$history$n_pathogen + m$history$n_other)),
       scopes = episodic_ov_scopes(m, lang)$options,
       months = unname(months),
@@ -1467,6 +1476,25 @@ episodic_ov_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   )
 }
 
+#' The five years at the outbreak's place, each month with its tooltip
+#'
+#' @return `m$history` with a column `tip`.
+#' @keywords internal
+#' @noRd
+episodic_ov_history_tips <- function(m, lang) {
+  h <- m$history
+  d <- as.Date(h$month_start)
+  short <- episodic_ov_short_name(m$pathogen)
+  h$tip <- vapply(seq_len(nrow(h)), function(i) {
+    episodic_ui_chart_tip(
+      paste(episodic_tr(paste0("date.month.", format(d[i], "%m")), lang = lang), format(d[i], "%Y")),
+      sprintf("%s: %s", short, episodic_format_number(h$n_pathogen[i], lang = lang)),
+      episodic_tr("ov.hist.tip_other", n = episodic_format_number(h$n_other[i], lang = lang), lang = lang)
+    )
+  }, character(1))
+  h
+}
+
 #' The words the browser writes into the charts
 #' @keywords internal
 #' @noRd
@@ -1476,7 +1504,8 @@ episodic_ov_js_strings <- function(lang) {
     "ov.curve.wider", "ov.curve.only_this", "ov.curve.no_outbreak", "ov.curve.other",
     "ov.curve.detection", "ov.curve.delay", "ov.curve.days_with", "ov.curve.days_free", "ov.curve.day_with", "ov.curve.day_free",
     "ov.curve.note_alone", "ov.curve.note_more", "ov.curve.expected", "ov.curve.hover",
-    "ov.curve.tip_this", "ov.curve.tip_other", "ov.curve.tip_none", "ov.curve.tip_wider",
+    "ov.curve.tip_other", "ov.curve.tip_none", "ov.curve.tip_wider",
+    "ov.headline.aged_one", "ov.track.tip_case", "ov.track.tip_cases", "ov.track.tip_run", "ov.track.tip_runs", "ov.track.tip_span",
     "ov.curve.fired", "ov.curve.weeks", "ov.curve.no_scope",
     "ov.curve.nowcast", "ov.curve.tip_nowcast",
     "ov.lanes.above", "ov.lanes.in_none", "ov.lanes.none_group", "ov.lanes.this",

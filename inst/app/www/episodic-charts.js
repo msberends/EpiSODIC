@@ -20,7 +20,7 @@
 */
 
 /* The panel charts every screen shares: Rt, tests and positivity, and the
-   multi-year trend. Each `[data-episodic-chart]` element carries its own
+   multi-year trend; and the tooltip every chart on every screen shows. Each `[data-episodic-chart]` element carries its own
    values, axes and texts, formatted in R (R/app_browser_charts.R); it is
    drawn when it arrives and again whenever its width changes, which also
    covers a chart that arrives in a tab still hidden. */
@@ -151,11 +151,104 @@
     /* Rt = 1 divides growth from decline; the others stand on zero. */
     s.appendChild(svg("line", { x1: L, x2: L + pw, y1: y(0), y2: y(0), "class": type === "rt" ? "episodic-chart-one" : "episodic-chart-zero" }));
     points.forEach(function (p) {
-      var hit = svg("rect", { x: x(p.x) - step / 2, y: T, width: step, height: ph, "class": "episodic-chart-hit" });
-      hit.appendChild(svg("title", {}, p.tip));
-      s.appendChild(hit);
+      s.appendChild(svg("rect", { x: x(p.x) - step / 2, y: T, width: step, height: ph, "class": "episodic-chart-hit", "data-episodic-tip": p.tip }));
     });
     host.appendChild(s);
+  }
+
+  /* ------------------------------------------------------------ *
+   * The tooltip of every chart                                    *
+   * ------------------------------------------------------------ */
+
+  /* Anything that carries `data-episodic-tip`, on any screen, shows it
+     beside the pointer the moment it is pointed at, and beside itself
+     when it has the keyboard focus. The text is lines separated by a
+     newline, the first its heading. Kept apart from the browser's own
+     `title`, which waits a second before it shows, cannot be styled and
+     shows a heading no differently from the lines under it. */
+  var tip = null;
+  var tipFor = null;
+
+  function tipNode() {
+    if (!tip) {
+      tip = document.createElement("div");
+      tip.className = "episodic-tip";
+      tip.setAttribute("role", "tooltip");
+      tip.hidden = true;
+      document.body.appendChild(tip);
+    }
+    return tip;
+  }
+
+  function tipShow(target) {
+    var node = tipNode();
+    if (tipFor !== target) {
+      tipFor = target;
+      node.textContent = "";
+      String(target.getAttribute("data-episodic-tip")).split("\n").forEach(function (text, i) {
+        if (!text) { return; }
+        var line = document.createElement("div");
+        line.className = i === 0 ? "episodic-tip-head" : "episodic-tip-line";
+        line.textContent = text;
+        node.appendChild(line);
+      });
+    }
+    node.hidden = false;
+  }
+
+  /* Below and after the pointer, turned to the other side where the
+     window ends. */
+  function tipPlace(x, y) {
+    var node = tipNode();
+    var w = node.offsetWidth, h = node.offsetHeight;
+    var gap = 14;
+    var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    var rtl = document.documentElement.dir === "rtl";
+    var px = rtl ? x - gap - w : x + gap;
+    if (px + w > vw - 4) { px = x - gap - w; }
+    if (px < 4) { px = Math.min(x + gap, vw - w - 4); }
+    var py = y + gap;
+    if (py + h > vh - 4) { py = y - gap - h; }
+    node.style.left = Math.max(4, px) + "px";
+    node.style.top = Math.max(4, py) + "px";
+  }
+
+  function tipHide() {
+    tipFor = null;
+    if (tip) { tip.hidden = true; }
+  }
+
+  function tipTarget(node) {
+    return node && node.closest ? node.closest("[data-episodic-tip]") : null;
+  }
+
+  function registerTips() {
+    document.addEventListener("pointerover", function (ev) {
+      var t = tipTarget(ev.target);
+      if (!t) { tipHide(); return; }
+      tipShow(t);
+      tipPlace(ev.clientX, ev.clientY);
+    });
+    document.addEventListener("pointermove", function (ev) {
+      if (tipFor && tipTarget(ev.target) === tipFor) { tipPlace(ev.clientX, ev.clientY); }
+    });
+    document.addEventListener("pointerout", function (ev) {
+      if (tipFor && tipTarget(ev.relatedTarget) !== tipFor) { tipHide(); }
+    });
+    document.addEventListener("focusin", function (ev) {
+      var t = tipTarget(ev.target);
+      if (!t) { return; }
+      tipShow(t);
+      var r = t.getBoundingClientRect();
+      tipPlace(r.left + r.width / 2, r.bottom);
+    });
+    document.addEventListener("focusout", tipHide);
+    document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { tipHide(); } });
+    /* A redrawn chart takes away the element pointed at. */
+    window.addEventListener("scroll", tipHide, true);
+    if (window.jQuery) {
+      window.jQuery(document).on("shiny:value", function () { if (tipFor && !tipFor.isConnected) { tipHide(); } });
+    }
   }
 
   var watch = window.ResizeObserver ? new ResizeObserver(function (entries) {
@@ -178,6 +271,7 @@
   }
 
   function register() {
+    registerTips();
     scan();
     /* Through jQuery, as in episodic-nav.js: Shiny raises shiny:value with
        jQuery's trigger(). */

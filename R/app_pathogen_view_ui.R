@@ -272,7 +272,11 @@ episodic_ui_pv_rail <- function(data, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
         shiny::tags$div(
           class = "episodic-ov-row-line episodic-ov-row-sub",
           shiny::tags$span(class = "episodic-ov-row-n", episodic_ov_count(r$n_8w, "case", lang = lang)),
-          episodic_ui_in_spark(r$spark[[1]], w = 72, h = 18),
+          episodic_ui_in_spark(
+            r$spark[[1]],
+            w = 72, h = 18,
+            tip = episodic_ui_spark_tip(r$spark[[1]], "chart.tip.spark_weeks", lang = lang)
+          ),
           # A year-on-year change says something only of a seasonal
           # pathogen; the others show their eight weeks alone.
           if (isTRUE(r$seasonal)) {
@@ -449,9 +453,7 @@ episodic_pv_ev_shape <- function(m) {
 episodic_pv_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   shape <- episodic_pv_ev_shape(m)
   shape$thresholds <- m$mem$thresholds %||% shape$thresholds
-  json <- jsonlite::fromJSON(episodic_ev_chart_json(shape, lang = lang), simplifyVector = FALSE)
-  json$t$tip <- episodic_tr("pv.weekly.tip", lang = lang)
-  jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", na = "null", digits = 4)
+  episodic_ev_chart_json(shape, lang = lang, counted = FALSE)
 }
 
 #' @keywords internal

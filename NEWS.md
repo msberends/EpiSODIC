@@ -25,6 +25,9 @@
 - An outbreak added by hand says so, and no longer shows 0 patients or a detection it never had
 - The automatic interpretation text is gone; the summary at the top of each outbreak and epidemic replaces it
 - The Rt, tests and positivity, and multi-year trend charts are drawn in the browser like the other charts, with the exact values on hover; the map and the reports keep `ggplot2`
+- Every chart shows its tooltip at once instead of the browser's own after a second, and a week or a month answers anywhere in its column
+- The tooltips give the ISO week, the seven days an Rt is over, the positives beside the tests, whether a week is above the signal threshold or its results are still coming in, and a case's sex and age in words
+- The chart of this season against earlier ones, the five years at an outbreak's place, the comparison with other institutions and the small bars in the rails have tooltips too
 - Classifications and epidemic intensity share one scale, green, yellow, orange, red and dark red, that the house colours never affect
 - A classification has the same colour on every screen
 - The line list of an outbreak can be downloaded in the app, for Excel or as CSV, with empty columns to fill in; in Excel these have drop-down lists and accept only valid dates (needs the package openxlsx2)
