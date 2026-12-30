@@ -11,3 +11,4 @@
 ^vignettes/styling.*$
 ^cran-comments\.md$
 ^logs$
+^man/figures/.*\.png$

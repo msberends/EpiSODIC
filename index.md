@@ -16,8 +16,8 @@ EpiSODIC is three things:
 The **EpiSODIC Generator** and the **EpiSODIC Detector** are functions that work on their own. The **EpiSODIC App** runs on the Detector, and its demo on the Generator.
 
 <!--
-Screenshots below live in man/figures/ (ships with the package, so
-they also render on the CRAN page).
+Screenshots below live in man/figures/. The PNGs are left out of the
+package tarball (.Rbuildignore); the website builds from the source.
 -->
 <p align="center">
   <img src="man/figures/outbreaks_screen.png" alt="An outbreak dossier: its headline, key figures and epidemic curve, between the rail of open outbreaks and the assessment pane" width="800">
