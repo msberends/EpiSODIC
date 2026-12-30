@@ -99,6 +99,7 @@
 
 ## Fixed
 
+- `episodic_demo()` leaves the session as it found it: environment variables that were not set are unset again instead of set to an empty string, and the random number generator's state is put back over the whole run; its value names every file it left in a `files` attribute, so that `unlink(c(db_path, attr(db_path, "files")))` removes the demo, as its example now does
 - The weekly chart of a pathogen starts at the first week the database has cases for instead of drawing the weeks before it as weeks without cases; over more than half a year its week labels thin out, the year goes beneath them and the numbers on the bars are left to the hover
 - With an earlier season selected, the Pathogens screen's chart of this season against earlier ones keeps the current season's thresholds instead of the earlier season's
 - The months under the chart of this season against earlier ones are those of each week's Thursday, so week 1 is no longer labelled December

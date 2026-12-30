@@ -91,7 +91,9 @@
 #'   with nothing in it. Run [episodic_check_cases()] on your extract
 #'   yourself to see the same findings, plus the advisory ones.
 #' @param ... Arguments passed on to [episodic_app()].
-#' @return Invisibly, `db_path`.
+#' @return Invisibly, `db_path`, with an attribute `files` naming every
+#'   other file the demo leaves beside it, so that
+#'   `unlink(c(db_path, attr(db_path, "files")))` removes the demo.
 #' @section What the demo writes beside the database:
 #' EpiSODIC has no built-in geography - no default map, and no built-in
 #' rule for turning a postcode into a province - because a default for
@@ -112,7 +114,11 @@
 #' `EPISODIC_CONFIG`, `EPISODIC_PC_PROVINCE_MAP`,
 #' `EPISODIC_PATHOGEN_CONFIG` and `EPISODIC_GEO_DATA` back to them - the paths are printed when the demo finishes. Without
 #' them the database still opens; it simply shows no map and no
-#' provinces.
+#' provinces. The value returned names them in its `files` attribute.
+#'
+#' Nothing else of the session changes: the environment variables the
+#' demo sets while it runs are set back afterwards, or unset where they
+#' were not set, and so is the state of the random number generator.
 #' @inheritSection episodic_case_data Check your data before you run anything
 #' @seealso [episodic_check_cases()] to see what EpiSODIC makes of your
 #'   own extract first, and [episodic_case_data] for the shape it expects.
@@ -131,7 +137,7 @@
 #' )
 #' cases$outbreak_id <- NULL # the answer, which no detector may see
 #' db_path <- episodic_demo(launch = FALSE, cases = cases, denominators = NULL)
-#' file.remove(db_path)
+#' unlink(c(db_path, attr(db_path, "files")))
 #' }
 #' @export
 episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
@@ -206,11 +212,13 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     as.Date(run_date) - rev(seq_len(replay_days + 1L) - 1L)
   }
 
-  EPISODIC_CONFIG.old <- Sys.getenv("EPISODIC_CONFIG")
-  EPISODIC_DB.old <- Sys.getenv("EPISODIC_DB")
-  EPISODIC_GEO_DATA.old <- Sys.getenv("EPISODIC_GEO_DATA")
-  EPISODIC_PC_PROVINCE_MAP.old <- Sys.getenv("EPISODIC_PC_PROVINCE_MAP")
-  EPISODIC_PATHOGEN_CONFIG.old <- Sys.getenv("EPISODIC_PATHOGEN_CONFIG")
+  # The session is left as it was found: each variable the demo sets is
+  # set back, or unset where it was not set, and the random number
+  # generator's state is put back as a whole, over everything the demo
+  # runs.
+  env_old <- Sys.getenv(episodic_demo_env_vars, unset = NA, names = TRUE)
+  seed_old <- episodic_seed_snapshot()
+  on.exit(episodic_demo_restore(env_old, seed_old), add = TRUE)
 
   # The demo configures its own geography exactly the way a real
   # deployment does, through the documented environment variables, rather
@@ -247,15 +255,6 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
   if (file.exists(geo_path)) {
     Sys.setenv(EPISODIC_GEO_DATA = geo_path)
   }
-  on.exit(
-    Sys.setenv(
-      EPISODIC_CONFIG = EPISODIC_CONFIG.old,
-      EPISODIC_DB = EPISODIC_DB.old,
-      EPISODIC_GEO_DATA = EPISODIC_GEO_DATA.old,
-      EPISODIC_PC_PROVINCE_MAP = EPISODIC_PC_PROVINCE_MAP.old,
-      EPISODIC_PATHOGEN_CONFIG = EPISODIC_PATHOGEN_CONFIG.old
-    )
-  )
 
   cases <- episodic_resolve_data(cases)
   denominators <- episodic_resolve_data(denominators)
@@ -301,7 +300,49 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     episodic_app(db_path = db_path, lang = lang, ...)
   }
 
-  invisible(db_path)
+  invisible(structure(db_path, files = episodic_demo_written(db_path)))
+}
+
+#' The environment variables `episodic_demo()` sets for its run
+#' @keywords internal
+#' @noRd
+episodic_demo_env_vars <- c(
+  "EPISODIC_CONFIG",
+  "EPISODIC_DB",
+  "EPISODIC_GEO_DATA",
+  "EPISODIC_PC_PROVINCE_MAP",
+  "EPISODIC_PATHOGEN_CONFIG"
+)
+
+#' Put the session back as `episodic_demo()` found it
+#'
+#' @param env_old The variables' values before the demo, `NA` where one
+#'   was not set.
+#' @param seed_old From `episodic_seed_snapshot()` before the demo.
+#' @keywords internal
+#' @noRd
+episodic_demo_restore <- function(env_old, seed_old) {
+  set <- !is.na(env_old)
+  if (any(set)) {
+    do.call(Sys.setenv, as.list(env_old[set]))
+  }
+  if (any(!set)) {
+    Sys.unsetenv(names(env_old)[!set])
+  }
+  episodic_seed_restore(seed_old)
+}
+
+#' Every file `episodic_demo()` leaves beside its database
+#'
+#' The four it writes, and SQLite's write-ahead log and shared-memory
+#' files, which exist only while a connection is open but are named so
+#' that a clean-up removes them in any case.
+#' @param db_path The demo database.
+#' @return A character vector of paths, some of which may not exist.
+#' @keywords internal
+#' @noRd
+episodic_demo_written <- function(db_path) {
+  c(unname(unlist(episodic_demo_files(db_path))), paste0(db_path, c("-wal", "-shm")))
 }
 
 #' Run the demo's detection, once or as a replay of daily runs

@@ -76,6 +76,9 @@ test_that("the demo's bundled Influenza A has a MEM season with intensity bands,
 test_that("episodic_demo(launch = FALSE) sets up a working demo database in one call", {
   skip_if_not_installed("sodium")
   db_path <- tempfile(fileext = ".sqlite")
+  withr::local_envvar(EPISODIC_DB = "elsewhere.sqlite", EPISODIC_CONFIG = NA)
+  set.seed(42)
+  seed_before <- .Random.seed
 
   expect_message(
     result <- episodic_demo(
@@ -86,8 +89,17 @@ test_that("episodic_demo(launch = FALSE) sets up a working demo database in one 
     ),
     "demo account"
   )
-  expect_equal(result, db_path)
+  expect_equal(as.character(result), db_path)
   expect_true(file.exists(db_path))
+  # The session as it was: a variable set back, one not set left unset,
+  # and the random number generator where it was.
+  expect_equal(Sys.getenv("EPISODIC_DB"), "elsewhere.sqlite")
+  expect_true(is.na(Sys.getenv("EPISODIC_CONFIG", unset = NA)))
+  expect_identical(.Random.seed, seed_before)
+  # Every file the demo left is named, so that one unlink() removes it.
+  left <- list.files(dirname(db_path), pattern = paste0("^", tools::file_path_sans_ext(basename(db_path))), full.names = TRUE)
+  expect_true(all(normalizePath(left) %in% normalizePath(c(db_path, attr(result, "files")), mustWork = FALSE)))
+  on.exit(unlink(c(db_path, attr(result, "files"))), add = TRUE)
 
   con <- episodic_db_connect(db_path)
   on.exit(DBI::dbDisconnect(con))

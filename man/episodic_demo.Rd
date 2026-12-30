@@ -95,7 +95,9 @@ you.}
 \item{...}{Arguments passed on to \code{\link[=episodic_app]{episodic_app()}}.}
 }
 \value{
-Invisibly, \code{db_path}.
+Invisibly, \code{db_path}, with an attribute \code{files} naming every
+other file the demo leaves beside it, so that
+\code{unlink(c(db_path, attr(db_path, "files")))} removes the demo.
 }
 \description{
 The fastest way to see what EpiSODIC does: this single call creates a
@@ -127,7 +129,11 @@ be re-opened later with the same geography by setting \code{EPISODIC_DB},
 \code{EPISODIC_CONFIG}, \code{EPISODIC_PC_PROVINCE_MAP},
 \code{EPISODIC_PATHOGEN_CONFIG} and \code{EPISODIC_GEO_DATA} back to them - the paths are printed when the demo finishes. Without
 them the database still opens; it simply shows no map and no
-provinces.
+provinces. The value returned names them in its \code{files} attribute.
+
+Nothing else of the session changes: the environment variables the
+demo sets while it runs are set back afterwards, or unset where they
+were not set, and so is the state of the random number generator.
 }
 
 \section{Check your data before you run anything}{
@@ -167,7 +173,7 @@ cases <- episodic_generator(
 )
 cases$outbreak_id <- NULL # the answer, which no detector may see
 db_path <- episodic_demo(launch = FALSE, cases = cases, denominators = NULL)
-file.remove(db_path)
+unlink(c(db_path, attr(db_path, "files")))
 }
 }
 \seealso{
