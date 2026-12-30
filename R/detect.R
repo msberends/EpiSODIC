@@ -153,9 +153,9 @@
 #' cases[now$case_rows[[largest]], c("sample_date", "ward", "outbreak_id")]
 #' }
 #'
-#' # Week by week over the last year, as a surveillance system would have
-#' \dontrun{
-#' outbreaks <- episodic_detector(cases)
+#' # Week by week over the last four weeks, as a surveillance system would have
+#' \donttest{
+#' outbreaks <- episodic_detector(cases, from = max(cases$sample_date) - 28)
 #' }
 #' @export
 episodic_detector <- function(cases,
