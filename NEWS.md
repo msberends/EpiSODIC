@@ -85,6 +85,7 @@
 - The confirmation question names the classification as the screen does
 - The box that closes an outbreak, ticked by a classification such as "Artefact", is unticked when another is chosen
 - US English uses "artifact" and no longer falls back to British spelling
+- The instructions `episodic_demo()` prints for re-opening the demo include `EPISODIC_GEO_DATA`, so a demo re-opened by them has its map
 - `episodic_demo()` leaves the session as it found it, unsetting variables that were not set and restoring the random state, and returns the paths of every file it left
 - `episodic_validate_detection()` closes its connections and watches each pathogen copy as a pathogen of its own when `pathogen_copies` is above 1
 - The maintainer's email address is corrected

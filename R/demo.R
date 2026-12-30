@@ -290,7 +290,11 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     paste0("  EPISODIC_DB = \"", db_path, "\","),
     paste0("  EPISODIC_CONFIG = \"", demo$config, "\","),
     paste0("  EPISODIC_PC_PROVINCE_MAP = \"", demo$pc_province_map, "\","),
-    paste0("  EPISODIC_PATHOGEN_CONFIG = \"", demo$pathogen_config, "\""),
+    paste0(
+      "  EPISODIC_PATHOGEN_CONFIG = \"", demo$pathogen_config, "\"",
+      if (file.exists(geo_path)) ","
+    ),
+    if (file.exists(geo_path)) paste0("  EPISODIC_GEO_DATA = \"", geo_path, "\""),
     ")",
     "episodic_app()"
   ))

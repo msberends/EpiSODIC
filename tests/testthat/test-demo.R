@@ -80,15 +80,18 @@ test_that("episodic_demo(launch = FALSE) sets up a working demo database in one 
   set.seed(42)
   seed_before <- .Random.seed
 
-  expect_message(
+  shown <- testthat::capture_messages(
     result <- episodic_demo(
       db_path = db_path,
       launch = FALSE,
       cases = small_cases,
       denominators = small_denominator
-    ),
-    "demo account"
+    )
   )
+  expect_true(any(grepl("demo account", shown)))
+  # The instructions to re-open it name the map as well, or a demo
+  # re-opened by them has none.
+  expect_true(any(grepl("EPISODIC_GEO_DATA", shown, fixed = TRUE)))
   expect_equal(as.character(result), db_path)
   expect_true(file.exists(db_path))
   # The session as it was: a variable set back, one not set left unset,
