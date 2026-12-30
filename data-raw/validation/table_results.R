@@ -346,7 +346,10 @@ shown <- data.frame(
 )
 size_columns <- sprintf("size_%d", seq_len(nrow(size_bins)))
 for (b in seq_len(nrow(size_bins))) {
-  shown[[size_columns[b]]] <- sprintf("%s/%s", rows[[sprintf("size_%d_found", b)]], rows[[sprintf("size_%d_outbreaks", b)]])
+  size_found <- rows[[sprintf("size_%d_found", b)]]
+  size_outbreaks <- rows[[sprintf("size_%d_outbreaks", b)]]
+  size_pct <- if (size_outbreaks[1] >= 200) pct1 else pct0
+  shown[[size_columns[b]]] <- sprintf("%s/%s (%s)", size_found, size_outbreaks, size_pct(size_found / size_outbreaks))
 }
 shown$within <- ifelse(is.na(rows$found_within_horizon), dash, pct1(rows$found_within_horizon))
 shown$median <- ifelse(
