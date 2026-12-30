@@ -1015,7 +1015,9 @@ episodic_ui_ev_season_table <- function(m, lang) {
 #' the candidate sets (pretty and extended breaks, whole numbers, 4 to 7
 #' breaks) the one with the lowest top that still clears the highest
 #' value with room for its label is taken, so that the headroom stays
-#' within about a quarter (106 cases: 0, 40, 80, 120).
+#' within about a quarter (106 cases: 0, 40, 80, 120). Where no set
+#' does, the lowest top of 4 to 7 breaks is taken, as more breaks crowd
+#' the axis (19 cases: 0 to 25 by 5, not 0 to 22 by 2).
 #' @param max The highest value on the chart.
 #' @return An integer vector of breaks.
 #' @keywords internal
@@ -1031,6 +1033,9 @@ episodic_ui_axis_breaks <- function(max) {
   top <- vapply(candidates, max, numeric(1))
   k <- lengths(candidates)
   ok <- top <= max(max * 1.25, 5) & k >= 4 & k <= 7
+  if (!any(ok)) {
+    ok <- k >= 4 & k <= 7
+  }
   if (!any(ok)) {
     ok <- top == min(top)
   }
@@ -1124,6 +1129,11 @@ episodic_ev_overlay_tips <- function(s, lang = Sys.getenv("EPISODIC_LANGUAGE")) 
 episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE"), counted = TRUE) {
   w <- m$weekly
   th <- m$thresholds
+  th_json <- function(th) {
+    if (!is.null(th$intensity)) {
+      list(pre = th$pre_epidemic, medium = th$intensity[["medium"]], high = th$intensity[["high"]], very_high = th$intensity[["very_high"]])
+    }
+  }
   levels <- c("low", "medium", "high", "very_high", "baseline")
   colours <- stats::setNames(lapply(levels, episodic_ui_intensity_colour), levels)
   level_names <- stats::setNames(lapply(levels, function(lv) tolower(episodic_tr(paste0("pathogen.intensity.", lv), lang = lang))), levels)
@@ -1138,7 +1148,8 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE"), co
       typical = if (!is.null(s$typical)) {
         list(middle = s$typical$middle, lower = s$typical$lower, upper = s$typical$upper, onset = s$typical$onset_index)
       },
-      tips = episodic_ev_overlay_tips(s, lang = lang)
+      tips = episodic_ev_overlay_tips(s, lang = lang),
+      thresholds = if (!is.null(m$overlay_thresholds)) th_json(m$overlay_thresholds)
     )
   }
   tips <- episodic_ev_weekly_tips(w, if (isTRUE(counted)) m$ref, level_names, lang = lang)
@@ -1161,9 +1172,7 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE"), co
           tip = tips[i]
         )
       }),
-      thresholds = if (!is.null(th$intensity)) {
-        list(pre = th$pre_epidemic, medium = th$intensity[["medium"]], high = th$intensity[["high"]], very_high = th$intensity[["very_high"]])
-      },
+      thresholds = th_json(th),
       colours = colours,
       levels = level_names,
       overlay = overlay,

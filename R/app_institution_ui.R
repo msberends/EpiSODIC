@@ -814,17 +814,32 @@ episodic_ui_in_peers_card <- function(m, lang) {
   width <- min(widths[(top + 1) / widths <= 8])
   bin <- peers$n_12m %/% width
   bins <- 0:max(bin)
-  step <- if (length(bins) > 1) 188 / (length(bins) - 1) else 0
+  nb <- length(bins)
   tallest <- max(table(bin))
-  dy <- if (tallest > 1) min(13, 66 / (tallest - 1)) else 13
+  # Each bin's dots stand in a block of columns, bottom row first, so
+  # that a bin holding most institutions stays a count of distinct dots
+  # rather than a smear. The dots shrink until the widest block fits
+  # between its neighbours.
+  for (gap in 13:6) {
+    rows <- floor(66 / gap) + 1
+    cols <- ceiling(tallest / rows)
+    block <- (cols - 1) * gap + gap - 1
+    step <- if (nb > 1) (208 - block) / (nb - 1) else 0
+    if (nb == 1 || block <= step - 4) break
+  }
+  r <- min(6, gap / 2 - 0.5)
   svg <- character(0)
   for (b in bins) {
-    cx <- if (length(bins) > 1) 16 + b * step else 110
+    cx <- if (nb > 1) 6 + block / 2 + b * step else 110
     of <- peers[bin == b, , drop = FALSE]
     of <- of[order(of$institution_id == m$institution$institution_id), , drop = FALSE]
+    n_cols <- ceiling(nrow(of) / rows)
     for (j in seq_len(nrow(of))) {
       mine <- of$institution_id[j] == m$institution$institution_id
-      cy <- 90 - (j - 1) * dy
+      row <- (j - 1) %/% n_cols
+      col <- (j - 1) %% n_cols
+      cy <- 90 - row * gap
+      dot_x <- cx + (col - (n_cols - 1) / 2) * gap
       # Which institution a dot is, and its own count rather than its
       # bin's range.
       tip <- episodic_ui_chart_tip(
@@ -832,16 +847,16 @@ episodic_ui_in_peers_card <- function(m, lang) {
         episodic_tr("in.peers.tip", count = episodic_ov_count(of$n_12m[j], "outbreak", lang = lang), lang = lang)
       )
       svg <- c(svg, sprintf(
-        '<circle class="episodic-in-peer%s" cx="%.1f" cy="%.1f" r="6" data-episodic-tip="%s"/>',
-        if (mine) " episodic-in-peer-me" else "", cx, cy, htmltools::htmlEscape(tip, attribute = TRUE)
+        '<circle class="episodic-in-peer%s" cx="%.1f" cy="%.1f" r="%.1f" data-episodic-tip="%s"/>',
+        if (mine) " episodic-in-peer-me" else "", dot_x, cy, r, htmltools::htmlEscape(tip, attribute = TRUE)
       ))
       if (mine) {
         # Kept inside the chart at either end.
-        anchor <- if (cx > 180) "end" else if (cx < 40) "start" else "middle"
+        anchor <- if (dot_x > 180) "end" else if (dot_x < 40) "start" else "middle"
         svg <- c(svg, sprintf(
           '<text class="episodic-in-peer-label" x="%.1f" y="%.1f" text-anchor="%s">%s</text>',
-          if (anchor == "end") cx + 6 else if (anchor == "start") cx - 6 else cx,
-          cy - 11, anchor, htmltools::htmlEscape(episodic_tr("in.peers.this", lang = lang))
+          if (anchor == "end") dot_x + r else if (anchor == "start") dot_x - r else dot_x,
+          cy - r - 5, anchor, htmltools::htmlEscape(episodic_tr("in.peers.this", lang = lang))
         ))
       }
     }

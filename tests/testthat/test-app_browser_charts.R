@@ -61,6 +61,14 @@ test_that("Rt sits on a log2 axis, with zero at the bottom and a missing window 
   expect_no_match(values$points$tip[3], "Rt")
 })
 
+test_that("an Rt axis over years names the year under each month", {
+  rt <- data.frame(window_end = as.Date("2022-02-01") + 0:1800, mean = 1, lower = 0.5, upper = 2)
+  labels <- episodic_ui_rt_values(rt, lang = "en")$ticks$label
+  expect_match(labels[1], "^Feb\\n2022$")
+  short <- episodic_ui_rt_values(rt[1:300, ], lang = "en")$ticks$label
+  expect_equal(short[1], "1 Feb")
+})
+
 test_that("a browser chart carries its values as JSON, a gap as null", {
   trend <- data.frame(
     week_start = as.Date("2025-01-06") + (0:3) * 7,

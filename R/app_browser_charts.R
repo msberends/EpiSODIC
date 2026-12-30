@@ -124,10 +124,16 @@ episodic_ui_rt_values <- function(rt, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     y = list(at = axis$breaks, label = axis$labels),
     ticks = data.frame(
       x = episodic_ui_chart_days(dates)[at],
-      label = paste(
-        as.integer(format(dates[at], "%d")),
-        months[as.integer(format(dates[at], "%m"))]
-      )
+      # Over more than about a year and a half, as on the week axis: the
+      # month and its year, as a day and month no longer say which year.
+      label = if (length(dates) > 0 && as.numeric(max(dates) - min(dates)) > 550) {
+        sprintf("%s\n%s", months[as.integer(format(dates[at], "%m"))], format(dates[at], "%Y"))
+      } else {
+        paste(
+          as.integer(format(dates[at], "%d")),
+          months[as.integer(format(dates[at], "%m"))]
+        )
+      }
     ),
     points = data.frame(
       x = episodic_ui_chart_days(dates),

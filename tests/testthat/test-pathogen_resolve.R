@@ -297,3 +297,10 @@ test_that("a chart's y axis ends on a round number at most a quarter above its h
   expect_equal(episodic_ui_axis_breaks(63), c(0L, 25L, 50L, 75L))
   expect_equal(episodic_ui_axis_breaks(0), 0:4)
 })
+
+test_that("where no axis top is within a quarter, the axis still has four to seven breaks", {
+  expect_equal(episodic_ui_axis_breaks(19), c(0L, 5L, 10L, 15L, 20L, 25L))
+  for (max in 0:500) {
+    expect_lte(length(episodic_ui_axis_breaks(max)), 7)
+  }
+})

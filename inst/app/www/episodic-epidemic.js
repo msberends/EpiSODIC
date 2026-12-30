@@ -85,8 +85,7 @@
   }
 
   /* The bands MEM's thresholds make, lowest first. */
-  function bands() {
-    var th = data.thresholds;
+  function bands(th) {
     if (!th) { return []; }
     return [
       { level: "low", from: th.pre, to: th.medium },
@@ -98,8 +97,7 @@
 
   /* Room on the right for the bands' names: the longest drawn under the
      axis's top, at the axis text's size, or the given minimum. */
-  function bandRoom(min, top) {
-    var th = data.thresholds;
+  function bandRoom(th, min, top) {
     if (!th) { return min; }
     var names = Object.keys(data.levels).map(function (k) { return data.levels[k]; });
     if (th.very_high < top) { names.push(fmt(data.t.very_high_from, { x: Math.round(th.very_high * 10) / 10 })); }
@@ -107,13 +105,13 @@
     return Math.max(min, Math.ceil(longest * 6.2) + 10);
   }
 
-  function drawBands(g, y, x0, x1, top, label) {
+  function drawBands(th, g, y, x0, x1, top, label) {
     /* Labels are drawn top band first, and one that would overlap the
        label above it is left out (thresholds close together, or a tall
        axis over low thresholds). */
     var lastY = -Infinity;
     var labels = [];
-    bands().forEach(function (b) {
+    bands(th).forEach(function (b) {
       if (b.from >= top) { return; }
       var hi = Math.min(b.to, top);
       if (b.level !== "very_high") {
@@ -151,18 +149,26 @@
     var th = data.thresholds;
     var breaks = axisBreaks("weekly", max);
     var top = breaks[breaks.length - 1];
-    var L = 30, R = bandRoom(78, top), T = 16, B = 40;
-    var pw = W - L - R, ph = H - T - B;
+    /* Over more than half a year, the ISO year goes under the week
+       numbers: week 5 alone does not say which year it is. */
+    var years = weeks.length > 26;
+    var Hc = years ? H + 14 : H;
+    var L = 30, R = bandRoom(th, 78, top), T = 16, B = years ? 54 : 40;
+    var pw = W - L - R, ph = Hc - T - B;
     var y = function (v) { return T + ph - Math.min(v, top) / top * ph; };
-    var s = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "class": "episodic-ev-svg" });
+    var s = svg("svg", { width: W, height: Hc, viewBox: "0 0 " + W + " " + Hc, role: "img", "class": "episodic-ev-svg" });
     s.appendChild(svg("rect", { x: L, y: T, width: pw, height: ph, fill: cssVar("bg-subtle"), "fill-opacity": 0.55 }));
-    drawBands(s, y, L, L + pw, top, true);
+    drawBands(th, s, y, L, L + pw, top, true);
     breaks.forEach(function (v) {
       s.appendChild(svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", "class": "episodic-ev-axis" }, Math.round(v * 10) / 10));
     });
     var band = pw / weeks.length;
     var bw = Math.max(4, Math.min(44, band * 0.72));
-    var every = band >= 30 ? 1 : band >= 15 ? 2 : 4;
+    /* A week label is about 34 pixels wide; a value on each bar needs
+       a bar wide enough to hold it. */
+    var every = [1, 2, 4, 8, 13, 26, 52].filter(function (k) { return band * k >= 34; })[0] || 52;
+    var values = band >= 16;
+    var isoYear = function (w) { return new Date(day(w.d).getTime() + 3 * 864e5).getUTCFullYear(); };
     var counted = cssVar("primary");
     var other = cssVar("primary-soft");
     var otherLine = cssVar("primary-soft-line");
@@ -182,11 +188,13 @@
         /* Two numbers: the estimate above its interval, and what was
            reported inside the bar, or left to the hover where it is too
            short to hold it. */
-        s.appendChild(svg("text", { x: cx, y: y(w.e.high) - 4, "text-anchor": "middle", "class": "episodic-ev-value" }, "~" + Math.round(w.e.mid)));
-        if (y(0) - y(w.n) >= 18) {
+        if (values) {
+          s.appendChild(svg("text", { x: cx, y: y(w.e.high) - 4, "text-anchor": "middle", "class": "episodic-ev-value" }, "~" + Math.round(w.e.mid)));
+        }
+        if (values && y(0) - y(w.n) >= 18) {
           reported = svg("text", { x: cx, y: y(w.n) + 13, "text-anchor": "middle", "class": "episodic-ev-value" }, w.n);
         }
-      } else {
+      } else if (values) {
         reported = svg("text", { x: cx, y: y(w.n) - 4, "text-anchor": "middle", "class": "episodic-ev-value" }, w.n);
       }
       if (reported) { g.appendChild(reported); }
@@ -196,8 +204,12 @@
           fill: w.l === "baseline" ? cssVar("border") : data.colours[w.l]
         }));
       }
-      if (i % every === 0 || i === weeks.length - 1) {
+      var last = i === weeks.length - 1 && i % every >= every / 2;
+      if (i % every === 0 || last) {
         g.appendChild(svg("text", { x: cx, y: T + ph + 28, "text-anchor": "middle", "class": "episodic-ev-axis" }, fmt(data.t.week, { week: w.w })));
+      }
+      if (years && (i === 0 ? weeks.filter(function (v) { return isoYear(v) === isoYear(w); }).length * band >= 40 : isoYear(w) !== isoYear(weeks[i - 1]))) {
+        g.appendChild(svg("text", { x: L + band * i, y: T + ph + 44, "text-anchor": "start", "class": "episodic-ev-axis" }, isoYear(w)));
       }
       s.appendChild(g);
     });
@@ -227,17 +239,19 @@
       se.n.forEach(function (v) { if (v !== null) { max = Math.max(max, v); } });
     });
     if (ov.typical) { ov.typical.upper.forEach(function (v) { if (v !== null) { max = Math.max(max, v); } }); }
-    var th = data.thresholds;
+    /* This season is drawn against its own thresholds, which are not
+       those of an earlier period the weekly chart may show. */
+    var th = ov.thresholds || data.thresholds;
     var breaks = axisBreaks("overlay", max);
     var top = breaks[breaks.length - 1];
-    var L = 34, R = bandRoom(70, top), T = 22, B = 40;
+    var L = 34, R = bandRoom(th, 70, top), T = 22, B = 40;
     var pw = W - L - R, ph = H - T - B;
     var x = function (i) { return L + (i / Math.max(1, n - 1)) * pw; };
     var f = state.scale === "sqrt" ? Math.sqrt : function (v) { return v; };
     var y = function (v) { return T + ph - f(Math.min(Math.max(v, 0), top)) / f(top) * ph; };
     var s = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "class": "episodic-ev-svg" });
     s.appendChild(svg("rect", { x: L, y: T, width: pw, height: ph, fill: cssVar("bg-subtle"), "fill-opacity": 0.55 }));
-    drawBands(s, y, L, L + pw, top, true);
+    drawBands(th, s, y, L, L + pw, top, true);
     /* On the square-root scale the low breaks crowd together: every
        other one is labelled, the top always. */
     var ticks = state.scale === "sqrt" && breaks.length > 4 ?
@@ -248,7 +262,9 @@
     for (var i = 0; i < n; i += 4) {
       s.appendChild(svg("text", { x: x(i), y: T + ph + 16, "text-anchor": "middle", "class": "episodic-ev-axis" }, fmt(data.t.week, { week: ov.labels[i] })));
       if (ov.start) {
-        var d = new Date(day(ov.start).getTime() + i * 7 * 86400000);
+        /* The month of the week's Thursday, as ISO weeks are counted:
+           week 1 can begin on a Monday in December. */
+        var d = new Date(day(ov.start).getTime() + (i * 7 + 3) * 86400000);
         s.appendChild(svg("text", { x: x(i), y: T + ph + 30, "text-anchor": "middle", "class": "episodic-ev-axis episodic-ev-axis-sub" }, data.months[d.getUTCMonth()].slice(0, 3)));
       }
     }

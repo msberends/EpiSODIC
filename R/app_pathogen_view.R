@@ -298,8 +298,16 @@ episodic_pv_model <- function(con,
   }
   present <- resolved$to >= last_week + 6L
 
-  # The complete weeks of the period.
+  # The complete weeks of the period, from the first week the database
+  # has cases for: weeks before the data begin are not weeks without
+  # cases.
+  first_case <- episodic_db_get_query(con, "SELECT MIN(sample_date) AS d FROM episodic_case")$d
+  first_case <- if (length(first_case) == 1 && !is.na(first_case)) as.Date(substr(first_case, 1, 10)) else as.Date(NA)
+  data_from <- suppressWarnings(min(first_case, p$first_day, na.rm = TRUE))
   first_monday <- episodic_pv_monday(as.integer(resolved$from))
+  if (is.finite(data_from)) {
+    first_monday <- max(first_monday, episodic_pv_monday(as.integer(data_from)))
+  }
   last_monday <- min(episodic_pv_monday(as.integer(resolved$to)), as.integer(last_week))
   mondays <- if (last_monday >= first_monday) seq(first_monday, last_monday, by = 7L) else integer(0)
   weekly <- data.frame(

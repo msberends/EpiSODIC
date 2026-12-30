@@ -235,3 +235,19 @@ test_that("one sentence filled for many rows agrees with filling it row by row",
     "22 Dec 2025 to 5 Jan 2026"
   )
 })
+
+test_that("the peers chart keeps a crowded bin as distinct dots", {
+  peers <- data.frame(institution_id = 1:42, n_12m = c(rep(0L, 40), 1L, 1L), display_name = paste("Home", 1:42))
+  m <- list(peers = peers, institution = list(institution_id = 42L, institution_type = "ltc_institution", n_beds = NA))
+  html <- as.character(episodic_ui_in_peers_card(m, "en"))
+  circles <- regmatches(html, gregexpr('cx="[0-9.]+" cy="[0-9.]+" r="[0-9.]+"', html))[[1]]
+  expect_length(circles, 42)
+  num <- function(attr) as.numeric(sub(paste0('.*', attr, '="([0-9.]+)".*'), "\\1", circles))
+  x <- num("cx")
+  y <- num("cy")
+  r <- num("r")
+  d <- as.matrix(stats::dist(cbind(x, y)))
+  diag(d) <- Inf
+  expect_gte(min(d), 2 * max(r))
+  expect_true(all(x - r >= 0 & x + r <= 220 & y - r >= 0))
+})

@@ -245,3 +245,21 @@ test_that("every pane renders in every language, with no placeholder left", {
     expect_true(grepl("data-episodic-outbreak", html), info = lang)
   }
 })
+
+test_that("the weekly chart starts at the first week with data, not at the period's start", {
+  s <- pv_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  m <- pv_headline(s, list(kind = "custom", from = "2021-01-01", to = "2022-06-30"))$m
+  expect_equal(min(m$weekly$week_start), as.Date("2022-01-03"))
+})
+
+test_that("the seasons chart keeps the current season's thresholds when the weekly chart shows an earlier period's", {
+  s <- pv_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  m <- pv_headline(s)$m
+  m$mem$thresholds <- list(pre_epidemic = 4, intensity = c(medium = 10, high = 20, very_high = 30))
+  j <- jsonlite::fromJSON(episodic_pv_chart_json(m, "en"))
+  expect_equal(j$thresholds$very_high, 30)
+  expect_equal(j$overlay$thresholds$very_high, 80)
+  expect_equal(j$overlay$thresholds$pre, 8)
+})

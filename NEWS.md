@@ -98,6 +98,12 @@
 
 ## Fixed
 
+- The weekly chart of a pathogen starts at the first week the database has cases for instead of drawing the weeks before it as weeks without cases; over more than half a year its week labels thin out, the year goes beneath them and the numbers on the bars are left to the hover
+- With an earlier season selected, the Pathogens screen's chart of this season against earlier ones keeps the current season's thresholds instead of the earlier season's
+- The months under the chart of this season against earlier ones are those of each week's Thursday, so week 1 is no longer labelled December
+- The Rt chart over more than about a year and a half labels its axis by month and year instead of by day and month
+- A chart's y axis keeps four to seven breaks where no round top lies within a quarter of the highest week (19 cases: 0 to 25 by 5 instead of 0 to 22 by 2)
+- On the Institutions screen the comparison with other institutions of the same kind shows a crowded count as a block of distinct dots instead of a smear
 - On the Epidemics screen the typical season beside the earlier ones starts at the typical onset, as its line and legend say, instead of at this epidemic's own onset
 - The five years at an outbreak's place start at the first case the database holds instead of counting the months before it as months without cases, and the month still running is drawn faint
 - The Rt axis reaches one doubling beyond the estimates, so the wide intervals of a series' first windows no longer flatten the rest

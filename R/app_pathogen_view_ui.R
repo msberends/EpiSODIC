@@ -452,6 +452,9 @@ episodic_pv_ev_shape <- function(m) {
 #' @noRd
 episodic_pv_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   shape <- episodic_pv_ev_shape(m)
+  # The weekly chart takes the thresholds of the period shown; the
+  # seasons chart draws the current season, against its own.
+  shape$overlay_thresholds <- shape$thresholds
   shape$thresholds <- m$mem$thresholds %||% shape$thresholds
   episodic_ev_chart_json(shape, lang = lang, counted = FALSE)
 }
