@@ -2,135 +2,91 @@
 
 ## New
 
-- EpiSODIC is presented as three parts: the EpiSODIC Generator (`episodic_generator()`), the EpiSODIC Detector (`episodic_detector()`) and the EpiSODIC App (`episodic_app()`), each with a logo
-- `episodic_simulate_cases()` is now `episodic_generator()`, `episodic_detect()` is `episodic_detector()` and `episodic_run_app()` is `episodic_app()`: one function for each part, by its name; `episodic_run_cron()` is now `episodic_cron()`
-- The checkboxes for assessing several outbreaks at once appear in the rail only after the "Bulk assessment" switch above it is turned on
-- A detector's name is a link to its explanation wherever the app shows one, now also in the assessment pane, its history and chart, and for MEM in the text on Epidemics and Pathogens
-- `episodic_detector()` detects outbreaks and epidemics in a data frame of cases and returns them as one, a row each, without a database, dashboard or configuration: week by week over a period, or once for the situation on one day; a date, a pathogen and a place are enough, and `config` and `pathogen_config` change any detection setting
-- The column `case_rows` of its result says which rows of the data each outbreak and epidemic consists of
-- `episodic_line_list()` makes the line list of an outbreak found: its cases by person, place and time, with empty columns for what has to be asked, such as the day of onset, symptoms and exposures
-- The role `epidemiologist` is now `assessor`, as in `episodic_add_user(role = "assessor")`: typically an epidemiologist or, where none is available, another professional who can judge whether cases constitute an outbreak; `viewer` and the separate admin right are unchanged
-- `scale: single_institution: true` in the configuration is for an instance with the cases of one institution: the Epidemics screen, links to epidemics and notifications about them are left out, and Institutions becomes Institution; detection does not change, and it is off by default
-- The Info screen shows the three parts of EpiSODIC in one figure, says who can read what with and without signing in and what each role may do, lists `EPISODIC_PATHOGEN_CONFIG` among the reference data, and names both developers
-- Buttons, choices, fields and cards look the same on every screen of the app, with one blue, that of the navigation bar, for links and for what is filled or chosen
-- The `EPISODIC_STYLE` file is reduced to nine colours and the font: five colours for the house style, `primary` to `quinary`, those in the bar under the header, and four with a meaning, `success`, `warning`, `danger` and `critical`; everything else is derived, so setting `primary` restyles the app, reports and emails at once
-- The sections, `swatches` and `components` of the earlier `EPISODIC_STYLE` file no longer exist, nor does `episodic_style_template.yaml`: copy `episodic_default_style.yaml` instead; a key that is no longer read is named on the Info screen
-- The navigation bar and filled buttons are in `primary` exactly as set, and the text on them turns dark or white by itself
-- The article "Styling" on the website shows what each colour does
-- US English says "artifact" throughout, and no longer falls back to British spelling for other words
-- The nowcast holds for any run schedule: with weekly runs, skipped days or an outage, the wait for the next run is no longer counted as reporting delay, which made it expect far too many cases; daily runs give the same nowcast as before
-- The estimates stand where they are read: the chance that an outbreak is over in its Case-free card, the chances that an epidemic is growing and is past its peak in its Growth card, and the expected count of recent days and weeks as a dashed outline in the chart
-- An epidemic's Rt card gives the doubling or halving time (t~d~ or t~½~) that follows from that Rt, when it is clearly above or below 1
-- The latest week of an epidemic says how many cases to expect once all results are in, or which days are still coming in
-- An outbreak added by hand says so, and no longer shows 0 patients or a detection it never had
-- The automatic interpretation text is gone; the summary at the top of each outbreak and epidemic replaces it
-- The Rt, tests and positivity, and multi-year trend charts are drawn in the browser like the other charts, with the exact values on hover; the map and the reports keep `ggplot2`
-- Every chart shows its tooltip at once instead of the browser's own after a second, and a week or a month answers anywhere in its column
-- The tooltips give the ISO week, the seven days an Rt is over, the positives beside the tests, whether a week is above the signal threshold or its results are still coming in, and a case's sex and age in words
-- The chart of this season against earlier ones, the five years at an outbreak's place, the comparison with other institutions and the small bars in the rails have tooltips too
-- Classifications and epidemic intensity share one scale, green, yellow, orange, red and dark red, that the house colours never affect
-- A classification has the same colour on every screen
-- The line list of an outbreak can be downloaded in the app, for Excel or as CSV, with empty columns to fill in; in Excel these have drop-down lists and accept only valid dates (needs the package openxlsx2)
-- `episodic_generator_outbreaks()` lists the outbreaks in generated cases, one row each; it replaces `episodic_synthetic_ground_truth()`
-- `episodic_generator()` returns one data frame of laboratory cases with a known number of outbreaks among them, and names the outbreak of each case, for testing detection methods, training models and teaching
-- `episodic_generator_parameters()` gives the size and duration of outbreaks by setting and pathogen, with the source of each figure and whether it is reported, derived or assumed; a changed table can be passed back
-- `vignette("detecting-without-the-app")` shows how to detect outbreaks in your own data from R
-- `vignette("outbreak-simulation")` describes the generator, and where it agrees with sources it does not draw from and where it does not
-- `vignette("external-validation")` is the guideline for a laboratory that validates EpiSODIC on its own data; the scripts in `inst/validation` replay a past year week by week, give each assessor a board of their own, and file and analyse results that hold no dates, places, patients or free text
-- The case data can carry an optional `marker` column (`NDM`, `ESBL`, `mecA`): with its species it adds the case to CPE, ESBL, MRSA, VRE, STEC and the other groups, and an extract without the column works as before
-- Any OXA is read as a carbapenemase, except OXA-1 and OXA-51-like, which are recognised and add the case to no group; CTX-M is read as an ESBL, and the word `carbapenemase` as CPE or the group of its species
-- *Acinetobacter baumannii* complex with a carbapenemase counts as carbapenemase-producing *A. baumannii*
-- A row delivered under a species with its marker in front, such as `NDM-Klebsiella pneumoniae`, is recognised and gives the same result as the `marker` column
-- `episodic_pathogen_marker_table()` returns the markers that are read, the group each adds a case to, their spellings and their sources
-- A marker that is not recognised, or has no meaning for its species, is named by `episodic_check_cases()`, in the run's log and on the Pathogen names screen; the case counts towards its species
-- A species with its marker (`NDM-Klebsiella pneumoniae`, `ESBL-Klebsiella pneumoniae`) can be followed as a pathogen of its own, and put on the rare-trigger list, by naming it in the configuration; none is by default
-- A detector's name, anywhere on the dashboard, opens an explanation of all detectors: what each looks for, when it fires with this instance's settings, and whether Farrington is set up as the improved method
-- `episodic_ui_detector_names()` names detectors in a report template of your own, in the report's language
-- A dossier names what else its cases are counted as, and its line list and related outbreaks show the pathogen and the marker where they differ from the dossier's own
-- The Outbreaks screen is redesigned. The rail groups open outbreaks by pathogen, under its short name (RSV, MRSA, *C. difficile*), ranked by the highest priority in each group or alphabetically, with filters, a search box and an eight-week sparkline. The main pane opens with a headline that states the outbreak in one sentence, five key figures, an epicurve of one box per case that can be shown for the ward, the institution or the area and for 0 to 26 weeks before the first case, and the person, place and context of its cases
-- The In context tab shows five years of positive cases at the outbreak's place, and every outbreak of the same pathogen in the same ward, institution or area over the epicurve's window, one dot per case
-- The Context card of an outbreak names the closed outbreaks of the same pathogen at the same place before it, with when they ended and how they were classified; when there are none, that is said in the list of what is not available
-- Every reference to another outbreak or epidemic in an outbreak's dossier is a link that opens it, on the screen of its own scale: the other outbreaks now, the Context card and the rows of In context. In In context, a regional signal is named by its own scale (E-n rather than O-n), and a case in exactly one other cluster no longer stops the rows from being drawn
-- The assessment pane shows each detector's detections over time, offers the five classifications under the keys 1 to 5, with suggested phrases for the rationale, says before recording what the choice will do, and records with Ctrl or Cmd and Enter, opening the next outbreak; Enter alone is never a submission
-- Plugins with a button appear as cards in the assessment pane, each with what it sends and its last run
-- Several outbreaks can be selected in the rail and assessed together, each with an entry of its own in its audit trail
-- The pathogen catalogue carries a short name for viruses and resistance groups, used where space is short
-- The navigation bar counts the open outbreaks and epidemics beside their screens, and shows the last run in a compact strip and the signed-in user by name, with signing out in the menu under it
-- The Epidemics screen is redesigned in the same way. Its rail groups open epidemics by pathogen, with their MEM intensity, and filters for unassessed epidemics and declared seasons
-- An epidemic opens on a headline that states its latest week, its intensity band, the season onset against the usual one and the length of earlier epidemics, with its weekly cases against the real MEM thresholds and a strip of each week's intensity
-- The Against earlier seasons tab sets this season over every earlier season MEM used, with the typical season as median and range at the typical onset, and a table of season against season in which a row highlights its line
-- The assessment pane of an epidemic offers its five classifications and, apart from them, a season declaration with the MEM onset as evidence; when both are chosen, both are recorded, each as an event of its own
-- A new Institutions screen shows, per hospital, nursing home or general practice, every outbreak it had, open and closed, with its classification and rationale, against the other institutions of the same kind and against its positive cases per pathogen; its headline states only the open outbreaks and, with at least three of a kind, how the past twelve months compare
-- Each run stores the positive cases per institution, pathogen and month of the five years before it, so that the Institutions screen reads no case table
-- The Pathogens screen is rebuilt in the design of the Outbreaks, Epidemics and Institutions screens: a rail of the pathogens active in the last eight weeks, most active first, and per pathogen its weekly course against the MEM thresholds, its earlier seasons, its signals and who it reaches; its headline states only counts, MEM thresholds and what epidemiologists recorded, never that a season started unless one was declared, and an unassessed signal stays a signal
-- Each run stores, per pathogen across the catchment, its cases per day, its cases per week by care line, age and sex, area and institution, and its MEM reading, so that the Pathogens screen reads no case table; Rt, the map, tests and detection settings are still read from the cases, and only when their tab is opened
+- EpiSODIC consists of three parts, each with a logo: the EpiSODIC Generator (`episodic_generator()`), the EpiSODIC Detector (`episodic_detector()`) and the EpiSODIC App (`episodic_app()`)
+- `episodic_detector()` finds outbreaks and epidemics in a data frame of cases without a database, dashboard or configuration, week by week or for one day; `case_rows` names the rows of each
+- `episodic_line_list()` makes the line list of an outbreak, with empty columns for onset, symptoms and exposures; the app downloads it for Excel, with drop-down lists and date validation (needs openxlsx2), or as CSV
+- `episodic_generator()` returns laboratory cases with a known set of outbreaks; `episodic_generator_outbreaks()` lists them and `episodic_generator_parameters()` gives outbreak size and duration by setting and pathogen, with sources
+- Redesigned Outbreaks screen: a rail grouped by pathogen with filters, search and sparklines, and per outbreak a one-sentence headline, five key figures, an epicurve of one box per case at ward, institution or area level, and the person, place and context of its cases
+- The In context tab shows five years of positives at the outbreak's place and every outbreak of the same pathogen there, one dot per case
+- The Context card names earlier closed outbreaks of the same pathogen at the same place, with when they ended and how they were classified
+- Every reference to another outbreak or epidemic in a dossier links to it on its own screen
+- The assessment pane shows each detector's detections over time, offers the five classifications under keys 1 to 5 with suggested phrases, says what a choice will do, and records with Ctrl or Cmd and Enter
+- Bulk assessment, behind a switch in the rail, assesses several outbreaks at once, each with its own entry in the audit trail
+- Plugins with a button appear as cards in the assessment pane, with what they send and their last run
+- Redesigned Epidemics screen: a rail with MEM intensity, a headline with the latest week, band and onset against the usual one, weekly cases against the MEM thresholds, and this season against earlier ones with the typical season
+- An epidemic's assessment offers its five classifications and, separately, a season declaration with the MEM onset as evidence
+- New Institutions screen: each institution's outbreaks with classification and rationale, against institutions of the same kind and against its positives per pathogen
+- Rebuilt Pathogens screen: the pathogens active in the last eight weeks, each with its weekly course against the MEM thresholds, earlier seasons, signals and who it reaches; its headline never says a season started unless one was declared
+- Estimates stand where they are read: the end-of-outbreak probability in the Case-free card, the chances of growth and of being past the peak in the Growth card, and expected recent counts as a dashed outline in the chart
+- An epidemic's Rt card gives the doubling or halving time when Rt is clearly above or below 1, and its latest week says how many cases to expect once all results are in
+- Every chart has an immediate tooltip: ISO week, the days an Rt covers, positives beside tests, the signal threshold, incomplete weeks, and a case's sex and age
+- A detector's name opens an explanation of all detectors with this instance's settings; `episodic_ui_detector_names()` names them in a report template
+- The navigation bar counts open outbreaks and epidemics and shows the last run and the signed-in user
+- The Info screen shows the three parts in one figure, who can read what, what each role may do, and both developers
+- `scale: single_institution: true` configures an instance for one institution: no Epidemics screen or epidemic notifications, and Institutions becomes Institution; detection is unchanged
+- An optional `marker` column (`NDM`, `ESBL`, `mecA`) adds a case to CPE, ESBL, MRSA, VRE, STEC and other groups; a marker written before the species (`NDM-Klebsiella pneumoniae`) is read the same way
+- Any OXA except OXA-1 and OXA-51-like is read as a carbapenemase and CTX-M as an ESBL; *A. baumannii* complex with a carbapenemase counts as carbapenemase-producing *A. baumannii*
+- `episodic_pathogen_marker_table()` lists the markers read, with their groups, spellings and sources; an unrecognised marker is named by `episodic_check_cases()`, the run log and the Pathogen names screen
+- A species with its marker can be followed as a pathogen of its own, and put on the rare-trigger list, by naming it in the configuration
+- A dossier names what else its cases count as, and its line list shows pathogen and marker where they differ from the dossier's own
+- Short names for viruses and resistance groups (RSV, MRSA) where space is short
+- An outbreak added by hand says so, without a patient count or a detection it never had
+- Vignettes `detecting-without-the-app`, `outbreak-simulation` and `external-validation`, the last with scripts in `inst/validation` for a laboratory validating EpiSODIC on its own data
 
 ## Changed
 
-- Rt is not shown for a 7-day window with fewer than 11 cases, EpiEstim's own minimum for a posterior coefficient of variation of 0.3, as there the estimate is mostly its prior (Rt 5); the chart breaks its line, and the latest Rt is shown only when its own window qualifies
-- Rendering an outbreak report and running a plugin from its button happen in a background worker, so other users of the dashboard are not held up meanwhile: with a report rendering, another user's switch between outbreaks took 0.1 s, against 4.2 s before. `episodic_app()` starts two workers by default (`workers`); they need the suggested package mirai, and without it the dashboard works as before
-- The Farrington detector runs with the settings of the improved method by default (Noufaily and colleagues, 2013); the original method's remain available through `farrington.noPeriods`, `farrington.thresholdMethod` and `farrington.pThresholdTrend`
-- The Farrington detector's significance level, `farrington.alpha`, is 0.01 by default instead of 0.05: on generated histories it finds the same outbreaks with fewer false alarms
-- MEM opens an epidemic as soon as its threshold is crossed; the minimum of 3 cases above the threshold (`effect_size_floor`) no longer applies to it
-- One season is one epidemic: when a pathogen falls below its MEM threshold and crosses it again in the same season, this is recorded in the epidemic that season already has, and no second one opens. That epidemic keeps its own days and cases, and returns for reassessment if it was assessed or closed
-- Detectors are shown as Farrington, CUSUM, Same Place, Rare, and MEM on the dashboard and in reports, translated where they are words; stored names and configuration keys are as they were
-- The default configuration file holds example settings, as comments, for the improved and the original Farrington method
-- The validation study of this version, on 68 newly generated histories with 355 outbreaks of 3 or more cases: 83.1% of outbreaks found at a precision of 78%, with an F2 of 0.82 and an F1 of 0.80, both the highest of all methods measured
-- The validation study compares EpiSODIC with eight methods at 30 settings in all, from lenient to strict, and reports every one; F2 is its main overall measure and F1 stands beside it
-- The database schema starts again at version 26, as the stream keys on file change, cases carry a marker and each run stores summaries for the dashboard, among them positives per institution, pathogen and month and each pathogen's course across the catchment; a database from before it is refused as pre-release and must be recreated with `episodic_db_create(overwrite = TRUE)`
-- One event is one dossier, under its most specific name: a cluster of a broader pathogen (*S. aureus*) is filed behind the more specific one (MRSA) that explains it, and stands beside it only when it rises beyond that event
-- A pathogen with a resistance or toxin marker, or one on the rare-trigger list, is never filed behind a broader pathogen
-- An export file carries the `marker` column by default (`export.fields`) and is of payload version 2; files of version 1 are still read
-- Each run stores summaries for the dashboard in six tables of the same database: the ages in each stream, the cases around each open outbreak, the cases per place and month, and for each open epidemic its stream's cases per day. Opening an outbreak or an epidemic reads them instead of the case table: on a benchmark database of 500,000 cases on MariaDB, switching outbreak takes about 110 ms instead of 650 ms for one user, and about 160 ms instead of 2,000 ms for three users at once, with the browser slowed four times; switching epidemic takes about 190 ms instead of 520 ms for one user, and about 360 ms instead of 1,340 ms for three users at once
-- The line list, map and places, report and detection settings of an outbreak are built only when their tab is opened, and the trend, Rt and positivity panels only when asked for
-- Virus names are shown in title case and without "Human" (Respiratory Syncytial Virus, Adenovirus), except where the field keeps it (Human Metapneumovirus, Human Herpesvirus 6, Human Immunodeficiency Virus, Human T-Lymphotropic Virus); stored names are unchanged. A dossier's title puts the pathogen's abbreviation in front (RSV · Respiratory Syncytial Virus, MRSA · Methicillin-resistant *Staphylococcus aureus*)
-- The y axes of the weekly charts end on a round number at most about a quarter above the highest week, with evenly spaced breaks from the scales package, now among the imports
-- The screenshots in the package are of the four main screens only, compressed; those of the Instance screen are on the website alone, and `vignette("overview")` describes the dashboard as it is now
-- `episodic_demo()` runs on synthetic data that ship with the package, made with `episodic_generator()`: about 8,000 positives over four years up to a fixed date in an influenza season, with Influenza A as the one epidemic and outbreaks still running, so the demo is the same every time and builds in under a minute instead of several
-- `episodic_demo()` shows one line per step in the console, ticked off when done, instead of every line of every detection run; those are written to `<name>-detection.log` beside the database
-- `episodic_demo()` replays 3 days by default instead of 14
-- The bundled Dutch postcode geometry covers the postcodes 7000-9999 only, the part of the Netherlands the synthetic data cover, which keeps the package under 5 MB
-- `episodic_generator()` is the package's only outbreak generator: `episodic_synthetic_cases()`, its six scripted outbreaks and `episodic_synthetic_cases_calibration()` are removed
-- `episodic_generator()` can give the background the volume of the synthetic region (`n_rows = NULL`), other baselines (`baseline`) and copies of its pathogens (`pathogen_copies`), limit when outbreaks begin (`onset_window`), draw them at a rate (`outbreaks_per_month`), and keep a seed's outbreaks the same whatever surrounds them (`paired`)
-- `episodic_validate_detection()` and `episodic_validate_comparator()` measure on `episodic_generator()`: `n_outbreaks` replaces `outbreaks`, `outbreak_offsets` and `generated_outbreaks`, and `n_outbreaks = 0` is the negative control
-- The validation summary no longer has rows per scripted outbreak shape or for functional checks
-- On an outbreak, runs in a row by the same detector with the same number of cases are one line in the list of detections and one bar in its timeline, with the dates and number of runs, instead of one line and one dot per run
-- The Streams screen names each stream's place (ward, institution or region) and lists the streams by pathogen, level and place
+- The Farrington detector uses the improved method by default (Noufaily and colleagues, 2013) with `farrington.alpha` 0.01 instead of 0.05; the original method stays configurable
+- MEM opens an epidemic as soon as its threshold is crossed, without the minimum of 3 cases above it
+- One season is one epidemic: a second crossing in the same season is recorded in the existing epidemic, which returns for reassessment
+- The nowcast holds for any run schedule: the wait for the next run no longer counts as reporting delay
+- One event is one dossier, under its most specific name (MRSA, not *S. aureus*); a pathogen with a marker or on the rare-trigger list is never filed behind a broader one
+- Validation on 68 generated histories with 355 outbreaks of 3 or more cases: 83.1% found at 78% precision, F2 0.82 and F1 0.80, the highest against eight other methods at 30 settings
+- Rt is not shown for a 7-day window with fewer than 11 cases, EpiEstim's minimum for a posterior coefficient of variation of 0.3, as there the estimate is mostly its prior
+- `episodic_simulate_cases()`, `episodic_detect()`, `episodic_run_app()` and `episodic_run_cron()` are now `episodic_generator()`, `episodic_detector()`, `episodic_app()` and `episodic_cron()`
+- The role `epidemiologist` is now `assessor`
+- `EPISODIC_STYLE` holds nine colours and the font, and everything else is derived from them; the article "Styling" shows what each does
+- Buttons, fields and cards look the same on every screen, and classifications and intensity share one five-colour scale that the house colours never affect
+- Rt, tests and positivity, and the multi-year trend are drawn in the browser; the map and reports keep ggplot2
+- The automatic interpretation text is replaced by the summary at the top of each dossier
+- Each run stores summaries for the dashboard, so opening an outbreak, epidemic, institution or pathogen reads no case table: on 500,000 cases on MariaDB, switching outbreak takes about 110 ms instead of 650 ms, and 160 ms instead of 2,000 ms for three users at once
+- Reports and plugin runs render in background workers (needs mirai), so other users are not held up: 0.1 s instead of 4.2 s to switch outbreak during a render
+- Dossier tabs and panels are built only when opened
+- A detection run takes about a quarter less processing when the laboratory resends its history every run
+- The database schema restarts at version 26
+- An export carries the `marker` column and is of payload version 2; version 1 is still read
+- Detectors are named Farrington, CUSUM, Same Place, Rare and MEM; the default configuration holds commented examples of both Farrington methods
+- Virus names are in title case, without "Human" where the field drops it, and a dossier's title puts the abbreviation first (RSV · Respiratory Syncytial Virus)
+- Consecutive runs of one detector with the same cases are one line and one bar in an outbreak's detections
+- The Streams screen names each stream's place and lists the streams by pathogen, level and place
+- Weekly y axes end on a round number at most about a quarter above the highest week, with breaks from scales, now imported
+- `episodic_demo()` runs on bundled synthetic data (about 8,000 positives over four years, with an Influenza A epidemic and running outbreaks), builds in under a minute, replays 3 days, and logs its runs beside the database
+- The bundled postcode geometry covers 7000-9999 only, keeping the package under 5 MB
+- `episodic_generator()` is the only outbreak generator, with options for background volume, baselines, pathogen copies, onset window, outbreak rate and paired seeds; the scripted `episodic_synthetic_cases()` is removed
+- `episodic_validate_detection()` and `episodic_validate_comparator()` measure on `episodic_generator()`, with `n_outbreaks = 0` as the negative control
+- The package's screenshots are of the four main screens, and `vignette("overview")` describes the dashboard as it is
 
 ## Fixed
 
-- `episodic_demo()` leaves the session as it found it: environment variables that were not set are unset again instead of set to an empty string, and the random number generator's state is put back over the whole run; its value names every file it left in a `files` attribute, so that `unlink(c(db_path, attr(db_path, "files")))` removes the demo, as its example now does
-- The weekly chart of a pathogen starts at the first week the database has cases for instead of drawing the weeks before it as weeks without cases; over more than half a year its week labels thin out, the year goes beneath them and the numbers on the bars are left to the hover
-- With an earlier season selected, the Pathogens screen's chart of this season against earlier ones keeps the current season's thresholds instead of the earlier season's
-- The months under the chart of this season against earlier ones are those of each week's Thursday, so week 1 is no longer labelled December
-- The Rt chart over more than about a year and a half labels its axis by month and year instead of by day and month
-- A chart's y axis keeps four to seven breaks where no round top lies within a quarter of the highest week (19 cases: 0 to 25 by 5 instead of 0 to 22 by 2)
-- On the Institutions screen the comparison with other institutions of the same kind shows a crowded count as a block of distinct dots instead of a smear
-- On the Epidemics screen the typical season beside the earlier ones starts at the typical onset, as its line and legend say, instead of at this epidemic's own onset
-- The five years at an outbreak's place start at the first case the database holds instead of counting the months before it as months without cases, and the month still running is drawn faint
-- The Rt axis reaches one doubling beyond the estimates, so the wide intervals of a series' first windows no longer flatten the rest
-- The dates under the epicurve, the lanes and the detection track no longer run into each other, the cases in the track stay below the detectors' rows, and a band's name is no longer cut off at the chart's edge
-- Every taxon name in the dashboard, the report and the new-cluster email is set in italics, also abbreviated (*C. difficile*) or inside a longer name (Methicillin-resistant *Staphylococcus aureus*), from family down, as taxonomy has it; a *Salmonella* serovar keeps its serovar upright (*Salmonella* Typhimurium), and virus names are never italicised (Norovirus)
-- An outbreak or epidemic shows the number of cases filed under it on every screen and in reports, emails and plugins; for an area, province or region the number could be lower than its line list
-- The weeks of a confirmed epidemic are missing from the baseline Farrington and CUSUM fit, instead of counted as weeks without any cases, which lowered what they expected of the next season
-- A season declared after an epidemic was confirmed no longer returns the weeks of that epidemic to the baseline, nor hides a classification from the cool-down period
-- Weeks under test, and the weekly counts recorded for a stream, keep their real number of cases when they fall inside a confirmed epidemic
-- A run says how many weeks Farrington could not judge because the confirmed epidemics left too little baseline
-- An MRSA outbreak no longer stands on the board twice, as MRSA and as *S. aureus*, when each had other clusters filed behind it, nor only as *S. aureus* when it was spread over several wards
-- An outbreak no longer stands on the board under two names (MRSA and *S. aureus*) because of a rise elsewhere in the region
-- A patient delivered in two rows, under a species and under its resistant name, no longer gives two dossiers
-- A patient with MRSA who is positive again after the shorter *S. aureus* episode counts as a new *S. aureus* case, while MRSA keeps its own episode; the same holds for VRE, CPE and every other pathogen that belongs to one with a shorter episode
-- A pathogen can belong to more than one other pathogen, so a single case of a CPE species raises the rare-pathogen alarm of CPE and counts towards its species as well
-- A rare-pathogen case is filed on the same institution stream as every other detector's alarms, instead of on a second stream without a care line, so one event is one dossier
-- An institution that reports under several care lines is always one stream; its care line describes the stream (the one most of its cases came from) and no longer identifies it
-- The settings of a genus or complex hold for its species too, and those of a virus for its types: *Legionella pneumophila* gets the episode length, periods and same-place rule of *Legionella*, unless it is listed itself
-- A cluster whose cases have no postcode, or that was recorded without its cases, is no longer ranked lower for it: a concentration or growth that was not measured drops out of the priority score instead of counting as zero
-- The question that confirms an assessment names the classification as the screen does, such as "Not yet an outbreak", instead of by its internal name `cluster_not_yet`
-- The box that closes an outbreak, ticked by the form for a classification such as "Artefact", is unticked again when another classification is chosen; a tick set by the assessor stays
-- The maintainer's email address in the package description is corrected
-- A detection run takes about a quarter less processing when the laboratory sends its history again on every run, with identical results
-- `episodic_validate_detection()` closes every database connection it opens when `pathogen_copies` is above 1
-- `episodic_validate_detection()` watches every pathogen copy as a pathogen of its own when `pathogen_copies` is above 1; since 0.29.0 the copies' cases also counted towards their original
+- Weeks of a confirmed epidemic are left out of the Farrington and CUSUM baseline instead of counted as weeks without cases
+- A season declared after an epidemic was confirmed no longer returns that epidemic's weeks to the baseline, nor hides a classification from the cool-down period
+- Weeks under test, and a stream's recorded weekly counts, keep their real number of cases inside a confirmed epidemic
+- A run says how many weeks Farrington could not judge for lack of baseline
+- An MRSA outbreak no longer appears twice, as MRSA and as *S. aureus*, nor under *S. aureus* alone when spread over several wards or because of a rise elsewhere
+- A patient delivered under both a species and its resistant name gives one dossier
+- A patient positive again after the shorter episode of a broader pathogen (*S. aureus* after MRSA) counts as a new case of it, while the narrower one keeps its episode
+- A pathogen can belong to more than one other, so a single CPE case raises the rare-pathogen alarm and counts towards its species
+- A rare-pathogen case is filed on the same institution stream as other alarms
+- An institution reporting under several care lines is one stream
+- A genus or complex's settings apply to its species and a virus's to its types, unless listed themselves
+- A concentration or growth that was not measured drops out of the priority score instead of counting as zero
+- A case count is the same on every screen and in reports, emails and plugins
+- Taxon names are italic everywhere, also abbreviated or inside a longer name; a *Salmonella* serovar stays upright and virus names are never italic
+- The confirmation question names the classification as the screen does
+- The box that closes an outbreak, ticked by a classification such as "Artefact", is unticked when another is chosen
+- US English uses "artifact" and no longer falls back to British spelling
+- `episodic_demo()` leaves the session as it found it, unsetting variables that were not set and restoring the random state, and returns the paths of every file it left
+- `episodic_validate_detection()` closes its connections and watches each pathogen copy as a pathogen of its own when `pathogen_copies` is above 1
+- The maintainer's email address is corrected
 
 # EpiSODIC 0.29.0
 
