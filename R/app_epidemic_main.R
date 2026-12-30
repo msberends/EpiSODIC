@@ -250,7 +250,10 @@ episodic_ev_rt_latest <- function(m) {
   if (is.null(rt) || !is.data.frame(rt) || nrow(rt) == 0) {
     return(NULL)
   }
-  rt[nrow(rt), , drop = FALSE]
+  # The latest window, or none where it had too few cases: an earlier
+  # window's reading is not the current one.
+  last <- rt[nrow(rt), , drop = FALSE]
+  if (is.na(last$mean)) NULL else last
 }
 
 #' @keywords internal

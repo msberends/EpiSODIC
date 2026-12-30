@@ -662,7 +662,7 @@ episodic_ui_pv_kpis <- function(m, lang) {
     )
   }
   rt <- m$rt
-  rt_last <- if (!is.null(rt) && nrow(rt) > 0) rt[nrow(rt), , drop = FALSE]
+  rt_last <- if (!is.null(rt) && nrow(rt) > 0 && !is.na(rt$mean[nrow(rt)])) rt[nrow(rt), , drop = FALSE]
   kpi_rt <- episodic_ui_ov_kpi(
     episodic_tr("ev.tab.rt", lang = lang),
     big(if (!is.null(rt_last)) episodic_ov_num(rt_last$mean, lang = lang) else dash),

@@ -132,3 +132,27 @@ test_that("episodic_compute_rt() withholds everything when the reporting delay w
     asof = max(dates)
   ))
 })
+
+test_that("episodic_compute_rt() leaves a window with fewer than 11 cases without an estimate", {
+  skip_if_not_installed("EpiEstim")
+  # 3 cases a day for 30 days, none for 20, then 3 a day again.
+  days <- as.Date("2025-01-01") + c(0:29, 50:79)
+  cases <- data.frame(sample_date = as.character(rep(days, each = 3)))
+  pc <- data.frame(rt_applicable = 1, si_mean_days = 3, si_sd_days = 1.5)
+  rt <- episodic_compute_rt(cases, pc, asof = as.Date("2025-03-31"))
+  daily <- table(factor(as.character(rep(days, each = 3)), levels = as.character(seq(min(days), max(days), by = "day"))))
+  in_window <- vapply(rt$window_end, function(d) sum(daily[as.character(d - 0:6)], na.rm = TRUE), numeric(1))
+  expect_true(all(is.na(rt$mean[in_window < 11])))
+  expect_true(all(!is.na(rt$mean[in_window >= 11])))
+  expect_true(any(is.na(rt$mean)))
+  # Never the prior's mean of 5 for a window without cases.
+  expect_false(any(abs(rt$mean[in_window == 0] - 5) < 0.01, na.rm = TRUE))
+  expect_false(is.na(rt$mean[1]))
+})
+
+test_that("episodic_compute_rt() returns NULL when no window holds enough cases", {
+  skip_if_not_installed("EpiEstim")
+  cases <- data.frame(sample_date = as.character(as.Date("2025-01-01") + seq(0, 60, by = 2)))
+  pc <- data.frame(rt_applicable = 1, si_mean_days = 3, si_sd_days = 1.5)
+  expect_null(episodic_compute_rt(cases, pc, asof = as.Date("2025-03-31")))
+})
