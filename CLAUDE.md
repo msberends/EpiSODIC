@@ -2,7 +2,7 @@
 
 EpiSODIC stands for: Epidemiological Signal Observation, Detection, Identification, and Classification.
 
-This is an R package that detects aberrations in laboratory-confirmed infections, reconciles them into persistent outbreaks and epidemics, and gives epidemiologists a Shiny dashboard to assess each one, with a full audit trail and outbreak reports.
+This is an R package that detects aberrations in laboratory-confirmed infections, reconciles them into persistent outbreaks and epidemics, and gives assessors a Shiny dashboard to assess each one, with a full audit trail and outbreak reports.
 
 **Status: not released, and not in production anywhere.** EpiSODIC is in development. It has not been shipped to any laboratory, no epidemiologist relies on it, and no outbreak decision is taken on its output. The instances that exist are development and test instances, filled by the outbreak generator (`episodic_generator()`). No real case data has been used in its development. So:
 

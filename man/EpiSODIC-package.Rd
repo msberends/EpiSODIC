@@ -8,7 +8,7 @@
 \description{
 \if{html}{\figure{logo.svg}{options: style='float: right' alt='logo' width='120'}}
 
-Provides three tools for infectious disease outbreaks. The 'EpiSODIC' Generator returns laboratory cases with known outbreaks, sized and spread after published outbreak surveillance, to test detection methods without patient data. The 'EpiSODIC' Detector finds outbreaks and epidemics in a data frame of laboratory-confirmed cases, combining statistical methods such as Improved Farrington (Noufaily et al. 2013) \doi{10.1002/sim.5595} with rule-based ones. The 'EpiSODIC' App, built with 'shiny' for daily use, lets epidemiologists assess each outbreak and epidemic with a full audit trail, estimates transmission with 'EpiEstim' (Cori et al. 2013) \doi{10.1093/aje/kwt133}, and produces outbreak reports for clinical colleagues and infection prevention.
+Provides three tools for infectious disease outbreaks. The 'EpiSODIC' Generator returns laboratory cases with known outbreaks, sized and spread after published outbreak surveillance, to test detection methods without patient data. The 'EpiSODIC' Detector finds outbreaks and epidemics in a data frame of laboratory-confirmed cases, combining statistical methods such as Improved Farrington (Noufaily et al. 2013) \doi{10.1002/sim.5595} with rule-based ones. The 'EpiSODIC' App, built with 'shiny' for daily use, lets assessors, typically infectious disease epidemiologists, assess each outbreak and epidemic with a full audit trail, estimates transmission with 'EpiEstim' (Cori et al. 2013) \doi{10.1093/aje/kwt133}, and produces outbreak reports for clinical colleagues and infection prevention.
 }
 \seealso{
 Useful links:

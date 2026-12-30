@@ -21,7 +21,8 @@ Description: Provides three tools for infectious disease outbreaks. The
     epidemics in a data frame of laboratory-confirmed cases, combining
     statistical methods such as Improved Farrington (Noufaily et al. 2013)
     <doi:10.1002/sim.5595> with rule-based ones. The 'EpiSODIC' App, built
-    with 'shiny' for daily use, lets epidemiologists assess each outbreak and epidemic with a full audit
+    with 'shiny' for daily use, lets assessors, typically infectious disease
+    epidemiologists, assess each outbreak and epidemic with a full audit
     trail, estimates transmission with 'EpiEstim' (Cori et al. 2013)
     <doi:10.1093/aje/kwt133>, and produces outbreak reports for clinical
     colleagues and infection prevention.

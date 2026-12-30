@@ -11,7 +11,7 @@ EpiSODIC is three things:
 
 1. **An outbreak generator**, built on 27 published sources: 22 scientific studies and 5 publications by public health agencies such as <a href="https://www.ecdc.europa.eu/en" target="_blank" rel="noopener">ECDC</a>, <a href="https://www.rivm.nl/en" target="_blank" rel="noopener">RIVM</a> and <a href="https://www.gov.uk/government/organisations/uk-health-security-agency" target="_blank" rel="noopener">UKHSA</a>. It returns laboratory cases in which every outbreak is known, to test detection methods, train models and teach, without any patient data.
 2. **An outbreak detector**, with the highest F1 and F2 score of all methods measured. No method with a workable number of false alarms finds more outbreaks.
-3. **An app for daily use**, in which infectious disease epidemiologists assess every outbreak and epidemic. Each assessment is recorded in a permanent audit trail.
+3. **An app for daily use**, in which assessors, typically infectious disease epidemiologists, assess every outbreak and epidemic. Each assessment is recorded in a permanent audit trail.
 
 The **EpiSODIC Generator** and the **EpiSODIC Detector** are functions that work on their own. The **EpiSODIC App** runs on the Detector, and its demo on the Generator.
 
