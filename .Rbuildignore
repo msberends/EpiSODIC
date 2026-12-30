@@ -9,3 +9,4 @@
 ^\.claude$
 ^index\.md$
 ^vignettes/styling.*$
+^cran-comments\.md$
