@@ -1009,9 +1009,6 @@ episodic_ui_ev_season_table <- function(m, lang) {
 
 # -- Chart values -----------------------------------------------------------
 
-#' The values the browser draws the epidemic's charts from
-#' @keywords internal
-#' @noRd
 #' The y axis of a chart of weekly counts: its breaks, from 0 to the top
 #'
 #' Round breaks from the scales package, the axis top being the last. Of
@@ -1041,6 +1038,9 @@ episodic_ui_axis_breaks <- function(max) {
   as.integer(candidates[[i]])
 }
 
+#' The values the browser draws the epidemic's charts from
+#' @keywords internal
+#' @noRd
 episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   w <- m$weekly
   th <- m$thresholds
