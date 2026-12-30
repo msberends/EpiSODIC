@@ -136,10 +136,10 @@ holds the results of the latest study only; those of 0.28.0 are in tag
 `v0.28.0`.
 
 `figure_found_by_size_0.30.0.png` (`figure_found_by_size.R`) is for the
-manuscript, not the abstract: the share of outbreaks found by the number
-of cases in the outbreak, one panel per comparator, with the percentages
-at 5 cases. These are read off smoothed lines, at 5 cases, and are not
-the shares for 5 or more cases in the results table.
+manuscript, not the abstract: the share found among outbreaks of at least
+N cases, for every N from 2 to 30, one panel per comparator, with exact
+95% intervals. The percentages written at 5 are those of the column
+"5+ cases" in the results table.
 
 ## Results of the EpiSODIC Generator
 

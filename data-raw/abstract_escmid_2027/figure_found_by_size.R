@@ -19,8 +19,8 @@
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 # ===================================================================== #
 
-# The share of generated outbreaks found, by the number of cases in the
-# outbreak: one panel per comparator, with EpiSODIC beside it. The
+# The share of generated outbreaks found among those of at least N cases,
+# for every N: one panel per comparator, with EpiSODIC beside it. The
 # comparator's best setting (highest F2 in the main analysis) is drawn in
 # full, its other settings faintly.
 #
@@ -28,16 +28,14 @@
 # the outbreak and is itself at least half that outbreak. Precision is
 # not drawn, since a false alarm has no outbreak size.
 #
-# Few outbreaks share an exact size, so each line is a weighted share:
-# every outbreak counts by how close its size is on the log scale (a
-# Gaussian kernel, `bandwidth`), with the same weights for every
-# strategy. The percentages written in the panels are read off these
-# lines; the script prints the counts at exactly that size beside them.
+# Each point is the share the results table gives for "N+ cases", with
+# its exact (Clopper-Pearson) 95% interval, so the figure and the table
+# show the same percentages.
 #
 # Usage:
 #   Rscript figure_found_by_size.R [results_dir] [output_png] [at_cases]
 #
-# at_cases (default 5) is the size at which the percentages are written.
+# at_cases (default 5) is the N at which the percentages are written.
 # Pass "" to keep a default.
 
 suppressPackageStartupMessages(library(ggplot2))
@@ -48,8 +46,9 @@ source(file.path(script_dir, "strategies.R"))
 style <- episodic_style(file.path(script_dir, "..", "..", "inst", "config", "episodic_default_style.yaml"))
 accent <- episodic_colour_readable(style$primary_bright, "#FFFFFF", min_ratio = 4.5)
 
-bandwidth <- 0.15
-largest <- 50
+# Of 30 or more cases there are 43 outbreaks; beyond that the intervals
+# say little.
+largest <- 30L
 
 args <- commandArgs(trailingOnly = TRUE)
 results_dir <- if (length(args) >= 1 && nzchar(args[[1]])) path.expand(args[[1]]) else file.path(script_dir, "..", "validation", "results")
@@ -75,18 +74,17 @@ if (anyNA(outbreaks$detected)) stop("outbreaks.csv holds an outbreak without det
 present <- table(outbreaks$scenario)
 if (length(unique(present)) != 1) stop("strategies were not measured on the same outbreaks", call. = FALSE)
 
-cases <- sort(unique(c(exp(seq(log(2), log(largest), length.out = 120)), at_cases)))
-found_near <- function(d) {
-  vapply(cases, function(n) stats::weighted.mean(d$detected, stats::dnorm(log(d$n_cases), log(n), bandwidth)), numeric(1))
-}
 curves <- do.call(rbind, lapply(seq_len(nrow(strategies)), function(i) {
   d <- outbreaks[outbreaks$scenario == strategies$scenario[[i]], ]
-  exact <- d[d$n_cases == at_cases, ]
-  data.frame(
-    scenario = strategies$scenario[[i]], method = strategies$method[[i]], label = strategies$label[[i]],
-    cases = cases, found = found_near(d), exact_found = sum(exact$detected), exact_outbreaks = nrow(exact),
-    stringsAsFactors = FALSE
-  )
+  do.call(rbind, lapply(2:largest, function(n) {
+    detected <- d$detected[d$n_cases >= n]
+    interval <- stats::binom.test(sum(detected), length(detected))$conf.int
+    data.frame(
+      scenario = strategies$scenario[[i]], method = strategies$method[[i]], label = strategies$label[[i]],
+      cases = n, found = mean(detected), low = interval[1], high = interval[2],
+      n_found = sum(detected), n_outbreaks = length(detected), stringsAsFactors = FALSE
+    )
+  }))
 }))
 
 # One panel per comparator, in the order of its best F2, headed by the
@@ -101,42 +99,41 @@ shown <- comparators[comparators$scenario %in% others$scenario, ]
 faint <- comparators[!comparators$scenario %in% others$scenario, ]
 own <- do.call(rbind, lapply(others$method, function(m) cbind(curves[curves$scenario == "main", ], panel = panel(m))))
 
-pct <- function(x) paste0(round(100 * x), "%")
+pct <- function(x, digits = 0) sprintf("%.*f%%", digits, 100 * x)
+# One decimal from 200 outbreaks, as the table prints them.
+digits <- if (curves$n_outbreaks[curves$cases == at_cases][1] >= 200) 1 else 0
 marks <- rbind(
   transform(own[own$cases == at_cases, ], colour = accent),
   transform(shown[shown$cases == at_cases, ], colour = style$ink)
 )
-# EpiSODIC's value stands left of its point and the comparator's right
-# below, clear of the rising lines and of each other.
-is_own <- marks$scenario == "main"
-marks$label_x <- at_cases * ifelse(is_own, 0.9, 1.1)
-marks$label_y <- marks$found + ifelse(is_own, 0.03, -0.1)
-marks$label_side <- ifelse(is_own, 1, 0)
+marks$label_y <- marks$found + ifelse(marks$scenario == "main", 0.075, -0.115)
 
 figure <- ggplot(shown, aes(cases, found)) +
   geom_vline(xintercept = at_cases, colour = style$faint, linewidth = 0.4, linetype = "22") +
+  geom_ribbon(aes(ymin = low, ymax = high), fill = style$ink, alpha = 0.12) +
+  geom_ribbon(data = own, aes(ymin = low, ymax = high), fill = accent, alpha = 0.18) +
   geom_line(data = faint, aes(group = scenario), colour = style$faint, linewidth = 0.3, alpha = 0.7) +
   geom_line(colour = style$ink, linewidth = 0.9) +
   geom_line(data = own, colour = accent, linewidth = 1.2) +
   geom_point(data = marks[nrow(marks):1, ], aes(colour = colour), size = 2) +
   geom_label(
-    data = marks, aes(x = label_x, y = label_y, label = pct(found), colour = colour, hjust = label_side),
-    fontface = "bold", size = 3.6, linewidth = 0, fill = style$surface, label.padding = unit(0.08, "lines")
+    data = marks, aes(y = label_y, label = pct(found, digits), colour = colour),
+    fontface = "bold", size = 3.6, linewidth = 0, fill = style$surface, label.padding = unit(0.06, "lines")
   ) +
   facet_wrap(~panel, ncol = 4, axes = "all_x") +
   scale_colour_identity() +
-  scale_x_log10(breaks = c(2, 3, 5, 10, 20, 50)) +
-  scale_y_continuous(breaks = seq(0, 1, 0.25), labels = pct, limits = c(-0.09, 1.06), expand = c(0, 0)) +
+  scale_x_log10(breaks = c(2, 3, 5, 10, 20, 30), labels = function(x) paste0(x, "+")) +
+  scale_y_continuous(breaks = seq(0, 1, 0.25), labels = pct, limits = c(-0.09, 1.08), expand = c(0, 0)) +
   labs(
-    title = "Outbreaks found, by number of cases in the outbreak",
+    title = "Outbreaks found, by minimum number of cases in the outbreak",
     subtitle = sprintf(
       paste0(
-        "Blue: EpiSODIC. Black: the comparator at its best setting (highest F2). Grey: its other settings.\n",
-        "Percentages: at %d cases. %d generated outbreaks of 2 or more cases; smoothed over neighbouring sizes."
+        "Blue: EpiSODIC. Black: the comparator at its best setting (highest F2). Bands: 95%% CI. Grey: its other settings.\n",
+        "Percentages: of the %d outbreaks of %d or more cases, out of %d generated outbreaks in all."
       ),
-      at_cases, present[["main"]]
+      curves$n_outbreaks[curves$cases == at_cases][1], at_cases, present[["main"]]
     ),
-    x = "Cases in the outbreak (log scale)", y = "Outbreaks found"
+    x = "Outbreaks of at least this many cases (log scale)", y = "Outbreaks found"
   ) +
   episodic_theme(style, 12) +
   theme(
@@ -147,5 +144,5 @@ figure <- ggplot(shown, aes(cases, found)) +
 
 ggsave(out_png, figure, width = 11, height = 6.6, dpi = 300, bg = style$surface)
 message("wrote ", out_png)
-at <- curves[curves$cases == at_cases, c("label", "found", "exact_found", "exact_outbreaks")]
+at <- curves[curves$cases == at_cases, c("label", "found", "low", "high", "n_found", "n_outbreaks")]
 print(at[order(-at$found), ], row.names = FALSE)
