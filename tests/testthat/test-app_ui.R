@@ -583,6 +583,14 @@ test_that("episodic_ui_nav_links() renders five links and no highlight of its ow
   expect_false(grepl("active", html, fixed = TRUE))
 })
 
+test_that("an instance of one institution has Institution and no Epidemics in the bar", {
+  html <- as.character(episodic_ui_nav_links(lang = "en", counts = list(epidemics = 2L), single = TRUE))
+  expect_false(grepl("epidemics", html, fixed = TRUE))
+  expect_match(html, "Institution\\b")
+  expect_no_match(html, "Institutions")
+  expect_false("epidemics" %in% episodic_app_views(single = TRUE))
+})
+
 test_that("every nav link carries the group its screen belongs to", {
   html <- as.character(episodic_ui_nav_links(lang = "en"))
   for (view in c("outbreaks", "epidemics", "pathogens", "institutions", "instance")) {

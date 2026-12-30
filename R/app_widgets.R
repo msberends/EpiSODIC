@@ -312,7 +312,11 @@ episodic_ui_render_markdown <- function(text) {
 episodic_ui_pane_switcher <- function(scale = "outbreak",
                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   label_output <- c(outbreak = "pane_label", epidemic = "epidemic_pane_label", institution = "institution_pane_label", pathogen = "pathogen_pane_label")[[scale]]
-  rail_label <- c(outbreak = "nav.outbreaks", epidemic = "nav.epidemics", institution = "nav.institutions", pathogen = "nav.pathogens")[[scale]]
+  rail_label <- if (scale == "institution") {
+    episodic_institutions_label(lang = lang)
+  } else {
+    episodic_tr(c(outbreak = "nav.outbreaks", epidemic = "nav.epidemics", pathogen = "nav.pathogens")[[scale]], lang = lang)
+  }
   shiny::tags$div(
     class = "episodic-pane-switcher",
     role = "group",
@@ -332,7 +336,7 @@ episodic_ui_pane_switcher <- function(scale = "outbreak",
       class = "episodic-pane-switcher-tabs",
       episodic_ui_pane_tab(
         "rail",
-        episodic_tr(rail_label, lang = lang)
+        rail_label
       ),
       episodic_ui_pane_tab(
         "dossier",

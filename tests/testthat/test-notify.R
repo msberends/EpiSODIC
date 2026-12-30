@@ -46,6 +46,39 @@ test_that("episodic_notify() does nothing when enabled but no triggers fire", {
   )
 })
 
+test_that("an instance of one institution is not notified of an epidemic", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  stream_id <- DBI::dbGetQuery(s$con, "SELECT stream_id FROM episodic_stream")$stream_id[1]
+  ids <- vapply(c("outbreak", "epidemic"), function(scale) {
+    as.integer(episodic_db_cluster_insert(
+      s$con,
+      stream_id = stream_id, first_day = "2026-01-01", last_day = "2026-01-05",
+      n_cases = 3L, priority_score = 0.5, detector_agreement = 1L, scale = scale
+    ))
+  }, integer(1))
+  sent <- character(0)
+  local_mocked_bindings(episodic_notify_dispatch = function(channels, message) {
+    sent <<- c(sent, message$title)
+  })
+  config <- episodic_config_resolve(NA)
+  config$notifications <- list(
+    enabled = TRUE,
+    triggers = list(new_clusters = TRUE),
+    channels = list(ntfy = list(enabled = TRUE, server = "x", topic = "y"))
+  )
+  run <- function(new) {
+    episodic_notify(s$con, config, list(status = "success", n_signals_new = length(new), new_cluster_ids = new), 1L, Sys.Date(), "host")
+  }
+  run(ids)
+  config$scale$single_institution <- TRUE
+  run(ids)
+  run(ids["epidemic"])
+  expect_length(sent, 2)
+  expect_match(sent[1], "2")
+  expect_match(sent[2], "1")
+})
+
 test_that("episodic_config_hash() is unchanged by notification config", {
   config <- episodic_config_resolve(NA)
   h1 <- episodic_config_hash(config)

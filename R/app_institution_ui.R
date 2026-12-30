@@ -327,7 +327,7 @@ episodic_ui_in_rail <- function(data, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       class = "episodic-ov-rail-head",
       shiny::tags$div(
         class = "episodic-ov-rail-title",
-        shiny::tags$span(class = "episodic-ov-cap", episodic_tr("nav.institutions", lang = lang)),
+        shiny::tags$span(class = "episodic-ov-cap", episodic_institutions_label(lang = lang)),
         shiny::tags$span(
           class = "episodic-ov-seg",
           role = "group",

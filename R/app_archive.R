@@ -71,7 +71,7 @@ episodic_ui_archive_controls <- function(selected_levels = character(0),
     ),
     shiny::tags$p(
       style = "font-size:12.5px;color:var(--episodic-muted);margin-bottom:16px;",
-      episodic_tr("archive.note", lang = lang)
+      episodic_tr(if (episodic_single_institution()) "instance.card.archive_single" else "archive.note", lang = lang)
     ),
     shiny::tags$input(
       type = "text",
@@ -252,7 +252,10 @@ episodic_ui_activity_screen <- function(activity,
                   episodic_tr("misc.dash", lang = lang)
                 } else if (
                   !is.null(row$target_cluster_id) &&
-                    !is.na(row$target_cluster_id)
+                    !is.na(row$target_cluster_id) &&
+                    # Named, as this is the audit trail, but no link to a
+                    # screen that is not there.
+                    !(episodic_single_institution() && row$target_scale %in% "epidemic")
                 ) {
                   episodic_ui_cluster_link(
                     row$target,

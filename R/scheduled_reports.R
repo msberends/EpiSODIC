@@ -73,6 +73,9 @@ episodic_scheduled_report_terminal <- function(cluster_row) {
 #' the cron run itself. See [episodic_scheduled_reports] for the cadence
 #' and closure rules this applies.
 #'
+#' A schedule on an epidemic waits while the dashboard shows none
+#' (`episodic_single_institution()`), and goes on once it does.
+#'
 #' @param con A [DBI::DBIConnection-class].
 #' @param config The resolved configuration, with the same
 #'   `notifications` overlay `episodic_notify()` was called with (so a
@@ -109,8 +112,13 @@ episodic_scheduled_reports_dispatch <- function(con,
   clusters$pathogen <- streams$pathogen[match(clusters$stream_id, streams$stream_id)]
   clusters$level <- streams$level[match(clusters$stream_id, streams$stream_id)]
   clusters$state <- episodic_app_derive_states_batch(con, clusters)
+  shown <- episodic_shown_clusters(clusters, config)$cluster_id
+  waiting <- setdiff(clusters$cluster_id, shown)
 
   for (subscription in current) {
+    if (subscription$cluster_id %in% waiting) {
+      next
+    }
     cluster_row <- clusters[clusters$cluster_id == subscription$cluster_id, ]
     terminal <- episodic_scheduled_report_terminal(cluster_row)
 

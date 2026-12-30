@@ -358,6 +358,7 @@ episodic_in_open_elsewhere <- function(con, pathogens, institution_id, lang = Sy
     episodic_db_clusters_not_closed(con, "outbreak")[, c("cluster_id", "stream_id", "first_day", "scale")],
     episodic_db_clusters_not_closed(con, "epidemic")[, c("cluster_id", "stream_id", "first_day", "scale")]
   )
+  open <- episodic_shown_clusters(open)
   if (nrow(open) == 0) {
     return(empty)
   }

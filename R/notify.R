@@ -66,6 +66,17 @@ episodic_notify <- function(con, config, result, run_id, run_date, host) {
   status <- result$status %||% "success"
   n_new <- result$n_signals_new %||% 0L
   new_cluster_ids <- result$new_cluster_ids %||% integer(0)
+  if (length(new_cluster_ids) > 0 && episodic_single_institution(config)) {
+    new_cluster_ids <- episodic_shown_clusters(
+      episodic_db_get_query_in(
+        con,
+        "SELECT cluster_id, scale FROM episodic_cluster WHERE cluster_id IN (%s)",
+        new_cluster_ids
+      ),
+      config
+    )$cluster_id
+    n_new <- length(new_cluster_ids)
+  }
 
   trigger_new <- isTRUE(triggers$new_clusters) &&
     !identical(status, "failed") &&

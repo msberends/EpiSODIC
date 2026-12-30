@@ -1186,6 +1186,9 @@ episodic_app_completeness <- function(con, stream_id, cases = NULL) {
 #' others; their cases are now counted under the survivor, so their
 #' dossier would show a case list that no longer belongs to them.
 #'
+#' So is being an epidemic where the dashboard has no Epidemics screen
+#' (`episodic_single_institution()`).
+#'
 #' @param con A [DBI::DBIConnection-class].
 #' @param cluster_id A cluster id, or `NULL`.
 #' @return A single logical.
@@ -1197,9 +1200,10 @@ episodic_app_cluster_viewable <- function(con, cluster_id) {
   }
   found <- episodic_db_get_query(
     con,
-    "SELECT merged_into FROM episodic_cluster WHERE cluster_id = ?",
+    "SELECT merged_into, scale FROM episodic_cluster WHERE cluster_id = ?",
     params = list(cluster_id)
   )
+  found <- episodic_shown_clusters(found)
   nrow(found) == 1 && is.na(found$merged_into[1])
 }
 
@@ -1701,7 +1705,7 @@ episodic_app_status <- function(con) {
 #' @noRd
 episodic_app_open_epidemics <- function(con,
                                         lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  clusters <- episodic_db_clusters_not_closed(con, "epidemic")
+  clusters <- episodic_shown_clusters(episodic_db_clusters_not_closed(con, "epidemic"))
   if (nrow(clusters) == 0) {
     return(clusters[, c("cluster_id", "priority_score"), drop = FALSE])
   }

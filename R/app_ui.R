@@ -32,10 +32,10 @@
 #' @return A character vector of view ids.
 #' @keywords internal
 #' @noRd
-episodic_app_views <- function() {
+episodic_app_views <- function(single = episodic_single_institution()) {
   c(
     "outbreaks",
-    "epidemics",
+    if (!single) "epidemics",
     "pathogens",
     "institutions",
     "instance",
@@ -424,7 +424,7 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
               type = "button",
               class = "episodic-rail-toggle",
               `data-episodic-pane` = "rail",
-              episodic_tr("nav.institutions", lang = lang)
+              episodic_institutions_label(lang = lang)
             ),
             shiny::tags$div(
               class = "episodic-pane-backdrop",
@@ -498,22 +498,38 @@ episodic_ui_screen <- function(view, ...) {
 #' per access state and never on a navigation.
 #'
 #' @param lang Session language.
+#' @param counts Number of open outbreaks and epidemics, by view.
+#' @param single Whether this instance is of one institution: it then has
+#'   no Epidemics link (`episodic_single_institution()`).
 #' @return A `shiny::tagList` of links.
 #' @keywords internal
 #' @noRd
 episodic_ui_nav_links <- function(lang = Sys.getenv("EPISODIC_LANGUAGE"),
-                                  counts = list()) {
+                                  counts = list(),
+                                  single = episodic_single_institution()) {
   shiny::tagList(lapply(
-    c("outbreaks", "epidemics", "pathogens", "institutions", "instance"),
+    c("outbreaks", if (!single) "epidemics", "pathogens", "institutions", "instance"),
     function(v) {
       episodic_ui_nav_link(
         v,
-        episodic_tr(paste0("nav.", v), lang = lang),
+        if (v == "institutions") {
+          episodic_institutions_label(lang = lang, single = single)
+        } else {
+          episodic_tr(paste0("nav.", v), lang = lang)
+        },
         count = counts[[v]],
         lang = lang
       )
     }
   ))
+}
+
+#' What the Institutions screen is called: Institution where there is one
+#' @keywords internal
+#' @noRd
+episodic_institutions_label <- function(lang = Sys.getenv("EPISODIC_LANGUAGE"),
+                                        single = episodic_single_institution()) {
+  episodic_tr(if (single) "nav.institution" else "nav.institutions", lang = lang)
 }
 
 #' One top-navigation link

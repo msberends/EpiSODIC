@@ -1130,7 +1130,7 @@ episodic_app_pathogen_clusters <- function(con,
   clusters <- episodic_db_get_query(
     con,
     "SELECT c.cluster_id, c.stream_id, c.first_day, c.last_day, c.n_cases,
-            c.priority_score, c.changed_since_assessment
+            c.priority_score, c.changed_since_assessment, c.scale
        FROM episodic_cluster c
        JOIN episodic_stream s ON s.stream_id = c.stream_id
       WHERE s.pathogen = ? AND c.merged_into IS NULL
@@ -1142,6 +1142,7 @@ episodic_app_pathogen_clusters <- function(con,
       as.character(resolved$to)
     )
   )
+  clusters <- episodic_shown_clusters(clusters)
   if (nrow(clusters) == 0) {
     return(empty)
   }

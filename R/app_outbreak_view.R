@@ -160,7 +160,7 @@ episodic_ov_model <- function(con,
         ORDER BY month_start",
       params = list(cluster_id)
     ),
-    epidemics = episodic_app_filed_cases(con, episodic_db_epidemics_during_for_outbreak(con, cluster_id)),
+    epidemics = episodic_app_filed_cases(con, episodic_shown_clusters(episodic_db_epidemics_during_for_outbreak(con, cluster_id))),
     linked = episodic_app_filed_cases(con, episodic_db_clusters_linked_to(con, cluster_id)),
     shown_under = if (!is.na(head$suppressed_by)) head$suppressed_by else NA_integer_,
     concentration = episodic_app_concentration(cases),
@@ -243,6 +243,11 @@ episodic_ov_scope <- function(con, cluster_id, head) {
         AND cl.merged_into IS NULL",
     params = list(cluster_id)
   )
+  member <- episodic_shown_clusters(member)
+  if (episodic_single_institution()) {
+    # Filed under an epidemic, which has no dossier to refer to here.
+    member$suppressed_by[member$suppressed_by_scale %in% "epidemic"] <- NA
+  }
   levels <- c(
     "pathogen_ward",
     "pathogen_institution",

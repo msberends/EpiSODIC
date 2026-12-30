@@ -238,8 +238,16 @@ priority_score:
     density_component: 0.10
     spatial_component: 0.05
 
-# Scale.
+# Scale. single_institution: set to true where all cases come from one
+# institution, such as a single hospital. The dashboard then has no
+# Epidemics screen and no links to epidemics, its Institutions screen is
+# called Institution, and notifications and scheduled reports leave
+# epidemics out. Detection does not change: epidemics are still found and
+# stored, and are all there once this is false again. An outbreak that is
+# filed under an epidemic, rare within one institution, is not shown either.
+# epidemic_levels: the levels that give epidemics rather than outbreaks.
 scale:
+  single_institution: false
   epidemic_levels:
     - pathogen_province
     - pathogen_region

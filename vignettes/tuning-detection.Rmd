@@ -522,7 +522,10 @@ When MEM opens a seasonal epidemic, the fit that set its thresholds also gives t
 
 | Key                     | Default                              | Effect                                                      |
 | ----------------------- | ------------------------------------ | ----------------------------------------------------------- |
+| <code style="white-space: nowrap;">scale:<br>&nbsp;&nbsp;single_institution</code> | `FALSE` | Set to `true` where all cases come from one institution: leaves epidemics out of the dashboard and its messages |
 | <code style="white-space: nowrap;">scale:<br>&nbsp;&nbsp;epidemic_levels</code> | [pathogen_province, pathogen_region] | Lattice levels that produce epidemics rather than outbreaks |
+
+`single_institution` is for a single hospital, or a department that follows only its own wards. The dashboard then has no Epidemics screen and no links to epidemics, the Institutions screen is called Institution, and notifications and scheduled reports leave epidemics out. It changes nothing in detection and is left out of `config_hash`: epidemics are still found and stored, and are all there once you turn it off. An outbreak that is filed under an epidemic, rare within one institution, is not shown either.
 
 ### Geography
 

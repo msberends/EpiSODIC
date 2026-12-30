@@ -97,7 +97,7 @@ episodic_app_similar_clusters <- function(con,
     params = list(target$stream_id)
   )[1, ]
 
-  clusters <- episodic_db_clusters(con, open_only = TRUE)
+  clusters <- episodic_shown_clusters(episodic_db_clusters(con, open_only = TRUE))
   clusters <- clusters[clusters$cluster_id != cluster_id, ]
   if (nrow(clusters) == 0) {
     return(empty)

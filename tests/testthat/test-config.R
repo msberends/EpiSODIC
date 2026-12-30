@@ -309,6 +309,18 @@ test_that("scale changes config_hash", {
   expect_false(identical(h1$hash, h2$hash))
 })
 
+test_that("an instance of one institution leaves epidemics out and detects as before", {
+  shipped <- episodic_config_resolve(NA)
+  expect_false(episodic_single_institution(shipped))
+  single <- shipped
+  single$scale$single_institution <- TRUE
+  expect_equal(episodic_config_hash(single)$hash, episodic_config_hash(shipped)$hash)
+
+  clusters <- data.frame(cluster_id = 1:2, scale = c("outbreak", "epidemic"))
+  expect_equal(episodic_shown_clusters(clusters, shipped), clusters)
+  expect_equal(episodic_shown_clusters(clusters, single)$cluster_id, 1L)
+})
+
 test_that("episodic_verdict_outbreak_levels() derives from config", {
   config <- episodic_config_resolve(NA)
   levels <- episodic_verdict_outbreak_levels(config)

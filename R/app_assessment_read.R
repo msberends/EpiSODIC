@@ -251,7 +251,7 @@ episodic_app_archive_load <- function(con,
     closed_by = character(0),
     stringsAsFactors = FALSE
   )
-  clusters <- episodic_db_clusters(con, open_only = TRUE)
+  clusters <- episodic_shown_clusters(episodic_db_clusters(con, open_only = TRUE))
   if (nrow(clusters) == 0) {
     return(empty)
   }

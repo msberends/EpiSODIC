@@ -1002,10 +1002,12 @@ episodic_ui_ov_curve_card <- function(m, lang) {
       shiny::tags$span(class = "episodic-ov-card-sub", episodic_tr("ov.curve.one_box", lang = lang)),
       episodic_ov_segmented(
         "colour",
-        list(
-          none = episodic_tr("ov.curve.colour_none", lang = lang),
-          sex = episodic_tr("ov.curve.colour_sex", lang = lang),
-          region = episodic_tr("ov.curve.colour_region", lang = lang)
+        c(
+          list(
+            none = episodic_tr("ov.curve.colour_none", lang = lang),
+            sex = episodic_tr("ov.curve.colour_sex", lang = lang)
+          ),
+          if (!episodic_single_institution()) list(region = episodic_tr("ov.curve.colour_region", lang = lang))
         ),
         "none",
         episodic_tr("ov.curve.colour_label", lang = lang)
@@ -1144,10 +1146,13 @@ episodic_ui_ov_related <- function(m, lang) {
   ref <- function(id, scale = "outbreak") episodic_object_ref(id, scale, lang = lang)
   rows <- list()
   if (nrow(m$epidemics) == 0) {
-    rows[[length(rows) + 1]] <- list(
-      chip = episodic_tr("ov.context.epidemic", lang = lang),
-      text = episodic_tr_taxon("ov.context.no_epidemic", pathogen = m$pathogen, lang = lang)
-    )
+    # Where epidemics are left out, there may well be one: say nothing.
+    if (!episodic_single_institution()) {
+      rows[[length(rows) + 1]] <- list(
+        chip = episodic_tr("ov.context.epidemic", lang = lang),
+        text = episodic_tr_taxon("ov.context.no_epidemic", pathogen = m$pathogen, lang = lang)
+      )
+    }
   } else {
     e <- m$epidemics[1, ]
     rows[[length(rows) + 1]] <- list(

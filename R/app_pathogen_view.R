@@ -87,6 +87,7 @@ episodic_db_pathogen_signals <- function(con) {
        ) ev ON ev.cluster_id = c.cluster_id
       WHERE c.merged_into IS NULL AND c.suppressed_by IS NULL"
   )
+  rows <- episodic_shown_clusters(rows)
   rows$cluster_id <- as.integer(rows$cluster_id)
   rows <- episodic_app_filed_cases(con, rows)
   rows$first_day <- as.Date(substr(rows$first_day, 1, 10))
@@ -512,9 +513,15 @@ episodic_pv_mem <- function(p, history, weekly, resolved, kind, present, last_we
 }
 
 #' The latest season declaration of a pathogen for one season
+#'
+#' `NULL` where the dashboard shows no epidemics: a declaration is made on
+#' one, and names it.
 #' @keywords internal
 #' @noRd
 episodic_pv_declaration <- function(con, pathogen_id, season, lang) {
+  if (episodic_single_institution()) {
+    return(NULL)
+  }
   rows <- episodic_db_get_query(
     con,
     "SELECT e.event_id, e.cluster_id, e.verdict, e.created_at, u.full_name

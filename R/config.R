@@ -727,6 +727,39 @@ episodic_pathogen_config_merge <- function(defaults, overlay, source_label = "op
 #' @noRd
 episodic_config_unhashed_sections <- c("notifications", "access", "report", "database", "export", "plugins", "stale_data", "run")
 
+#' Whether the dashboard and its messages leave epidemics out
+#'
+#' `config$scale$single_institution`, for an instance whose cases all come
+#' from one institution. Only what is shown and sent depends on it: a run
+#' detects and stores epidemics as it always does, so it is not part of
+#' the configuration hash (`episodic_config_hash()`).
+#'
+#' @param config Resolved configuration, as from `episodic_config_resolve()`.
+#' @return `TRUE` or `FALSE`.
+#' @keywords internal
+#' @noRd
+episodic_single_institution <- function(config = episodic_config_resolve()) {
+  isTRUE(config$scale$single_institution)
+}
+
+#' Clusters as an instance of a single institution shows them
+#'
+#' Every place that shows or sends clusters of both scales passes them
+#' through here.
+#'
+#' @param clusters A data frame with a `scale` column.
+#' @param config Resolved configuration.
+#' @return `clusters`, without its epidemics when
+#'   `episodic_single_institution()`.
+#' @keywords internal
+#' @noRd
+episodic_shown_clusters <- function(clusters, config = episodic_config_resolve()) {
+  if (!episodic_single_institution(config)) {
+    return(clusters)
+  }
+  clusters[!clusters$scale %in% "epidemic", , drop = FALSE]
+}
+
 #' The scale a lattice level belongs to
 #'
 #' Returns `"epidemic"` for levels in `config$scale$epidemic_levels`,
@@ -779,6 +812,8 @@ episodic_config_hash <- function(config) {
   for (section in episodic_config_unhashed_sections) {
     config_for_hash[[section]] <- NULL
   }
+  # Decides what is shown and sent, never what a run computes.
+  config_for_hash$scale$single_institution <- NULL
   canonical <- episodic_config_canonicalise(config_for_hash)
   snapshot <- jsonlite::toJSON(canonical, auto_unbox = TRUE, null = "null")
   list(

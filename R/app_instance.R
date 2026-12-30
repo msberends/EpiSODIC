@@ -76,25 +76,30 @@ episodic_ui_instance_screen <- function(instance,
                                         current_user = NULL,
                                         lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   counts <- instance$counts
+  archived_outbreaks <- episodic_count_phrase(
+    instance$archive_outbreaks,
+    episodic_tr("unit.outbreak", lang = lang),
+    episodic_tr("unit.outbreaks", lang = lang),
+    lang = lang
+  )
   cards <- list(
     list(
       view = "archive",
-      meta = episodic_tr(
-        "instance.card.archive.meta",
-        outbreaks = episodic_count_phrase(
-          instance$archive_outbreaks,
-          episodic_tr("unit.outbreak", lang = lang),
-          episodic_tr("unit.outbreaks", lang = lang),
+      meta = if (episodic_single_institution()) {
+        archived_outbreaks
+      } else {
+        episodic_tr(
+          "instance.card.archive.meta",
+          outbreaks = archived_outbreaks,
+          epidemics = episodic_count_phrase(
+            instance$archive_epidemics,
+            episodic_tr("unit.epidemic", lang = lang),
+            episodic_tr("unit.epidemics", lang = lang),
+            lang = lang
+          ),
           lang = lang
-        ),
-        epidemics = episodic_count_phrase(
-          instance$archive_epidemics,
-          episodic_tr("unit.epidemic", lang = lang),
-          episodic_tr("unit.epidemics", lang = lang),
-          lang = lang
-        ),
-        lang = lang
-      )
+        )
+      }
     ),
     list(
       view = "streams",
@@ -207,7 +212,7 @@ episodic_ui_instance_screen <- function(instance,
           card$view,
           title = episodic_tr(paste0("nav.", card$view), lang = lang),
           description = episodic_tr(
-            paste0("instance.card.", card$view),
+            paste0("instance.card.", card$view, if (card$view == "archive" && episodic_single_institution()) "_single"),
             lang = lang
           ),
           meta = card$meta
