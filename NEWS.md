@@ -85,6 +85,7 @@
 - `episodic_demo()` runs on synthetic data that ship with the package, made with `episodic_generator()`: about 8,000 positives over four years up to a fixed date in an influenza season, with Influenza A as the one epidemic and outbreaks still running, so the demo is the same every time and builds in under a minute instead of several
 - `episodic_demo()` shows one line per step in the console, ticked off when done, instead of every line of every detection run; those are written to `<name>-detection.log` beside the database
 - `episodic_demo()` replays 3 days by default instead of 14
+- The bundled Dutch postcode geometry covers the postcodes 7000-9999 only, the part of the Netherlands the synthetic data cover, which keeps the package under 5 MB
 - `episodic_generator()` is the package's only outbreak generator: `episodic_synthetic_cases()`, its six scripted outbreaks and `episodic_synthetic_cases_calibration()` are removed
 - `episodic_generator()` can give the background the volume of the synthetic region (`n_rows = NULL`), other baselines (`baseline`) and copies of its pathogens (`pathogen_copies`), limit when outbreaks begin (`onset_window`), draw them at a rate (`outbreaks_per_month`), and keep a seed's outbreaks the same whatever surrounds them (`paired`)
 - `episodic_validate_detection()` and `episodic_validate_comparator()` measure on `episodic_generator()`: `n_outbreaks` replaces `outbreaks`, `outbreak_offsets` and `generated_outbreaks`, and `n_outbreaks = 0` is the negative control

@@ -98,8 +98,8 @@
 #' either would be a default for one country. The demo therefore
 #' configures its own, exactly the way a real deployment does: two files
 #' named after `db_path` (`<name>-config.yaml` and
-#' `<name>-pc-province.csv`), plus the Netherlands postcode geometry
-#' bundled with the package. A third, `<name>-pathogens.csv`, gives the
+#' `<name>-pc-province.csv`), plus the postcode geometry of the northern
+#' and eastern Netherlands (7000-9999) bundled with the package. A third, `<name>-pathogens.csv`, gives the
 #' transmissible pathogens in the synthetic data an offspring
 #' distribution (`end_r`, `end_k`), which ships empty, so the outbreak
 #' dossier can show its end-of-outbreak probability. Its values are

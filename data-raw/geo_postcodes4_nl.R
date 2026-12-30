@@ -37,8 +37,23 @@
 #
 # Regenerate by cloning certe-medical-epidemiology/certegis and running:
 #
+#
+# Clipped to the postcodes 7000-9999, the northern and eastern
+# Netherlands the synthetic data and the demo cover, and its coordinates
+# (RD New, EPSG:28992, in metres) rounded to whole metres, which no map
+# of postcode areas can show and which keeps shared borders shared: 0.4
+# MB instead of 3.2 MB, so the package tarball stays under 5 MB.
 geo <- certegis::geo_postcodes4
 geo <- geo[, c("postcode", "geometry"), drop = FALSE]
 names(geo)[names(geo) == "postcode"] <- "pc"
 geo$pc <- as.character(geo$pc)
+geo <- geo[as.integer(geo$pc) >= 7000, , drop = FALSE]
+sf::st_geometry(geo) <- sf::st_as_sfc(
+  sf::st_as_binary(sf::st_geometry(geo), precision = 1),
+  crs = sf::st_crs(geo)
+)
+# Rounding folds a few narrow polygons onto themselves; repaired, and
+# kept one geometry type, as the source has.
+geo <- sf::st_cast(sf::st_make_valid(geo), "MULTIPOLYGON")
+rownames(geo) <- NULL
 saveRDS(geo, "inst/extdata/geo_postcodes4_nl.rds", compress = "xz")
