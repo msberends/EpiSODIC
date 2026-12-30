@@ -69,14 +69,15 @@
 #' far as the detectors do, up to 90 days. This is the situation on that
 #' day, in seconds, without dates of detection.
 #'
-#' The shipped configuration is used, unless `config` or `pathogen_config`
-#' changes it. The configuration of an instance (`EPISODIC_CONFIG`,
-#' `EPISODIC_PATHOGEN_CONFIG`) is not read, so a script gives the same
-#' result everywhere. Provinces are only known when
+#' Every setting can be changed with `config` and `pathogen_config`;
+#' without them the shipped configuration is used. The configuration of an
+#' instance (`EPISODIC_CONFIG`, `EPISODIC_PATHOGEN_CONFIG`) is not read by
+#' itself, so a script gives the same result everywhere. To detect with it,
+#' pass its path: `config = Sys.getenv("EPISODIC_CONFIG")`. Provinces are only known when
 #' `EPISODIC_PC_PROVINCE_MAP` says which postcode lies in which.
 #'
 #' Improved Farrington needs three years of cases with the shipped
-#' configuration, and so does the Moving Epidemic Method. With fewer, a
+#' configuration (one more than its setting `b`), and so does the Moving Epidemic Method. With fewer, a
 #' message says so, and outbreaks are found by the other detectors.
 #'
 #' @param cases A data frame of laboratory-confirmed cases, one row per
@@ -87,7 +88,7 @@
 #' @param weekly Whether to detect week by week (the default), or once, on
 #'   `to`.
 #' @param config Settings that differ from the shipped configuration: a
-#'   nested list, such as `list(farrington = list(alpha = 0.01))`, or the
+#'   nested list, such as `list(farrington = list(b = 4))`, or the
 #'   path of a YAML file. `vignette("tuning-detection")` describes them.
 #'   Settings for notifications and plugins are ignored.
 #' @param pathogen_config Settings that differ per pathogen: a data frame

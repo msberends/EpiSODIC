@@ -6,7 +6,7 @@
 - `episodic_simulate_cases()` is now `episodic_generator()`, `episodic_detect()` is `episodic_detector()` and `episodic_run_app()` is `episodic_app()`: one function for each part, by its name; `episodic_run_cron()` is now `episodic_cron()`
 - The checkboxes for assessing several outbreaks at once appear in the rail only after the "Bulk assessment" switch above it is turned on
 - A detector's name is a link to its explanation wherever the app shows one, now also in the assessment pane, its history and chart, and for MEM in the text on Epidemics and Pathogens
-- `episodic_detector()` detects outbreaks and epidemics in a data frame of cases and returns them as one, a row each, without a database, dashboard or configuration: week by week over a period, or once for the situation on one day; a date, a pathogen and a place are enough
+- `episodic_detector()` detects outbreaks and epidemics in a data frame of cases and returns them as one, a row each, without a database, dashboard or configuration: week by week over a period, or once for the situation on one day; a date, a pathogen and a place are enough, and `config` and `pathogen_config` change any detection setting
 - The column `case_rows` of its result says which rows of the data each outbreak and epidemic consists of
 - `episodic_line_list()` makes the line list of an outbreak found: its cases by person, place and time, with empty columns for what has to be asked, such as the day of onset, symptoms and exposures
 - Buttons, choices, fields and cards look the same on every screen of the app, with one blue, that of the navigation bar, for links and for what is filled or chosen
