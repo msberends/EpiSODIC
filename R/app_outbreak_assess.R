@@ -539,9 +539,6 @@ episodic_ui_ov_actions <- function(m, rec, lang) {
   )
 }
 
-#' Everything that happened to the outbreak, newest first
-#' @keywords internal
-#' @noRd
 #' The record-and-next shortcut as the key hints spell it
 #'
 #' Ctrl and Cmd both work; the page shows the Mac spelling on a Mac.
@@ -554,6 +551,9 @@ episodic_ov_keys_record <- "Ctrl Enter"
 #' @noRd
 episodic_ov_keys_record_mac <- "\u2318 Enter"
 
+#' Everything that happened to the outbreak, newest first
+#' @keywords internal
+#' @noRd
 episodic_ov_history_rows <- function(m, rec, lang) {
   rows <- list()
   add <- function(at, kind, what, when, text = NA_character_) {
