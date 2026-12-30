@@ -966,7 +966,7 @@ episodic_ui_also_counted <- function(pathogens,
 
 #' The line naming a pathogen's former name, if it has one
 #'
-#' Shown under a pathogen's formal name where an epidemiologist reads it
+#' Shown under a pathogen's formal name where an assessor reads it
 #' first (the dossier header, the Pathogen names screen), so that a
 #' renamed species is recognised under the name colleagues and older
 #' reports still use. The former name is from

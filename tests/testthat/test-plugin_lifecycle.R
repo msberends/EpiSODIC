@@ -127,7 +127,7 @@ test_that("a plugin receives only the parts of the data it holds permission for"
   withr::defer(DBI::dbDisconnect(setup$con))
   plugin <- list(id = "p", version = "1", trigger = "button")
   config <- episodic_config_resolve(NA)
-  context <- list(cluster_id = setup$cluster_id, user = list(username = "epi", role = "epidemiologist"))
+  context <- list(cluster_id = setup$cluster_id, user = list(username = "epi", role = "assessor"))
 
   summary_only <- episodic_plugin_payload(setup$con, plugin, "cluster_summary", context, config, "nl")
   expect_identical(summary_only$cluster$cluster_id, setup$cluster_id)

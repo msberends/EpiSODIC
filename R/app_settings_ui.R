@@ -475,9 +475,9 @@ episodic_ui_settings_user_row <- function(user,
       class = "episodic-select episodic-settings-user-role",
       `data-user-id` = user$user_id,
       shiny::tags$option(
-        value = "epidemiologist",
-        selected = if (identical(user$role, "epidemiologist")) NA else NULL,
-        episodic_tr("settings.users.role.epidemiologist", lang = lang)
+        value = "assessor",
+        selected = if (identical(user$role, "assessor")) NA else NULL,
+        episodic_tr("settings.users.role.assessor", lang = lang)
       ),
       shiny::tags$option(
         value = "viewer",
@@ -567,8 +567,8 @@ episodic_ui_settings_user_create_form <- function(lang = Sys.getenv("EPISODIC_LA
           id = "stg_user_new_role",
           class = "episodic-settings-input",
           shiny::tags$option(
-            value = "epidemiologist",
-            episodic_tr("settings.users.role.epidemiologist", lang = lang)
+            value = "assessor",
+            episodic_tr("settings.users.role.assessor", lang = lang)
           ),
           shiny::tags$option(
             value = "viewer",

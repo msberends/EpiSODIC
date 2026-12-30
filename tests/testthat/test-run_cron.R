@@ -660,7 +660,7 @@ test_that("muting a stream suppresses its new detections, and unmuting restores 
     "Muter",
     "m@example.org",
     "x",
-    "epidemiologist"
+    "assessor"
   )
   episodic_db_stream_mute_insert(
     con,

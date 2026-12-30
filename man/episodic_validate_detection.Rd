@@ -158,7 +158,7 @@ on.}
 }
 \description{
 The dashboard's Performance screen measures this
-instance against its own epidemiologists' verdicts. That is the right
+instance against its own assessors' verdicts. That is the right
 operational metric and a circular one for a paper: it reports what the
 board thought of what the system showed them, and an outbreak the
 detectors miss never becomes a cluster for anyone to have an opinion

@@ -85,7 +85,7 @@ Only `lab_number` and `patient_key` need to reach EpiSODIC as their own columns 
 
 Two isolates from *one* culture, reported separately (e.g. two *E. coli* isolates with different antibiograms), collapse to one case if they share `patient_key`, `pathogen` and a `sample_date` within one episode of each other - **by design**. For counting cases and detecting clusters, one patient's one positive culture on one day is one epidemiological event, however many isolates or antibiogram rows your lab reported for it; counting it twice would inflate every downstream signal - the epi curve, the Farrington baseline, the priority score, all of it.
 
-`lab_number` still ties both rows back to the same culture even though only one survives deduplication as "the case" (and is now shown on the line list, so an epidemiologist can look the rest up in the source system if needed). Antibiogram-level detail - which isolate had which resistance pattern - is not itself part of the case data requirements, and is a separate concern from whether EpiSODIC counts one case or two: nothing in the detection or reconciliation algorithms needs it, since they work from case counts, not resistance phenotypes. The one exception is a marker that makes the case a case of something else as well, such as a carbapenemase; the next section describes it.
+`lab_number` still ties both rows back to the same culture even though only one survives deduplication as "the case" (and is now shown on the line list, so an assessor can look the rest up in the source system if needed). Antibiogram-level detail - which isolate had which resistance pattern - is not itself part of the case data requirements, and is a separate concern from whether EpiSODIC counts one case or two: nothing in the detection or reconciliation algorithms needs it, since they work from case counts, not resistance phenotypes. The one exception is a marker that makes the case a case of something else as well, such as a carbapenemase; the next section describes it.
 
 ### Resistance markers
 
@@ -284,7 +284,7 @@ Every argument is vectorised: pass length-`n` vectors/lists to add `n` clusters 
   an aggregate count; the cluster still gets created, its epi
   curve/demography/geography panels just have nothing to draw.
 - It never closes on its own: `episodic_cron()`'s reconciliation and
-  automatic closure both skip it, so it stays open until an epidemiologist
+  automatic closure both skip it, so it stays open until an assessor
   records a verdict on it, the same as any other cluster.
 - Its priority score is computed the same way a detected cluster's is
   (unless you override it), so the two sort comparably on the dashboard.

@@ -45,7 +45,7 @@ test_that("the report panel offers to render a report only to someone signed in"
     user_id = 1L,
     username = "jdoe",
     full_name = "Jane Doe",
-    role = "epidemiologist",
+    role = "assessor",
     stringsAsFactors = FALSE
   )
 
@@ -227,7 +227,7 @@ test_that("the notes panel namespaces its elements", {
     user_id = 1L,
     username = "jdoe",
     full_name = "Jane Doe",
-    role = "epidemiologist",
+    role = "assessor",
     stringsAsFactors = FALSE
   )
 

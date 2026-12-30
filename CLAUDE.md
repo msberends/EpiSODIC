@@ -41,8 +41,8 @@ case data (data frame)
     -> dispatch due scheduled reports and scheduled exports (after commit)
     -> run plugins triggered by run_committed (after the run row is final)
   -> episodic_app()           # Shiny dashboard
-    -> epidemiologist assesses outbreaks (Outbreaks screen)
-    -> epidemiologist assesses epidemics and records declarations (Epidemics screen)
+    -> assessor assesses outbreaks (Outbreaks screen)
+    -> assessor assesses epidemics and records declarations (Epidemics screen)
     -> outbreak reports rendered
 ```
 
@@ -82,7 +82,7 @@ The geography a run uses is resolved once from that run's own config and passed 
 
 Single schema in `inst/sql/schema.sql` (SQLite dialect), adapted at load time for MariaDB/MySQL. The MariaDB adapter derives table-level `FOREIGN KEY` clauses from inline `REFERENCES` (MySQL silently discards inline references), and applies the schema with `FOREIGN_KEY_CHECKS = 0`.
 
-The schema is versioned (`episodic_schema_version` in `R/schema_migrate.R`), from a baseline (`episodic_schema_baseline`, currently 25). A database below the baseline, or with no version, was written by a pre-release EpiSODIC: connecting, `episodic_db_migrate()` and `episodic_cron()` all refuse it with `episodic_db_schema_prerelease_message()`, and it is recreated with `episodic_db_create()`. `episodic_cron()` auto-migrates a database between the baseline and the current version via `episodic_run_cron_connect()` unless `database.auto_migrate` is `false`. Until the first release, a schema change may instead be made in place with the baseline reset (version numbers are never reused). From the first release onwards the baseline is frozen: any change to `inst/sql/schema.sql` means bumping the version constant and adding a matching entry to `episodic_db_migrations()`, a function `(con, dialect)` that is idempotent, runs inside a transaction, and never drops or rewrites data. Never remove an old migration.
+The schema is versioned (`episodic_schema_version` in `R/schema_migrate.R`), from a baseline (`episodic_schema_baseline`, currently 26). A database below the baseline, or with no version, was written by a pre-release EpiSODIC: connecting, `episodic_db_migrate()` and `episodic_cron()` all refuse it with `episodic_db_schema_prerelease_message()`, and it is recreated with `episodic_db_create()`. `episodic_cron()` auto-migrates a database between the baseline and the current version via `episodic_run_cron_connect()` unless `database.auto_migrate` is `false`. Until the first release, a schema change may instead be made in place with the baseline reset (version numbers are never reused). From the first release onwards the baseline is frozen: any change to `inst/sql/schema.sql` means bumping the version constant and adding a matching entry to `episodic_db_migrations()`, a function `(con, dialect)` that is idempotent, runs inside a transaction, and never drops or rewrites data. Never remove an old migration.
 
 Write ownership is strict: cron-owned tables are written only by `episodic_cron()`, app-owned tables only by the Shiny app (append-only, event-sourced). Three deliberate exceptions: `episodic_add_manual_cluster()` writes to cron-owned tables for `origin = 'manual'` clusters, `episodic_add_user()` writes to `episodic_app_user`, and `episodic_export_event` is written by the export itself, whichever process runs it (`episodic_cases_export()` from a script, the cron's scheduled exports, the dashboard's download button), insert-only, through `episodic_db_export_record()`. `episodic_plugin_run_event` is the same kind of exception: written by whichever process ran the plugin (a dossier button, the cron's hook, `episodic_plugin_run()`), insert-only, through `episodic_db_plugin_run_record()`. So are `episodic_pathogen_decision_event` and `episodic_pathogen_custom`: app-owned, written also by `episodic_pathogen_decide()` and `episodic_pathogen_add()` from the console, insert-only, admins only. `episodic_instance` belongs to the database: written once by `episodic_db_create()`, never by either process.
 
@@ -139,8 +139,10 @@ Email bodies can be operator Quarto templates (`EPISODIC_MAIL_TEMPLATE_NEW_CLUST
 
 ### Roles
 
-- `epidemiologist`: read + write (assess, classify, close, mute, declare, render reports)
+- `assessor`: read + write (assess, classify, close, mute, declare, render reports)
 - `viewer`: read-only (sees everything but cannot record assessments or declarations)
+
+`is_admin` is not a role but a right on top of either: it opens the Settings screen. In the app and its documentation the person who assesses is the assessor, not the epidemiologist: the role is typically, but not necessarily, held by one (see `vignette("deployment")`).
 
 `access.require_login` ships `false`; fails closed on anything it cannot read as `false`. The app reconnects after a dropped connection (`session$allowReconnect("force")`); a sign-in carries over through a resume token in the tab's sessionStorage, stored hashed in the app-owned, insert-only `episodic_app_resume_event`, valid for `access.resume_minutes` since last use, revoked on sign-out. Both sign-in outcomes are recorded (success as event, failure in `episodic_app_login_failure`). The auth endpoint reveals nothing about which failure reason applied.
 

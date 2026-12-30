@@ -261,7 +261,7 @@ test_that("the notes observer writes a version only when the note changed", {
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   user <- episodic_db_user_by_id(env$con, user_id)
 
@@ -323,7 +323,7 @@ test_that("the notes observer bumps notes_version on every submit, written or no
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   user <- episodic_db_user_by_id(env$con, user_id)
   version <- shiny::reactiveVal(0L)

@@ -30,7 +30,7 @@ simulated_cases <- function() {
 if (!file.exists(db_path)) {
   # First run only: a representative synthetic dataset - five years of
   # seasonal baseline across every institution/pathogen/PC combination,
-  # with simulated outbreaks in it - and one epidemiologist account to
+  # with simulated outbreaks in it - and one assessor account to
   # sign in with.
   episodic_cron(
     db_path,

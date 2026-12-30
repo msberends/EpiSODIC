@@ -48,7 +48,7 @@ episodic_app_instance <- function(con, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 
 #' The screens that describe the instance rather than a cluster
 #'
-#' The navigation bar carries the three screens an epidemiologist moves
+#' The navigation bar carries the three screens an assessor moves
 #' between while assessing a signal. These are about the system: what it
 #' watches, what it did, how well it detects, what it is, how it is
 #' configured, and what it counts each pathogen name as. They are read occasionally rather than daily, and a

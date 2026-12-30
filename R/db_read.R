@@ -364,7 +364,7 @@ episodic_db_clusters_suppressed_by <- function(con, cluster_id) {
 #' part of a hospital, an area is part of a province. It deliberately does
 #' not link the two chains, because letting a diffuse regional signal
 #' suppress a real ward outbreak would hide the more actionable of the
-#' two. But the epidemiologist still has to know: a regional norovirus rise
+#' two. But the assessor still has to know: a regional norovirus rise
 #' driven by a ward outbreak and a nursing home is one set of cases in
 #' three dossiers, and reading any of them without the others is reading
 #' it wrong. These are the clusters that share cases with this one and
@@ -401,7 +401,7 @@ episodic_db_clusters_linked_to <- function(con, cluster_id) {
 #' Two care homes with norovirus in the same January weeks are two
 #' outbreaks, each with its own dossier, and they may or may not be
 #' related: a shared member of staff, a transfer, a common supplier, or
-#' nothing but the season. Whether they are is the epidemiologist's
+#' nothing but the season. Whether they are is the assessor's
 #' question; that they are concurrent is a fact, and each dossier names
 #' the other so the question is asked. No claim is made beyond that: the
 #' relation is never stored, never suppresses either, and is computed

@@ -363,7 +363,7 @@ test_that("the Instance screen offers the six screens the bar no longer carries"
     user_id = 1L,
     username = "jdoe",
     full_name = "Jane Doe",
-    role = "epidemiologist",
+    role = "assessor",
     is_admin = 1L,
     stringsAsFactors = FALSE
   )

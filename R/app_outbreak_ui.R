@@ -269,7 +269,7 @@ episodic_ui_ov_rail <- function(rail,
   epidemic <- identical(kind, "epidemic")
   # Epidemics are assessed one at a time: a season declaration is a
   # decision about one season, so their rail has no checkboxes.
-  can_assess <- episodic_user_is_epidemiologist(current_user) && !epidemic
+  can_assess <- episodic_user_is_assessor(current_user) && !epidemic
   n <- nrow(rail)
   counts <- if (epidemic) {
     c(

@@ -23,7 +23,7 @@
 #
 # Its headline is built from fixed sentences only, each with a condition
 # (ui-redesign/pathogens_headline_rules.md, approved 2026-12-28). It
-# states counts, MEM thresholds and what epidemiologists recorded; it
+# states counts, MEM thresholds and what assessors recorded; it
 # never says that a season has started unless one was declared, never
 # calls an unassessed signal an outbreak or an epidemic, and never names
 # a cause.

@@ -29,7 +29,7 @@
 # record of a plugin run.
 #
 # A plugin button appears on the outbreak or epidemic dossier for an
-# epidemiologist, never for a viewer or a visitor who has not signed in,
+# assessor, never for a viewer or a visitor who has not signed in,
 # and the handler checks the role again. A plugin that receives a
 # cluster's cases asks for confirmation first, naming where they go.
 
@@ -629,7 +629,7 @@ episodic_app_server_plugins <- function(input,
 
   buttons_for <- function(placement, cluster_id) {
     user <- current_user()
-    if (!isTRUE(access_granted()) || !episodic_user_is_epidemiologist(user) || is.null(cluster_id)) {
+    if (!isTRUE(access_granted()) || !episodic_user_is_assessor(user) || is.null(cluster_id)) {
       return(NULL)
     }
     plugins <- tryCatch(
@@ -648,10 +648,10 @@ episodic_app_server_plugins <- function(input,
   })
 
   # Re-checked on the server: the button being on screen is what an
-  # epidemiologist sees, not what is enforced.
+  # assessor sees, not what is enforced.
   runnable_for <- function(request) {
     user <- episodic_auth_refresh_user(con, current_user())
-    if (!isTRUE(access_granted()) || !episodic_user_is_epidemiologist(user)) {
+    if (!isTRUE(access_granted()) || !episodic_user_is_assessor(user)) {
       return(NULL)
     }
     id <- request$plugin

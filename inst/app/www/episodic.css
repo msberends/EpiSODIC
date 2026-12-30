@@ -513,7 +513,7 @@ body {
   z-index: 1;
   margin: 0;
 }
-/* The cluster id, set beside the pathogen name in the rail list, so an epidemiologist can quote or search
+/* The cluster id, set beside the pathogen name in the rail list, so an assessor can quote or search
    by it without opening the dossier. */
 .episodic-rail-id {
   font-size: 0.808rem;

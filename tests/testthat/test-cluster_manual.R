@@ -26,7 +26,7 @@ test_that("episodic_add_manual_cluster() creates a single cluster with origin = 
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   DBI::dbDisconnect(con)
 
@@ -91,7 +91,7 @@ test_that("episodic_add_manual_cluster() is vectorised: one call creates several
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   DBI::dbDisconnect(con)
 
@@ -131,7 +131,7 @@ test_that("episodic_add_manual_cluster() validates before writing anything, and 
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   DBI::dbDisconnect(con)
 
@@ -191,7 +191,7 @@ test_that("a manual cluster is excluded from episodic_reconcile_stream()'s match
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
 
   # Fetch the stream identity app_read_setup() already built, so the
@@ -337,7 +337,7 @@ test_that("manual cluster at an epidemic-scale level gets scale = 'epidemic'", {
     full_name = "Tester",
     email = "t@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   DBI::dbDisconnect(con)
 
@@ -372,7 +372,7 @@ test_that("a manual cluster is filed under its pathogen's formal name and id, an
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   DBI::dbDisconnect(con)
   add <- function(pathogen) {

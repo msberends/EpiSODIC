@@ -308,7 +308,7 @@ episodic_in_model <- function(con, institution_id, data, period, lang = Sys.gete
   }, numeric(1))
 
   # Signals of the same pathogens open anywhere else, newest first: what
-  # an epidemiologist looking at this institution would want to know is
+  # an assessor looking at this institution would want to know is
   # going on around it. Only pathogens it has had an outbreak of.
   pathogens_here <- unique(all_here$pathogen)
   elsewhere <- episodic_in_open_elsewhere(con, pathogens_here, institution_id, lang = lang)

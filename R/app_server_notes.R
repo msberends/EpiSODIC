@@ -26,7 +26,7 @@
 #'   signed in - unlike
 #'   `episodic_app_server_report()`/`episodic_app_server_assessment_actions()`,
 #'   this is deliberately not further gated on
-#'   `episodic_user_is_epidemiologist()`: the notes panel is open to any
+#'   `episodic_user_is_assessor()`: the notes panel is open to any
 #'   role. The DOM/onclick is still not a trust boundary, so a session
 #'   whose account was deactivated mid-session is still refused
 #'   server-side.

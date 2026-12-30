@@ -263,7 +263,7 @@ episodic_plugin_uninstall <- function(id, episodic_config_path = Sys.getenv("EPI
 #'
 #' What the database holds about the cluster, never a derived screen
 #' state: the dossier's figures, its stream, and the latest classification
-#' an epidemiologist recorded. `label` is the cluster's reference as the
+#' an assessor recorded. `label` is the cluster's reference as the
 #' dashboard writes it in `lang` (`O-12`, `U-12` in Dutch).
 #' @keywords internal
 #' @noRd

@@ -18,7 +18,7 @@
 # ===================================================================== #
 
 # The Epidemics screen: a rail of open epidemics, a dossier with
-# seasonal evidence, and the assessment pane an epidemiologist declares
+# seasonal evidence, and the assessment pane an assessor declares
 # the season in.
 #
 # The screen's own three-pane body is in `episodic_app_ui()`, beside the

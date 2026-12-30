@@ -192,7 +192,7 @@ test_that("time-to-detection excludes a cluster the backfill opened, and the res
   expect_equal(backfilled$to_detection$n, 0)
   expect_true(is.na(backfilled$to_detection$median_days))
 
-  # The two measured from `opened_at` forwards time an epidemiologist
+  # The two measured from `opened_at` forwards time an assessor
   # rather than a detector, so they are as honest here as anywhere and
   # are not excluded.
   user_id <- episodic_db_app_user_insert(

@@ -11,11 +11,11 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-[**Notifications**](https://msberends.github.io/EpiSODIC/articles/notifications.html) is for your epidemiologists: it alerts them the moment a cluster needs assessing. Scheduled reports are for everyone else who needs to follow a cluster without ever opening the dashboard - a ward manager, a department head, a referring physician, or any colleague with no EpiSODIC account, or only a `viewer` one. An epidemiologist puts a cluster on a recurring schedule from its dossier; from then on, `episodic_cron()` emails the outbreak report to a list of addresses, every N days, for as long as the cluster stays active.
+[**Notifications**](https://msberends.github.io/EpiSODIC/articles/notifications.html) is for your assessors: it alerts them the moment a cluster needs assessing. Scheduled reports are for everyone else who needs to follow a cluster without ever opening the dashboard - a ward manager, a department head, a referring physician, or any colleague with no EpiSODIC account, or only a `viewer` one. An assessor puts a cluster on a recurring schedule from its dossier; from then on, `episodic_cron()` emails the outbreak report to a list of addresses, every N days, for as long as the cluster stays active.
 
 ## Setting up a schedule
 
-Open a cluster's dossier and scroll to the Reports panel. Below the render-on-demand button, a signed-in `epidemiologist` sees a "Scheduled reports" section:
+Open a cluster's dossier and scroll to the Reports panel. Below the render-on-demand button, a signed-in `assessor` sees a "Scheduled reports" section:
 
 - **Send every** - the cadence, in days.
 - **Recipient email addresses** - one or more, separated by a comma or
@@ -31,7 +31,7 @@ Open a cluster's dossier and scroll to the Reports panel. Below the render-on-de
 
 Saving replaces any previous schedule for that cluster - there is only ever one active schedule per cluster, and setting a new one (even just to change the recipient list) resets its cadence: the very next cron run sends a report under the new settings, confirming the change took effect rather than leaving you to wait out the old interval.
 
-An epidemiologist can cancel a schedule at any time from the same panel. Every change is recorded as an event, the same way a cluster note is - nothing is ever silently overwritten.
+An assessor can cancel a schedule at any time from the same panel. Every change is recorded as an event, the same way a cluster note is - nothing is ever silently overwritten.
 
 ## Cadence and delivery
 
@@ -49,7 +49,7 @@ Each cron run checks every cluster's current schedule:
   Further updates about a cluster that is no longer live would be
   noise, not news.
 
-The report is delivered as a self-contained HTML file attached to the email - the same file `episodic_report_render()` produces on demand, opened directly in a browser, needing neither a dashboard login nor a network connection back to your instance. Every send, sent or failed, is logged; the Reports panel shows the most recent attempt so an epidemiologist can see at a glance whether a schedule is actually reaching anyone.
+The report is delivered as a self-contained HTML file attached to the email - the same file `episodic_report_render()` produces on demand, opened directly in a browser, needing neither a dashboard login nor a network connection back to your instance. Every send, sent or failed, is logged; the Reports panel shows the most recent attempt so an assessor can see at a glance whether a schedule is actually reaching anyone.
 
 ## What changed since last time
 

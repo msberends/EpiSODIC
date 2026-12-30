@@ -20,7 +20,7 @@
 #' Wire the dossier's report-render-on-demand button
 #'
 #' Re-resolves `current_user()` with `episodic_auth_refresh_user()` and
-#' re-checks `episodic_user_is_epidemiologist()` server-side before
+#' re-checks `episodic_user_is_assessor()` server-side before
 #' rendering, same as every other write action (the DOM/onclick is not a
 #' trust boundary, and an account deactivated or demoted mid-session must
 #' not keep writing on its already-open session). The report is written
@@ -81,7 +81,7 @@ episodic_app_server_report <- function(input,
 
   shiny::observeEvent(input$report_render_submit, {
     user <- episodic_auth_refresh_user(con, current_user())
-    shiny::req(episodic_user_is_epidemiologist(user))
+    shiny::req(episodic_user_is_assessor(user))
     render_error(NULL)
 
     output_dir <- tryCatch(

@@ -51,7 +51,7 @@ test_that("episodic_ui_report_schedule_section() keeps an existing schedule visi
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   episodic_db_report_subscription_event_insert(
     env$con,
@@ -83,7 +83,7 @@ test_that("episodic_ui_report_schedule_section() shows the finalised note instea
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   event_id <- episodic_db_report_subscription_event_insert(
     env$con,

@@ -967,7 +967,7 @@ episodic_db_run_finish <- function(con,
 
 #' Log one attempted scheduled-report send
 #'
-#' Always inserted, sent or failed - a schedule an epidemiologist set up
+#' Always inserted, sent or failed - a schedule an assessor set up
 #' for colleagues without EpiSODIC access must leave a trail even when
 #' the send itself failed (channel misconfigured, SMTP unreachable),
 #' since nobody watching a dashboard will otherwise notice a silent gap

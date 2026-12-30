@@ -75,7 +75,7 @@ reference_plugin_run <- function(env = parent.frame()) {
     run = function() {
       episodic_plugin_invoke(
         setup$con, plugin,
-        list(cluster_id = setup$cluster_id, user = list(username = "epi1", role = "epidemiologist")),
+        list(cluster_id = setup$cluster_id, user = list(username = "epi1", role = "assessor")),
         "headless", episodic_config_resolve(instance$config_path),
         lang = "en"
       )

@@ -11,13 +11,13 @@ demand - to a list of addresses, as an attachment. It exists for
 people who need to follow a cluster without an EpiSODIC account, or
 with only a \code{viewer} one: a ward manager, a department head, a
 referring physician. This is deliberately not the same thing as
-\link{episodic_notifications}: those alert \emph{epidemiologists} that
+\link{episodic_notifications}: those alert \emph{assessors} that
 something needs assessing; a scheduled report keeps \emph{everyone else}
 informed once it is being watched, on a cadence they chose, without
 needing to open the dashboard at all.
 }
 \details{
-An \code{epidemiologist} sets a schedule from the cluster's Reports panel:
+An \code{assessor} sets a schedule from the cluster's Reports panel:
 an interval in days, one or more recipient addresses, which
 already-configured, email-capable notification channel to send
 through (\code{smtp}, \code{sendmail} or \code{microsoft365} - see
@@ -40,6 +40,6 @@ every attempt, sent or failed, is logged to
 \code{episodic_report_subscription_send}. A schedule stops automatically,
 after one final report, the run a cluster closes, merges, or is
 suppressed - further updates about an inactive cluster would be noise
-rather than news. An epidemiologist can also cancel a schedule
+rather than news. An assessor can also cancel a schedule
 outright at any time.
 }

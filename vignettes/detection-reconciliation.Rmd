@@ -11,7 +11,7 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-This vignette walks through how a laboratory result becomes an outbreak or epidemic dossier an epidemiologist can act on: detection, scale routing, reconciliation, and suppression across runs.
+This vignette walks through how a laboratory result becomes an outbreak or epidemic dossier an assessor can act on: detection, scale routing, reconciliation, and suppression across runs.
 
 ## The lattice: streams, not one big feed
 
@@ -76,7 +76,7 @@ The names below are those of the configuration file. The dashboard and the repor
   with no configuration. MEM runs at province (L4) and region (L5) by
   default, configurable via `mem.levels`.
 
-A stream's own history feeds back into its baseline: a period an epidemiologist confirmed as a real epidemic is left out of the baseline Farrington and CUSUM fit for that stream on subsequent runs, so last winter's outbreak does not silently raise this winter's threshold. Its weeks are missing from the baseline, not weeks without cases: counted as zero, they would lower what is expected of the next season instead. The weeks being tested keep their real counts, so an epidemic that is confirmed and still going on is still detected. Where the confirmed periods leave too little to compare a week with, the run says that Farrington did not judge it.
+A stream's own history feeds back into its baseline: a period an assessor confirmed as a real epidemic is left out of the baseline Farrington and CUSUM fit for that stream on subsequent runs, so last winter's outbreak does not silently raise this winter's threshold. Its weeks are missing from the baseline, not weeks without cases: counted as zero, they would lower what is expected of the next season instead. The weeks being tested keep their real counts, so an epidemic that is confirmed and still going on is still detected. Where the confirmed periods leave too little to compare a week with, the run says that Farrington did not judge it.
 
 ## Denominators and testing intensity
 
@@ -88,7 +88,7 @@ A count of positives rises when there is more infection, and also when more peop
 
 What does hold for every detector is that repeat testing of the same patient does not inflate a count. Before any detector sees the data, `episodic_cron()` deduplicates positives to one case per patient per pathogen per episode (`episode_days` in the pathogen configuration, through `AMR::get_episode()`), including against episodes already stored from earlier runs. Follow-up cultures and repeated screening swabs within one episode therefore add nothing. Testing *more patients* is not corrected for.
 
-Positivity metadata (`denominators`, optional) is an interpretive aid only and never a detection input. When supplied, the dossier and the Pathogen screen show tests performed and positivity per week, so an epidemiologist can see whether a rise in cases coincided with a rise in testing. It is not used in detection because it can only be produced meaningfully for closed test panels such as multiplex PCR, not for open-ended culture, so a detector that relied on it would behave differently per pathogen depending on how it happens to be diagnosed.
+Positivity metadata (`denominators`, optional) is an interpretive aid only and never a detection input. When supplied, the dossier and the Pathogen screen show tests performed and positivity per week, so an assessor can see whether a rise in cases coincided with a rise in testing. It is not used in detection because it can only be produced meaningfully for closed test panels such as multiplex PCR, not for open-ended culture, so a detector that relied on it would behave differently per pathogen depending on how it happens to be diagnosed.
 
 ## Scale routing: outbreaks and epidemics
 
@@ -98,7 +98,7 @@ Outbreaks are identified as `O-{id}` and epidemics as `E-{id}` in English. Both 
 
 ## Reconciliation: turning detections into outbreaks and epidemics
 
-Detection alone produces a burst of raised signals every run, the same underlying outbreak would otherwise appear as a new row every single time it is still elevated. Reconciliation, run per stream immediately after detection inside the same transaction, is what turns that into a small number of *persistent* outbreaks and epidemics an epidemiologist can actually track:
+Detection alone produces a burst of raised signals every run, the same underlying outbreak would otherwise appear as a new row every single time it is still elevated. Reconciliation, run per stream immediately after detection inside the same transaction, is what turns that into a small number of *persistent* outbreaks and epidemics an assessor can actually track:
 
 1. Detections from different detectors whose intervals overlap merge
    into one candidate episode. Where MEM and an outbreak detector flag
@@ -114,7 +114,7 @@ Detection alone produces a burst of raised signals every run, the same underlyin
 3. An outbreak nobody has seen a new candidate for gets its
    `runs_since_detected` counter incremented; past a threshold, if it has
    never been assessed at all, it closes itself automatically, a plain
-   system closure, no verdict attached. An outbreak an epidemiologist has
+   system closure, no verdict attached. An outbreak an assessor has
    actually classified, whether as noise or as worth watching, is never
    auto-closed by any verdict of its own, closing it always takes a
    person's deliberate decision from the assessment form's own closure
@@ -133,7 +133,7 @@ cluster keeps its whole window rather than guess.
 
 ### Epidemic closure
 
-Seasonal epidemics close automatically when the weekly case count drops below the post-epidemic threshold (`ended_reason = 'post_epidemic_threshold'`). As a backstop for noisy series that never cross cleanly, closure also fires when the evaluated week's count is back at or below the pre-epidemic threshold in a week inside the pathogen's derived trough (`ended_reason = 'trough'`). The trough on its own is a calendar rather than a measurement: an epidemic running out of season, with its count still above the pre-epidemic threshold, stays open until the post-epidemic threshold or an epidemiologist's declaration ends it. Non-seasonal epidemics close on the same `case_free_days` and `stale_open_days` rules as outbreaks.
+Seasonal epidemics close automatically when the weekly case count drops below the post-epidemic threshold (`ended_reason = 'post_epidemic_threshold'`). As a backstop for noisy series that never cross cleanly, closure also fires when the evaluated week's count is back at or below the pre-epidemic threshold in a week inside the pathogen's derived trough (`ended_reason = 'trough'`). The trough on its own is a calendar rather than a measurement: an epidemic running out of season, with its count still above the pre-epidemic threshold, stays open until the post-epidemic threshold or an assessor's declaration ends it. Non-seasonal epidemics close on the same `case_free_days` and `stale_open_days` rules as outbreaks.
 
 An epidemic's identity is preserved across the season anchor rollover: a rise that has not been closed keeps its cluster ID when the season label changes, and no spurious second epidemic is opened.
 
@@ -194,7 +194,7 @@ A case can count towards more than one pathogen: MRSA and *Staphylococcus aureus
   both NDM and an ESBL), the name on the rare-trigger list comes first,
   then the one with the higher severity weight.
 
-That leaves clusters which share cases and both stand: a regional norovirus rise driven by a ward outbreak and a nursing home is one set of cases in three dossiers. Rather than collapse them, the dossier says so, each names the others in its header and lists them under Related clusters. Two views of one rise, and the epidemiologist is told which is which.
+That leaves clusters which share cases and both stand: a regional norovirus rise driven by a ward outbreak and a nursing home is one set of cases in three dossiers. Rather than collapse them, the dossier says so, each names the others in its header and lists them under Related clusters. Two views of one rise, and the assessor is told which is which.
 
 ## Derived state, not a stored status
 
@@ -202,4 +202,4 @@ A cluster's displayed state (new, assessing, monitoring, closed, needs reassessm
 
 ## Declarations: a human act
 
-MEM's threshold crossing is a measurement. Declaring the season started is a decision with an author, a timestamp and policy consequences across multiple hospitals. The system raises the signal; a person declares. An epidemiologist records `season_started`, `season_not_yet` or `season_ended` through the assessment event stream on the Epidemics screen. Nothing in the system writes a declaration automatically.
+MEM's threshold crossing is a measurement. Declaring the season started is a decision with an author, a timestamp and policy consequences across multiple hospitals. The system raises the signal; a person declares. An assessor records `season_started`, `season_not_yet` or `season_ended` through the assessment event stream on the Epidemics screen. Nothing in the system writes a declaration automatically.

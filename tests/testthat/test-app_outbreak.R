@@ -79,7 +79,7 @@ test_that("the rail lists each open outbreak with an eight-week spark and its sh
 
   html <- as.character(episodic_ui_ov_rail(rail, lang = "en", current_user = NULL))
   expect_match(html, sprintf('data-cluster-id="%s"', s$cluster_id), fixed = TRUE)
-  # Bulk selection is for an epidemiologist: no checkbox for a reader
+  # Bulk selection is for an assessor: no checkbox for a reader
   # who is not signed in.
   expect_false(grepl("episodic-rail-select", html, fixed = TRUE))
   expect_false(grepl("data-ov-bulk-switch", html, fixed = TRUE))
@@ -108,7 +108,7 @@ test_that("a run's summaries put the outbreak's cases in its scope", {
   expect_identical(sum(m$scope$cases$self), 6L)
 })
 
-test_that("the assessment pane offers the five classifications to an epidemiologist only", {
+test_that("the assessment pane offers the five classifications to an assessor only", {
   s <- app_read_setup()
   on.exit(DBI::dbDisconnect(s$con))
   m <- episodic_ov_model(s$con, s$cluster_id, open = episodic_app_open_clusters(s$con, lang = "en"), lang = "en")

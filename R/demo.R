@@ -21,7 +21,7 @@
 #'
 #' The fastest way to see what EpiSODIC does: this single call creates a
 #' fresh database, generates several years of synthetic laboratory data,
-#' runs detection over it, creates a demo epidemiologist account, and opens the
+#' runs detection over it, creates a demo assessor account, and opens the
 #' dashboard - all without needing access to any real laboratory system or
 #' an instance configuration file. It needs nothing but the package: the
 #' shipped defaults, plus the few files it writes beside the database
@@ -39,7 +39,7 @@
 #'   that path, so it is deliberately not something the demo decides for
 #'   you.
 #' @param username,full_name,email,password Credentials for the demo
-#'   epidemiologist account this creates, so you can sign in and classify a
+#'   assessor account this creates, so you can sign in and classify a
 #'   cluster right away. These are placeholder values - change them for
 #'   anything beyond a local demo.
 #' @param launch If `TRUE` (default), opens the dashboard afterwards (see
@@ -275,7 +275,7 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     email = email,
     password = password,
     is_admin = TRUE,
-    role = "epidemiologist",
+    role = "assessor",
     # The one account in a throwaway database, whose password is printed
     # two lines below - there is nothing for a forced change to protect.
     # Recorded on the account, not arranged by `episodic_auth_must_change()`

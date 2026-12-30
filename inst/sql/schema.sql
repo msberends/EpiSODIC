@@ -578,7 +578,7 @@ CREATE INDEX idx_episodic_assessment_event_cluster ON episodic_assessment_event(
 -- 5.6.1 Cluster notes (app, append-only)
 --
 -- A free-text scratchpad per cluster, open to any signed-in role (not
--- gated on epidemiologist, unlike the assessment form) - distinct from
+-- gated on assessor, unlike the assessment form) - distinct from
 -- episodic_assessment_event, which is a formal verdict trail, not a
 -- place for informal working notes. Event-sourced like every other
 -- app-authored table: "current" is the most recent row per cluster_id.
@@ -856,8 +856,8 @@ CREATE TABLE episodic_app_user (
   full_name     TEXT NOT NULL,
   email         TEXT NOT NULL,
   password_hash TEXT NOT NULL,
-  role          TEXT NOT NULL CHECK (role IN ('epidemiologist', 'viewer')),
-  -- Additive to `role`: an admin is still either an epidemiologist or a
+  role          TEXT NOT NULL CHECK (role IN ('assessor', 'viewer')),
+  -- Additive to `role`: an admin is still either an assessor or a
   -- viewer for read/write purposes, and separately may see the Settings
   -- screen (episodic_user_is_admin()). Mutated the same insert-only way as
   -- role/is_active below, never via UPDATE.
@@ -886,7 +886,7 @@ CREATE TABLE episodic_app_user_event (
                   'admin_change', 'active_change')),
   actor_user_id INTEGER REFERENCES episodic_app_user(user_id),  -- who made the change; NULL for login/password_change (self-service)
   password_hash TEXT,                                            -- set only for password_change events
-  new_role      TEXT CHECK (new_role IS NULL OR new_role IN ('epidemiologist', 'viewer')), -- set only for role_change events
+  new_role      TEXT CHECK (new_role IS NULL OR new_role IN ('assessor', 'viewer')), -- set only for role_change events
   new_is_admin  INTEGER CHECK (new_is_admin IS NULL OR new_is_admin IN (0, 1)),  -- set only for admin_change events
   new_is_active INTEGER CHECK (new_is_active IS NULL OR new_is_active IN (0, 1)) -- set only for active_change events
 );
@@ -921,7 +921,7 @@ CREATE UNIQUE INDEX idx_episodic_report_render_version ON episodic_report_render
 -- Quarto render rather than after it.
 --
 -- A render takes seconds to tens of seconds, and two of them overlap
--- routinely: two epidemiologists on the same dossier, or a scheduled
+-- routinely: two assessors on the same dossier, or a scheduled
 -- dispatch while somebody has that dossier open. Reading the highest
 -- version_no in episodic_report_render and inserting a row with the
 -- next one after the render finishes gives both renders the same
@@ -949,7 +949,7 @@ CREATE TABLE episodic_report_version_claim (
 );
 
 -- app. Event-sourced, same shape as episodic_cluster_note: an
--- epidemiologist "sets" a schedule (an every-N-days cadence plus a
+-- assessor "sets" a schedule (an every-N-days cadence plus a
 -- recipient list, for colleagues with no EpiSODIC account and no need
 -- for one - see episodic_scheduled_reports_dispatch()) or "cancels" one;
 -- the current schedule for a cluster is always the latest row for that
@@ -975,7 +975,7 @@ CREATE INDEX idx_episodic_report_subscription_event_cluster ON episodic_report_s
 
 -- cron. One row per attempted send of a scheduled report - "attempted"
 -- because a failed send (channel misconfigured, SMTP unreachable) is
--- still logged, never silently dropped, so an epidemiologist can see why
+-- still logged, never silently dropped, so an assessor can see why
 -- a colleague never received an update. subscription_event_id pins the
 -- send to the exact schedule settings in effect at the time (recipients
 -- may since have changed); recipients is a snapshot of who it actually

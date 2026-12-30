@@ -731,7 +731,7 @@ episodic_app_server_factory <- function(db_path,
       notes_version()
       plugins_version()
       m <- ov_model()
-      can_assess <- episodic_user_is_epidemiologist(user)
+      can_assess <- episodic_user_is_assessor(user)
       plugins <- if (can_assess) {
         tryCatch(
           episodic_plugins_runnable(
@@ -913,7 +913,7 @@ episodic_app_server_factory <- function(db_path,
       notes_version()
       plugins_version()
       m <- ev_model()
-      can_assess <- episodic_user_is_epidemiologist(user)
+      can_assess <- episodic_user_is_assessor(user)
       plugins <- if (can_assess) {
         tryCatch(
           episodic_plugins_runnable(
@@ -946,7 +946,7 @@ episodic_app_server_factory <- function(db_path,
     # latest verdict, which is what the baseline feedback reads.
     shiny::observeEvent(input$epidemic_assess_submit, {
       user <- episodic_auth_refresh_user(con, current_user())
-      shiny::req(episodic_user_is_epidemiologist(user))
+      shiny::req(episodic_user_is_assessor(user))
       payload <- input$epidemic_assess_submit
       declaration <- payload$declaration %||% ""
       verdict <- payload$verdict %||% ""
@@ -1138,7 +1138,7 @@ episodic_app_server_factory <- function(db_path,
     })
 
     # The Activity screen's per-run detail. Everything shown here is
-    # already in the database; the point is that an epidemiologist reading
+    # already in the database; the point is that an assessor reading
     # the log can see why a run failed without asking whoever schedules
     # them - and read the whole message, not the line the table had room
     # for.

@@ -607,7 +607,7 @@ episodic_cron <- function(cases,
   )
 
   # Independent of whether this run's own detection succeeded: a
-  # schedule an epidemiologist set up promises a colleague an update
+  # schedule an assessor set up promises a colleague an update
   # every N days, and a transient detection failure - already rolled
   # back, changing nothing about the data a report would show - is not a
   # reason to also skip the report they are expecting. Every send
@@ -1369,7 +1369,7 @@ episodic_run_cron_body <- function(con,
       "reported twice.",
       # An unset stale_open_days on the run that reports the whole
       # archive is the setting deciding that none of what it opens can
-      # close on its own, which is the queue an epidemiologist arrives
+      # close on its own, which is the queue an assessor arrives
       # to; with it set, the sentence is an ordinary statement of what
       # the run did.
       severity = if (is.na(stale_days)) "warn" else "plain"
@@ -1575,7 +1575,7 @@ episodic_run_cron_body <- function(con,
     # detections for this stream ... so the same cause is not flagged again
     # and again"). A mute written, shown in the activity log and consulted
     # by nothing is a promise the dashboard makes and the pipeline breaks:
-    # an epidemiologist mutes a stream for a known seasonal peak and the
+    # an assessor mutes a stream for a known seasonal peak and the
     # next run opens a dossier on it regardless.
     #
     # Detections only. Reconciliation still runs below, so clusters that
@@ -1981,7 +1981,7 @@ episodic_run_cron_body <- function(con,
         verdicts <- events_for(cluster_id)$verdict
         verdicts <- verdicts[!is.na(verdicts)]
         # A season declaration never replaces the classification; on its own
-        # it is still an epidemiologist's assessment of the cluster.
+        # it is still an assessor's assessment of the cluster.
         classified <- verdicts[!verdicts %in% episodic_ev_declarations]
         utils::tail(if (length(classified) > 0) classified else c(NA_character_, verdicts), 1)
       }

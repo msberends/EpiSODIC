@@ -551,7 +551,7 @@ activity_login_env <- function() {
 
 test_that("a refused sign-in is recorded with which of the three reasons it was", {
   # The visitor is told nothing about why; the audit trail is told
-  # everything. An epidemiologist locked out by a deactivated account and
+  # everything. An assessor locked out by a deactivated account and
   # somebody working through a colleague's likely passwords look
   # identical from the login screen and must not look identical here.
   env <- activity_login_env()

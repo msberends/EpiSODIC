@@ -337,7 +337,7 @@ episodic_app_archive_load <- function(con,
 #'
 #' Each search term is a literal, case-insensitive substring of the
 #' pathogen or the place, never a regular expression: what an
-#' epidemiologist types into a search box is text, and a stray `(` or
+#' assessor types into a search box is text, and a stray `(` or
 #' `[` in it must find nothing rather than stop the screen with a regex
 #' error. Terms combine with ` AND ` and ` OR `, written in capitals with
 #' a space either side so that the words "and" and "or" inside a place

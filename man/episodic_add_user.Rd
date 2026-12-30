@@ -2,7 +2,7 @@
 % Please edit documentation in R/auth.R
 \name{episodic_add_user}
 \alias{episodic_add_user}
-\title{Create an Account for a New Epidemiologist or Viewer}
+\title{Create an Account for a New Assessor or Viewer}
 \usage{
 episodic_add_user(
   db_path = Sys.getenv("EPISODIC_DB", unset = NA),
@@ -10,7 +10,7 @@ episodic_add_user(
   full_name,
   email,
   password,
-  role = "epidemiologist",
+  role = "assessor",
   is_admin = FALSE,
   must_change = TRUE
 )
@@ -27,9 +27,9 @@ name, and email address.}
 as-is: it is hashed before it reaches the database, and the account
 holder is required to replace it on first sign-in.}
 
-\item{role}{Either \code{"epidemiologist"} (can classify and close clusters,
+\item{role}{Either \code{"assessor"} (can classify and close clusters,
 in addition to everything a viewer can do) or \code{"viewer"} (read-only -
-can see everything a signed-in epidemiologist sees, including
+can see everything a signed-in assessor sees, including
 patient-level line lists, but cannot record an assessment). Both
 roles require sign-in; there is no anonymous access to patient
 detail.}
@@ -37,7 +37,7 @@ detail.}
 \item{is_admin}{Whether the new account may also see the Settings
 screen (manage notification channels, other accounts, and export the
 configuration). Independent of \code{role} - an admin is still either an
-epidemiologist or a viewer for everything outside Settings.}
+assessor or a viewer for everything outside Settings.}
 
 \item{must_change}{Whether the account holder is required to replace
 \code{password} the first time they sign in. \code{TRUE} (the default) is

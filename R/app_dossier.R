@@ -37,7 +37,7 @@ episodic_ui_linelist_locked_panel <- function(lang = Sys.getenv("EPISODIC_LANGUA
 
 #' A free-text, markdown-formatted note per cluster
 #'
-#' Open to any signed-in role, not only epidemiologists - unlike the
+#' Open to any signed-in role, not only assessors - unlike the
 #' assessment rationale, this is a scratchpad, not a formal verdict. Two
 #' mutually-exclusive `<div>`s (rendered view, editable textarea) and two
 #' mutually-exclusive buttons ("edit" swaps to the textarea and reveals
@@ -371,7 +371,7 @@ episodic_ui_geo_panel <- function(obj,
       )
     },
     # A PC-to-province mapping that cannot be read is a configuration
-    # problem an epidemiologist reading this panel is the first to feel -
+    # problem an assessor reading this panel is the first to feel -
     # the provinces beside the postcodes simply stop appearing - so the
     # reason is here, in words, rather than only in the operator's log.
     if (!is.na(obj$concentration$province_error %||% NA_character_)) {
@@ -448,7 +448,7 @@ episodic_ui_geo_panel <- function(obj,
 #' The separator is written as a `\u00b7` escape rather than as a literal
 #' character, as everywhere else in this codebase: source parsed under a
 #' non-UTF-8 locale mangles the literal into the text `<U+00B7>`, which
-#' is then what an epidemiologist reads on the screen.
+#' is then what an assessor reads on the screen.
 #'
 #' The province code is shown exactly as configured, for the same reason
 #' `episodic_app_format_region()` does: an operator has to be able to see,
@@ -534,7 +534,7 @@ episodic_ui_places_panel <- function(con,
 #' The lattice watches these cases at several levels at once, and only one
 #' of those levels becomes a dossier. This panel is where the others go,
 #' so that "one cluster" never has to mean "we threw the other views
-#' away" - an epidemiologist can see that the ward outbreak in front of them is
+#' away" - an assessor can see that the ward outbreak in front of them is
 #' also what the hospital-level stream was flagging. Beside them, the
 #' outbreaks of the same pathogen elsewhere in the same weeks, which share
 #' no case and may or may not be related.
@@ -550,7 +550,7 @@ episodic_ui_related_panel <- function(con,
     return(NULL)
   }
 
-  # Both relations in one table, because to an epidemiologist they are one
+  # Both relations in one table, because to an assessor they are one
   # question - what else are these cases in? - and they differ only in
   # what was done about it: absorbed into this dossier, or left standing
   # as its own. That difference is what `unlinked_reason` carries: a
@@ -769,7 +769,7 @@ episodic_ui_linelist_downloads <- function(lang = Sys.getenv("EPISODIC_LANGUAGE"
 #'
 #' "The cron pre-renders for every cluster with a verdict of
 #' possible_epidemic or above; admins can re-render on demand, producing
-#' a new version". The button only renders for a signed-in epidemiologist,
+#' a new version". The button only renders for a signed-in assessor,
 #' matching every other write action; the version list itself is visible
 #' to anyone, since a rendered report's existence is not sensitive the
 #' way its line-list *contents* are. A version links to its report, in a
@@ -816,7 +816,7 @@ episodic_ui_report_panel <- function(con,
         })
       )
     },
-    if (episodic_user_is_epidemiologist(current_user)) {
+    if (episodic_user_is_assessor(current_user)) {
       shiny::tagList(
         shiny::uiOutput("report_render_error"),
         shiny::tags$button(
@@ -842,7 +842,7 @@ episodic_ui_report_panel <- function(con,
         )
       )
     },
-    if (episodic_user_is_epidemiologist(current_user)) {
+    if (episodic_user_is_assessor(current_user)) {
       episodic_ui_report_schedule_section(con, cluster_id, lang = lang)
     }
   )
@@ -856,7 +856,7 @@ episodic_ui_report_panel <- function(con,
 #' the form to set one up (no active schedule), or the current schedule
 #' plus its most recent send attempt and a cancel button - including,
 #' when the cron already ended it, a note saying so, rather than the
-#' cancel button silently doing nothing were an epidemiologist to click
+#' cancel button silently doing nothing were an assessor to click
 #' it on an already-finalised schedule.
 #' @keywords internal
 #' @noRd

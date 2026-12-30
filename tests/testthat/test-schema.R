@@ -117,7 +117,7 @@ test_that("a new SQLite database accepts the three declaration verdicts", {
     full_name = "Tester",
     email = "t@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
 
   for (verdict in c("season_started", "season_not_yet", "season_ended")) {

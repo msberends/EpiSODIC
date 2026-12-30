@@ -337,7 +337,7 @@ episodic_app_server_settings <- function(input,
     full_name <- trimws(input$stg_user_new_full_name %||% "")
     email <- trimws(input$stg_user_new_email %||% "")
     password <- input$stg_user_new_password %||% ""
-    role <- input$stg_user_new_role %||% "epidemiologist"
+    role <- input$stg_user_new_role %||% "assessor"
     is_admin_new <- isTRUE(input$stg_user_new_is_admin)
 
     problems <- character(0)
@@ -369,7 +369,7 @@ episodic_app_server_settings <- function(input,
     # Shiny input is client-controlled like any other - validated with a
     # clear message here rather than left to surface as an opaque CHECK
     # constraint violation from episodic_db_app_user_insert().
-    if (!role %in% c("epidemiologist", "viewer")) {
+    if (!role %in% c("assessor", "viewer")) {
       problems <- c(
         problems,
         episodic_tr("settings.users.err_role", lang = lang)

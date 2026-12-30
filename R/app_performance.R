@@ -541,7 +541,7 @@ episodic_performance_false_verdicts <- c("artefact", "expected_variation")
 #' The instance's overall positive predictive value, one per outbreak
 #'
 #' The figure the Instance screen's Performance card carries: of the
-#' outbreaks a detector fired on that an epidemiologist has since judged,
+#' outbreaks a detector fired on that an assessor has since judged,
 #' the share judged real. It counts each outbreak once, on its latest
 #' verdict, where the per-detector table counts every detector that
 #' flagged it, and it restricts to the same population that table does
@@ -717,7 +717,7 @@ episodic_performance_timeliness <- function(clusters, events, verdicts) {
   # median taken over the two mixed together is a number about neither.
   #
   # Only from this one measure. The two below run from `opened_at`
-  # forwards and time an epidemiologist rather than a detector, which is
+  # forwards and time an assessor rather than a detector, which is
   # as honest for a backfilled cluster as for any other. And PPV needs no
   # exclusion at all - it already counts only clusters carrying a
   # verdict, and a backfilled cluster that a person did assess is

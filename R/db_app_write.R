@@ -302,7 +302,7 @@ episodic_report_claimant <- function() {
 #' `episodic_report_subscription_current()`.
 #' @param con A [DBI::DBIConnection-class].
 #' @param cluster_id A cluster id.
-#' @param user_id The epidemiologist setting or cancelling the schedule.
+#' @param user_id The assessor setting or cancelling the schedule.
 #' @param action `"set"` or `"cancel"`.
 #' @param interval_days Send every this many days. `NA` when
 #'   `action = "cancel"`.
@@ -351,7 +351,7 @@ episodic_db_app_user_insert <- function(con,
                                         full_name,
                                         email,
                                         password_hash,
-                                        role = "epidemiologist",
+                                        role = "assessor",
                                         is_admin = FALSE,
                                         must_change = TRUE) {
   params <- list(

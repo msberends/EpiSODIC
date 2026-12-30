@@ -19,7 +19,7 @@
 # The Pathogens screen: what it counts must be what the case table holds,
 # and its headline may say only what its approved rules allow
 # (ui-redesign/pathogens_headline_rules.md): a season has started only
-# when an epidemiologist declared it, and an unassessed signal is a
+# when an assessor declared it, and an unassessed signal is a
 # signal.
 
 pv_run_date <- as.Date("2025-01-20")

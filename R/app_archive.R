@@ -20,7 +20,7 @@
 # Archive and Activity screens: read-only, reached from the top
 # navigation. Neither needs a sign-in - last winter's assessment is
 # exactly as useful a precedent for a signed-out visitor as it is for a
-# signed-in epidemiologist.
+# signed-in assessor.
 
 #' The five stream levels, ward to region, in lattice order
 #' @keywords internal

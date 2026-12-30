@@ -19,11 +19,15 @@
 
 #' How sign-in works
 #'
-#' EpiSODIC's dashboard is used by a small board of epidemiologists (the
-#' `"epidemiologist"` role - by definition, they assess clusters and
-#' classify them) and by `"viewer"` accounts for anyone who needs to see
-#' cluster detail, including patient-level data, without classifying
-#' anything themselves. Both roles sign in with a username and password;
+#' EpiSODIC's dashboard is used by a small board of assessors (the
+#' `"assessor"` role), who assess clusters and classify them, and by
+#' `"viewer"` accounts for anyone who needs to see cluster detail,
+#' including patient-level data, without classifying anything themselves.
+#' The assessor is typically a (post)graduate-trained epidemiologist
+#' specialising in infectious diseases, but the role can be given to
+#' another professional who is able to judge whether a number of cases is
+#' an outbreak, such as a clinical microbiologist or a senior infection
+#' prevention nurse. Both roles sign in with a username and password;
 #' there is no self-service registration - an administrator creates each
 #' account with [episodic_add_user()], and the new user sets their
 #' own password on first sign-in.
@@ -100,7 +104,7 @@ episodic_auth_latest_value <- function(con,
 #' The role currently in effect for a user
 #'
 #' @inheritParams episodic_auth_password_hash
-#' @return `"epidemiologist"` or `"viewer"`.
+#' @return `"assessor"` or `"viewer"`.
 #' @keywords internal
 #' @noRd
 episodic_auth_role <- function(con, user) {
@@ -145,7 +149,7 @@ episodic_auth_is_active <- function(con, user) {
 #' `role`/`is_admin`/`is_active` as they currently stand, not as the
 #' account was first added - this bundles the three
 #' `episodic_auth_latest_value()` calls into the row itself so callers
-#' downstream (e.g. `episodic_user_is_epidemiologist()`,
+#' downstream (e.g. `episodic_user_is_assessor()`,
 #' `episodic_user_is_admin()`) can keep reading `user$role`/`user$is_admin`
 #' directly.
 #'
@@ -173,7 +177,7 @@ episodic_auth_resolve_user <- function(con, user) {
 #' from the Settings screen. Every privileged write path
 #' (`episodic_app_server_assessment_actions()`, `episodic_app_server_report()`,
 #' `episodic_app_server_settings()`) calls this immediately before its own
-#' `episodic_user_is_epidemiologist()`/`episodic_user_is_admin()` check, so
+#' `episodic_user_is_assessor()`/`episodic_user_is_admin()` check, so
 #' authorization is decided from the database as of *this* write, not from
 #' whatever was true when the browser tab first signed in - an
 #' already-open session cannot keep writing once deactivated or demoted,
@@ -235,7 +239,7 @@ episodic_auth_must_change <- function(con, user) {
 #' outcome to them, since the sign-in exists to attribute assessments
 #' made by people already inside the building, not to hand a stranger a
 #' username oracle. What the *record* says is the opposite: which of the
-#' three it was, and the username as typed. An epidemiologist locked out
+#' three it was, and the username as typed. An assessor locked out
 #' by a deactivated account and somebody working through a colleague's
 #' likely passwords look identical from the login screen and must not
 #' look identical in the audit trail. Both appear on the Activity screen,
@@ -307,7 +311,7 @@ episodic_auth_change_password <- function(con, user_id, new_password) {
   invisible(NULL)
 }
 
-#' Create an Account for a New Epidemiologist or Viewer
+#' Create an Account for a New Assessor or Viewer
 #'
 #' There is no self-service registration: an account is added either
 #' from the Settings screen (by an `is_admin` account) or with this
@@ -327,16 +331,16 @@ episodic_auth_change_password <- function(con, user_id, new_password) {
 #' @param password A temporary plaintext password, never stored or logged
 #'   as-is: it is hashed before it reaches the database, and the account
 #'   holder is required to replace it on first sign-in.
-#' @param role Either `"epidemiologist"` (can classify and close clusters,
+#' @param role Either `"assessor"` (can classify and close clusters,
 #'   in addition to everything a viewer can do) or `"viewer"` (read-only -
-#'   can see everything a signed-in epidemiologist sees, including
+#'   can see everything a signed-in assessor sees, including
 #'   patient-level line lists, but cannot record an assessment). Both
 #'   roles require sign-in; there is no anonymous access to patient
 #'   detail.
 #' @param is_admin Whether the new account may also see the Settings
 #'   screen (manage notification channels, other accounts, and export the
 #'   configuration). Independent of `role` - an admin is still either an
-#'   epidemiologist or a viewer for everything outside Settings.
+#'   assessor or a viewer for everything outside Settings.
 #' @param must_change Whether the account holder is required to replace
 #'   `password` the first time they sign in. `TRUE` (the default) is
 #'   right for every real account: the password you type here has been
@@ -363,11 +367,11 @@ episodic_add_user <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
                               full_name,
                               email,
                               password,
-                              role = "epidemiologist",
+                              role = "assessor",
                               is_admin = FALSE,
                               must_change = TRUE) {
   rlang::check_installed("sodium")
-  role <- match.arg(role, c("epidemiologist", "viewer"))
+  role <- match.arg(role, c("assessor", "viewer"))
   con <- episodic_db_open(db_path)
   on.exit(DBI::dbDisconnect(con))
   invisible(episodic_db_app_user_insert(
@@ -395,7 +399,7 @@ episodic_add_user <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
 #' @param user_id The account being changed.
 #' @param actor_user_id The signed-in `is_admin` account making the
 #'   change, recorded for the audit trail.
-#' @param role New role (`"epidemiologist"`/`"viewer"`), for
+#' @param role New role (`"assessor"`/`"viewer"`), for
 #'   `episodic_auth_set_role()`.
 #' @param is_admin New admin flag, for `episodic_auth_set_admin()`.
 #' @param is_active New active flag, for `episodic_auth_set_active()`
@@ -405,7 +409,7 @@ episodic_add_user <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
 #' @keywords internal
 #' @noRd
 episodic_auth_set_role <- function(con, user_id, actor_user_id, role) {
-  role <- match.arg(role, c("epidemiologist", "viewer"))
+  role <- match.arg(role, c("assessor", "viewer"))
   episodic_db_app_user_event_insert(
     con,
     user_id,
@@ -446,7 +450,7 @@ episodic_auth_set_active <- function(con, user_id, actor_user_id, is_active) {
 
 #' Whether a signed-in user may classify, close, or otherwise write
 #'
-#' The only role distinction the app enforces: `"epidemiologist"` accounts
+#' The only role distinction the app enforces: `"assessor"` accounts
 #' (who, by definition, assess clusters and classify them) may write,
 #' `"viewer"` accounts may not. Both roles see identical read access,
 #' including patient-level detail - `NULL` (nobody signed in) is the only
@@ -457,17 +461,17 @@ episodic_auth_set_active <- function(con, user_id, actor_user_id, is_active) {
 #' @return A single logical.
 #' @keywords internal
 #' @noRd
-episodic_user_is_epidemiologist <- function(user) {
-  !is.null(user) && identical(user$role, "epidemiologist")
+episodic_user_is_assessor <- function(user) {
+  !is.null(user) && identical(user$role, "assessor")
 }
 
 #' Whether a signed-in user may see the Settings screen
 #'
-#' Independent of `episodic_user_is_epidemiologist()` - an admin is still
-#' separately either an epidemiologist or a viewer for everything outside
+#' Independent of `episodic_user_is_assessor()` - an admin is still
+#' separately either an assessor or a viewer for everything outside
 #' Settings.
 #'
-#' @inheritParams episodic_user_is_epidemiologist
+#' @inheritParams episodic_user_is_assessor
 #' @return A single logical.
 #' @keywords internal
 #' @noRd

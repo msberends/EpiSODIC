@@ -183,7 +183,7 @@ test_that("episodic_db_user_by_username() and episodic_db_user_by_id() return NU
   expect_null(episodic_db_user_by_id(con, 99999L))
 })
 
-test_that("episodic_add_user() defaults to the epidemiologist role", {
+test_that("episodic_add_user() defaults to the assessor role", {
   db_path <- tempfile(fileext = ".sqlite")
   DBI::dbDisconnect(episodic_db_create(db_path))
 
@@ -198,7 +198,7 @@ test_that("episodic_add_user() defaults to the epidemiologist role", {
   con <- episodic_db_connect(db_path)
   on.exit(DBI::dbDisconnect(con))
   user <- episodic_db_user_by_username(con, "jdoe")
-  expect_equal(user$role, "epidemiologist")
+  expect_equal(user$role, "assessor")
 })
 
 test_that("episodic_add_user() also accepts the viewer role, and rejects anything else", {
@@ -231,10 +231,10 @@ test_that("episodic_add_user() also accepts the viewer role, and rejects anythin
   )
 })
 
-test_that("episodic_user_is_epidemiologist() is TRUE only for a signed-in epidemiologist, never for a viewer or NULL", {
-  expect_true(episodic_user_is_epidemiologist(list(role = "epidemiologist")))
-  expect_false(episodic_user_is_epidemiologist(list(role = "viewer")))
-  expect_false(episodic_user_is_epidemiologist(NULL))
+test_that("episodic_user_is_assessor() is TRUE only for a signed-in assessor, never for a viewer or NULL", {
+  expect_true(episodic_user_is_assessor(list(role = "assessor")))
+  expect_false(episodic_user_is_assessor(list(role = "viewer")))
+  expect_false(episodic_user_is_assessor(NULL))
 })
 
 test_that("episodic_add_user() defaults is_admin to FALSE, and accepts TRUE", {
@@ -290,12 +290,12 @@ test_that("episodic_auth_set_role()/set_admin()/set_active() are insert-only and
   expect_false(episodic_auth_is_admin(con, target))
   expect_true(episodic_auth_is_active(con, target))
 
-  episodic_auth_set_role(con, target_id, actor_id, "epidemiologist")
+  episodic_auth_set_role(con, target_id, actor_id, "assessor")
   episodic_auth_set_admin(con, target_id, actor_id, TRUE)
   episodic_auth_set_active(con, target_id, actor_id, FALSE)
 
   target <- episodic_db_user_by_id(con, target_id)
-  expect_equal(episodic_auth_role(con, target), "epidemiologist")
+  expect_equal(episodic_auth_role(con, target), "assessor")
   expect_true(episodic_auth_is_admin(con, target))
   expect_false(episodic_auth_is_active(con, target))
 
@@ -365,11 +365,11 @@ test_that("episodic_auth_refresh_user() reflects a role/admin change made after 
     role = "viewer"
   )
   cached <- episodic_auth_login(con, "tsmith", "initial123")$user
-  expect_false(episodic_user_is_epidemiologist(cached))
+  expect_false(episodic_user_is_assessor(cached))
 
-  episodic_auth_set_role(con, target_id, actor_id, "epidemiologist")
+  episodic_auth_set_role(con, target_id, actor_id, "assessor")
   refreshed <- episodic_auth_refresh_user(con, cached)
-  expect_true(episodic_user_is_epidemiologist(refreshed))
+  expect_true(episodic_user_is_assessor(refreshed))
 
   episodic_auth_set_admin(con, target_id, actor_id, TRUE)
   refreshed <- episodic_auth_refresh_user(con, cached)
@@ -396,14 +396,14 @@ test_that("episodic_auth_login() returns a user row with role/is_admin/is_active
     role = "viewer",
     is_admin = FALSE
   )
-  episodic_auth_set_role(con, target_id, actor_id, "epidemiologist")
+  episodic_auth_set_role(con, target_id, actor_id, "assessor")
   episodic_auth_set_admin(con, target_id, actor_id, TRUE)
 
   result <- episodic_auth_login(con, "vsmith", "initial123")
   expect_true(result$ok)
-  expect_equal(result$user$role, "epidemiologist")
+  expect_equal(result$user$role, "assessor")
   expect_equal(as.integer(result$user$is_admin), 1L)
-  expect_true(episodic_user_is_epidemiologist(result$user))
+  expect_true(episodic_user_is_assessor(result$user))
   expect_true(episodic_user_is_admin(result$user))
 })
 

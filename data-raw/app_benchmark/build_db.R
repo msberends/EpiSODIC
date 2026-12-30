@@ -91,7 +91,7 @@ for (i in seq_along(run_dates)) {
 episodic_add_user(
   db_path = target, username = "bench", full_name = "Benchmark User",
   email = "bench@example.org", password = "bench", is_admin = TRUE,
-  role = "epidemiologist", must_change = FALSE
+  role = "assessor", must_change = FALSE
 )
 writeLines(c(
   paste0("EPISODIC_CONFIG=", demo$config),

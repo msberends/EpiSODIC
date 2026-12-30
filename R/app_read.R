@@ -191,7 +191,7 @@ episodic_app_derive_state_for_cluster <- function(con, cluster_id) {
 #' Whether a person explicitly closed a cluster
 #'
 #' Any verdict, including artefact/expected variation, is closed only by an
-#' epidemiologist's deliberate decision, never by the classification
+#' assessor's deliberate decision, never by the classification
 #' itself - "a cluster closes when a person says so", full stop. That act
 #' is recorded as an `episodic_cluster_state` row (`trigger = "closure"`),
 #' not as a new assessment event (the classification's own rationale
@@ -480,7 +480,7 @@ episodic_cluster_object <- function(con,
 #'   reason: `episodic_compute_rt()` withholds every window rather than
 #'   publish estimates it cannot tell apart from still-filling ones, and
 #'   saying "not enough case history" instead would send an
-#'   epidemiologist looking for cases that are already there.
+#'   assessor looking for cases that are already there.
 #' @return One of `"completeness_unknown"`, `"no_serial_interval"`,
 #'   `"epiestim_missing"`, `"insufficient_history"`, or `NA` if Rt is not
 #'   applicable at all.
@@ -504,7 +504,7 @@ episodic_rt_unavailable_reason <- function(pc, incomplete_days = 0L) {
 
 #' The level chip label, prefixed with the care line where known
 #'
-#' `"L2 \u00b7 instelling"` on its own tells an epidemiologist nothing
+#' `"L2 \u00b7 instelling"` on its own tells an assessor nothing
 #' about whether the institution is a GP practice or a hospital ward;
 #' prepending the care line (`"1e lijn"`/`"2e lijn"`) answers that in the
 #' same glance the level already earns. `NA` (no care line recorded for
@@ -642,7 +642,7 @@ episodic_app_density <- function(con, stream, cases) {
 #' whose OLS slope is positive for any flat series - every cluster with
 #' three or more cases would report a finite doubling time, including
 #' ones that are not growing at all, on the single stat an
-#' epidemiologist is most likely to read as "this is accelerating".
+#' assessor is most likely to read as "this is accelerating".
 #' Fitting the daily counts makes a flat series return a slope of about
 #' zero, and a declining one a negative slope, both of which yield `NA`
 #' and no stat tile.
@@ -1617,7 +1617,7 @@ episodic_app_streams_screen <- function(con, page = 1L, page_size = 50L,
   }
 
   # Excluded windows are listed on the Streams screen so a baseline is
-  # never quietly different from what an epidemiologist expects. Computed only
+  # never quietly different from what an assessor expects. Computed only
   # for this page's streams.
   if (nrow(streams) > 0) {
     streams$baseline_excluded <- episodic_baseline_excluded_windows_many(
@@ -1743,7 +1743,7 @@ episodic_app_open_epidemics <- function(con,
 #' The epidemic dossier object
 #'
 #' Builds the data a single epidemic dossier needs, organised around the
-#' questions an epidemiologist brings to an epidemic rather than to an
+#' questions an assessor brings to an epidemic rather than to an
 #' outbreak: where in its course it is (the latest complete week against
 #' the one before, the peak so far, the MEM intensity now and at the
 #' peak, the latest Rt), how it compares with earlier seasons, where it

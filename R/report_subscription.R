@@ -26,12 +26,12 @@
 #' people who need to follow a cluster without an EpiSODIC account, or
 #' with only a `viewer` one: a ward manager, a department head, a
 #' referring physician. This is deliberately not the same thing as
-#' [episodic_notifications]: those alert *epidemiologists* that
+#' [episodic_notifications]: those alert *assessors* that
 #' something needs assessing; a scheduled report keeps *everyone else*
 #' informed once it is being watched, on a cadence they chose, without
 #' needing to open the dashboard at all.
 #'
-#' An `epidemiologist` sets a schedule from the cluster's Reports panel:
+#' An `assessor` sets a schedule from the cluster's Reports panel:
 #' an interval in days, one or more recipient addresses, which
 #' already-configured, email-capable notification channel to send
 #' through (`smtp`, `sendmail` or `microsoft365` - see
@@ -54,7 +54,7 @@
 #' `episodic_report_subscription_send`. A schedule stops automatically,
 #' after one final report, the run a cluster closes, merges, or is
 #' suppressed - further updates about an inactive cluster would be noise
-#' rather than news. An epidemiologist can also cancel a schedule
+#' rather than news. An assessor can also cancel a schedule
 #' outright at any time.
 #'
 #' @name episodic_scheduled_reports
@@ -77,7 +77,7 @@ episodic_valid_email <- function(x) {
 
 #' Parse a recipient list typed into the Reports panel's form
 #'
-#' Splits on comma, semicolon or newline - whichever an epidemiologist
+#' Splits on comma, semicolon or newline - whichever an assessor
 #' happens to type between addresses - trims whitespace, drops empty
 #' entries, and separates the valid addresses from the invalid ones so
 #' the form can report exactly which entries are the problem instead of

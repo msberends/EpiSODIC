@@ -32,7 +32,7 @@ test_that("episodic_scheduled_report_terminal() is TRUE for closed, merged and s
   ))
 })
 
-#' Test fixture: a fresh database with one epidemiologist and one
+#' Test fixture: a fresh database with one assessor and one
 #' 'manual' cluster (so no detection pipeline needs to run), with a
 #' scheduled-report subscription already set on it.
 #' @keywords internal
@@ -46,7 +46,7 @@ episodic_test_scheduled_report_fixture <- function(interval_days = 7L, channel =
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   cluster_ids <- episodic_add_manual_cluster(
     db_path = db_path,

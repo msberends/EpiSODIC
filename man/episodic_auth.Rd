@@ -4,11 +4,15 @@
 \alias{episodic_auth}
 \title{How sign-in works}
 \description{
-EpiSODIC's dashboard is used by a small board of epidemiologists (the
-\code{"epidemiologist"} role - by definition, they assess clusters and
-classify them) and by \code{"viewer"} accounts for anyone who needs to see
-cluster detail, including patient-level data, without classifying
-anything themselves. Both roles sign in with a username and password;
+EpiSODIC's dashboard is used by a small board of assessors (the
+\code{"assessor"} role), who assess clusters and classify them, and by
+\code{"viewer"} accounts for anyone who needs to see cluster detail,
+including patient-level data, without classifying anything themselves.
+The assessor is typically a (post)graduate-trained epidemiologist
+specialising in infectious diseases, but the role can be given to
+another professional who is able to judge whether a number of cases is
+an outbreak, such as a clinical microbiologist or a senior infection
+prevention nurse. Both roles sign in with a username and password;
 there is no self-service registration - an administrator creates each
 account with \code{\link[=episodic_add_user]{episodic_add_user()}}, and the new user sets their
 own password on first sign-in.

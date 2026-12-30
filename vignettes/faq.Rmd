@@ -164,7 +164,7 @@ Yes, and this is the easiest way to get a feel for it. One call:
 EpiSODIC::episodic_demo()
 ```
 
-No data, no credentials, no configuration of your own required - it creates a temporary database, runs one detection cycle over bundled synthetic data, provisions a demo epidemiologist account (printed to the console), and opens the dashboard. Pass `launch = FALSE` if you just want a populated database path back for scripting, without opening the app. Nothing about this touches a real database or real data, so feel free to explore freely.
+No data, no credentials, no configuration of your own required - it creates a temporary database, runs one detection cycle over bundled synthetic data, provisions a demo assessor account (printed to the console), and opens the dashboard. Pass `launch = FALSE` if you just want a populated database path back for scripting, without opening the app. Nothing about this touches a real database or real data, so feel free to explore freely.
 
 </details>
 
@@ -218,20 +218,20 @@ Sys.setenv(EPISODIC_DB = "/path/to/episodic.sqlite")  # or your MariaDB/MySQL DS
 EpiSODIC::episodic_add_user(
   username = "jdoe",
   full_name = "Dr Jane Doe",
-  role = "epidemiologist", # or "viewer"
+  role = "assessor", # or "viewer"
   email = "j.doe@example.org",
   password = "a-temporary-password"
 )
 ```
 
-Pick any temporary password you like - the account is created with a forced password change, so the new holder is required to set their own private password the very first time they sign in, and the temporary one you typed never lingers as their real credential. Pass `role = "viewer"` instead of the default `"epidemiologist"` for someone who should be able to see everything, including patient-level detail, but should never record an assessment themselves. If someone forgets their password or needs their access removed, that is also a job for whoever administers the database (there is no self-service reset either) - reach out to them rather than trying to work around it yourself.
+Pick any temporary password you like - the account is created with a forced password change, so the new holder is required to set their own private password the very first time they sign in, and the temporary one you typed never lingers as their real credential. Pass `role = "viewer"` instead of the default `"assessor"` for someone who should be able to see everything, including patient-level detail, but should never record an assessment themselves. If someone forgets their password or needs their access removed, that is also a job for whoever administers the database (there is no self-service reset either) - reach out to them rather than trying to work around it yourself.
 
 </details>
 
 <details>
-<summary><strong>What is the difference between an "epidemiologist" and a "viewer" account, and how do I decide who needs which?</strong></summary>
+<summary><strong>What is the difference between an "assessor" and a "viewer" account, and how do I decide who needs which?</strong></summary>
 
-`epidemiologist` is, by definition, the person who assesses clusters and classifies them - the core, shared job of being on the board. An epidemiologist can (and should) classify, close and mute clusters, and re-render reports on demand. `viewer` is read-only: it sees exactly what a signed-in epidemiologist sees, including patient-level line lists, but cannot record an assessment. In practice: `epidemiologist` is the right default for board members whose job is reviewing and classifying signals; reach for `viewer` for anyone who needs full visibility into cluster detail without a say in the classification itself (a data-analyst, a manager kept in the loop, an auditor, a colleague covering for the board without taking assessment responsibility). Neither role needs signing in just to see aggregate data - that is anonymous throughout; signing in as either role is what unlocks patient-level detail.
+An `assessor` assesses clusters and classifies them - the core, shared job of being on the board - and can classify, close and mute clusters, and re-render reports on demand. The assessor is typically a (post)graduate-trained epidemiologist specialising in infectious diseases, which is what we advise, but the role can be given to another professional who is able to judge whether a number of cases is an outbreak, such as a clinical microbiologist or a senior infection prevention nurse. `viewer` is read-only: it sees exactly what a signed-in assessor sees, including patient-level line lists, but cannot record an assessment. In practice: `assessor` is the right default for board members whose job is reviewing and classifying signals; reach for `viewer` for anyone who needs full visibility into cluster detail without a say in the classification itself (a data-analyst, a manager kept in the loop, an auditor, a colleague covering for the board without taking assessment responsibility). Neither role needs signing in just to see aggregate data - that is anonymous throughout; signing in as either role is what unlocks patient-level detail.
 
 </details>
 
@@ -252,7 +252,7 @@ Either is genuinely fine - EpiSODIC does not assume one or the other, and plenty
   itself). This is the natural choice once more than one person needs to
   reach the dashboard, since aggregate data is anonymous to anyone who
   can reach the app - signing in (as either role) only unlocks
-  patient-level detail, and only an `epidemiologist` account can classify.
+  patient-level detail, and only an `assessor` account can classify.
 
 Both point at the same kind of database (a local SQLite file, or a shared MariaDB/MySQL server via `EPISODIC_DB`), so you are not locked into your first choice - moving from "trying it out on my laptop" to "a shared instance the whole board uses" is a deployment change, not a data or code change. See [**Deployment**](https://msberends.github.io/EpiSODIC/articles/deployment.html) for the full walk-through.
 
@@ -261,7 +261,7 @@ Both point at the same kind of database (a local SQLite file, or a shared MariaD
 <details>
 <summary><strong>Can more than one board member review the same cluster, and what happens if they disagree?</strong></summary>
 
-Yes - any signed-in epidemiologist can open and classify any cluster; there is no assignment or locking that reserves one to a single person. Every classification is recorded as its own event on the cluster's audit trail, attributed to the account that made it, rather than overwriting a single "current" verdict - so if two people classify the same cluster differently, both decisions stay visible with who made them and when, rather than one silently replacing the other. In practice, most boards settle disagreements the same way they would for any shared clinical decision: talk it through and let whoever has the final say record the version that stands - EpiSODIC's job is to keep that history honest, not to referee it.
+Yes - any signed-in assessor can open and classify any cluster; there is no assignment or locking that reserves one to a single person. Every classification is recorded as its own event on the cluster's audit trail, attributed to the account that made it, rather than overwriting a single "current" verdict - so if two people classify the same cluster differently, both decisions stay visible with who made them and when, rather than one silently replacing the other. In practice, most boards settle disagreements the same way they would for any shared clinical decision: talk it through and let whoever has the final say record the version that stands - EpiSODIC's job is to keep that history honest, not to referee it.
 
 </details>
 

@@ -187,7 +187,7 @@ test_that("subscription events insert/read round-trip and derive the current sch
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   cluster_ids <- episodic_add_manual_cluster(
     db_path = db_path,
@@ -264,7 +264,7 @@ test_that("subscription sends insert/read round-trip", {
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   cluster_ids <- episodic_add_manual_cluster(
     db_path = db_path,

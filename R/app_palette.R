@@ -120,7 +120,7 @@ episodic_palette_cache <- new.env(parent = emptyenv())
 #' a problem with it is announced (`episodic_palette_problems()`, the
 #' Info screen's `EPISODIC_STYLE` row, one `warning()` per process and
 #' one `warn` line per cron run) rather than refused: refusing would stop
-#' the dashboard for every epidemiologist and every alert and scheduled
+#' the dashboard for every assessor and every alert and scheduled
 #' report with it, over a colour. The shipped value that stands in is the
 #' defined default for that key, not a guess.
 #'
@@ -267,7 +267,7 @@ episodic_palette_components <- list(
   severity_medium = "warning",
   severity_high = "danger",
   severity_very_high = "critical",
-  # An epidemiologist's classification, closing to escalating.
+  # An assessor's classification, closing to escalating.
   verdict_artefact = "quinary_soft",
   verdict_expected_variation = "primary_soft",
   verdict_cluster_not_yet = "warning",
