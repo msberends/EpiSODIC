@@ -40,6 +40,18 @@ test_that("no workers are started when none are asked for", {
   expect_false(episodic_app_workers_start(NA))
 })
 
+test_that("workers that cannot be started leave the dashboard to run tasks itself", {
+  skip_if_not_installed("mirai")
+  skip_if(episodic_app_workers_running())
+  testthat::local_mocked_bindings(
+    daemons = function(n, ...) if (identical(n, 0L)) invisible(0L) else stop("16 | Permission denied"),
+    .package = "mirai"
+  )
+  expect_warning(started <- episodic_app_workers_start(2L), "Permission denied")
+  expect_false(started)
+  expect_false(episodic_app_workers_running())
+})
+
 test_that("with workers, a task runs in a worker process and reaches the session", {
   skip_on_cran()
   skip_if_not_installed("mirai")

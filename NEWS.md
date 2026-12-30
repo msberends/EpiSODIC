@@ -49,7 +49,7 @@
 - Rt, tests and positivity, and the multi-year trend are drawn in the browser; the map and reports keep ggplot2
 - The automatic interpretation text is replaced by the summary at the top of each dossier
 - Each run stores summaries for the dashboard, so opening an outbreak, epidemic, institution or pathogen reads no case table: on 500,000 cases on MariaDB, switching outbreak takes about 110 ms instead of 650 ms, and 160 ms instead of 2,000 ms for three users at once
-- Reports and plugin runs render in background workers (needs mirai), so other users are not held up: 0.1 s instead of 4.2 s to switch outbreak during a render
+- Reports and plugin runs render in background workers (needs mirai), so other users are not held up: 0.1 s instead of 4.2 s to switch outbreak during a render; where the workers cannot start, the dashboard runs them itself
 - Dossier tabs and panels are built only when opened
 - A detection run takes about a quarter less processing when the laboratory resends its history every run
 - The database schema restarts at version 26

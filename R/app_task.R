@@ -32,9 +32,14 @@ episodic_app_task_profile <- "episodic"
 #' EpiSODIC once, from the same library paths as this process, or from
 #' the source directory when EpiSODIC was loaded with `pkgload`.
 #'
+#' Workers that cannot be started (a system that refuses mirai's sockets
+#' or processes) leave the dashboard to run every task in its own
+#' process, with a warning, rather than keep it from opening.
+#'
 #' @param workers Number of worker processes; `0` starts none.
 #' @return `TRUE` when workers were started, invisibly; `FALSE` when
-#'   `workers` is `0` or mirai is not installed.
+#'   `workers` is `0`, mirai is not installed, or the workers could not
+#'   be started.
 #' @keywords internal
 #' @noRd
 episodic_app_workers_start <- function(workers = 2L) {
@@ -42,20 +47,35 @@ episodic_app_workers_start <- function(workers = 2L) {
   if (is.na(workers) || workers < 1L || !requireNamespace("mirai", quietly = TRUE)) {
     return(invisible(FALSE))
   }
-  mirai::daemons(workers, .compute = episodic_app_task_profile)
-  # Loaded in the background now, so the first report is not the one
-  # that waits for it.
-  episodic_task_load <- episodic_app_task_loader()
-  libs <- .libPaths()
-  source <- episodic_app_task_source()
-  mirai::everywhere(
-    episodic_task_load(libs, source),
-    episodic_task_load = episodic_task_load,
-    libs = libs,
-    source = source,
-    .compute = episodic_app_task_profile
+  started <- tryCatch(
+    {
+      mirai::daemons(workers, .compute = episodic_app_task_profile)
+      # Loaded in the background now, so the first report is not the one
+      # that waits for it.
+      episodic_task_load <- episodic_app_task_loader()
+      libs <- .libPaths()
+      source <- episodic_app_task_source()
+      mirai::everywhere(
+        episodic_task_load(libs, source),
+        episodic_task_load = episodic_task_load,
+        libs = libs,
+        source = source,
+        .compute = episodic_app_task_profile
+      )
+      TRUE
+    },
+    error = function(e) {
+      try(mirai::daemons(0L, .compute = episodic_app_task_profile), silent = TRUE)
+      warning(
+        "The dashboard's worker processes could not be started (", conditionMessage(e), "); ",
+        "reports and plugins run in the dashboard's own process instead.",
+        call. = FALSE,
+        immediate. = TRUE
+      )
+      FALSE
+    }
   )
-  invisible(TRUE)
+  invisible(started)
 }
 
 #' Stop the dashboard's worker processes
