@@ -293,10 +293,10 @@ episodic_ov_scope <- function(con, cluster_id, head) {
   )
 }
 
-#' Age and sex of an outbreak's cases, in the four bands the Person card shows
+#' Age and sex of an outbreak's cases, in the four bands the Patients card shows
 #' @keywords internal
 #' @noRd
-episodic_ov_person <- function(cases) {
+episodic_ov_patients <- function(cases) {
   age <- suppressWarnings(as.numeric(cases$age))
   band <- cut(age, c(-Inf, 40, 60, 80, Inf), right = FALSE, labels = c("lt40", "40_59", "60_79", "80plus"))
   sex <- ifelse(cases$sex %in% c("M", "F"), cases$sex, "U")

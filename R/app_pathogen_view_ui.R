@@ -395,7 +395,7 @@ episodic_ui_pv_main <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       shiny::tags$div(
         class = "episodic-ov-evidence",
         episodic_ui_pv_institutions(m, lang),
-        episodic_ui_pv_person(m, lang),
+        episodic_ui_pv_patients(m, lang),
         episodic_ui_pv_place(m, lang)
       ),
       episodic_ui_pv_signals_card(m, lang),
@@ -779,19 +779,19 @@ episodic_ui_pv_institutions <- function(m, lang) {
 
 #' @keywords internal
 #' @noRd
-episodic_ui_pv_person <- function(m, lang) {
+episodic_ui_pv_patients <- function(m, lang) {
   parts <- m$parts
   bands <- parts$pyramid
   text <- if (is.na(parts$share60)) {
     episodic_tr("ov.kpi.not_recorded", lang = lang)
   } else if (!is.na(parts$share60_before)) {
-    episodic_tr("pv.person.against", pct = round(parts$share60), before = round(parts$share60_before), lang = lang)
+    episodic_tr("pv.patients.against", pct = round(parts$share60), before = round(parts$share60_before), lang = lang)
   } else {
-    episodic_tr("pv.person.share", pct = round(parts$share60), lang = lang)
+    episodic_tr("pv.patients.share", pct = round(parts$share60), lang = lang)
   }
   top <- max(c(bands$m, bands$v, 1))
   episodic_ui_in_card(
-    episodic_tr("ov.person.title", lang = lang),
+    episodic_tr("ov.patients.title", lang = lang),
     episodic_tr("ev.card.age_sex", lang = lang),
     shiny::tags$div(class = "episodic-ov-muted", text),
     if (sum(bands$m + bands$v) > 0) {
@@ -809,8 +809,8 @@ episodic_ui_pv_person <- function(m, lang) {
         }),
         shiny::tags$div(
           class = "episodic-ev-pyr-legend episodic-ov-hint",
-          shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-pyr-m-swatch"), episodic_tr("pv.person.male", n = episodic_format_number(parts$n_male, lang = lang), lang = lang)),
-          shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-pyr-v-swatch"), episodic_tr("pv.person.female", n = episodic_format_number(parts$n_female, lang = lang), lang = lang))
+          shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-pyr-m-swatch"), episodic_tr("pv.patients.male", n = episodic_format_number(parts$n_male, lang = lang), lang = lang)),
+          shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-pyr-v-swatch"), episodic_tr("pv.patients.female", n = episodic_format_number(parts$n_female, lang = lang), lang = lang))
         )
       )
     }

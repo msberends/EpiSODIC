@@ -87,7 +87,7 @@ episodic_ui_ev_main <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     shiny::tags$div(
       class = "episodic-ov-evidence",
       episodic_ui_ev_institutions(m, lang = lang),
-      episodic_ui_ev_person(m, lang = lang),
+      episodic_ui_ev_patients(m, lang = lang),
       episodic_ui_ev_place(m, lang = lang)
     ),
     episodic_ui_ev_during(m, lang = lang),
@@ -649,7 +649,7 @@ episodic_ui_ev_institutions <- function(m, lang) {
 
 #' @keywords internal
 #' @noRd
-episodic_ui_ev_person <- function(m, lang) {
+episodic_ui_ev_patients <- function(m, lang) {
   demo <- m$demography
   bands <- demo$bands
   text <- if (is.null(demo) || is.na(demo$median_age %||% NA)) {
@@ -684,7 +684,7 @@ episodic_ui_ev_person <- function(m, lang) {
     class = "episodic-ov-card episodic-ov-evidence-card",
     shiny::tags$div(
       class = "episodic-ov-card-head",
-      shiny::tags$span(class = "episodic-ov-card-title", episodic_tr("ov.person.title", lang = lang)),
+      shiny::tags$span(class = "episodic-ov-card-title", episodic_tr("ov.patients.title", lang = lang)),
       shiny::tags$span(class = "episodic-ov-hint", episodic_tr("ev.card.age_sex", lang = lang))
     ),
     shiny::tags$div(class = "episodic-ov-muted", text),

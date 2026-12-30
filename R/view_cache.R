@@ -29,7 +29,7 @@
 #' What it writes, per open outbreak:
 #' - the age profile of its stream's pathogen, over the cases of that
 #'   pathogen in no cluster of the stream (the background the dossier's
-#'   Person card compares against);
+#'   Patients card compares against);
 #' - every case of its pathogen from `episodic_view_scope_weeks` weeks
 #'   before its first case up to the run date on its ward, in its
 #'   institution and in its area, flagged per scope, with the area most

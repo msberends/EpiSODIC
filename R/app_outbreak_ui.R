@@ -945,7 +945,7 @@ episodic_ui_ov_overview <- function(m, lang) {
     episodic_ui_ov_curve_card(m, lang = lang),
     shiny::tags$div(
       class = "episodic-ov-evidence",
-      episodic_ui_ov_person(m, lang = lang),
+      episodic_ui_ov_patients(m, lang = lang),
       episodic_ui_ov_place(m, lang = lang),
       episodic_ui_ov_related(m, lang = lang)
     ),
@@ -1034,9 +1034,9 @@ episodic_ui_ov_curve_card <- function(m, lang) {
 
 #' @keywords internal
 #' @noRd
-episodic_ui_ov_person <- function(m, lang) {
-  person <- episodic_ov_person(m$cases)
-  top <- max(1, person$male, person$female)
+episodic_ui_ov_patients <- function(m, lang) {
+  patients <- episodic_ov_patients(m$cases)
+  top <- max(1, patients$male, patients$female)
   bar <- function(n, class) {
     if (n == 0) {
       return(shiny::tags$div())
@@ -1048,38 +1048,38 @@ episodic_ui_ov_person <- function(m, lang) {
     )
   }
   sexes <- c(
-    male = sum(person$male),
-    female = sum(person$female),
-    unknown = sum(person$other)
+    male = sum(patients$male),
+    female = sum(patients$female),
+    unknown = sum(patients$other)
   )
   shiny::tags$div(
     class = "episodic-ov-card episodic-ov-evidence-card",
     shiny::tags$div(
       class = "episodic-ov-card-title-row",
-      shiny::tags$strong(episodic_tr("ov.person.title", lang = lang)),
-      shiny::tags$span(class = "episodic-ov-card-aside", episodic_tr("ov.person.sub", lang = lang))
+      shiny::tags$strong(episodic_tr("ov.patients.title", lang = lang)),
+      shiny::tags$span(class = "episodic-ov-card-aside", episodic_tr("ov.patients.sub", lang = lang))
     ),
     shiny::tags$div(
       class = "episodic-ov-pyramid",
-      lapply(seq_len(nrow(person)), function(i) {
-        empty <- person$male[i] + person$female[i] == 0
+      lapply(seq_len(nrow(patients)), function(i) {
+        empty <- patients$male[i] + patients$female[i] == 0
         shiny::tagList(
-          shiny::tags$div(class = "episodic-ov-pyr-start", bar(person$male[i], "episodic-ov-male")),
+          shiny::tags$div(class = "episodic-ov-pyr-start", bar(patients$male[i], "episodic-ov-male")),
           shiny::tags$div(
             class = paste("episodic-ov-pyr-label", if (empty) "episodic-ov-faint"),
-            episodic_tr(paste0("ov.band.", person$band[i]), lang = lang)
+            episodic_tr(paste0("ov.band.", patients$band[i]), lang = lang)
           ),
-          shiny::tags$div(bar(person$female[i], "episodic-ov-female"))
+          shiny::tags$div(bar(patients$female[i], "episodic-ov-female"))
         )
       })
     ),
     shiny::tags$div(
       class = "episodic-ov-pyr-foot",
-      shiny::tags$span(episodic_tr("ov.person.male", n = sexes[["male"]], lang = lang)),
+      shiny::tags$span(episodic_tr("ov.patients.male", n = sexes[["male"]], lang = lang)),
       if (sexes[["unknown"]] > 0) {
-        shiny::tags$span(episodic_tr("ov.person.unknown", n = sexes[["unknown"]], lang = lang))
+        shiny::tags$span(episodic_tr("ov.patients.unknown", n = sexes[["unknown"]], lang = lang))
       },
-      shiny::tags$span(episodic_tr("ov.person.female", n = sexes[["female"]], lang = lang))
+      shiny::tags$span(episodic_tr("ov.patients.female", n = sexes[["female"]], lang = lang))
     )
   )
 }
