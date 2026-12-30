@@ -845,14 +845,15 @@ dl.episodic-settings dd { margin: 0; }
   margin-bottom: 28px;
 }
 .episodic-info-about-img {
-  height: 100%;
-  width: 200px;
-  margin-top: auto;
-  margin-bottom: auto;
+  flex: none;
+  width: 340px;
+  max-width: 100%;
+  margin-block: auto;
 }
 .episodic-info-about img {
-  height: 100%;
-  flex: none;
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .episodic-info-about-name {
   font-size: 2rem;
@@ -1680,7 +1681,7 @@ dl.episodic-settings dd { margin: 0; }
     flex-wrap: wrap;
   }
   .episodic-info-about-img {
-    width: 120px;
+    width: 280px;
   }
 
   /* The header is allowed to grow past its shipped 40px and wrap when

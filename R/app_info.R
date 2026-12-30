@@ -89,7 +89,10 @@ episodic_ui_info_screen <- function(con = NULL,
       class = "episodic-info-about",
       shiny::tags$div(
         class = "episodic-info-about-img",
-        shiny::img(src = "www/logo.svg"),
+        shiny::img(
+          src = "www/episodic_parts.svg",
+          alt = "EpiSODIC: Generator, Detector, App"
+        )
       ),
       shiny::tags$div(
         shiny::tags$div(

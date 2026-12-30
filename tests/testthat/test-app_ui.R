@@ -493,7 +493,7 @@ test_that("episodic_ui_info_screen() shows the package's own version, descriptio
   # American spelling is what en-US carries the key for.
   expect_true(grepl(paste0("Licence: ", meta$license), html, fixed = TRUE))
   expect_true(grepl(meta$url, html, fixed = TRUE))
-  expect_true(grepl("www/logo.svg", html, fixed = TRUE))
+  expect_true(grepl("www/episodic_parts.svg", html, fixed = TRUE))
   expect_true(grepl("Developed by Matthijs S. Berends and Maarten Homburg", html, fixed = TRUE))
 
   american <- as.character(episodic_ui_info_screen(lang = "en-US"))
