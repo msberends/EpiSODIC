@@ -40,47 +40,37 @@ small_denominator <- function() {
   )
 }
 
-test_that("the demo's Influenza A has a MEM season with intensity bands whatever day it is built, and an epidemic in midwinter", {
+test_that("the demo's bundled Influenza A has a MEM season with intensity bands, and an epidemic open on its run date", {
   skip_if_not_installed("mem")
-  # The demo's own data, built as `episodic_demo()` builds it: the
-  # default five-year window ending on the last complete week. Which week
-  # that is depends on the day the demo is run, so the data are checked at
-  # run dates spread over a whole year rather than on one. At each, the
-  # Pathogen screen's MEM panel (`episodic_app_pathogen_screen()`) needs
-  # exactly this: the pathogen judged seasonal, and thresholds for the
-  # current season fitted on the seasons before it, all three intensity
-  # bands included.
+  # The demo's own data, as `episodic_demo()` loads them. The Pathogen
+  # screen's MEM panel (`episodic_app_pathogen_screen()`) needs exactly
+  # this: the pathogen judged seasonal, and thresholds for the current
+  # season fitted on the seasons before it, all three intensity bands
+  # included. The run date falls in the season, so the region's Influenza
+  # A epidemic is open with a band for its current week: the Epidemics
+  # screen's intensity chip has something to show.
   config <- episodic_config_resolve(NA)
-  run_dates <- episodic_synthetic_week_end(
-    as.Date("2026-01-05") + seq(0, 364, by = 28)
+  bundled <- episodic_demo_data()
+  run_date <- bundled$run_date
+  expect_s3_class(run_date, "Date")
+  expect_equal(max(as.Date(bundled$cases$sample_date)), run_date)
+  expect_null(bundled$cases$outbreak_id)
+  flu <- bundled$cases[bundled$cases$pathogen == "Influenza A", , drop = FALSE]
+  anchor <- episodic_mem_season_anchor(flu, config)
+  expect_false(is.null(anchor))
+  expect_true(isTRUE(episodic_mem_seasonality(flu, config)$seasonal))
+  thresholds <- episodic_mem_thresholds_for_season(
+    flu,
+    episodic_season_containing(run_date, anchor$anchor_week),
+    config,
+    anchor$anchor_week
   )
-  for (i in seq_along(run_dates)) {
-    run_date <- run_dates[i]
-    cases <- episodic_demo_cases(run_date)
-    flu <- cases[cases$pathogen == "Influenza A", , drop = FALSE]
-    anchor <- episodic_mem_season_anchor(flu, config)
-    expect_false(is.null(anchor), info = format(run_date))
-    expect_true(isTRUE(episodic_mem_seasonality(flu, config)$seasonal), info = format(run_date))
-    thresholds <- episodic_mem_thresholds_for_season(
-      flu,
-      episodic_season_containing(run_date, anchor$anchor_week),
-      config,
-      anchor$anchor_week
-    )
-    expect_length(thresholds$intensity, 3)
-    expect_false(is.unsorted(thresholds$intensity), info = format(run_date))
-    expect_true(thresholds$intensity[["medium"]] > thresholds$pre_epidemic, info = format(run_date))
-
-    # In midwinter the season is under way, so the region's Influenza A
-    # epidemic is open with a band for its current week: the Epidemics
-    # screen's intensity chip has something to show. The data follow the
-    # pathogen's season, so a demo built in summer has no such epidemic.
-    if (format(run_date, "%m") %in% c("01", "02")) {
-      status <- episodic_mem_status(flu, run_date, config, anchor)
-      expect_true(isTRUE(status$epidemic_started), info = format(run_date))
-      expect_false(is.na(status$intensity_level), info = format(run_date))
-    }
-  }
+  expect_length(thresholds$intensity, 3)
+  expect_false(is.unsorted(thresholds$intensity))
+  expect_true(thresholds$intensity[["medium"]] > thresholds$pre_epidemic)
+  status <- episodic_mem_status(flu, run_date, config, anchor)
+  expect_true(isTRUE(status$epidemic_started))
+  expect_false(is.na(status$intensity_level))
 })
 
 test_that("episodic_demo(launch = FALSE) sets up a working demo database in one call", {
@@ -273,7 +263,7 @@ test_that("the demo shows an end-of-outbreak probability for at least one outbre
   db_path <- tempfile(fileext = ".sqlite")
   files <- episodic_demo_files(db_path)
   on.exit(unlink(c(db_path, unlist(files))))
-  suppressMessages(episodic_demo(db_path = db_path, launch = FALSE, run_date = as.Date("2026-09-27")))
+  suppressMessages(episodic_demo(db_path = db_path, launch = FALSE))
   withr::local_envvar(
     EPISODIC_CONFIG = files$config,
     EPISODIC_PC_PROVINCE_MAP = files$pc_province_map,
@@ -327,9 +317,9 @@ test_that("the epidemic rail shows each seasonal epidemic's band as its dossier 
   # Influenza A alone, so the demo's geography and a real detection run
   # produce a seasonal region epidemic in a third of the whole demo's
   # time.
-  run_date <- as.Date("2027-01-31")
-  cases <- episodic_demo_cases(run_date)
-  cases <- cases[cases$pathogen == "Influenza A", , drop = FALSE]
+  bundled <- episodic_demo_data()
+  run_date <- bundled$run_date
+  cases <- bundled$cases[bundled$cases$pathogen == "Influenza A", , drop = FALSE]
   db_path <- tempfile(fileext = ".sqlite")
   files <- episodic_demo_files(db_path)
   on.exit(unlink(c(db_path, files$config, files$pc_province_map, files$pathogen_config)))

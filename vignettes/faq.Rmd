@@ -164,7 +164,7 @@ Yes, and this is the easiest way to get a feel for it. One call:
 EpiSODIC::episodic_demo()
 ```
 
-No data, no credentials, no configuration of your own required - it creates a temporary database, runs one detection cycle over bundled synthetic data, provisions a demo assessor account (printed to the console), and opens the dashboard. Pass `launch = FALSE` if you just want a populated database path back for scripting, without opening the app. Nothing about this touches a real database or real data, so feel free to explore freely.
+No data, no credentials, no configuration of your own required - it creates a temporary database, runs detection over synthetic data that ship with the package, provisions a demo assessor account (printed to the console), and opens the dashboard. Pass `launch = FALSE` if you just want a populated database path back for scripting, without opening the app. Nothing about this touches a real database or real data, so feel free to explore freely.
 
 </details>
 

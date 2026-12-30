@@ -20,8 +20,8 @@
 #' Try the EpiSODIC App with Synthetic Outbreak Data
 #'
 #' The fastest way to see what EpiSODIC does: this single call creates a
-#' fresh database, generates several years of synthetic laboratory data,
-#' runs detection over it, creates a demo assessor account, and opens the
+#' fresh database, loads four years of synthetic laboratory data that
+#' ship with the package, runs detection over it, creates a demo assessor account, and opens the
 #' dashboard - all without needing access to any real laboratory system or
 #' an instance configuration file. It needs nothing but the package: the
 #' shipped defaults, plus the few files it writes beside the database
@@ -48,13 +48,13 @@
 #'   scripting or screenshots.
 #' @param run_date The date to run detection as of. Left `NULL` (the
 #'   default) it is chosen for you, and which way depends on whose data
-#'   this is: for the bundled synthetic data, the end of the last
-#'   complete week, so the week the statistical detectors test is a full
-#'   one however far into the week you happen to run the demo; for a
-#'   `cases` extract you supply yourself, the last day that extract
-#'   covers, and the demo says so when it does it.
+#'   this is: for the bundled synthetic data, the fixed date they were
+#'   built to end on, in an influenza season, so that every demo shows
+#'   the same epidemic and outbreaks; for a `cases` extract you supply
+#'   yourself, the last day that extract covers, and the demo says so
+#'   when it does it.
 #'
-#'   That second rule is the demo's alone. Detection is bounded to a
+#'   Neither rule is that of a scheduled run. Detection is bounded to a
 #'   lookback window around `run_date`, so a run dated today against an
 #'   extract from last year correctly finds nothing - which is right for
 #'   a scheduled run and useless for someone trying the system out on a
@@ -67,7 +67,8 @@
 #'   at a time, and the delays are what the reporting completeness, the
 #'   nowcast and the end-of-outbreak probability are computed from: with
 #'   a single run there are none to learn from. Each replayed day adds a
-#'   few seconds; `0` builds the demo in one run, without them. A `cases`
+#'   few seconds; the default, 3, is enough for the end-of-outbreak
+#'   probability, and `0` builds the demo in one run, without them. A `cases`
 #'   extract you supply is always run once, as of `run_date`: its receipt
 #'   dates are not necessarily the dates its cases were reported.
 #' @param lang Dashboard language when `launch = TRUE`: `"en"`, `"ar"`,
@@ -77,11 +78,13 @@
 #'   that is unset.
 #' @param cases,denominators The data to generate the demo
 #'   from - normally data frames (or tibbles), passed on unchanged to
-#'   [episodic_cron()]. Default to five years of synthetic data from
+#'   [episodic_cron()]. Default to four years of synthetic data from
 #'   the EpiSODIC Generator, [episodic_generator()], whose outbreaks
-#'   are sized, timed and spread after published outbreak studies;
-#'   generate a narrower date range yourself and pass it here for a
-#'   quicker demo. Trying the demo with your own extract is a good way to see
+#'   are sized, timed and spread after published outbreak studies, with
+#'   Influenza A as its one seasonal pathogen. They ship with the
+#'   package rather than being generated on the spot, so the demo is
+#'   the same every time; generate data of your own with
+#'   [episodic_generator()] and pass them here to see another picture. Trying the demo with your own extract is a good way to see
 #'   EpiSODIC work end to end: `cases` is checked against the
 #'   [episodic_case_data] requirements first, so data it cannot use stops here
 #'   with an explanation of what to fix, rather than opening a dashboard
@@ -101,6 +104,8 @@
 #' distribution (`end_r`, `end_k`), which ships empty, so the outbreak
 #' dossier can show its end-of-outbreak probability. Its values are
 #' illustrative, chosen for the demo, not estimates for any setting.
+#' A fourth, `<name>-detection.log`, holds the detection runs' full
+#' progress trace, which the console summarises in one line per step.
 #'
 #' They are left in place, so a database built with `launch = FALSE` can
 #' be re-opened later with the same geography by setting `EPISODIC_DB`,
@@ -136,7 +141,7 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
                           password = "demo",
                           launch = TRUE,
                           run_date = NULL,
-                          replay_days = 14L,
+                          replay_days = 3L,
                           lang = Sys.getenv("EPISODIC_LANGUAGE"),
                           cases = NULL,
                           denominators = NULL,
@@ -151,9 +156,9 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
   }
 
   # Resolved here rather than in the signature, because each of these
-  # defaults depends on the others and R cannot express that: the
-  # synthetic generators are anchored to `run_date`, while `run_date`
-  # for somebody's own extract has to come from the extract.
+  # defaults depends on the others and R cannot express that: the bundled
+  # demo data come with their own `run_date`, while `run_date` for
+  # somebody's own extract has to come from the extract.
   #
   # `missing()`, not a `NULL` sentinel: `denominators = NULL` is a
   # meaningful thing for a caller to write - it says "no denominator
@@ -176,23 +181,24 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     cases <- episodic_resolve_data(cases)
     if (!supplied_run_date) {
       run_date <- episodic_demo_run_date(cases)
-      message(
-        "Running detection as of ",
-        format(run_date),
-        ", the last day your case data covers."
+      cli::cli_alert_info(
+        "Running detection as of {format(run_date)}, the last day your case data covers."
       )
     }
   }
-  if (!supplied_run_date && !supplied_cases) {
-    run_date <- episodic_synthetic_week_end()
-  }
   if (!supplied_cases) {
-    message("Creating synthetic cases...", appendLF = FALSE)
-    cases <- episodic_demo_cases(run_date)
-    message("OK")
-  }
-  if (!supplied_denominators) {
-    denominators <- episodic_synthetic_denominators(end_date = run_date)
+    bundled <- episodic_demo_data()
+    cases <- bundled$cases
+    if (!supplied_run_date) {
+      run_date <- bundled$run_date
+    }
+    if (!supplied_denominators) {
+      denominators <- bundled$denominators
+    }
+    cli::cli_alert_info(paste0(
+      "Demo data: {format(nrow(cases), big.mark = ',')} synthetic cases from ",
+      "{format(min(as.Date(cases$sample_date)))} to {format(bundled$run_date)}"
+    ))
   }
   run_dates <- if (supplied_cases) {
     as.Date(run_date)
@@ -253,20 +259,11 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
 
   cases <- episodic_resolve_data(cases)
   denominators <- episodic_resolve_data(denominators)
-  message(
-    if (length(run_dates) > 1) {
-      paste0(
-        "Running detection over the history, then as of each of the last ",
-        replay_days,
-        " days..."
-      )
-    } else {
-      "Running detection..."
-    },
-    appendLF = FALSE
-  )
-  episodic_demo_detect(db_path, cases, denominators, run_dates)
-  message("OK")
+  # Every run writes its full progress trace, a few hundred lines a run;
+  # that is what a scheduled run's log is for, not what somebody trying
+  # the system out wants to scroll through. It goes to a file beside the
+  # database, and the console shows one line per step.
+  episodic_demo_detect(db_path, cases, denominators, run_dates, log = demo$log)
 
   episodic_add_user(
     db_path = db_path,
@@ -283,24 +280,22 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     # the sign-in path of a package other people deploy.
     must_change = FALSE
   )
-  message(paste0(
-    strrep("=", 75),
-    "\n\n  EpiSODIC demo account (admin) - username: ",
-    username,
-    ", password: ",
-    password,
-    "\n\n  To re-open this demo later, with its geography:\n",
-    "    Sys.setenv(EPISODIC_DB = \"",
-    db_path,
-    "\",\n               EPISODIC_CONFIG = \"",
-    demo$config,
-    "\",\n               EPISODIC_PC_PROVINCE_MAP = \"",
-    demo$pc_province_map,
-    "\",\n               EPISODIC_PATHOGEN_CONFIG = \"",
-    demo$pathogen_config,
-    "\")\n    episodic_app()\n\n",
-    strrep("=", 75)
+  cli::cli_rule(left = "EpiSODIC demo ready")
+  cli::cli_alert_success(
+    "EpiSODIC demo account (admin): username {.strong {username}}, password {.strong {password}}"
+  )
+  cli::cli_alert_info("Detection log: {.path {demo$log}}")
+  cli::cli_text("To re-open this demo later, with its geography:")
+  cli::cli_code(c(
+    paste0("Sys.setenv("),
+    paste0("  EPISODIC_DB = \"", db_path, "\","),
+    paste0("  EPISODIC_CONFIG = \"", demo$config, "\","),
+    paste0("  EPISODIC_PC_PROVINCE_MAP = \"", demo$pc_province_map, "\","),
+    paste0("  EPISODIC_PATHOGEN_CONFIG = \"", demo$pathogen_config, "\""),
+    ")",
+    "episodic_app()"
   ))
+  cli::cli_rule()
 
   if (isTRUE(launch)) {
     episodic_app(db_path = db_path, lang = lang, ...)
@@ -317,28 +312,86 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
 #' them: the first run sees the history, and each later one what arrived
 #' since, so the runs record when each case was first seen.
 #'
+#' The runs' own progress trace goes to `log` rather than the console,
+#' which shows one updating line per step instead. A line a run marks as
+#' a failure (`episodic_trace(severity = "danger")`) is still counted, and
+#' the console says how many there were and where to read them.
+#'
 #' @param db_path The demo database.
 #' @param cases,denominators Data frames; `denominators` may be `NULL`.
 #' @param run_dates The dates to run as of, oldest first.
+#' @param log Path of the file the runs' progress trace is written to, or
+#'   `NULL` to leave it on the console, as `episodic_cron()` writes it.
 #' @return Invisible `NULL`.
 #' @keywords internal
 #' @noRd
-episodic_demo_detect <- function(db_path, cases, denominators, run_dates) {
+episodic_demo_detect <- function(db_path, cases, denominators, run_dates, log = NULL) {
+  run_dates <- as.Date(run_dates)
   replay <- length(run_dates) > 1
-  for (day in as.list(as.Date(run_dates))) {
-    episodic_cron(
-      cases = if (replay) {
-        cases[which(as.Date(cases$receipt_date) <= day), , drop = FALSE]
-      } else {
-        cases
-      },
-      db_path = db_path,
-      denominators = if (replay && !is.null(denominators)) {
-        denominators[which(as.Date(denominators$sample_date) <= day), , drop = FALSE]
-      } else {
-        denominators
-      },
-      run_date = day
+  failures <- 0L
+  if (!is.null(log)) {
+    log_con <- file(log, open = "w")
+    on.exit(close(log_con), add = TRUE)
+  }
+  run_one <- function(day) {
+    run <- function() {
+      episodic_cron(
+        cases = if (replay) {
+          cases[which(as.Date(cases$receipt_date) <= day), , drop = FALSE]
+        } else {
+          cases
+        },
+        db_path = db_path,
+        denominators = if (replay && !is.null(denominators)) {
+          denominators[which(as.Date(denominators$sample_date) <= day), , drop = FALSE]
+        } else {
+          denominators
+        },
+        run_date = day
+      )
+    }
+    if (is.null(log)) {
+      return(run())
+    }
+    withCallingHandlers(
+      run(),
+      message = function(m) {
+        if (inherits(m, "episodic_trace_danger")) {
+          failures <<- failures + 1L
+        }
+        cat(conditionMessage(m), file = log_con, sep = "")
+        invokeRestart("muffleMessage")
+      }
+    )
+  }
+
+  first <- format(run_dates[1])
+  cli::cli_progress_step(
+    "Detecting clusters in the case history",
+    msg_done = "Detected clusters up to {first}",
+    msg_failed = "Detection over the case history failed; see {.path {log}}"
+  )
+  run_one(run_dates[1])
+  if (replay) {
+    n <- length(run_dates) - 1L
+    i <- 0L
+    day_label <- format(run_dates[2])
+    cli::cli_progress_step(
+      "Replaying daily run {i + 1} of {n} ({day_label})",
+      msg_done = "Replayed {n} daily run{?s}, up to {format(run_dates[length(run_dates)])}",
+      msg_failed = "Daily run {i + 1} of {n} ({day_label}) failed; see {.path {log}}"
+    )
+    for (k in seq_len(n)) {
+      i <- k - 1L
+      day_label <- format(run_dates[k + 1L])
+      cli::cli_progress_update()
+      run_one(run_dates[k + 1L])
+    }
+  }
+  cli::cli_progress_done()
+  if (failures > 0) {
+    cli::cli_alert_danger(
+      "{failures} step{?s} of the detection runs failed; see {.path {log}}."
     )
   }
   invisible(NULL)
@@ -396,7 +449,7 @@ episodic_demo_check_db_path <- function(db_path, overwrite = FALSE) {
   }
 
   demo <- episodic_demo_files(db_path)
-  existing <- c(db_path, demo$config, demo$pc_province_map, demo$pathogen_config)
+  existing <- c(db_path, unlist(demo, use.names = FALSE))
   existing <- existing[file.exists(existing)]
   removed <- unlink(existing)
   if (removed != 0 || any(file.exists(existing))) {
@@ -416,10 +469,10 @@ episodic_demo_check_db_path <- function(db_path, overwrite = FALSE) {
 #' Beside the database, named after it, so a demo built with
 #' `launch = FALSE` can be re-opened later by pointing `EPISODIC_CONFIG`,
 #' `EPISODIC_PC_PROVINCE_MAP` and `EPISODIC_PATHOGEN_CONFIG` back at these
-#' three files.
+#' three files. The fourth, `log`, is the detection runs' progress trace.
 #' @param db_path The demo database's path.
-#' @return A list with `config`, `pc_province_map` and `pathogen_config`
-#'   paths.
+#' @return A list with `config`, `pc_province_map`, `pathogen_config` and
+#'   `log` paths.
 #' @keywords internal
 #' @noRd
 episodic_demo_files <- function(db_path) {
@@ -427,7 +480,8 @@ episodic_demo_files <- function(db_path) {
   list(
     config = paste0(base, "-config.yaml"),
     pc_province_map = paste0(base, "-pc-province.csv"),
-    pathogen_config = paste0(base, "-pathogens.csv")
+    pathogen_config = paste0(base, "-pathogens.csv"),
+    log = paste0(base, "-detection.log")
   )
 }
 
@@ -452,45 +506,26 @@ episodic_demo_pathogen_config <- function() {
   )
 }
 
-#' The demo's synthetic cases
+#' The demo's bundled synthetic data
 #'
-#' Five years of cases from the EpiSODIC Generator,
-#' [episodic_generator()], whose outbreaks are sized, timed and
-#' spread after published outbreak studies: 10,000 cases in all, 15
-#' outbreaks among them, and eight more outbreaks that began in the ten
-#' weeks before `run_date`, so that the dashboard has outbreaks open to
-#' assess. The recent outbreaks come without background cases of their
-#' own (`n_rows` is exactly their cases), so the background is that of
-#' the five years alone.
-#' @param run_date The last day of the data.
-#' @return A data frame of cases, as [episodic_case_data] describes.
+#' Four years of cases from the EpiSODIC Generator,
+#' [episodic_generator()], with their denominators and the date the demo
+#' runs as of, built once by `data-raw/demo_data.R` and shipped in
+#' `inst/demo/`. Bundled rather than generated on the spot, so every demo
+#' shows the same, chosen picture: detection is stochastic in which
+#' streams it flags, and a draw anchored to today's date would show a
+#' different set of epidemics and outbreaks every week. The run date is
+#' fixed for the same reason, and falls in an influenza season.
+#' @return A list of `cases` and `denominators` (data frames) and
+#'   `run_date` (a `Date`).
 #' @keywords internal
 #' @noRd
-episodic_demo_cases <- function(run_date) {
-  run_date <- as.Date(run_date)
-  history <- episodic_generator(
-    n_rows = 10000L, n_outbreaks = 15L,
-    start_date = run_date - 5 * 365, end_date = run_date, seed = 1
-  )
-  window <- list(start_date = run_date - 70, end_date = run_date - 3)
-  recent_outbreaks <- episodic_simulate_outbreaks(
-    n_outbreaks = 8L, start_date = window$start_date, end_date = window$end_date, seed = 2
-  )
-  recent <- episodic_generator(
-    n_rows = sum(recent_outbreaks$n_cases), n_outbreaks = 8L,
-    start_date = window$start_date, end_date = window$end_date, seed = 2
-  )
-  # Both draws number their patients and samples from 1: the recent ones
-  # are given keys of their own.
-  recent$patient_key <- sub("^PT-", "PT-R", recent$patient_key)
-  recent$source_key <- sub("^SIM-", "SIMR-", recent$source_key)
-  recent$lab_number <- sub("^LABSIM-", "LABSIMR-", recent$lab_number)
-  cases <- rbind(history, recent)
-  cases$outbreak_id <- NULL
-  attr(cases, "episodic_ground_truth") <- NULL
-  cases <- cases[order(cases$sample_date), , drop = FALSE]
-  rownames(cases) <- NULL
-  cases
+episodic_demo_data <- function() {
+  path <- system.file("demo", "episodic_demo_data.rds", package = "EpiSODIC")
+  if (!nzchar(path)) {
+    stop("The bundled demo data are missing from this installation of EpiSODIC.", call. = FALSE)
+  }
+  readRDS(path)
 }
 
 #' The instance configuration `episodic_demo()` runs against
@@ -509,6 +544,11 @@ episodic_demo_config_yaml <- function() {
     "  region_code: NORTHERN_NETHERLANDS",
     "  area_code_prefix: \"AREA-\"",
     "  area_pc_characters: 2",
+    # MEM at the region alone: the demo's one seasonal pathogen is then
+    # one epidemic, not one per province besides.
+    "mem:",
+    "  levels:",
+    "    - pathogen_region",
     # The synthetic cases are received within days of sampling, so a week
     # covers their reporting delays; with the shipped three weeks, the
     # replayed days would not yet have observed one delay in full, and
@@ -555,7 +595,7 @@ episodic_demo_pc_province_map <- function() {
 #' deliberately does not.
 #'
 #' @param cases A resolved case data frame.
-#' @return A single `Date`; the synthetic default's own anchor when the
+#' @return A single `Date`; the bundled demo data's run date when the
 #'   extract carries no usable `sample_date` at all, since there is
 #'   nothing in it to date the run from.
 #' @keywords internal
@@ -564,7 +604,7 @@ episodic_demo_run_date <- function(cases) {
   dates <- suppressWarnings(as.Date(cases$sample_date))
   dates <- dates[!is.na(dates)]
   if (length(dates) == 0) {
-    return(episodic_synthetic_week_end())
+    return(episodic_demo_data()$run_date)
   }
   max(dates)
 }

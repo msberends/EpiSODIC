@@ -12,7 +12,7 @@ episodic_demo(
   password = "demo",
   launch = TRUE,
   run_date = NULL,
-  replay_days = 14L,
+  replay_days = 3L,
   lang = Sys.getenv("EPISODIC_LANGUAGE"),
   cases = NULL,
   denominators = NULL,
@@ -40,13 +40,13 @@ scripting or screenshots.}
 
 \item{run_date}{The date to run detection as of. Left \code{NULL} (the
 default) it is chosen for you, and which way depends on whose data
-this is: for the bundled synthetic data, the end of the last
-complete week, so the week the statistical detectors test is a full
-one however far into the week you happen to run the demo; for a
-\code{cases} extract you supply yourself, the last day that extract
-covers, and the demo says so when it does it.
+this is: for the bundled synthetic data, the fixed date they were
+built to end on, in an influenza season, so that every demo shows
+the same epidemic and outbreaks; for a \code{cases} extract you supply
+yourself, the last day that extract covers, and the demo says so
+when it does it.
 
-That second rule is the demo's alone. Detection is bounded to a
+Neither rule is that of a scheduled run. Detection is bounded to a
 lookback window around \code{run_date}, so a run dated today against an
 extract from last year correctly finds nothing - which is right for
 a scheduled run and useless for someone trying the system out on a
@@ -60,7 +60,8 @@ A scheduled instance learns its reporting delays this way, one run
 at a time, and the delays are what the reporting completeness, the
 nowcast and the end-of-outbreak probability are computed from: with
 a single run there are none to learn from. Each replayed day adds a
-few seconds; \code{0} builds the demo in one run, without them. A \code{cases}
+few seconds; the default, 3, is enough for the end-of-outbreak
+probability, and \code{0} builds the demo in one run, without them. A \code{cases}
 extract you supply is always run once, as of \code{run_date}: its receipt
 dates are not necessarily the dates its cases were reported.}
 
@@ -72,11 +73,13 @@ that is unset.}
 
 \item{cases, denominators}{The data to generate the demo
 from - normally data frames (or tibbles), passed on unchanged to
-\code{\link[=episodic_cron]{episodic_cron()}}. Default to five years of synthetic data from
+\code{\link[=episodic_cron]{episodic_cron()}}. Default to four years of synthetic data from
 the EpiSODIC Generator, \code{\link[=episodic_generator]{episodic_generator()}}, whose outbreaks
-are sized, timed and spread after published outbreak studies;
-generate a narrower date range yourself and pass it here for a
-quicker demo. Trying the demo with your own extract is a good way to see
+are sized, timed and spread after published outbreak studies, with
+Influenza A as its one seasonal pathogen. They ship with the
+package rather than being generated on the spot, so the demo is
+the same every time; generate data of your own with
+\code{\link[=episodic_generator]{episodic_generator()}} and pass them here to see another picture. Trying the demo with your own extract is a good way to see
 EpiSODIC work end to end: \code{cases} is checked against the
 \link{episodic_case_data} requirements first, so data it cannot use stops here
 with an explanation of what to fix, rather than opening a dashboard
@@ -96,8 +99,8 @@ Invisibly, \code{db_path}.
 }
 \description{
 The fastest way to see what EpiSODIC does: this single call creates a
-fresh database, generates several years of synthetic laboratory data,
-runs detection over it, creates a demo assessor account, and opens the
+fresh database, loads four years of synthetic laboratory data that
+ship with the package, runs detection over it, creates a demo assessor account, and opens the
 dashboard - all without needing access to any real laboratory system or
 an instance configuration file. It needs nothing but the package: the
 shipped defaults, plus the few files it writes beside the database
@@ -116,6 +119,8 @@ transmissible pathogens in the synthetic data an offspring
 distribution (\code{end_r}, \code{end_k}), which ships empty, so the outbreak
 dossier can show its end-of-outbreak probability. Its values are
 illustrative, chosen for the demo, not estimates for any setting.
+A fourth, \verb{<name>-detection.log}, holds the detection runs' full
+progress trace, which the console summarises in one line per step.
 
 They are left in place, so a database built with \code{launch = FALSE} can
 be re-opened later with the same geography by setting \code{EPISODIC_DB},

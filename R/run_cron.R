@@ -78,9 +78,15 @@ episodic_trace <- function(..., severity = c("plain", "warn", "danger")) {
     warn = cli::cli_alert_warning("{head_row}", .envir = environment()),
     danger = cli::cli_alert_danger("{head_row}", .envir = environment())
   ))
-  message(paste(
+  # Classed, so a caller that keeps the run's progress out of sight
+  # (`episodic_demo()`) can still tell a failure from a progress line.
+  text <- paste(
     c(sub("\n+$", "", paste(formatted, collapse = "\n")), rows[-1]),
     collapse = "\n"
+  )
+  message(structure(
+    class = c(paste0("episodic_trace_", severity), "message", "condition"),
+    list(message = paste0(text, "\n"), call = NULL)
   ))
   invisible(NULL)
 }
