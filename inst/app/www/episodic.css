@@ -1785,16 +1785,34 @@ dl.episodic-settings dd { margin: 0; }
   /* The navigation takes a row of its own, beneath the brand and the
      sign-in control. `order` is why the bar is a sibling of those two in
      the markup rather than nested with the brand: it arranges an
-     element against its own siblings and nothing else. If a language's
-     four labels ever did overrun a line, the bar wraps to a second row
-     - it degrades by wrapping, never by hiding. */
+     element against its own siblings and nothing else. The five links
+     stay on that one row: their type and padding shrink with the
+     viewport's width, and a language whose labels still do not fit
+     scrolls the row sideways rather than taking a second row from the
+     screen. Nothing is hidden. */
+  .episodic-header {
+    padding-inline: 8px;
+  }
   .episodic-nav {
     order: 3;
     flex-basis: 100%;
     margin-inline-start: 0;
-    flex-wrap: wrap;
-    row-gap: 4px;
-    justify-content: center;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .episodic-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .episodic-nav-link {
+    flex: 0 0 auto;
+    font-size: clamp(0.7rem, 2.95vw, 0.923rem);
+    padding-inline: clamp(3px, 1.4vw, 12px);
+  }
+  .episodic-nav-count {
+    margin-inline-start: 3px;
   }
   /* Hide the "successful run" info in the navbar */
   .episodic-status-strip {
@@ -3736,6 +3754,49 @@ dl.episodic-settings dd { margin: 0; }
   .episodic-pane-dossier.episodic-ov-pane {
     padding: 16px;
   }
+  /* A phone's width holds a few words a line: the dossier's title, its
+     sentence and its figures are set smaller, so that the headline is
+     read at a glance rather than scrolled through. */
+  .episodic-ov-title {
+    font-size: 1.692rem;
+  }
+  .episodic-ov-headline-text {
+    font-size: 1.154rem;
+    line-height: 1.4;
+  }
+  .episodic-ov-kpi-big {
+    font-size: 1.846rem;
+  }
+  /* A chip that holds a sentence (the other outbreaks open now) wraps
+     inside its own rounded box rather than running off the screen. */
+  .episodic-ov-chip-warning {
+    white-space: normal;
+    border-radius: var(--episodic-radius-control);
+  }
+  .episodic-ov-chip-warning a {
+    white-space: nowrap;
+  }
+  /* Each lane of In context takes two rows: its name across the width,
+     then its track with the count beside it, so that the track keeps
+     most of a phone's width instead of what a name column leaves. */
+  .episodic-ov-lane-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0;
+  }
+  .episodic-ov-lane-grid > span:first-child {
+    display: none;
+  }
+  .episodic-ov-lane-name {
+    grid-column: 1 / -1;
+    padding-block-end: 4px;
+  }
+  .episodic-ov-lane-n,
+  .episodic-ov-lane-track {
+    border-block-start: 0;
+  }
+  .episodic-ov-lane-n {
+    padding-inline-start: 12px;
+  }
   .episodic-pane-assessment.episodic-ov-pane,
   .episodic-pane-rail.episodic-ov-pane {
     inline-size: auto;
@@ -3987,7 +4048,7 @@ dl.episodic-settings dd { margin: 0; }
 }
 .episodic-ev-pc {
   display: grid;
-  grid-template-columns: 52px 1fr 24px;
+  grid-template-columns: minmax(52px, max-content) 1fr 24px;
   align-items: center;
   gap: 8px;
   margin-block-start: 8px;
@@ -3997,6 +4058,9 @@ dl.episodic-settings dd { margin: 0; }
   block-size: 7px;
   background: var(--episodic-primary-bright);
   border-radius: 4px;
+}
+.episodic-ev-pc-label {
+  white-space: nowrap;
 }
 .episodic-ev-pc-n {
   text-align: end;

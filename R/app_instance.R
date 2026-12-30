@@ -273,7 +273,9 @@ episodic_ui_pane_label <- function(con,
   if (is.null(label)) {
     return(NULL)
   }
-  shiny::tagList(
+  # One element: Shiny gives an output of several `display: contents`,
+  # which would make the name and the reference two rows of the bar.
+  shiny::tags$span(
     shiny::HTML(episodic_ui_italicise_taxon(label$pathogen[1])),
     " ",
     shiny::tags$span(

@@ -285,8 +285,13 @@
     var plot = el("div", { "class": "episodic-ov-curve-plot" });
     var cols = el("div", { "class": "episodic-ov-curve-cols" });
     var ticks = el("div", { "class": "episodic-ov-curve-ticks" });
-    /* At most ten dates, every one, two, four or more weeks. */
-    var tickEvery = [1, 2, 4, 8, 13, 26, 52].filter(function (k) { return nd / 7 / k <= 10; })[0] || 52;
+    /* At most ten dates, and no more than about 48 pixels each allow
+       (a phone's width holds six), every one, two, four or more weeks.
+       A pane drawn while hidden has no width of its own yet; the
+       window's stands in for it. */
+    var width = host.clientWidth || document.documentElement.clientWidth;
+    var most = Math.max(2, Math.min(10, Math.floor(width / 48)));
+    var tickEvery = [1, 2, 4, 8, 13, 26, 52].filter(function (k) { return nd / 7 / k <= most; })[0] || 52;
     for (var i = 0; i < nd; i++) {
       var ms = start + i * DAY;
       var col = el("div", { "class": "episodic-ov-col" + (i >= nd - data.incomplete ? " episodic-ov-col-delay" : "") });
@@ -421,7 +426,8 @@
     var grid = el("div", { "class": "episodic-ov-lane-grid" });
     var axis = el("div", { "class": "episodic-ov-lane-axis" });
     /* At most seven dates, about what the track holds in the dossier's
-       width, every one, two, four or more weeks. */
+       width, every one, two, four or more weeks; on a narrower track,
+       fewer (below, once its width is known). */
     var every = [1, 2, 4, 8, 13, 26, 52].filter(function (k) { return span / 7 / k <= 7; })[0] || 52;
     for (var t = start; t <= end; t += DAY) {
       var d = new Date(t);
@@ -527,6 +533,16 @@
       lane(data.t["lanes.in_none"], data.t["lanes.no_dossier"], "episodic-ov-chip-grey", places.slice(0, 3).join(", "), none, cssVar("chart-no-outbreak"), false, null);
     }
     host.appendChild(grid);
+    /* A date needs about 48 pixels: on a narrow track every other one
+       is left out, then every other again, until they no longer touch. */
+    var width = axis.clientWidth;
+    var spans = Array.prototype.slice.call(axis.children);
+    if (width > 0 && spans.length > 1) {
+      var gap = (parseFloat(spans[1].style.insetInlineStart) - parseFloat(spans[0].style.insetInlineStart)) / 100 * width;
+      var keep = 1;
+      while (gap * keep < 48 && keep < spans.length) { keep *= 2; }
+      spans.forEach(function (sp, k) { if (k % keep !== 0) { axis.removeChild(sp); } });
+    }
 
     var note = $('[data-ov-note="lanes"]');
     if (note) {

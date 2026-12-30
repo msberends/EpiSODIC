@@ -491,6 +491,9 @@ test_that("the pane label names a cluster the rail does not list", {
     label,
     fixed = TRUE
   ))
+  # One element, so that its output's `display: contents` keeps the name
+  # and the reference on one row of the bar.
+  expect_s3_class(episodic_ui_pane_label(env$con, env$cluster_id, lang = "en"), "shiny.tag")
   # An id naming no cluster gets no label rather than an empty one
   # presented as "nothing is open".
   expect_null(episodic_ui_pane_label(env$con, 999999L, lang = "en"))

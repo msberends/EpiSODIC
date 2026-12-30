@@ -22,6 +22,7 @@
 - Every chart has an immediate tooltip: ISO week, the days an Rt covers, positives beside tests, the signal threshold, incomplete weeks, and a case's sex and age
 - A detector's name opens an explanation of all detectors with this instance's settings; `episodic_ui_detector_names()` names them in a report template
 - The navigation bar counts open outbreaks and epidemics and shows the last run and the signed-in user
+- On a phone the five links of the navigation bar share one row, the dossier's title, headline and figures are set smaller, and each lane of In context puts its name above its track
 - The Info screen shows the three parts in one figure, who can read what, what each role may do, and both developers
 - `scale: single_institution: true` configures an instance for one institution: no Epidemics screen or epidemic notifications, and Institutions becomes Institution; detection is unchanged
 - An optional `marker` column (`NDM`, `ESBL`, `mecA`) adds a case to CPE, ESBL, MRSA, VRE, STEC and other groups; a marker written before the species (`NDM-Klebsiella pneumoniae`) is read the same way

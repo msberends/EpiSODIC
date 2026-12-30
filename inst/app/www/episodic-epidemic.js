@@ -95,12 +95,14 @@
     ].filter(function (b) { return b.to > b.from; });
   }
 
-  /* Room on the right for the bands' names: the longest drawn under the
-     axis's top, at the axis text's size, or the given minimum. */
+  /* Room on the right for the bands' names: the longest of those drawn
+     under the axis's top, at the axis text's size, or the given
+     minimum. */
   function bandRoom(th, min, top) {
-    if (!th) { return min; }
-    var names = Object.keys(data.levels).map(function (k) { return data.levels[k]; });
-    if (th.very_high < top) { names.push(fmt(data.t.very_high_from, { x: Math.round(th.very_high * 10) / 10 })); }
+    var names = bands(th).filter(function (b) { return b.from < top; }).map(function (b) {
+      return b.level === "very_high" ? fmt(data.t.very_high_from, { x: Math.round(b.from * 10) / 10 }) : data.levels[b.level];
+    });
+    if (!names.length) { return min; }
     var longest = Math.max.apply(null, names.map(function (n) { return String(n).length; }));
     return Math.max(min, Math.ceil(longest * 6.2) + 10);
   }
@@ -153,7 +155,7 @@
        numbers: week 5 alone does not say which year it is. */
     var years = weeks.length > 26;
     var Hc = years ? H + 14 : H;
-    var L = 30, R = bandRoom(th, 78, top), T = 16, B = years ? 54 : 40;
+    var L = 30, R = bandRoom(th, W < 500 ? 40 : 78, top), T = 16, B = years ? 54 : 40;
     var pw = W - L - R, ph = Hc - T - B;
     var y = function (v) { return T + ph - Math.min(v, top) / top * ph; };
     var s = svg("svg", { width: W, height: Hc, viewBox: "0 0 " + W + " " + Hc, role: "img", "class": "episodic-ev-svg" });
@@ -204,7 +206,7 @@
           fill: w.l === "baseline" ? cssVar("border") : data.colours[w.l]
         }));
       }
-      var last = i === weeks.length - 1 && i % every >= every / 2;
+      var last = i === weeks.length - 1 && (i % every) * band >= 34;
       if (i % every === 0 || last) {
         g.appendChild(svg("text", { x: cx, y: T + ph + 28, "text-anchor": "middle", "class": "episodic-ev-axis" }, fmt(data.t.week, { week: w.w })));
       }
@@ -244,7 +246,7 @@
     var th = ov.thresholds || data.thresholds;
     var breaks = axisBreaks("overlay", max);
     var top = breaks[breaks.length - 1];
-    var L = 34, R = bandRoom(th, 70, top), T = 22, B = 40;
+    var L = 34, R = bandRoom(th, W < 500 ? 40 : 70, top), T = 22, B = 40;
     var pw = W - L - R, ph = H - T - B;
     var x = function (i) { return L + (i / Math.max(1, n - 1)) * pw; };
     var f = state.scale === "sqrt" ? Math.sqrt : function (v) { return v; };
