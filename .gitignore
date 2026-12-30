@@ -79,3 +79,4 @@ data-raw/validation/develop/raw/
 
 # Copyrighted literature, kept locally only (public repository)
 data-raw/literature/*.pdf
+logs/
