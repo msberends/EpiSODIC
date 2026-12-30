@@ -606,9 +606,10 @@ episodic_auth_resume <- function(con, token, minutes, now = Sys.time()) {
 #'
 #' Defaulting open protects against lockout - a malformed value never
 #' locks an instance out of its own dashboard - which is the right
-#' instinct about lockout and the wrong one about disclosure. EpiSODIC
-#' ships closed instead (see `access` in
-#' `inst/config/episodic_default_config.yaml`).
+#' instinct about lockout and the wrong one about disclosure. The shipped
+#' configuration sets `false` (see `access` in
+#' `inst/config/episodic_default_config.yaml`), so an instance is open by
+#' an explicit value, never by an unreadable one.
 #'
 #' Deliberately a YAML-only setting, with no Settings-screen override: a
 #' login wall an admin account can switch off from inside the app is a

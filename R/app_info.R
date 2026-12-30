@@ -118,7 +118,7 @@ episodic_ui_info_screen <- function(con = NULL,
         },
         shiny::tags$div(
           class = "episodic-info-about-links",
-          shiny::tags$p("Developed by Matthijs Berends et al, 2026.")
+          shiny::tags$span(episodic_tr("info.about.developed_by", lang = lang))
         ),
         episodic_ui_info_instance(con, lang = lang),
         if (!is.null(meta)) {
@@ -171,7 +171,9 @@ episodic_ui_info_screen <- function(con = NULL,
       episodic_tr("info.access.title", lang = lang),
       shiny::tags$p(
         class = "episodic-panel-note",
-        episodic_tr("info.access.body", lang = lang)
+        episodic_tr(if (episodic_app_require_login()) "info.access.closed" else "info.access.open", lang = lang),
+        " ",
+        episodic_tr("info.access.roles", lang = lang)
       )
     )
   )

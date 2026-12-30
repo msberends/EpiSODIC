@@ -126,6 +126,16 @@ episodic_app_reference_data <- function(con = NULL,
       }),
       path = env("EPISODIC_CONFIG")
     )),
+    list(episodic_reference_row(
+      "EPISODIC_PATHOGEN_CONFIG",
+      if (is.na(env("EPISODIC_PATHOGEN_CONFIG"))) "default" else "in_use",
+      tr(if (is.na(env("EPISODIC_PATHOGEN_CONFIG"))) {
+        "info.reference.file.default"
+      } else {
+        "info.reference.file.custom"
+      }),
+      path = env("EPISODIC_PATHOGEN_CONFIG")
+    )),
     list(episodic_app_reference_style(lang = lang)),
     list(episodic_reference_row(
       "EPISODIC_QUARTO_REPORT",

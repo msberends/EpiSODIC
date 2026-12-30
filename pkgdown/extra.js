@@ -30,3 +30,25 @@ document.addEventListener("DOMContentLoaded", function () {
     quote.replaceWith(box);
   });
 });
+
+// Doctoral titles for the developers: in the author list, in the sidebar
+// of the home page and in the footer. The citation and its BibTeX entry
+// keep the names as they are.
+document.addEventListener("DOMContentLoaded", function () {
+  var titles = {
+    "Matthijs S. Berends": "Dr. Matthijs S. Berends",
+    "T. Maarten Homburg": "Dr. T. Maarten Homburg"
+  };
+  document.querySelectorAll(
+    ".template-citation-authors .list-unstyled strong, .developers li, footer p"
+  ).forEach(function (element) {
+    element.childNodes.forEach(function (node) {
+      if (node.nodeType !== Node.TEXT_NODE) {
+        return;
+      }
+      Object.keys(titles).forEach(function (name) {
+        node.nodeValue = node.nodeValue.replace(name, titles[name]);
+      });
+    });
+  });
+});
