@@ -11,6 +11,7 @@ Rscript figure1_dossier.R
 Rscript figure2_detection_burden.R
 Rscript figure3_coverage.R
 Rscript figure_recall.R
+Rscript figure_found_by_size.R
 Rscript figure_board.R
 ```
 
@@ -133,6 +134,12 @@ of 3 or more cases, as the results table does; every outbreak is in
 the supplementary version (`figure_board.R "" "" 2`). `data-raw/validation/results/`
 holds the results of the latest study only; those of 0.28.0 are in tag
 `v0.28.0`.
+
+`figure_found_by_size_0.30.0.png` (`figure_found_by_size.R`) is for the
+manuscript, not the abstract: the share of outbreaks found by the number
+of cases in the outbreak, one panel per comparator, with the percentages
+at 5 cases. These are read off smoothed lines, at 5 cases, and are not
+the shares for 5 or more cases in the results table.
 
 ## Results of the EpiSODIC Generator
 
