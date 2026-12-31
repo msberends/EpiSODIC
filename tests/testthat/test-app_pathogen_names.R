@@ -163,6 +163,39 @@ test_that("an admin decides on a name, adds a pathogen and withdraws a decision 
   expect_equal(episodic_pathogen_custom(con)$definition, "Seen only here")
 })
 
+test_that("an admin applies every box at once; a box that names no pathogen keeps its name waiting", {
+  skip_if_not_installed("sodium")
+  setup <- app_pathogen_names_setup()
+  server <- episodic_app_server_factory(setup$db_path, lang = "en")
+  shiny::testServer(server, {
+    app_pathogen_names_sign_in(session, "admin1", "adminpass1")
+    session$setInputs(nav_view = "pathogen_names")
+    session$flushReact()
+    screen <- paste(output$pathogen_names_screen, collapse = "")
+    # The per-row buttons stay; the one for all boxes comes beside them.
+    expect_match(screen, "episodic-pathogen-assign-all", fixed = TRUE)
+    expect_match(screen, episodic_tr("pathogen_names.action.assign", lang = "en"), fixed = TRUE)
+    expect_match(screen, "episodic-pathogen-held", fixed = TRUE)
+
+    session$setInputs(pathogen_names_action = list(
+      action = "assign_all",
+      names = list("Mazelenvirus IgM", "Some local bug"),
+      pathogens = list("Measles virus", "No such thing"),
+      nonce = 1
+    ))
+    session$flushReact()
+    screen <- paste(output$pathogen_names_screen, collapse = "")
+    expect_match(screen, "Decisions taken: 1.", fixed = TRUE)
+    expect_match(screen, "Some local bug (", fixed = TRUE)
+    DBI::dbDisconnect(con)
+  })
+  con <- episodic_db_connect(setup$db_path)
+  on.exit(DBI::dbDisconnect(con))
+  decisions <- episodic_pathogen_decisions(con)
+  expect_equal(decisions$reported, "Mazelenvirus IgM")
+  expect_equal(decisions$pathogen_id, "V_MEV")
+})
+
 test_that("the run command is a single string or absent", {
   expect_null(episodic_app_run_command(list(run = list(command = NULL))))
   expect_equal(episodic_app_run_command(list(run = list(command = "Rscript run.R"))), "Rscript run.R")

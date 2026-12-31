@@ -25,6 +25,7 @@
 - The navigation bar counts open outbreaks and epidemics and shows the last run and the signed-in user
 - On a phone the five links of the navigation bar share one row, the dossier's title, headline and figures are set smaller, and each lane of In context puts its name above its track
 - The Info screen shows the three parts in one figure, who can read what, what each role may do, and both developers
+- The Pathogen names screen can apply every waiting name's box at once, so a long list can be checked, a few suggestions changed and the rest accepted in one go
 - The Import and export screen opens with how an exchange between two instances works, linked to its guide, and the Pathogen names screen links to the AMR package's website
 - `scale: single_institution: true` configures an instance for one institution: no Epidemics screen or epidemic notifications, and Institutions becomes Institution; detection is unchanged
 - An optional `marker` column (`NDM`, `ESBL`, `mecA`) adds a case to CPE, ESBL, MRSA, VRE, STEC and other groups; a marker written before the species (`NDM-Klebsiella pneumoniae`) is read the same way

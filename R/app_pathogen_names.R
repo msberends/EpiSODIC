@@ -253,7 +253,21 @@ episodic_ui_pathogen_names_screen <- function(data,
       if (nrow(waiting) == 0) {
         shiny::tags$p(class = "episodic-panel-empty", episodic_tr("pathogen_names.waiting.empty", lang = lang))
       } else {
-        episodic_ui_pathogen_names_table(waiting, held = TRUE, lang = lang)
+        shiny::tagList(
+          episodic_ui_pathogen_names_table(waiting, held = TRUE, lang = lang),
+          # Beside the buttons on each row: every box at once, as it now
+          # reads, so a long list can be checked, a few boxes changed, and
+          # the rest taken as suggested.
+          shiny::tags$div(
+            class = "episodic-form-actions",
+            shiny::tags$button(
+              type = "button",
+              class = "episodic-btn episodic-btn-primary episodic-pathogen-assign-all",
+              episodic_tr("pathogen_names.action.assign_all", lang = lang)
+            ),
+            shiny::tags$span(class = "episodic-form-hint", episodic_tr("pathogen_names.assign_all_note", lang = lang))
+          )
+        )
       }
     ),
     episodic_ui_pathogen_names_run_panel(data, run_command, run_active, lang = lang),
@@ -372,7 +386,7 @@ episodic_ui_pathogen_names_table <- function(names, held, lang = Sys.getenv("EPI
   num <- function(x) episodic_format_number(x, lang = lang)
   properties <- if (held) NULL else episodic_pathogen_properties(names$pathogen_id, lang = lang)
   shiny::tags$table(
-    class = "episodic-table episodic-pathogen-names",
+    class = paste("episodic-table episodic-pathogen-names", if (held) "episodic-pathogen-held"),
     shiny::tags$thead(shiny::tags$tr(
       shiny::tags$th(episodic_tr("pathogen_names.col.reported", lang = lang)),
       if (held) {
@@ -708,6 +722,21 @@ episodic_ui_pathogen_names_bind_script <- function() {
         }, {priority: 'event'});
       });
     });
+    document.querySelectorAll('.episodic-pathogen-assign-all').forEach(function(el){
+      el.addEventListener('click', function(){
+        var names = [], pathogens = [];
+        document.querySelectorAll('.episodic-pathogen-held tbody tr').forEach(function(row){
+          var box = row.querySelector('.episodic-pathogen-choice');
+          var pathogen = box ? pathogenOf(box) : '';
+          if (pathogen) { names.push(row.dataset.name); pathogens.push(pathogen); }
+        });
+        if (names.length === 0) return;
+        el.disabled = true;
+        Shiny.setInputValue('pathogen_names_action', {
+          action: 'assign_all', names: names, pathogens: pathogens, nonce: Math.random()
+        }, {priority: 'event'});
+      });
+    });
     document.querySelectorAll('.episodic-pathogen-add').forEach(function(el){
       el.addEventListener('click', function(){
         var get = function(id){ var f = document.getElementById(id); return f ? f.value : ''; };
@@ -866,7 +895,7 @@ episodic_app_server_pathogen_names <- function(input,
     shiny::req(user)
     request <- input$pathogen_names_action
     action <- request$action
-    shiny::req(action %in% c("assign", "exclude", "review", "add", "run"))
+    shiny::req(action %in% c("assign", "assign_all", "exclude", "review", "add", "run"))
     text <- function(x) if (is.null(x)) "" else trimws(as.character(x))
     result <- tryCatch(
       switch(action,
@@ -879,6 +908,40 @@ episodic_app_server_pathogen_names <- function(input,
             user_id = user$user_id
           )
           list(key = "pathogen_names.done.assign", name = text(request$name))
+        },
+        assign_all = {
+          names <- vapply(request$names, text, character(1))
+          pathogens <- vapply(request$pathogens, text, character(1))
+          shiny::req(length(names) > 0, length(names) == length(pathogens))
+          # Each box is decided on its own: one that cannot be (a pathogen
+          # that does not resolve) stays waiting, and the rest go through.
+          failed <- character(0)
+          for (i in seq_along(names)) {
+            outcome <- tryCatch(
+              episodic_pathogen_decision_record(
+                con,
+                name = names[i],
+                pathogen = pathogens[i],
+                decision = "pathogen",
+                user_id = user$user_id
+              ),
+              error = function(e) e
+            )
+            if (inherits(outcome, "error")) {
+              failed <- c(failed, paste0(names[i], " (", conditionMessage(outcome), ")"))
+            }
+          }
+          decided <- episodic_format_number(length(names) - length(failed), lang = lang)
+          if (length(failed) == 0) {
+            list(key = "pathogen_names.done.assign_all", n = decided)
+          } else {
+            list(
+              key = "pathogen_names.done.assign_all_partial",
+              n = decided,
+              failed = paste(failed, collapse = "; "),
+              type = "error"
+            )
+          }
         },
         exclude = {
           episodic_pathogen_decision_record(
@@ -923,6 +986,9 @@ episodic_app_server_pathogen_names <- function(input,
     )
     if (inherits(result, "error")) {
       say("error", "pathogen_names.action.failed", error = conditionMessage(result))
+    } else if (identical(action, "assign_all")) {
+      fill <- result[intersect(names(result), c("n", "failed"))]
+      do.call(say, c(list(if (is.null(result$type)) "success" else result$type, result$key), fill))
     } else {
       say("success", result$key, name = result$name)
     }
