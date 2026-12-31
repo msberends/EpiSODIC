@@ -735,11 +735,14 @@ episodic_mail_kit <- function(pal = episodic_palette(), lang = episodic_lang()) 
   tr <- function(key, ...) episodic_tr(key, ..., lang = lang)
   font <- paste0("font-family:", pal$font)
 
-  chip <- function(text, fill) {
+  # Each chip in the colours the App's dossier gives it: the level as a
+  # tint of primary, the state filled in its own colour, the ratio as a
+  # tint of danger, context and season in grey.
+  chip <- function(text, fill, colour = episodic_ui_text_on(fill)) {
     paste0(
       "<span", st(paste0(
         "display:inline-block;padding:1px 8px;margin:0 4px 2px 0;border-radius:9px;font-size:11px;font-weight:600;",
-        "background-color:", fill, ";color:", episodic_ui_text_on(fill)
+        "background-color:", fill, ";color:", colour
       )), ">", esc(text), "</span>"
     )
   }
@@ -778,7 +781,7 @@ episodic_mail_kit <- function(pal = episodic_palette(), lang = episodic_lang()) 
       value <- paste0(
         "<span", st(paste0("font-size:22px;font-weight:600;line-height:1.2;color:", value_colour)), ">", esc(f$value), "</span>",
         if (!is.null(f$unit)) paste0("<span", st(paste0("font-size:13px;font-weight:600;color:", value_colour)), "> ", esc(f$unit), "</span>"),
-        if (!is.null(f$chip)) paste0(" ", chip(f$chip, pal$danger)),
+        if (!is.null(f$chip)) paste0(" ", chip(f$chip, pal$danger_tint, pal$danger_text)),
         if (!is.null(f$band)) paste0(" <span", st(paste0("color:", episodic_ui_severity_colour(f$band))), ">\u25cf</span>")
       )
       meter <- if (!is.null(f$meter)) {
@@ -815,7 +818,7 @@ episodic_mail_kit <- function(pal = episodic_palette(), lang = episodic_lang()) 
       "<table role='presentation' cellpadding='0' cellspacing='0'", st("margin:2px 0 12px;font-size:13px;line-height:1.5"), ">",
       paste(vapply(rows, function(r) {
         paste0(
-          "<tr><td valign='top'", st("padding:2px 8px 2px 0;white-space:nowrap"), ">", chip(r$chip, pal$bg_subtle), "</td>",
+          "<tr><td valign='top'", st("padding:2px 8px 2px 0;white-space:nowrap"), ">", chip(r$chip, pal$bg_subtle, pal$muted), "</td>",
           "<td valign='top'", st(paste0("padding:2px 0;color:", pal$ink)), ">", r$html, "</td></tr>"
         )
       }, character(1)), collapse = ""),
@@ -841,9 +844,13 @@ episodic_mail_kit <- function(pal = episodic_palette(), lang = episodic_lang()) 
         paste0("<a href='", esc(x$url), "'", st(paste0("font-size:15px;color:", pal$muted, ";text-decoration:none")), ">", esc(x$ref), "</a>")
       },
       "<div", st("margin-top:5px"), ">",
-      chip(x$level, pal$chip_level),
-      chip(tr(paste0("state.", x$state)), pal[[paste0("state_", x$state)]] %||% pal$state_new),
-      if (!is.null(x$season)) chip(x$season, pal$chip_season),
+      chip(x$level, pal$primary_tint, pal$primary_text),
+      chip(
+        tr(paste0("state.", x$state)),
+        pal[[paste0("state_", x$state)]] %||% pal$state_new,
+        pal[[paste0("state_", x$state, "_on")]] %||% pal$state_new_on
+      ),
+      if (!is.null(x$season)) chip(x$season, pal$bg_subtle, pal$muted),
       "</div>",
       "<div", st(paste0("font-size:12px;line-height:1.5;margin-top:4px;color:", pal$muted)), ">", x$meta_html, "</div>",
       "</td></tr></table>"
