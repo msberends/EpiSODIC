@@ -80,3 +80,6 @@ data-raw/validation/develop/raw/
 # Copyrighted literature, kept locally only (public repository)
 data-raw/literature/*.pdf
 logs/
+
+# Graphics device output from tests or scripts run without a device
+Rplots.pdf
