@@ -225,6 +225,14 @@ test_that("on a phone the visible pane scrolls its last row clear of the bottom 
   expect_match(rule, "padding-block-end: calc(88px + env(safe-area-inset-bottom, 0px))", fixed = TRUE)
 })
 
+test_that("on a phone a change of screen opens the new screen on its first pane", {
+  js <- episodic_nav_js()
+  nav <- substr(js, regexpr('var nav = target(ev, "[data-episodic-nav]")', js, fixed = TRUE), nchar(js))
+  nav <- substr(nav, 1, regexpr("return;", nav, fixed = TRUE))
+  expect_match(nav, 'matchMedia("(max-width: 767px)")', fixed = TRUE)
+  expect_match(nav, 'setPane("rail")', fixed = TRUE)
+})
+
 test_that("each rail is marked within its own container, not across the document", {
   html <- as.character(episodic_app_ui("en"))
   for (scope in c("outbreaks", "epidemics")) {

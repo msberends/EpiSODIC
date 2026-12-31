@@ -1765,6 +1765,7 @@
   "pv.side.status.between": "between end and start",
   "pv.side.status.first": "above start, first time (week {week})",
   "pv.side.taxonomy": "Taxonomy",
+  "pv.side.taxonomy_source": "Source: {source}",
   "pv.side.this": "This pathogen",
   "pv.side.this_aside": "whole catchment",
   "pv.side.this_text": "Nothing is assessed here. Signals are assessed on the Outbreaks and Epidemics screens; a season is declared there, on an epidemic.",

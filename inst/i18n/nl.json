@@ -1765,6 +1765,7 @@
   "pv.side.status.between": "tussen einde en start",
   "pv.side.status.first": "boven start, eerste keer (week {week})",
   "pv.side.taxonomy": "Taxonomie",
+  "pv.side.taxonomy_source": "Bron: {source}",
   "pv.side.this": "Deze verwekker",
   "pv.side.this_aside": "heel het gebied",
   "pv.side.this_text": "Hier wordt niets beoordeeld. Signalen worden beoordeeld op de schermen Uitbraken en Epidemieën; een seizoen wordt daar verklaard, bij een epidemie.",

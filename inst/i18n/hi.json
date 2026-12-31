@@ -1765,6 +1765,7 @@
   "pv.side.status.between": "समाप्ति और आरंभ के बीच",
   "pv.side.status.first": "पहली बार आरंभ से ऊपर (सप्ताह {week})",
   "pv.side.taxonomy": "वर्गिकी",
+  "pv.side.taxonomy_source": "स्रोत: {source}",
   "pv.side.this": "यह रोगजनक",
   "pv.side.this_aside": "पूरा क्षेत्र",
   "pv.side.this_text": "यहाँ कुछ भी आकलित नहीं होता। संकेतों का आकलन प्रकोप और महामारी स्क्रीन पर होता है; मौसम वहीं, किसी महामारी पर, घोषित होता है।",

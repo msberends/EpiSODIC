@@ -1765,6 +1765,7 @@
   "pv.side.status.between": "بين الانتهاء والبدء",
   "pv.side.status.first": "فوق البدء، أول مرة (الأسبوع {week})",
   "pv.side.taxonomy": "التصنيف",
+  "pv.side.taxonomy_source": "المصدر: {source}",
   "pv.side.this": "هذا العامل الممرض",
   "pv.side.this_aside": "المنطقة كاملة",
   "pv.side.this_text": "لا يُقيَّم شيء هنا. تُقيَّم الإشارات في شاشتي التفشيات والأوبئة؛ ويُعلن الموسم هناك، على وباء.",

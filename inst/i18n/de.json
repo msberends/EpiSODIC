@@ -1765,6 +1765,7 @@
   "pv.side.status.between": "zwischen Ende und Start",
   "pv.side.status.first": "über Start, erstmals (Woche {week})",
   "pv.side.taxonomy": "Taxonomie",
+  "pv.side.taxonomy_source": "Quelle: {source}",
   "pv.side.this": "Dieser Erreger",
   "pv.side.this_aside": "gesamtes Gebiet",
   "pv.side.this_text": "Hier wird nichts bewertet. Signale werden auf den Bildschirmen Ausbrüche und Epidemien bewertet; eine Saison wird dort erklärt, bei einer Epidemie.",

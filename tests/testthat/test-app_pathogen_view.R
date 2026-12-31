@@ -317,6 +317,9 @@ test_that("a pathogen's taxonomy runs from domain to subspecies, from AMR or ICT
   expect_false("subfamily" %in% flu$rank)
   expect_identical(nrow(episodic_pathogen_taxonomy("unknown pathogen", lang = "en")), 0L)
   expect_null(episodic_ui_pv_taxonomy("unknown pathogen", lang = "en"))
+  # The source is named and linked, not left as a bare acronym.
+  expect_match(as.character(episodic_ui_pv_taxonomy("B_ESCHR_COLI", lang = "nl")), 'Bron: <a href="https://amr-for-r.org"', fixed = TRUE)
+  expect_match(as.character(episodic_ui_pv_taxonomy("V_FLUAV", lang = "en")), 'Source: <a href="https://ictv.global/taxonomy"', fixed = TRUE)
 })
 
 test_that("a week outside the current year names its year", {

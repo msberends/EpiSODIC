@@ -1765,6 +1765,7 @@
   "pv.side.status.between": "介于结束与起始之间",
   "pv.side.status.first": "首次高于起始（第 {week} 周）",
   "pv.side.taxonomy": "分类",
+  "pv.side.taxonomy_source": "来源：{source}",
   "pv.side.this": "此病原体",
   "pv.side.this_aside": "整个区域",
   "pv.side.this_text": "此处不做评估。信号在暴发和流行界面评估；季节在那里通过某次流行宣布。",

@@ -1024,10 +1024,21 @@ episodic_ui_pv_taxonomy <- function(pathogen_id, lang = Sys.getenv("EPISODIC_LAN
     vapply(tax$rank, function(r) episodic_tr(paste0("pv.tax.", r), lang = lang), character(1))
   )
   source <- attr(tax, "source")
+  link <- if (identical(source, "AMR")) {
+    list(href = "https://amr-for-r.org", text = "AMR")
+  } else if (!is.null(source) && !is.na(source)) {
+    list(href = "https://ictv.global/taxonomy", text = "ICTV")
+  }
   episodic_ui_in_section(
     episodic_tr("pv.side.taxonomy", lang = lang),
     episodic_ui_in_kv(rows),
-    aside = if (identical(source, "AMR")) "AMR" else if (!is.null(source) && !is.na(source)) "ICTV"
+    aside = if (!is.null(link)) {
+      episodic_tr_html(
+        "pv.side.taxonomy_source",
+        html = list(source = shiny::tags$a(href = link$href, target = "_blank", rel = "noopener noreferrer", link$text)),
+        lang = lang
+      )
+    }
   )
 }
 

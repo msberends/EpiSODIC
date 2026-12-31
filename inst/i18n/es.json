@@ -1765,6 +1765,7 @@
   "pv.side.status.between": "entre fin e inicio",
   "pv.side.status.first": "por encima del inicio, primera vez (semana {week})",
   "pv.side.taxonomy": "Taxonomía",
+  "pv.side.taxonomy_source": "Fuente: {source}",
   "pv.side.this": "Este patógeno",
   "pv.side.this_aside": "toda el área",
   "pv.side.this_text": "Aquí no se evalúa nada. Las señales se evalúan en las pantallas Brotes y Epidemias; una temporada se declara allí, en una epidemia.",

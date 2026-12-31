@@ -83,12 +83,13 @@
 - Text on a fill is white wherever white reaches a contrast of 3.8:1, so mid-tone blues and reds carry white instead of black
 - On the Pathogens screen a date or week outside the year of the data names its year ("30 dec. 2024", "week 43 (2024)"), and a run of weeks or seasons includes its last ("2022/2023 t/m 2024/2025")
 - A season tooltip lists the earlier seasons newest first
-- The Pathogens screen's side pane ends with the pathogen's taxonomy from domain to subspecies, family and lower in italics (a virus's every rank, as ICTV writes them), species with the genus abbreviated (*E. coli*) and a Salmonella serovar as such (*Salmonella* Kentucky), with Gram stain and morphology, oxygen tolerance or yeast, from the AMR package; a virus's realm to species and genome come from ICTV
+- The Pathogens screen's side pane ends with the pathogen's taxonomy from domain to subspecies, family and lower in italics (a virus's every rank, as ICTV writes them), species with the genus abbreviated (*E. coli*) and a Salmonella serovar as such (*Salmonella* Kentucky), with Gram stain and morphology, oxygen tolerance or yeast, from the AMR package; a virus's realm to species and genome come from ICTV; each source is named and linked
 - EpiSODIC's pathogen catalogue holds each virus's ICTV realm, kingdom, phylum, subphylum, class, order, suborder, family, subfamily, subgenus and genome
 - The package's screenshots are of the four main screens, and `vignette("overview")` describes the dashboard as it is
 
 ## Fixed
 
+- On a phone a screen chosen in the navigation bar opens on its list, not on the pane the previous screen was left on
 - On a phone every pane scrolls its last row clear of the bottom bar; the dossier and assessment panes stopped short of it
 - On a phone the Pathogens screen's switcher names its panes Trends and Properties instead of Dossier and Season
 - The rail's Bulk assessment switch stands on a row of its own, aligned with the filters, instead of wrapping to the right among them

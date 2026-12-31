@@ -262,6 +262,13 @@
       ev.preventDefault();
       var view = nav.getAttribute("data-episodic-nav");
       setView(view, nav.getAttribute("data-nav") || view);
+      /* On a phone a screen opens on its first pane, the list, whatever
+         pane the previous screen was left on. Only there: between 768
+         and 1199px the rail pane is an overlay, which a change of screen
+         should not open. */
+      if (window.matchMedia && window.matchMedia("(max-width: 767px)").matches) {
+        setPane("rail");
+      }
       tellShinyView(view);
       return;
     }
