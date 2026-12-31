@@ -1058,12 +1058,13 @@ for (i in seq_len(nrow(catalogue))) {
   }
 }
 
-# The ranks above the genus, and the genome, as ICTV gives them: those all
+# The ranks above the species, and the genome, as ICTV gives them: those all
 # of an entry's species, or its genus, share; a rank on which they differ,
 # or that ICTV leaves empty, stays empty.
 ictv_ranks <- c(
-  ictv_realm = "Realm", ictv_kingdom = "Kingdom", ictv_phylum = "Phylum",
-  ictv_class = "Class", ictv_order = "Order", ictv_family = "Family", ictv_genome = "Genome"
+  ictv_realm = "Realm", ictv_kingdom = "Kingdom", ictv_phylum = "Phylum", ictv_subphylum = "Subphylum",
+  ictv_class = "Class", ictv_order = "Order", ictv_suborder = "Suborder", ictv_family = "Family",
+  ictv_subfamily = "Subfamily", ictv_subgenus = "Subgenus", ictv_genome = "Genome"
 )
 ictv_lineage <- function(catalogue, vmr) {
   for (column in names(ictv_ranks)) catalogue[[column]] <- NA_character_
@@ -1172,8 +1173,8 @@ catalogue$short_name <- unname(short_names[catalogue$id])
 dir.create("inst/pathogens", showWarnings = FALSE)
 catalogue <- catalogue[, c(
   "id", "name", "kind", "rank", "parent", "definition",
-  "ictv_realm", "ictv_kingdom", "ictv_phylum", "ictv_class", "ictv_order", "ictv_family",
-  "ictv_genus", "ictv_species", "ictv_genome", "ictv_id", "ictv_virus_name", "ictv_abbreviation", "taxonomy_source",
+  "ictv_realm", "ictv_kingdom", "ictv_phylum", "ictv_subphylum", "ictv_class", "ictv_order", "ictv_suborder",
+  "ictv_family", "ictv_subfamily", "ictv_genus", "ictv_subgenus", "ictv_species", "ictv_genome", "ictv_id", "ictv_virus_name", "ictv_abbreviation", "taxonomy_source",
   "ncbi_taxid", "ncbi_query", "source", "short_name"
 )]
 aliases <- aliases[order(aliases$id, aliases$language, aliases$alias, method = "radix"), ]

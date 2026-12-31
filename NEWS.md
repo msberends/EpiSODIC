@@ -84,7 +84,7 @@
 - On the Pathogens screen a date or week outside the year of the data names its year ("30 dec. 2024", "week 43 (2024)"), and a run of weeks or seasons includes its last ("2022/2023 t/m 2024/2025")
 - A season tooltip lists the earlier seasons newest first
 - The Pathogens screen's side pane ends with the pathogen's taxonomy from domain to subspecies, family and lower in italics (a virus's every rank, as ICTV writes them), species with the genus abbreviated (*E. coli*) and a Salmonella serovar as such (*Salmonella* Kentucky), with Gram stain and morphology, oxygen tolerance or yeast, from the AMR package; a virus's realm to species and genome come from ICTV
-- EpiSODIC's pathogen catalogue holds each virus's ICTV realm, kingdom, phylum, class, order, family and genome
+- EpiSODIC's pathogen catalogue holds each virus's ICTV realm, kingdom, phylum, subphylum, class, order, suborder, family, subfamily, subgenus and genome
 - The package's screenshots are of the four main screens, and `vignette("overview")` describes the dashboard as it is
 
 ## Fixed

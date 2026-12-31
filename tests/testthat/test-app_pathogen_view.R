@@ -301,7 +301,7 @@ test_that("a pathogen's taxonomy runs from domain to subspecies, from AMR or ICT
   # A group takes its taxon's taxonomy.
   expect_identical(episodic_pathogen_taxonomy("G_MRSA", lang = "en")$value[8], "S. aureus")
   flu <- episodic_pathogen_taxonomy("V_FLUAV", lang = "en")
-  expect_identical(flu$rank, c("realm", "kingdom", "phylum", "class", "order", "family", "genus", "species", "genome"))
+  expect_identical(flu$rank, c("realm", "kingdom", "phylum", "subphylum", "class", "order", "family", "genus", "species", "genome"))
   expect_identical(flu$value[flu$rank == "family"], "Orthomyxoviridae")
   # The family is the highest rank set in italics.
   expect_identical(coli$italic[coli$rank %in% c("order", "family", "genus")], c(FALSE, TRUE, TRUE))
@@ -309,6 +309,12 @@ test_that("a pathogen's taxonomy runs from domain to subspecies, from AMR or ICT
   expect_true(all(flu$italic[flu$rank != "genome"]))
   expect_false(flu$italic[flu$rank == "genome"])
   expect_identical(flu$value[flu$rank == "species"], "Alphainfluenzavirus influenzae")
+  # A virus's intermediate ranks appear where ICTV fills them.
+  hsv <- episodic_pathogen_taxonomy("V_HSV1", lang = "nl")
+  expect_identical(hsv$value[hsv$rank == "subfamily"], "Alphaherpesvirinae")
+  expect_identical(match(c("family", "subfamily", "genus"), hsv$rank), sort(match(c("family", "subfamily", "genus"), hsv$rank)))
+  expect_identical(episodic_pathogen_taxonomy("V_DENV", lang = "en")$value[episodic_pathogen_taxonomy("V_DENV", lang = "en")$rank == "subgenus"], "Euflavivirus")
+  expect_false("subfamily" %in% flu$rank)
   expect_identical(nrow(episodic_pathogen_taxonomy("unknown pathogen", lang = "en")), 0L)
   expect_null(episodic_ui_pv_taxonomy("unknown pathogen", lang = "en"))
 })

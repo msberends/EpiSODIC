@@ -513,6 +513,7 @@ episodic_pathogen_suggest <- function(names, con = NULL) {
 #' @return A data frame, with attribute `source` (`"AMR"` or the ICTV
 #'   release), with `rank` (`domain`, `realm`, `kingdom`, `phylum`,
 #'   `class`, `order`, `family`, `genus`, `species`, `subspecies` or
+#'   a virus's `subphylum`, `suborder`, `subfamily` or `subgenus`, or
 #'   `serovar` (a Salmonella serovar, its genus alone in italics), then
 #'   `gramstain`, `oxygen`, `yeast` or `genome`), `value` and `italic`
 #'   (set in italics: a virus's every rank, otherwise family and lower). No rows when
@@ -544,7 +545,7 @@ episodic_pathogen_taxonomy <- function(pathogen_id,
   }
 
   if (nrow(entry) == 1 && identical(entry$kind, "virus")) {
-    for (rank in c("realm", "kingdom", "phylum", "class", "order", "family")) {
+    for (rank in c("realm", "kingdom", "phylum", "subphylum", "class", "order", "suborder", "family", "subfamily")) {
       # ICTV sets every taxon name in italics (Code, rules 3.25 and 3.26) and
       # never abbreviates one.
       out <- add(out, rank, entry[[paste0("ictv_", rank)]], italic = TRUE)
@@ -554,6 +555,7 @@ episodic_pathogen_taxonomy <- function(pathogen_id,
     # An ICTV species name begins with its genus.
     genus <- if (!is.na(single(entry$ictv_genus))) single(entry$ictv_genus) else sub(" .*$", "", species)
     out <- add(out, "genus", genus, italic = TRUE)
+    out <- add(out, "subgenus", entry$ictv_subgenus, italic = TRUE)
     out <- add(out, "species", species, italic = TRUE)
     out <- add(out, "genome", entry$ictv_genome)
     attr(out, "source") <- entry$taxonomy_source
