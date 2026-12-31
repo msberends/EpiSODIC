@@ -65,6 +65,13 @@ test_that("the bar says how many names wait and how many cases are not counted, 
   ))
 })
 
+test_that("a decision waiting for a run is announced without asking to decide again", {
+  pending <- list(n_names = 0L, n_cases = 0L, n_urgent = 0L, n_pending = 1L)
+  bar <- as.character(episodic_ui_pathogen_banner(pending, is_admin = TRUE, lang = "nl"))
+  expect_match(bar, "De volgende run past 1 besluit", fixed = TRUE)
+  expect_false(grepl("data-episodic-nav", bar, fixed = TRUE))
+})
+
 test_that("a name with a decision no run has applied yet no longer waits", {
   names <- data.frame(
     status = c("held", "held", "resolved", "resolved"),
@@ -125,6 +132,9 @@ test_that("an admin decides on a name, adds a pathogen and withdraws a decision 
     expect_match(screen, "run.command", fixed = TRUE)
     # The introduction links to the AMR package it names.
     expect_match(screen, 'href="https://amr-for-r.org"', fixed = TRUE)
+    # The list shows a pathogen by the name the reader knows, and carries
+    # the stored name the decision is matched on.
+    expect_match(screen, '<option value="Measles Virus" data-pathogen="Measles virus"></option>', fixed = TRUE)
 
     session$setInputs(pathogen_names_action = list(action = "assign", name = "Mazelenvirus IgM", pathogen = "Measles virus", nonce = 1))
     session$flushReact()

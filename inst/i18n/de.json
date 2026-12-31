@@ -1354,7 +1354,7 @@
   "pathogen_names.all.title": "Alle Namen",
   "pathogen_names.banner.ask_admin": "Ein Administrator entscheidet darüber unter Instanz, Erregernamen.",
   "pathogen_names.banner.open": "Jetzt entscheiden",
-  "pathogen_names.banner.pending": "{decisions} über Erregernamen werden vom nächsten Lauf angewendet.",
+  "pathogen_names.banner.pending": "Der nächste Lauf wendet {decisions} über Erregernamen an.",
   "pathogen_names.banner.urgent": "{names} warten auf eine Entscheidung, {cases} nicht gezählt, darunter möglicherweise ein seltener Erreger, bei dem ein einzelner Fall ein Alarm sein kann.",
   "pathogen_names.banner.waiting": "{names} warten auf eine Entscheidung: {cases} werden bis dahin von keinem Detektor gezählt.",
   "pathogen_names.choice_label": "Erreger, als der {name} zählt",

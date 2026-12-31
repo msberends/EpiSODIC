@@ -1354,7 +1354,7 @@
   "pathogen_names.all.title": "Tous les noms",
   "pathogen_names.banner.ask_admin": "Un administrateur en décide sous Instance, Noms de pathogènes.",
   "pathogen_names.banner.open": "Décider maintenant",
-  "pathogen_names.banner.pending": "{decisions} sur des noms de pathogènes seront appliquées par la prochaine exécution.",
+  "pathogen_names.banner.pending": "La prochaine exécution appliquera {decisions} sur des noms de pathogènes.",
   "pathogen_names.banner.urgent": "{names} en attente d'une décision, {cases} non comptés, dont peut-être un pathogène rare pour lequel un seul cas peut être une alerte.",
   "pathogen_names.banner.waiting": "{names} en attente d'une décision : {cases} ne sont comptés par aucun détecteur d'ici là.",
   "pathogen_names.choice_label": "Pathogène comme lequel compter {name}",
