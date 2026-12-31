@@ -95,12 +95,17 @@
     ].filter(function (b) { return b.to > b.from; });
   }
 
+  /* A number to one decimal, with the language's decimal mark. */
+  function decimal(x) {
+    return String(Math.round(x * 10) / 10).replace(".", data.t.decimal || ".");
+  }
+
   /* Room on the right for the bands' names: the longest of those drawn
      under the axis's top, at the axis text's size, or the given
      minimum. */
   function bandRoom(th, min, top) {
     var names = bands(th).filter(function (b) { return b.from < top; }).map(function (b) {
-      return b.level === "very_high" ? fmt(data.t.very_high_from, { x: Math.round(b.from * 10) / 10 }) : data.levels[b.level];
+      return b.level === "very_high" ? fmt(data.t.very_high_from, { x: decimal(b.from) }) : data.levels[b.level];
     });
     if (!names.length) { return min; }
     var longest = Math.max.apply(null, names.map(function (n) { return String(n).length; }));
@@ -123,7 +128,7 @@
         }));
       }
       if (label) {
-        var text = b.level === "very_high" ? fmt(data.t.very_high_from, { x: Math.round(b.from * 10) / 10 }) : data.levels[b.level];
+        var text = b.level === "very_high" ? fmt(data.t.very_high_from, { x: decimal(b.from) }) : data.levels[b.level];
         var ty = b.level === "very_high" ? y(b.from) - 3 : (y(b.from) + y(hi)) / 2 + 3;
         labels.push({ y: ty, text: text });
       }
@@ -297,9 +302,12 @@
       s.appendChild(svg("path", { d: path(t.middle), fill: "none", stroke: hl === "typical" ? accent : cssVar("primary-bright"), "stroke-width": hl === "typical" ? 2.4 : 1.6, "stroke-dasharray": "5 3" }));
     }
     ov.seasons.forEach(function (se) {
-      if (se.current || !se.used) { return; }
       var on = hl === se.season;
-      s.appendChild(svg("path", { d: path(se.n), fill: "none", stroke: on ? accent : cssVar("faint"), "stroke-width": on ? 2.6 : 1.3, "class": "episodic-ev-season-line" }));
+      /* A season MEM did not use is drawn only while its row is chosen, dashed. */
+      if (se.current || (!se.used && !on)) { return; }
+      var line = { d: path(se.n), fill: "none", stroke: on ? accent : cssVar("faint"), "stroke-width": on ? 2.6 : 1.3, "class": "episodic-ev-season-line" };
+      if (!se.used) { line["stroke-dasharray"] = "6 4"; }
+      s.appendChild(svg("path", line));
     });
     var cur = ov.seasons.filter(function (se) { return se.current; })[0];
     if (ov.typical && ov.typical.onset) {

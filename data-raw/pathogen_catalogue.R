@@ -1058,6 +1058,39 @@ for (i in seq_len(nrow(catalogue))) {
   }
 }
 
+# The ranks above the genus, and the genome, as ICTV gives them: those all
+# of an entry's species, or its genus, share; a rank on which they differ,
+# or that ICTV leaves empty, stays empty.
+ictv_ranks <- c(
+  ictv_realm = "Realm", ictv_kingdom = "Kingdom", ictv_phylum = "Phylum",
+  ictv_class = "Class", ictv_order = "Order", ictv_family = "Family", ictv_genome = "Genome"
+)
+ictv_lineage <- function(catalogue, vmr) {
+  for (column in names(ictv_ranks)) catalogue[[column]] <- NA_character_
+  for (i in seq_len(nrow(catalogue))) {
+    species <- split_pipe(catalogue$ictv_species[i])
+    genera <- split_pipe(catalogue$ictv_genus[i])
+    rows <- vmr[vmr$Species %in% species | vmr$Genus %in% genera, , drop = FALSE]
+    if (nrow(rows) == 0) next
+    for (column in names(ictv_ranks)) {
+      values <- unique(rows[[ictv_ranks[[column]]]])
+      if (length(values) == 1 && !is.na(values) && nzchar(values)) catalogue[[column]][i] <- values
+    }
+  }
+  # A group without a taxon of its own (parainfluenza viruses) takes the
+  # ranks its members share.
+  for (i in which(is.na(catalogue$ictv_genus) & is.na(catalogue$ictv_species))) {
+    members <- catalogue[catalogue$parent %in% catalogue$id[i], , drop = FALSE]
+    if (nrow(members) == 0) next
+    for (column in names(ictv_ranks)) {
+      values <- unique(members[[column]])
+      if (length(values) == 1 && !is.na(values)) catalogue[[column]][i] <- values
+    }
+  }
+  catalogue
+}
+catalogue <- ictv_lineage(catalogue, vmr)
+
 # ---- NCBI Taxonomy -------------------------------------------------------
 ncbi_lookup <- function(term) {
   url <- paste0(
@@ -1139,7 +1172,8 @@ catalogue$short_name <- unname(short_names[catalogue$id])
 dir.create("inst/pathogens", showWarnings = FALSE)
 catalogue <- catalogue[, c(
   "id", "name", "kind", "rank", "parent", "definition",
-  "ictv_genus", "ictv_species", "ictv_id", "ictv_virus_name", "ictv_abbreviation", "taxonomy_source",
+  "ictv_realm", "ictv_kingdom", "ictv_phylum", "ictv_class", "ictv_order", "ictv_family",
+  "ictv_genus", "ictv_species", "ictv_genome", "ictv_id", "ictv_virus_name", "ictv_abbreviation", "taxonomy_source",
   "ncbi_taxid", "ncbi_query", "source", "short_name"
 )]
 aliases <- aliases[order(aliases$id, aliases$language, aliases$alias, method = "radix"), ]

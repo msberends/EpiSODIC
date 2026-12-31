@@ -41,17 +41,25 @@ episodic_ov_count <- function(n, unit, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 }
 
 #' A date as "8 Nov", in the reader's language
+#'
+#' With `current`, a date outside the year of `current` names its year, as
+#' "30 Dec 2024", so a date in an earlier season is not read as a recent one.
 #' @keywords internal
 #' @noRd
-episodic_ov_day <- function(d, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+episodic_ov_day <- function(d,
+                            lang = Sys.getenv("EPISODIC_LANGUAGE"),
+                            current = NULL) {
   d <- as.Date(d)
   if (length(d) != 1 || is.na(d)) {
     return(episodic_tr("misc.unknown", lang = lang))
   }
+  current <- if (is.null(current)) NA else as.Date(current)
+  other_year <- length(current) == 1 && !is.na(current) && format(d, "%Y") != format(current, "%Y")
   episodic_tr(
-    "ov.date.day_month",
+    if (other_year) "ov.date.day_month_year" else "ov.date.day_month",
     day = as.integer(format(d, "%d")),
     month = episodic_tr(paste0("date.month.", format(d, "%m")), lang = lang),
+    year = format(d, "%Y"),
     lang = lang
   )
 }
@@ -358,8 +366,12 @@ episodic_ui_ov_rail <- function(rail,
           `aria-pressed` = if (k == "all") "true" else "false",
           episodic_tr(paste0(if (epidemic && k == "declared") "ev" else "ov", ".rail.filter_", k), n = counts[[k]], lang = lang)
         )
-      }),
-      if (can_assess && n > 1) {
+      })
+    ),
+    # A switch of mode, not a filter: on a row of its own.
+    if (can_assess && n > 1) {
+      shiny::tags$div(
+        class = "episodic-ov-rail-tools",
         shiny::tags$button(
           type = "button",
           class = "episodic-ov-chip episodic-ov-bulk-switch",
@@ -367,8 +379,8 @@ episodic_ui_ov_rail <- function(rail,
           `aria-pressed` = "false",
           episodic_tr("ov.bulk.title", lang = lang)
         )
-      }
-    )
+      )
+    }
   )
   if (n == 0) {
     return(shiny::tagList(

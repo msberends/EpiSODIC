@@ -116,6 +116,20 @@ test_that("a season's week lists every season drawn at that week, and leaves out
   expect_match(episodic_ev_overlay_tips(s, lang = "en")[1], "^Week 40\n")
 })
 
+test_that("a season tooltip lists the earlier seasons newest first", {
+  s <- list(
+    labels = c("w40"), season_start = as.Date("2025-09-29"),
+    rows = list(
+      list(season = "2022/2023", current = FALSE, used = TRUE, n = 2),
+      list(season = "2024/2025", current = FALSE, used = TRUE, n = 9),
+      list(season = "2023/2024", current = FALSE, used = TRUE, n = 5)
+    ),
+    typical = NULL
+  )
+  lines <- strsplit(episodic_ev_overlay_tips(s, lang = "en"), "\n")[[1]]
+  expect_identical(lines[-1], c("2024/2025: 9", "2023/2024: 5", "2022/2023: 2"))
+})
+
 test_that("a rail's small bars say what they count, in the reader's numbers", {
   html <- as.character(episodic_ui_in_spark(c(1, 0, 4), tip = "Positives\n1, 0, 4"))
   expect_match(html, 'data-episodic-tip="Positives&#10;1, 0, 4"', fixed = TRUE)
@@ -137,8 +151,11 @@ test_that("no chart falls back on the browser's own title for its tooltip", {
   # The SVG the server draws, read from the source where it is at hand.
   src <- test_path("..", "..", "R")
   skip_if_not(dir.exists(src), "package source not available")
-  code <- paste(unlist(lapply(list.files(src, full.names = TRUE), readLines, warn = FALSE)), collapse = "\n")
-  expect_no_match(code, "<title>")
+  # Only the files that draw SVG: an email's document has a <title> in its head.
+  files <- list.files(src, full.names = TRUE)
+  code <- vapply(files, function(f) paste(readLines(f, warn = FALSE), collapse = "\n"), character(1))
+  code <- code[grepl("svg", code, ignore.case = TRUE)]
+  expect_no_match(paste(code, collapse = "\n"), "<title>")
 })
 
 test_that("the month the data run up to is marked as not complete, and a complete one is not", {

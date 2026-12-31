@@ -80,10 +80,17 @@
 - The assessment pane's suggested phrases are sentences ("7,5 keer het verwachte aantal", "betreft 1 instelling", cases among patients), with reasons such as no epidemiological link, sporadic infections, repeat samples or typing, each offered for the classifications it suits
 - A mute's end date reads as inclusive ("Gedempt t/m")
 - Text on a fill is white wherever white reaches a contrast of 3.8:1, so mid-tone blues and reds carry white instead of black
+- On the Pathogens screen a date outside the year of the data names its year ("30 dec. 2024"), and a run of seasons includes its last ("2022/2023 t/m 2024/2025")
+- A season tooltip lists the earlier seasons newest first
+- The Pathogens screen's side pane shows the pathogen's taxonomy from domain to subspecies, with Gram stain and morphology, oxygen tolerance or yeast, from the AMR package; a virus's realm to species and genome come from ICTV
+- EpiSODIC's pathogen catalogue holds each virus's ICTV realm, kingdom, phylum, class, order, family and genome
 - The package's screenshots are of the four main screens, and `vignette("overview")` describes the dashboard as it is
 
 ## Fixed
 
+- The rail's Bulk assessment switch stands on a row of its own, aligned with the filters, instead of wrapping to the right among them
+- Choosing a season MEM did not use in the season table draws its line, dashed
+- The label of the very high band writes its threshold with the language's decimal mark
 - Weeks of a confirmed epidemic are left out of the Farrington and CUSUM baseline instead of counted as weeks without cases
 - A season declared after an epidemic was confirmed no longer returns that epidemic's weeks to the baseline, nor hides a classification from the cool-down period
 - Weeks under test, and a stream's recorded weekly counts, keep their real number of cases inside a confirmed epidemic

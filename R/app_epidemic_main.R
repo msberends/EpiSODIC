@@ -1097,6 +1097,8 @@ episodic_ev_weekly_tips <- function(w, ref, level_names, lang = Sys.getenv("EPIS
 episodic_ev_overlay_tips <- function(s, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   num <- function(x) episodic_ov_num(x, lang = lang)
   drawn <- Filter(function(r) isTRUE(r$used) && !isTRUE(r$current), s$rows)
+  # Newest first, as a list of seasons is read.
+  drawn <- drawn[order(vapply(drawn, function(r) r$season, character(1)), decreasing = TRUE)]
   current <- Filter(function(r) isTRUE(r$current), s$rows)
   vapply(seq_along(s$labels), function(i) {
     head <- if (is.na(s$season_start)) {
@@ -1190,6 +1192,8 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE"), co
       months = unname(months),
       t = list(
         very_high_from = episodic_tr("ev.weekly.very_high_from", lang = lang),
+        # The language's decimal mark, for the numbers the browser writes.
+        decimal = substr(episodic_format_number(1.5, digits = 1, lang = lang), 2, 2),
         week = episodic_tr("ev.week_short", lang = lang),
         typical_onset = episodic_tr("ev.seasons.typical_onset", lang = lang),
         now = episodic_tr("ev.seasons.now", lang = lang)

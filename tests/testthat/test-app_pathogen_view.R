@@ -263,3 +263,37 @@ test_that("the seasons chart keeps the current season's thresholds when the week
   expect_equal(j$overlay$thresholds$very_high, 80)
   expect_equal(j$overlay$thresholds$pre, 8)
 })
+
+test_that("a date outside the current year names its year", {
+  expect_identical(episodic_ov_day("2024-12-30", lang = "nl", current = "2026-02-01"), "30 dec. 2024")
+  expect_identical(episodic_ov_day("2026-01-05", lang = "nl", current = "2026-02-01"), "5 jan.")
+  expect_identical(episodic_ov_day("2024-12-30", lang = "nl"), "30 dec.")
+  expect_identical(episodic_ov_day("2024-12-30", lang = "en-US", current = "2026-02-01"), "Dec 30, 2024")
+})
+
+test_that("a run of seasons includes its last", {
+  expect_identical(episodic_pv_seasons_span(c("2022/2023", "2023/2024", "2024/2025"), lang = "nl"), "2022/2023 t/m 2024/2025")
+  expect_identical(episodic_pv_seasons_span("2024/2025", lang = "nl"), "2024/2025")
+})
+
+test_that("a pathogen's taxonomy runs from domain to subspecies, from AMR or ICTV", {
+  coli <- episodic_pathogen_taxonomy("B_ESCHR_COLI", lang = "en")
+  expect_identical(coli$rank[1:8], c("domain", "kingdom", "phylum", "class", "order", "family", "genus", "species"))
+  expect_identical(coli$value[coli$rank == "species"], "Escherichia coli")
+  expect_true("gramstain" %in% coli$rank)
+  expect_identical(attr(coli, "source"), "AMR")
+  # A fungus: no domain that only repeats the kingdom, no Gram stain, a yeast line.
+  candida <- episodic_pathogen_taxonomy("F_CANDD_ALBC", lang = "en")
+  expect_false("domain" %in% candida$rank)
+  expect_false("gramstain" %in% candida$rank)
+  expect_identical(candida$value[candida$rank == "yeast"], "Yes")
+  salmonella <- episodic_pathogen_taxonomy("B_SLMNL_ENTR_ENTR", lang = "en")
+  expect_identical(salmonella$value[salmonella$rank == "subspecies"], "Salmonella enterica enterica")
+  # A group takes its taxon's taxonomy.
+  expect_identical(episodic_pathogen_taxonomy("G_MRSA", lang = "en")$value[8], "Staphylococcus aureus")
+  flu <- episodic_pathogen_taxonomy("V_FLUAV", lang = "en")
+  expect_identical(flu$rank, c("realm", "kingdom", "phylum", "class", "order", "family", "genus", "species", "genome"))
+  expect_identical(flu$value[flu$rank == "family"], "Orthomyxoviridae")
+  expect_identical(nrow(episodic_pathogen_taxonomy("unknown pathogen", lang = "en")), 0L)
+  expect_null(episodic_ui_pv_taxonomy("unknown pathogen", lang = "en"))
+})

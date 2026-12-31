@@ -2446,8 +2446,10 @@ dl.episodic-settings dd { margin: 0; }
   color: var(--episodic-ink);
   cursor: pointer;
 }
+.episodic-ov-rail-tools {
+  display: flex;
+}
 .episodic-ov-bulk-switch {
-  margin-inline-start: auto;
   border: 1px dashed var(--episodic-faint);
   background: none;
   color: var(--episodic-muted);

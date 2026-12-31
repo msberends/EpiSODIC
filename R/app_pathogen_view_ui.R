@@ -33,6 +33,16 @@ episodic_pv_pct <- function(x, lang) {
   paste0(if (r > 0) "+" else if (r < 0) "\u2212" else "", episodic_format_number(abs(r), lang = lang), "%")
 }
 
+#' A run of seasons by its first and last, both included: "2022/2023 t/m 2024/2025"
+#' @keywords internal
+#' @noRd
+episodic_pv_seasons_span <- function(seasons, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  if (length(seasons) == 1 || identical(seasons[1], seasons[length(seasons)])) {
+    return(seasons[1])
+  }
+  episodic_tr("pv.seasons_span", from = seasons[1], to = seasons[length(seasons)], lang = lang)
+}
+
 #' A pathogen's name with its taxon in italics, as HTML
 #' @keywords internal
 #' @noRd
@@ -67,7 +77,7 @@ episodic_pv_headline <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       if (nrow(latest) == 1) {
         add(episodic_tr(
           "pv.h.week",
-          day = episodic_ov_day(latest$week_start, lang = lang),
+          day = episodic_ov_day(latest$week_start, lang = lang, current = m$asof),
           count = episodic_ov_count(latest$n_cases, "case", lang = lang),
           lang = lang
         ))
@@ -76,7 +86,7 @@ episodic_pv_headline <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       peak <- w[which.max(w$n_cases), , drop = FALSE]
       add(episodic_tr(
         "pv.h.peak",
-        day = episodic_ov_day(peak$week_start, lang = lang),
+        day = episodic_ov_day(peak$week_start, lang = lang, current = m$asof),
         count = episodic_ov_count(peak$n_cases, "case", lang = lang),
         lang = lang
       ))
@@ -147,7 +157,7 @@ episodic_pv_headline <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     add(episodic_tr_html(
       paste0("pv.h.decl.", d$verdict),
       who = if (nzchar(d$who)) d$who else episodic_tr("pv.someone", lang = lang),
-      day = episodic_ov_day(d$day, lang = lang),
+      day = episodic_ov_day(d$day, lang = lang, current = m$asof),
       html = list(ref = episodic_ui_cluster_link(episodic_object_ref(d$cluster_id, "epidemic", lang = lang), d$cluster_id, scale = "epidemic", lang = lang)),
       lang = lang
     ))
@@ -160,10 +170,12 @@ episodic_pv_headline <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     if (nrow(open) > 0) {
       levels <- c("pathogen_ward", "pathogen_institution", "pathogen_area", "pathogen_province", "pathogen_region")
       parts <- character(0)
-      for (lv in levels) for (sc in c("outbreak", "epidemic")) {
-        k <- sum(open$level == lv & open$scale == sc)
-        if (k > 0) {
-          parts <- c(parts, episodic_tr("pv.h.open_at", count = episodic_ov_count(k, sc, lang = lang), level = episodic_tr(paste0("pv.level.", lv), lang = lang), lang = lang))
+      for (lv in levels) {
+        for (sc in c("outbreak", "epidemic")) {
+          k <- sum(open$level == lv & open$scale == sc)
+          if (k > 0) {
+            parts <- c(parts, episodic_tr("pv.h.open_at", count = episodic_ov_count(k, sc, lang = lang), level = episodic_tr(paste0("pv.level.", lv), lang = lang), lang = lang))
+          }
         }
       }
       parts <- if (length(parts) > 1) {
@@ -326,14 +338,20 @@ episodic_ui_pv_rail <- function(data, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       },
       shiny::tags$div(
         class = "episodic-ov-filters",
-        shiny::tags$button(type = "button", class = "episodic-ov-chip episodic-ov-filter", `data-pv-filter` = "all", `aria-pressed` = "true",
-          episodic_tr("pv.rail.all", n = episodic_format_number(nrow(shown), lang = lang), lang = lang)),
+        shiny::tags$button(
+          type = "button", class = "episodic-ov-chip episodic-ov-filter", `data-pv-filter` = "all", `aria-pressed` = "true",
+          episodic_tr("pv.rail.all", n = episodic_format_number(nrow(shown), lang = lang), lang = lang)
+        ),
         if (n_seasonal > 0) {
-          shiny::tags$button(type = "button", class = "episodic-ov-chip episodic-ov-filter", `data-pv-filter` = "seasonal", `aria-pressed` = "false",
-            episodic_tr("pv.rail.seasonal", n = episodic_format_number(n_seasonal, lang = lang), lang = lang))
+          shiny::tags$button(
+            type = "button", class = "episodic-ov-chip episodic-ov-filter", `data-pv-filter` = "seasonal", `aria-pressed` = "false",
+            episodic_tr("pv.rail.seasonal", n = episodic_format_number(n_seasonal, lang = lang), lang = lang)
+          )
         },
-        shiny::tags$button(type = "button", class = "episodic-ov-chip episodic-ov-filter", `data-pv-filter` = "signals", `aria-pressed` = "false",
-          episodic_tr("pv.rail.with_signals", n = episodic_format_number(n_signals, lang = lang), lang = lang))
+        shiny::tags$button(
+          type = "button", class = "episodic-ov-chip episodic-ov-filter", `data-pv-filter` = "signals", `aria-pressed` = "false",
+          episodic_tr("pv.rail.with_signals", n = episodic_format_number(n_signals, lang = lang), lang = lang)
+        )
       )
     ),
     shiny::tags$div(
@@ -600,7 +618,7 @@ episodic_ui_pv_kpis <- function(m, lang) {
       sub(if (m$present && highest && nrow(w) > 1) {
         episodic_tr(paste0("pv.kpi.highest.", m$kind), lang = lang)
       } else {
-        episodic_tr("pv.kpi.week_of", day = episodic_ov_day(latest$week_start, lang = lang), lang = lang)
+        episodic_tr("pv.kpi.week_of", day = episodic_ov_day(latest$week_start, lang = lang, current = m$asof), lang = lang)
       })
     )
   } else {
@@ -708,7 +726,7 @@ episodic_ui_pv_weekly_card <- function(m, lang) {
       medium = episodic_ov_num(th$intensity[["medium"]], lang = lang),
       high = episodic_ov_num(th$intensity[["high"]], lang = lang),
       very_high = episodic_ov_num(th$intensity[["very_high"]], lang = lang),
-      seasons = paste(range(th$seasons_used), collapse = episodic_tr("pv.to", lang = lang)),
+      seasons = episodic_pv_seasons_span(range(th$seasons_used), lang = lang),
       lang = lang
     )
   } else if (m$seasonal) {
@@ -876,7 +894,7 @@ episodic_ui_pv_signals_card <- function(m, lang) {
               shiny::tags$span(class = "episodic-ov-chip episodic-ov-chip-level", episodic_object_ref(r$cluster_id, r$scale, lang = lang)),
               shiny::tags$span(class = "episodic-ev-during-place", paste(
                 episodic_tr(paste0("pv.level.", r$level), lang = lang),
-                episodic_tr("pv.signals.first", day = episodic_ov_day(r$first_day, lang = lang), lang = lang),
+                episodic_tr("pv.signals.first", day = episodic_ov_day(r$first_day, lang = lang, current = m$asof), lang = lang),
                 sep = " \u00b7 "
               )),
               shiny::tags$span(class = "episodic-ov-hint", paste(c(
@@ -887,8 +905,10 @@ episodic_ui_pv_signals_card <- function(m, lang) {
           ))
         }),
         if (nrow(s) > nrow(top)) {
-          shiny::tags$button(type = "button", class = "episodic-ov-link episodic-in-all", `data-pv-tab-open` = "signals",
-            episodic_tr("pv.signals.all", n = episodic_format_number(nrow(s), lang = lang), lang = lang))
+          shiny::tags$button(
+            type = "button", class = "episodic-ov-link episodic-in-all", `data-pv-tab-open` = "signals",
+            episodic_tr("pv.signals.all", n = episodic_format_number(nrow(s), lang = lang), lang = lang)
+          )
         }
       )
     }
@@ -956,6 +976,26 @@ episodic_ui_pv_unavailable <- function(m, lang) {
 
 # -- Side pane -------------------------------------------------------------------
 
+#' The side pane's taxonomy of a pathogen, or `NULL` when none is known
+#' @keywords internal
+#' @noRd
+episodic_ui_pv_taxonomy <- function(pathogen_id, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  tax <- episodic_pathogen_taxonomy(pathogen_id, lang = lang)
+  if (nrow(tax) == 0) {
+    return(NULL)
+  }
+  rows <- stats::setNames(
+    lapply(seq_len(nrow(tax)), function(i) if (tax$italic[i]) shiny::tags$em(tax$value[i]) else tax$value[i]),
+    vapply(tax$rank, function(r) episodic_tr(paste0("pv.tax.", r), lang = lang), character(1))
+  )
+  source <- attr(tax, "source")
+  episodic_ui_in_section(
+    episodic_tr("pv.side.taxonomy", lang = lang),
+    episodic_ui_in_kv(rows),
+    aside = if (identical(source, "AMR")) "AMR" else if (!is.null(source) && !is.na(source)) "ICTV"
+  )
+}
+
 #' The Pathogens screen's side pane: the season as MEM reads it, the
 #' signals per season, and how the pathogen is detected
 #' @keywords internal
@@ -984,7 +1024,7 @@ episodic_ui_pv_side <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     season_rows[[episodic_tr("pv.side.anchor", lang = lang)]] <- episodic_tr("pv.side.week", week = p$anchor_week, lang = lang)
     used <- strsplit(p$seasons_used %||% "", ", ", fixed = TRUE)[[1]]
     if (length(used) > 0) {
-      season_rows[[episodic_tr("pv.side.fitted", lang = lang)]] <- if (length(used) == 1) used else paste(used[1], used[length(used)], sep = episodic_tr("pv.to", lang = lang))
+      season_rows[[episodic_tr("pv.side.fitted", lang = lang)]] <- episodic_pv_seasons_span(used, lang = lang)
     }
     thresholds <- episodic_tr("pv.side.thresholds_value", pre = episodic_ov_num(p$pre_epidemic_threshold, lang = lang), post = episodic_ov_num(p$post_epidemic_threshold, lang = lang), lang = lang)
     season_rows[[episodic_tr("pv.side.thresholds", lang = lang)]] <- thresholds
@@ -995,7 +1035,7 @@ episodic_ui_pv_side <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     } else if (!is.null(d)) {
       episodic_tr_html(
         paste0("pv.side.decl.", d$verdict),
-        day = episodic_ov_day(d$day, lang = lang),
+        day = episodic_ov_day(d$day, lang = lang, current = m$asof),
         html = list(ref = episodic_ui_cluster_link(episodic_object_ref(d$cluster_id, "epidemic", lang = lang), d$cluster_id, scale = "epidemic", lang = lang)),
         lang = lang
       )
@@ -1055,6 +1095,7 @@ episodic_ui_pv_side <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       shiny::tags$p(class = "episodic-ov-muted", episodic_tr(if (single) "pv.side.this_text_single" else "pv.side.this_text", lang = lang)),
       aside = episodic_tr("pv.side.this_aside", lang = lang)
     ),
+    episodic_ui_pv_taxonomy(m$pathogen$pathogen_id, lang = lang),
     if (length(season_rows) > 0) {
       episodic_ui_in_section(
         episodic_tr("pv.side.season", lang = lang),

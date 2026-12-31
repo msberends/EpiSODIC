@@ -14,6 +14,7 @@
   "ov.curve.colour_none": "One color",
   "ov.curve.no_scope": "The latest run has not summarized this outbreak yet, so only its own cases are shown.",
   "ov.date.day_month": "{month} {day}",
+  "ov.date.day_month_year": "{month} {day}, {year}",
   "ov.lanes.window": "The gray bar under each row marks {ref}'s period, {from} to {to}.",
   "ov.na.scope": "cases around it (not yet summarized by a run)",
   "ov.place.no_ward": "Ward and specialty: not recorded for these cases",
