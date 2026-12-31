@@ -279,7 +279,7 @@ test_that("a run of seasons includes its last", {
 test_that("a pathogen's taxonomy runs from domain to subspecies, from AMR or ICTV", {
   coli <- episodic_pathogen_taxonomy("B_ESCHR_COLI", lang = "en")
   expect_identical(coli$rank[1:8], c("domain", "kingdom", "phylum", "class", "order", "family", "genus", "species"))
-  expect_identical(coli$value[coli$rank == "species"], "Escherichia coli")
+  expect_identical(coli$value[coli$rank == "species"], "E. coli")
   expect_true("gramstain" %in% coli$rank)
   expect_identical(attr(coli, "source"), "AMR")
   # A fungus: no domain that only repeats the kingdom, no Gram stain, a yeast line.
@@ -288,15 +288,27 @@ test_that("a pathogen's taxonomy runs from domain to subspecies, from AMR or ICT
   expect_false("gramstain" %in% candida$rank)
   expect_identical(candida$value[candida$rank == "yeast"], "Yes")
   salmonella <- episodic_pathogen_taxonomy("B_SLMNL_ENTR_ENTR", lang = "en")
-  expect_identical(salmonella$value[salmonella$rank == "subspecies"], "Salmonella enterica enterica")
+  expect_identical(salmonella$value[salmonella$rank == "subspecies"], "S. enterica subsp. enterica")
+  expect_match(as.character(episodic_ui_pv_taxonomy("B_SLMNL_ENTR_ENTR", lang = "en")), "<em>S. enterica</em> subsp. <em>enterica</em>", fixed = TRUE)
+  # A serovar keeps its species but is named without it, its genus alone in italics.
+  kentucky <- episodic_pathogen_taxonomy("B_SLMNL_KNTC", lang = "en")
+  expect_identical(kentucky$value[kentucky$rank == "species"], "S. enterica")
+  expect_identical(kentucky$value[kentucky$rank == "serovar"], "Salmonella Kentucky")
+  expect_false("subspecies" %in% kentucky$rank)
+  html <- as.character(episodic_ui_pv_taxonomy("B_SLMNL_KNTC", lang = "nl"))
+  expect_match(html, "<em>Salmonella</em> Kentucky", fixed = TRUE)
+  expect_match(html, ">Serovar<", fixed = TRUE)
   # A group takes its taxon's taxonomy.
-  expect_identical(episodic_pathogen_taxonomy("G_MRSA", lang = "en")$value[8], "Staphylococcus aureus")
+  expect_identical(episodic_pathogen_taxonomy("G_MRSA", lang = "en")$value[8], "S. aureus")
   flu <- episodic_pathogen_taxonomy("V_FLUAV", lang = "en")
   expect_identical(flu$rank, c("realm", "kingdom", "phylum", "class", "order", "family", "genus", "species", "genome"))
   expect_identical(flu$value[flu$rank == "family"], "Orthomyxoviridae")
   # The family is the highest rank set in italics.
   expect_identical(coli$italic[coli$rank %in% c("order", "family", "genus")], c(FALSE, TRUE, TRUE))
-  expect_identical(flu$italic[flu$rank %in% c("order", "family")], c(FALSE, TRUE))
+  # A virus's every taxon is in italics, as ICTV writes it; its genome is not a taxon.
+  expect_true(all(flu$italic[flu$rank != "genome"]))
+  expect_false(flu$italic[flu$rank == "genome"])
+  expect_identical(flu$value[flu$rank == "species"], "Alphainfluenzavirus influenzae")
   expect_identical(nrow(episodic_pathogen_taxonomy("unknown pathogen", lang = "en")), 0L)
   expect_null(episodic_ui_pv_taxonomy("unknown pathogen", lang = "en"))
 })

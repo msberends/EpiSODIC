@@ -1007,7 +1007,20 @@ episodic_ui_pv_taxonomy <- function(pathogen_id, lang = Sys.getenv("EPISODIC_LAN
     return(NULL)
   }
   rows <- stats::setNames(
-    lapply(seq_len(nrow(tax)), function(i) if (tax$italic[i]) shiny::tags$em(tax$value[i]) else tax$value[i]),
+    lapply(seq_len(nrow(tax)), function(i) {
+      if (tax$rank[i] == "serovar") {
+        shiny::HTML(paste0("<em>", htmltools::htmlEscape(sub(" .*$", "", tax$value[i])), "</em>", htmltools::htmlEscape(sub("^\\S+", "", tax$value[i]))))
+      } else if (tax$italic[i]) {
+        # A rank marker inside a name ("subsp.") stays upright.
+        words <- strsplit(tax$value[i], " ", fixed = TRUE)[[1]]
+        marker <- words %in% c("subsp.", "var.", "f.")
+        words <- htmltools::htmlEscape(words)
+        words[!marker] <- paste0("<em>", words[!marker], "</em>")
+        shiny::HTML(gsub("</em> <em>", " ", paste(words, collapse = " "), fixed = TRUE))
+      } else {
+        tax$value[i]
+      }
+    }),
     vapply(tax$rank, function(r) episodic_tr(paste0("pv.tax.", r), lang = lang), character(1))
   )
   source <- attr(tax, "source")

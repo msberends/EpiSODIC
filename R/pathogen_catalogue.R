@@ -512,9 +512,10 @@ episodic_pathogen_suggest <- function(names, con = NULL) {
 #' @param lang Session language.
 #' @return A data frame, with attribute `source` (`"AMR"` or the ICTV
 #'   release), with `rank` (`domain`, `realm`, `kingdom`, `phylum`,
-#'   `class`, `order`, `family`, `genus`, `species`, `subspecies`, then
+#'   `class`, `order`, `family`, `genus`, `species`, `subspecies` or
+#'   `serovar` (a Salmonella serovar, its genus alone in italics), then
 #'   `gramstain`, `oxygen`, `yeast` or `genome`), `value` and `italic`
-#'   (whether the value is a family or lower, set in italics). No rows when
+#'   (set in italics: a virus's every rank, otherwise family and lower). No rows when
 #'   neither source knows the pathogen.
 #' @keywords internal
 #' @noRd
@@ -544,7 +545,9 @@ episodic_pathogen_taxonomy <- function(pathogen_id,
 
   if (nrow(entry) == 1 && identical(entry$kind, "virus")) {
     for (rank in c("realm", "kingdom", "phylum", "class", "order", "family")) {
-      out <- add(out, rank, entry[[paste0("ictv_", rank)]], italic = rank == "family")
+      # ICTV sets every taxon name in italics (Code, rules 3.25 and 3.26) and
+      # never abbreviates one.
+      out <- add(out, rank, entry[[paste0("ictv_", rank)]], italic = TRUE)
     }
     single <- function(x) if (is.na(x) || grepl("|", x, fixed = TRUE)) NA_character_ else x
     species <- single(entry$ictv_species)
@@ -571,11 +574,21 @@ episodic_pathogen_taxonomy <- function(pathogen_id,
     out <- add(out, rank, text(row[[rank]]), italic = rank == "family")
   }
   out <- add(out, "genus", text(row$genus), italic = TRUE)
+  # Below the genus row the genus is abbreviated, as a lineage writes it:
+  # E. coli, S. enterica subsp. enterica.
+  initial <- paste0(substr(text(row$genus), 1, 1), ".")
   if (nzchar(text(row$species))) {
-    out <- add(out, "species", paste(text(row$genus), text(row$species)), italic = TRUE)
+    out <- add(out, "species", paste(initial, text(row$species)), italic = TRUE)
   }
   if (nzchar(text(row$subspecies))) {
-    out <- add(out, "subspecies", paste(text(row$genus), text(row$species), text(row$subspecies)), italic = TRUE)
+    # A Salmonella serovar is capitalised and, by convention, named without
+    # its species: Salmonella Kentucky, set with only the genus in italics.
+    serovar <- identical(text(row$genus), "Salmonella") && grepl("^[[:upper:]]", text(row$subspecies))
+    out <- if (serovar) {
+      add(out, "serovar", paste(text(row$genus), text(row$subspecies)))
+    } else {
+      add(out, "subspecies", paste(initial, text(row$species), "subsp.", text(row$subspecies)), italic = TRUE)
+    }
   }
   code <- text(row$mo)
   language <- sub("[-_].*$", "", episodic_lang(lang))
