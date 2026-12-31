@@ -148,7 +148,10 @@ test_that("one house colour, dark or pale, restyles the app and stays readable",
     pal <- episodic_palette_config_resolve(palette_file(all_nine))
     fills <- sub("_on$", "", grep("_on$", names(pal), value = TRUE))
     on_fill <- vapply(fills, function(f) episodic_colour_contrast(pal[[f]], pal[[paste0(f, "_on")]]), numeric(1))
-    expect_gte(min(on_fill), episodic_contrast_text)
+    white <- vapply(fills, function(f) identical(pal[[paste0(f, "_on")]], "#FFFFFF"), logical(1))
+    # White from its own, lower limit; any other text colour from the usual one.
+    expect_gte(min(on_fill[white], Inf), episodic_contrast_white)
+    expect_gte(min(on_fill[!white], Inf), episodic_contrast_text)
     expect_gte(episodic_colour_contrast(pal$header_navbar, pal$header_navbar_muted), episodic_contrast_text)
     expect_gte(episodic_colour_contrast(pal$header_navbar_lit, pal$header_navbar_on), episodic_contrast_text)
     expect_equal(pal$header_navbar, house)
@@ -218,6 +221,14 @@ test_that("a value or key that cannot be used is named, and leaves every other k
     vapply(problems, function(p) p$key, character(1)),
     c("primary", "dangr", "font_size_base")
   )
+})
+
+test_that("text on a mid-tone fill is white where white reads, even when ink reads a little more", {
+  # Ink 4.1:1, white 3.9:1 on this blue: white is the clearer of the two.
+  expect_equal(episodic_colour_on("#008CBA", "#222222"), "#FFFFFF")
+  # A pale fill keeps dark text, and a dark one white.
+  expect_equal(episodic_colour_on("#66BAD6", "#222222"), "#222222")
+  expect_equal(episodic_colour_on("#005F7E", "#222222"), "#FFFFFF")
 })
 
 test_that("a colour too light to read is darkened just enough, keeping its hue", {
@@ -322,8 +333,10 @@ test_that("text on a filled colour is whichever of ink, white and black reads on
   expect_equal(episodic_ui_text_on("#222222"), "#FFFFFF")
   expect_equal(episodic_ui_text_on("#FFD43B"), pal$ink)
   expect_equal(episodic_ui_text_on(pal$danger), "#FFFFFF")
-  # Where neither a lighter ink nor white reaches 4:1, it is black.
-  expect_equal(episodic_colour_on("#F04124", "#555555"), "#000000")
+  # Where neither a lighter ink nor white reaches its limit, it is black.
+  expect_equal(episodic_colour_on("#F25C3F", "#555555"), "#000000")
+  # A saturated red takes white from 3.8:1, where black would measure more.
+  expect_equal(episodic_colour_on("#F04124", "#555555"), "#FFFFFF")
   for (step in episodic_severity_steps) {
     fill <- episodic_ui_severity_colour(step)
     expect_gte(episodic_colour_contrast(fill, episodic_ui_text_on(fill)), episodic_contrast_text)

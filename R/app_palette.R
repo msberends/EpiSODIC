@@ -336,6 +336,17 @@ episodic_palette_components <- list(
 #' @noRd
 episodic_contrast_text <- 4
 
+#' The contrast at which white text is chosen on a fill, before `ink`
+#'
+#' Just under `episodic_contrast_text`, on purpose. WCAG 2's contrast
+#' formula rates dark text on a mid-tone blue a little above white, while
+#' readers find white clearer there (as perceptual measures such as APCA
+#' agree); white is therefore taken on any fill where it reaches this,
+#' even when `ink` would reach a little more.
+#' @keywords internal
+#' @noRd
+episodic_contrast_white <- 3.8
+
 #' One shade of a colour, made with black or white alone
 #'
 #' @param colour A hex colour.
@@ -597,11 +608,11 @@ episodic_colour_mix <- function(a, b, t) {
 
 #' The text colour to write on a filled background
 #'
-#' `ink` or white, whichever contrasts more with `background`, as long as
-#' that reaches `episodic_contrast_text`; where neither does - a
-#' mid-tone red sits between them - black,
-#' which reaches further than `ink` on any fill light enough to defeat
-#' white. The same rule as Bootstrap's `color-contrast()`.
+#' White wherever it reaches `episodic_contrast_white`; otherwise `ink`
+#' or white, whichever contrasts more with `background`, as long as that
+#' reaches `episodic_contrast_text`; where neither does - a mid-tone red
+#' sits between them - black, which reaches further than `ink` on any
+#' fill light enough to defeat white.
 #'
 #' @param background A hex colour.
 #' @param ink The palette's `ink`.
@@ -609,6 +620,9 @@ episodic_colour_mix <- function(a, b, t) {
 #' @keywords internal
 #' @noRd
 episodic_colour_on <- function(background, ink) {
+  if (episodic_colour_contrast(background, "#FFFFFF") >= episodic_contrast_white) {
+    return("#FFFFFF")
+  }
   candidates <- c(ink, "#FFFFFF")
   contrast <- vapply(
     candidates,

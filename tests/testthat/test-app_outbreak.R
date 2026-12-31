@@ -120,6 +120,38 @@ test_that("the assessment pane offers the five classifications to an assessor on
   expect_identical(verdicts(cannot), 0L)
 })
 
+test_that("the suggested phrases describe the outbreak in words", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  m <- episodic_ov_model(s$con, s$cluster_id, open = episodic_app_open_clusters(s$con, lang = "nl"), lang = "nl")
+  sug <- episodic_ov_suggestions(m, lang = "nl")
+  expect_true(any(grepl("keer het verwachte aantal", sug, fixed = TRUE)))
+  expect_true(any(grepl("casussen bij", sug, fixed = TRUE)))
+  expect_false(any(grepl("[0-9]x", sug)))
+})
+
+test_that("each reason names only classifications that exist and suits the ones it names", {
+  for (kind in c("outbreak", "epidemic")) {
+    reasons <- episodic_ov_reasons(kind, lang = "en")
+    expect_true(all(vapply(reasons, function(r) nzchar(r$text), logical(1))))
+    named <- unlist(lapply(reasons, function(r) r$verdicts))
+    expect_true(all(named %in% episodic_ov_verdicts))
+  }
+  no_link <- episodic_ov_reasons("outbreak", lang = "nl")[[1]]
+  expect_identical(no_link$text, "geen epidemiologisch verband tussen de patiënten")
+  expect_false(any(c("possible_epidemic", "confirmed_epidemic") %in% no_link$verdicts))
+})
+
+test_that("a reason for some classifications carries them for the pane to filter on", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
+  m <- episodic_ov_model(s$con, s$cluster_id, open = episodic_app_open_clusters(s$con, lang = "en"), lang = "en")
+  html <- as.character(episodic_ui_ov_classify(m, "en"))
+  expect_match(html, 'data-ov-suggest-for="expected_variation cluster_not_yet"', fixed = TRUE)
+  expect_match(html, "data-ov-suggest=\"discussed with the ward or institution\"", fixed = TRUE)
+  expect_no_match(html, 'data-ov-suggest="discussed with the ward or institution" data-ov-suggest-for', fixed = TRUE)
+})
+
 test_that("an outbreak without linked cases still renders every pane", {
   con <- episodic_test_db()
   on.exit(DBI::dbDisconnect(con))
@@ -201,7 +233,7 @@ test_that("a sentence can carry links and an italic taxon, and stays escaped", {
   ))
   expect_match(html, "Other <i>Clostridioides difficile</i> outbreaks now: ", fixed = TRUE)
   expect_match(html, 'data-episodic-outbreak="36"', fixed = TRUE)
-  expect_match(html, '>O-14</span>', fixed = TRUE)
+  expect_match(html, ">O-14</span>", fixed = TRUE)
   expect_match(html, "</span>, <span", fixed = TRUE)
 })
 

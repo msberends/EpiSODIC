@@ -121,7 +121,7 @@ A font that is not on your users' computers must be delivered as well, for examp
 ## What EpiSODIC does for you
 
 - **Shades.** Lighter and darker tones are made from your colours.
-- **Readable text.** Text on a colour turns dark or white by itself. A colour used as text on a light background is darkened until it has a contrast of at least 4:1. That is slightly below the 4.5:1 of accessibility guideline WCAG 2 AA for small text: if you must comply with that, check your colours against white and against the text on them.
+- **Readable text.** Text on a colour turns dark or white by itself: white wherever it reaches a contrast of 3.8:1, since on a mid-tone colour readers find white clearer than dark text that measures a little higher. A colour used as text on a light background is darkened until it has a contrast of at least 4:1. That is slightly below the 4.5:1 of accessibility guideline WCAG 2 AA for small text: if you must comply with that, check your colours against white and against the text on them.
 - **Checks.** A colour that cannot be used, such as one without quotes, is replaced by its default and named on the Info screen. The app always starts.
 
 What you leave out keeps its default. The complete file, to copy and change, is `r EpiSODIC:::doc_system_file("inst/config/episodic_default_style.yaml")`. To use the colours in your own plots, see `episodic_palette()`.

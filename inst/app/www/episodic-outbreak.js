@@ -978,7 +978,13 @@
       rat.classList.add("episodic-ov-rationale-chosen");
       rat.placeholder = rat.getAttribute(MAC ? "data-ov-placeholder-chosen-mac" : "data-ov-placeholder-chosen");
       var sug = $(".episodic-ov-suggestions");
-      if (sug) { sug.hidden = false; }
+      if (sug) {
+        sug.hidden = false;
+        // A reason offered only for some verdicts shows for those alone.
+        $$("[data-ov-suggest-for]").forEach(function (b) {
+          b.hidden = b.getAttribute("data-ov-suggest-for").split(" ").indexOf(v) < 0;
+        });
+      }
       rat.focus();
     }
     summarise();

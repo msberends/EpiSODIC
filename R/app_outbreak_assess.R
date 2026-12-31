@@ -360,25 +360,105 @@ episodic_ui_ov_verdict_button <- function(verdict, key, m, lang) {
   )
 }
 
+#' Phrases a rationale can be started from, taken from the outbreak
+#'
+#' What the dossier shows, in words that read on their own in a
+#' rationale: where it is, how many patients, how far above expected, how
+#' long without a new case, and what detected it.
+#' @param m From `episodic_ov_model()`.
+#' @param lang Language.
+#' @return A character vector.
+#' @keywords internal
+#' @noRd
+episodic_ov_suggestions <- function(m, lang) {
+  tr <- function(key, ...) episodic_tr(key, ..., lang = lang)
+  institutions <- length(unique(stats::na.omit(m$cases$institution_id)))
+  since <- m$case_free$since
+  need <- m$case_free$need
+  c(
+    if (identical(m$level, "pathogen_ward") && institutions == 1) {
+      tr("ov.as.sug_one_ward")
+    } else if (institutions == 1) {
+      tr("ov.as.sug_one_place")
+    } else if (institutions > 1) {
+      tr("ov.as.sug_places", n = institutions)
+    },
+    if (isTRUE(m$n_patients > 0)) {
+      tr(
+        "ov.as.sug_patients",
+        cases = episodic_ov_count(m$n_cases, "case", lang = lang),
+        patients = episodic_ov_count(m$n_patients, "patient", lang = lang)
+      )
+    },
+    if (!is.na(m$ratio) && is.finite(m$ratio)) {
+      tr("ov.as.sug_ratio", x = episodic_ov_num(m$ratio, lang = lang))
+    },
+    if (!is.na(since) && !is.na(need) && since >= need) {
+      tr("ov.as.sug_casefree_reached", n = since, need = need)
+    } else if (!is.na(since) && since > 0) {
+      tr("ov.as.sug_casefree", n = since)
+    },
+    if (length(m$detectors) > 0) {
+      tr("ov.as.sug_detected", detectors = episodic_list_phrase(episodic_detector_label(m$detectors, lang = lang), lang = lang))
+    }
+  )
+}
+
+#' The usual reasons for a classification, to start a rationale from
+#'
+#' Each with the verdicts it supports, so the pane offers a reason only
+#' once a verdict it fits is chosen: that the patients have no
+#' epidemiological link, say, fits a verdict that closes the outbreak or
+#' keeps watching it, not one that confirms spread.
+#' @param kind `"outbreak"` or `"epidemic"`.
+#' @param lang Language.
+#' @return A list of `text` and `verdicts`.
+#' @keywords internal
+#' @noRd
+episodic_ov_reasons <- function(kind = "outbreak", lang = episodic_lang()) {
+  closing <- c("artefact", "expected_variation")
+  no_spread <- c("expected_variation", "cluster_not_yet")
+  spread <- c("possible_epidemic", "confirmed_epidemic")
+  reasons <- if (identical(kind, "epidemic")) {
+    list(
+      seasonal = "expected_variation",
+      more_testing = closing,
+      reporting_delay = c("artefact", "cluster_not_yet"),
+      watch = c("cluster_not_yet", "possible_epidemic")
+    )
+  } else {
+    list(
+      no_link = no_spread,
+      sporadic = no_spread,
+      seasonal = "expected_variation",
+      more_testing = closing,
+      repeat_samples = "artefact",
+      registration = "artefact",
+      typing_unrelated = c(closing, "cluster_not_yet"),
+      typing_pending = c("cluster_not_yet", "possible_epidemic"),
+      watch = c("cluster_not_yet", "possible_epidemic"),
+      link_found = spread,
+      typing_related = spread,
+      common_source = spread,
+      measures = spread,
+      discussed = NULL
+    )
+  }
+  # A reason without classifications suits every one and is always offered.
+  lapply(names(reasons), function(id) {
+    list(text = episodic_tr(paste0("ov.as.reason.", id), lang = lang), verdicts = reasons[[id]])
+  })
+}
+
 #' @keywords internal
 #' @noRd
 episodic_ui_ov_classify <- function(m, lang) {
   keys <- as.character(seq_along(episodic_ov_verdicts))
   names(keys) <- episodic_ov_verdicts
   epidemic <- identical(m$kind, "epidemic")
-  institutions <- length(unique(stats::na.omit(m$cases$institution_id)))
-  suggestions <- if (epidemic) m$suggestions else c(
-    if (institutions == 1) {
-      episodic_tr("ov.as.sug_one_place", lang = lang)
-    } else if (institutions > 1) {
-      episodic_tr("ov.as.sug_places", n = institutions, lang = lang)
-    },
-    if (!is.na(m$case_free$since) && m$case_free$since > 0) {
-      episodic_tr("ov.as.sug_casefree", n = m$case_free$since, lang = lang)
-    },
-    if (!is.na(m$ratio) && is.finite(m$ratio)) {
-      episodic_tr("ov.as.sug_ratio", x = episodic_ov_num(m$ratio, lang = lang), lang = lang)
-    }
+  suggestions <- c(
+    lapply(if (epidemic) m$suggestions else episodic_ov_suggestions(m, lang = lang), function(text) list(text = text)),
+    episodic_ov_reasons(if (epidemic) "epidemic" else "outbreak", lang = lang)
   )
   shiny::tagList(
     shiny::tags$div(
@@ -416,8 +496,11 @@ episodic_ui_ov_classify <- function(m, lang) {
           shiny::tags$button(
             type = "button",
             class = "episodic-ov-chip episodic-ov-suggestion",
-            `data-ov-suggest` = s,
-            paste("+", s)
+            `data-ov-suggest` = s$text,
+            # A reason that fits some verdicts only is shown once one of
+            # them is chosen (episodic-outbreak.js).
+            `data-ov-suggest-for` = if (!is.null(s$verdicts)) paste(s$verdicts, collapse = " "),
+            paste("+", s$text)
           )
         })
       )
@@ -601,8 +684,10 @@ episodic_ov_history_rows <- function(m, rec, lang) {
   }
   cl <- rec$closures
   for (i in seq_len(nrow(cl))) {
-    add(cl$entered_at[i], "closure", episodic_tr("activity.action_closed", lang = lang),
-      paste0(rec$actor(cl$user_id[i]), ", ", episodic_ov_day(substr(cl$entered_at[i], 1, 10), lang = lang)))
+    add(
+      cl$entered_at[i], "closure", episodic_tr("activity.action_closed", lang = lang),
+      paste0(rec$actor(cl$user_id[i]), ", ", episodic_ov_day(substr(cl$entered_at[i], 1, 10), lang = lang))
+    )
   }
   runs <- rec$runs
   for (i in seq_len(nrow(runs))) {
