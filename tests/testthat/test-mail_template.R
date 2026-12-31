@@ -17,27 +17,6 @@
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 # ===================================================================== #
 
-mail_test_details <- function() {
-  data.frame(
-    cluster_id = c(1L, 2L),
-    pathogen = c("MRSA", "Norovirus"),
-    level = c("pathogen_institution", "pathogen_ward"),
-    institution_name = c("Hospital A", "Hospital A"),
-    ward = c(NA_character_, "3B"),
-    region_code = c(NA_character_, NA_character_),
-    n_cases = c(5L, 3L),
-    case_days = c(4L, 3L),
-    expected = c(1.2, NA_real_),
-    excess = c(3.8, NA_real_),
-    ratio = c(4.2, NA_real_),
-    priority_score = c(72.3, 40),
-    detector_agreement = c(2L, 1L),
-    first_day = c("2026-08-01", "2026-08-10"),
-    last_day = c("2026-08-15", "2026-08-12"),
-    stringsAsFactors = FALSE
-  )
-}
-
 test_that("an email template kind is one of the two, and names its own variable", {
   expect_equal(
     unname(episodic_mail_template_variables),
@@ -119,12 +98,14 @@ test_that("the built-in emails carry the palette's colours and font, and no fixe
   expect_match(failure$html, "font-family:Georgia, serif", fixed = TRUE)
 
   report <- episodic_scheduled_report_build(
-    mail_test_details()[1, ],
+    episodic_notify_signals_example(lang = "en")$outbreaks[[1]],
     diff = list(n_new_cases = 2L),
     final = FALSE,
     interval_days = 7L,
+    attachment_name = "outbreak-102-v2.html",
+    run_date = "2025-01-16",
     lang = "en",
-    style = style
+    pal = pal
   )
   expect_match(report$html, "font-family:Georgia, serif", fixed = TRUE)
   expect_match(report$html, paste0("color:", pal$muted), fixed = TRUE)
@@ -134,20 +115,14 @@ test_that("the built-in emails carry the palette's colours and font, and no fixe
 test_that("a new-clusters template receives the signals as the built-in body shows them", {
   model <- episodic_notify_signals_example(lang = "en", dashboard_url = NULL)
   built <- episodic_notify_build_new_clusters(model)
-  data <- episodic_mail_data_new_clusters(
-    model,
-    title = built$title,
-    default_html = built$html,
-    default_content = built$html_content,
-    markdown = built$plain
-  )
+  data <- episodic_mail_data_new_clusters(model, built)
   expect_equal(data$kind, "new_clusters")
   expect_null(data$dashboard_url)
   expect_length(data$outbreaks, 2L)
   expect_length(data$epidemics, 1L)
   expect_true(all(c(
-    "kind", "id", "ref", "url", "pathogen", "short", "title_html", "place", "level",
-    "state", "meta_html", "headline", "sub", "figures", "context", "priority", "curve"
+    "kind", "id", "ref", "url", "pathogen", "short", "title_html", "place", "first_day", "last_day", "level",
+    "state", "meta_html", "headline", "sub", "figures", "context", "priority", "curve", "card_html"
   ) %in% names(data$outbreaks[[1]])))
   # highest priority first
   expect_equal(vapply(data$outbreaks, function(x) x$ref, ""), c("O-102", "O-101"))
@@ -160,29 +135,52 @@ test_that("a new-clusters template receives the signals as the built-in body sho
   expect_identical(data$min_patients, episodic_notify_demography_default)
   expect_equal(data$markdown, built$plain)
   expect_equal(data$palette, episodic_palette())
-  expect_equal(data$mail_style, episodic_mail_style(episodic_palette()))
-  expect_equal(data$default_content, built$html_content)
+  # the blocks, in order, are the built-in message
+  expect_named(data$blocks, c("header", "heading", "epidemics", "outbreaks", "run", "footer"))
+  expect_identical(
+    paste0(data$preheader_html, data$frame_open, paste(unlist(data$blocks), collapse = ""), data$frame_close),
+    data$default_content
+  )
+  for (x in c(data$outbreaks, data$epidemics)) {
+    expect_true(grepl(x$card_html, data$default_content, fixed = TRUE), info = x$ref)
+  }
+  expect_true(all(c("text", "muted", "small", "heading", "caption", "link") %in% names(data$attr)))
+  expect_match(data$card_open, "^<tr><td")
+  expect_identical(data$default_html, built$html)
 })
 
-test_that("a report template receives its cluster, and no diff when there is nothing to compare", {
-  data <- episodic_mail_data_report(
-    mail_test_details()[1, ],
-    diff = NULL,
-    final = TRUE,
-    interval_days = 7L,
-    attachment_path = file.path(tempdir(), "outbreak-1-v1.html"),
-    title = "Title",
-    default_html = "<html></html>",
-    default_content = "",
-    lang = "en"
-  )
+test_that("a report template receives its signal, and no diff when there is nothing to compare", {
+  built <- episodic_scheduled_report_example(lang = "en", final = TRUE, diff = NULL)
+  data <- episodic_mail_data_report(built)
   expect_equal(data$kind, "report")
-  expect_equal(data$cluster_id, 1L)
-  expect_equal(data$ref, "O-1")
+  expect_equal(data$signal$ref, "O-102")
   expect_null(data$diff)
   expect_true(data$final)
-  expect_equal(data$attachment_name, "outbreak-1-v1.html")
+  expect_equal(data$attachment_name, "outbreak-102-v2.html")
   expect_equal(data$palette, episodic_palette())
+  expect_named(data$blocks, c("header", "heading", "changes", "signal", "attachment", "footer"))
+  expect_identical(
+    paste0(data$preheader_html, data$frame_open, paste(unlist(data$blocks), collapse = ""), data$frame_close),
+    data$default_content
+  )
+  expect_match(data$blocks$changes, episodic_html_escape(episodic_tr("scheduled_report.since_first", lang = "en")), fixed = TRUE)
+  expect_match(data$blocks$heading, episodic_html_escape(episodic_tr("scheduled_report.email_final", lang = "en")), fixed = TRUE)
+})
+
+test_that("a scheduled report's email gives what changed, signed, and the signal as its dossier does", {
+  built <- episodic_scheduled_report_example(lang = "en")
+  expect_identical(built$title, "Report update: Norovirus, Example Hospital (O-102)")
+  expect_match(built$html, "\u200e+5", fixed = TRUE)
+  expect_match(built$html, "\u200e+0.4", fixed = TRUE)
+  expect_match(built$html, "The period now runs to 11 January 2025.", fixed = TRUE)
+  expect_match(built$html, episodic_html_escape(built$item$headline), fixed = TRUE)
+  expect_match(built$html, "outbreak-102-v2.html", fixed = TRUE)
+  expect_match(built$plain, "**New cases** 3", fixed = TRUE)
+  expect_match(built$plain, "> 11 cases in one hospital", fixed = TRUE)
+  down <- episodic_scheduled_report_changes(list(n_new_cases = 0L, priority_score_delta = -3, ratio_delta = NA), built$item, lang = "en")
+  expect_identical(vapply(down$figures, function(f) f$value, ""), c("0", "\u200e\u22123", episodic_tr("misc.dash", lang = "en")))
+  ar <- episodic_scheduled_report_example(lang = "ar")
+  expect_match(ar$html, "dir='rtl'", fixed = TRUE)
 })
 
 test_that("with no template configured, the built-in body goes out and nothing is rendered", {
@@ -269,33 +267,73 @@ test_that("the new-clusters alert renders the template only for an email channel
 })
 
 test_that("a scheduled report's email uses the report template when one is configured", {
+  s <- app_read_setup()
+  on.exit(DBI::dbDisconnect(s$con))
   qmd <- tempfile(fileext = ".qmd")
   writeLines("---\n---", qmd)
-  on.exit(unlink(qmd))
+  on.exit(unlink(qmd), add = TRUE)
 
   captured <- new.env()
   local_mocked_bindings(
-    episodic_notify_cluster_details = function(con, cluster_ids) mail_test_details()[1, ],
     episodic_scheduled_report_latest_diff = function(con, cluster_id) NULL,
+    episodic_quarto_available = function() TRUE,
     episodic_mail_render = function(kind, data, template_path) {
       captured$data <- data
       "<p>report template</p>"
     }
   )
-  subscription <- list(cluster_id = 1L, interval_days = 7L)
+  subscription <- list(cluster_id = s$cluster_id, interval_days = 7L)
+  config <- episodic_test_config()
+  config$notifications <- list(dashboard_url = "https://episodic.example.org", min_patients_for_demography = 7L)
 
   withr::local_envvar(EPISODIC_MAIL_TEMPLATE_REPORT = NA)
-  msg <- episodic_scheduled_report_message(NULL, subscription, FALSE, "outbreak-1-v1.html", "en")
-  expect_match(msg$html, "<html><body", fixed = TRUE)
+  msg <- episodic_scheduled_report_message(s$con, config, subscription, FALSE, "outbreak-1-v1.html", run_date = "2026-08-15", lang = "en")
+  expect_match(msg$html, "<html lang='en' dir='ltr'>", fixed = TRUE)
+  expect_match(msg$html, paste0("cluster=", s$cluster_id), fixed = TRUE)
+  expect_match(msg$plain, "outbreak-1-v1.html", fixed = TRUE)
+  # six patients are fewer than the seven configured: no ages
+  expect_false(grepl("30 to 88", msg$plain, fixed = TRUE))
   expect_null(captured$data)
 
   withr::local_envvar(EPISODIC_MAIL_TEMPLATE_REPORT = qmd)
-  msg <- episodic_scheduled_report_message(NULL, subscription, FALSE, "outbreak-1-v1.html", "en")
+  msg <- episodic_scheduled_report_message(s$con, config, subscription, FALSE, "outbreak-1-v1.html", run_date = "2026-08-15", lang = "en")
   expect_equal(msg$html, "<p>report template</p>")
   expect_equal(msg$attachment_path, "outbreak-1-v1.html")
   expect_equal(captured$data$kind, "report")
   expect_equal(captured$data$attachment_name, "outbreak-1-v1.html")
   expect_null(captured$data$diff)
+})
+
+test_that("a rendered template is placed in EpiSODIC's own email document, without Quarto's head", {
+  qmd <- tempfile(fileext = ".qmd")
+  writeLines("---\n---", qmd)
+  on.exit(unlink(qmd))
+  local_mocked_bindings(episodic_quarto_available = function() TRUE)
+  local_mocked_bindings(
+    quarto_render = function(input, output_file, ...) {
+      writeLines(
+        "<!DOCTYPE html><html lang='en'><head><title>x</title><style>body{color:red}</style></head><body>\n<p>mine</p>\n</body></html>",
+        file.path(dirname(input), output_file)
+      )
+    },
+    .package = "quarto"
+  )
+  data <- episodic_mail_preview_data("report", lang = "ar")
+  html <- episodic_mail_render("report", data, qmd)
+  expect_match(html, "^<!DOCTYPE html><html lang='ar' dir='rtl'>")
+  expect_match(html, paste0("<title>", episodic_html_escape(data$title), "</title>"), fixed = TRUE)
+  expect_match(html, "<p>mine</p></body></html>", fixed = TRUE)
+  expect_false(grepl("color:red", html, fixed = TRUE))
+  expect_identical(episodic_mail_template_body("<p>no document</p>"), "<p>no document</p>")
+})
+
+test_that("the shipped templates need no internal EpiSODIC function", {
+  for (kind in c("new_clusters", "report")) {
+    path <- system.file("mail", paste0("episodic_default_mail_", kind, ".qmd"), package = "EpiSODIC")
+    text <- readLines(path, warn = FALSE)
+    expect_false(any(grepl(":::", text, fixed = TRUE)), info = kind)
+    expect_true(any(grepl("html-table-processing: none", text, fixed = TRUE)), info = kind)
+  }
 })
 
 test_that("the notification check reports an email template that cannot be used", {
@@ -340,11 +378,8 @@ test_that("a preview with no template writes the built-in body the email would g
   }
 })
 
-test_that("both shipped templates render, in the instance palette", {
-  skip_if_not(
-    episodic_test_can_render_report(),
-    "needs the quarto CLI and an installed EpiSODIC (the template reads it)"
-  )
+test_that("both shipped templates render, in the instance palette and the reader's language", {
+  skip_if_not(episodic_quarto_available(), "needs the quarto CLI")
   for (kind in c("new_clusters", "report")) {
     template <- system.file(
       "mail",
@@ -352,16 +387,25 @@ test_that("both shipped templates render, in the instance palette", {
       package = "EpiSODIC"
     )
     expect_true(nzchar(template), info = kind)
-    out <- tempfile(fileext = ".html")
-    suppressMessages(episodic_mail_template_preview(
-      kind,
-      template_path = template,
-      output_file = out,
-      lang = "en"
-    ))
-    html <- paste(readLines(out, encoding = "UTF-8", warn = FALSE), collapse = "\n")
-    expect_match(html, episodic_palette()$primary_text, fixed = TRUE, info = kind)
-    expect_false(grepl("<script", html, fixed = TRUE), info = kind)
-    unlink(out)
+    for (lang in c("en", "ar")) {
+      out <- tempfile(fileext = ".html")
+      suppressMessages(episodic_mail_template_preview(
+        kind,
+        template_path = template,
+        output_file = out,
+        lang = lang
+      ))
+      html <- paste(readLines(out, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+      data <- episodic_mail_preview_data(kind, lang = lang)
+      ref <- if (kind == "report") data$signal$ref else data$outbreaks[[1]]$ref
+      expect_match(html, episodic_palette()$primary_text, fixed = TRUE, info = kind)
+      expect_match(html, paste0("dir='", if (lang == "ar") "rtl" else "ltr", "'"), fixed = TRUE, info = kind)
+      expect_false(grepl("<script", html, fixed = TRUE), info = kind)
+      # Quarto left the layout's tables as they were
+      expect_false(grepl("data-quarto-postprocess", html, fixed = TRUE), info = kind)
+      expect_match(html, "table.episodic-mail-figures", fixed = TRUE, info = kind)
+      expect_match(html, ref, fixed = TRUE, info = kind)
+      unlink(out)
+    }
   }
 })

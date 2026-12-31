@@ -117,26 +117,15 @@ episodic_notify_signals <- function(con,
   open_epidemics <- if (single) NULL else episodic_app_open_epidemics(con, lang = lang)
   backfill <- isTRUE(result$is_backfill)
 
-  outbreaks <- lapply(outbreak_ids, function(id) {
-    m <- episodic_ov_model(con, id, open = open, lang = lang, config = config)
-    if (backfill) {
-      episodic_notify_brief_item(m, "outbreak", dashboard_url, lang = lang)
-    } else {
-      episodic_notify_outbreak_item(m, min_patients, dashboard_url, lang = lang)
-    }
-  })
-  epidemics <- if (single) {
-    list()
-  } else {
-    lapply(epidemic_ids, function(id) {
-      m <- episodic_ev_model(con, id, open = open_epidemics, lang = lang)
-      if (backfill) {
-        episodic_notify_brief_item(m, "epidemic", dashboard_url, lang = lang)
-      } else {
-        episodic_notify_epidemic_item(m, dashboard_url, lang = lang)
-      }
-    })
+  item <- function(id, scale) {
+    episodic_notify_signal_item(
+      con, id, scale,
+      open = open, open_epidemics = open_epidemics, min_patients = min_patients,
+      dashboard_url = dashboard_url, config = config, brief = backfill, lang = lang
+    )
   }
+  outbreaks <- lapply(outbreak_ids, item, scale = "outbreak")
+  epidemics <- if (single) list() else lapply(epidemic_ids, item, scale = "epidemic")
   by_priority <- function(items) {
     if (length(items) == 0) {
       return(items)
@@ -164,6 +153,42 @@ episodic_notify_signals <- function(con,
       imports_failed = result$imports_failed %||% character(0)
     )
   )
+}
+
+#' One signal, as a notification shows it
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param cluster_id The signal's cluster id.
+#' @param scale `"outbreak"` or `"epidemic"`.
+#' @param open,open_epidemics The open outbreaks and epidemics, from
+#'   `episodic_app_open_clusters()` and `episodic_app_open_epidemics()`.
+#' @param min_patients The fewest patients an outbreak shows its age, sex
+#'   and postcode for.
+#' @param dashboard_url The checked dashboard URL, or `NULL`.
+#' @param config The resolved configuration.
+#' @param brief Whether to give only what names and links the signal, as a
+#'   first run does.
+#' @param lang Language.
+#' @return An item list.
+#' @keywords internal
+#' @noRd
+episodic_notify_signal_item <- function(con,
+                                        cluster_id,
+                                        scale,
+                                        open,
+                                        open_epidemics,
+                                        min_patients,
+                                        dashboard_url,
+                                        config,
+                                        brief = FALSE,
+                                        lang = episodic_lang()) {
+  if (identical(scale, "epidemic")) {
+    m <- episodic_ev_model(con, cluster_id, open = open_epidemics, lang = lang)
+    if (brief) episodic_notify_brief_item(m, "epidemic", dashboard_url, lang = lang) else episodic_notify_epidemic_item(m, dashboard_url, lang = lang)
+  } else {
+    m <- episodic_ov_model(con, cluster_id, open = open, lang = lang, config = config)
+    if (brief) episodic_notify_brief_item(m, "outbreak", dashboard_url, lang = lang) else episodic_notify_outbreak_item(m, min_patients, dashboard_url, lang = lang)
+  }
 }
 
 #' Plain text from an HTML fragment
@@ -291,7 +316,11 @@ episodic_notify_outbreak_figures <- function(m, demography, min_patients, lang) 
     )
   }
   age <- if (!demography) {
-    list(cap = tr("ov.kpi.age"), value = tr("misc.dash"), sub = tr("notif.signals.age_withheld", n = min_patients))
+    list(
+      cap = tr("ov.kpi.age"),
+      value = tr("misc.dash"),
+      sub = if (is.finite(min_patients)) tr("notif.signals.age_withheld", n = min_patients) else tr("notif.signals.age_withheld_all")
+    )
   } else if (length(m$ages) > 0) {
     list(
       cap = tr("ov.kpi.age"),
@@ -371,6 +400,8 @@ episodic_notify_outbreak_item <- function(m, min_patients, dashboard_url, lang) 
     short = episodic_ov_short_name(m$pathogen, lang = lang),
     title_html = as.character(episodic_ui_pathogen_title(m$pathogen, lang = lang)),
     place = m$place,
+    first_day = m$first_day,
+    last_day = m$last_day,
     level = episodic_app_level_label(m$level, m$care_line, lang = lang),
     state = m$state,
     meta_html = episodic_notify_meta(
@@ -518,6 +549,8 @@ episodic_notify_epidemic_item <- function(m, dashboard_url, lang) {
     short = episodic_ov_short_name(m$pathogen, lang = lang),
     title_html = as.character(episodic_ui_pathogen_title(m$pathogen, lang = lang)),
     place = episodic_ev_place_label(m, lang),
+    first_day = m$first_day,
+    last_day = m$last_day,
     level = episodic_app_level_label(m$level, m$care_line, lang = lang),
     state = m$state,
     season = if (!is.null(m$season)) episodic_tr("ev.header.season", season = m$season$season_label, lang = lang),
@@ -552,6 +585,8 @@ episodic_notify_brief_item <- function(m, kind, dashboard_url, lang) {
     short = episodic_ov_short_name(m$pathogen, lang = lang),
     title_html = as.character(episodic_ui_pathogen_title(m$pathogen, lang = lang)),
     place = if (identical(kind, "epidemic")) episodic_ev_place_label(m, lang) else m$place,
+    first_day = m$first_day,
+    last_day = m$last_day,
     priority = as.numeric(if (identical(kind, "epidemic")) m$priority_score else m$priority)
   )
 }
@@ -652,12 +687,11 @@ episodic_notify_signals_run_lines <- function(model) {
 #' @keywords internal
 #' @noRd
 episodic_notify_signals_footer <- function(model) {
-  episodic_tr(
-    "notif.signals.footer",
-    date = episodic_format_date(model$run_date, lang = model$lang),
-    n = model$min_patients,
-    lang = model$lang
-  )
+  date <- episodic_format_date(model$run_date, lang = model$lang)
+  if (!is.finite(model$min_patients)) {
+    return(episodic_tr("notif.signals.footer_withheld", date = date, lang = model$lang))
+  }
+  episodic_tr("notif.signals.footer", date = date, n = model$min_patients, lang = model$lang)
 }
 
 #' Signals grouped by pathogen, the group with the highest priority first
@@ -678,28 +712,28 @@ episodic_notify_by_pathogen <- function(items) {
 
 # -- The email ------------------------------------------------------------------
 
-#' The HTML of a notification of new signals
+#' The pieces EpiSODIC's emails are built from
 #'
 #' Laid out in tables and styled inline from the palette, which is what
-#' every mail client draws, Outlook included: the App's navigation bar and
-#' brand stripe, then one card per signal. The one `<style>` block holds a
-#' media query that lets the key figures wrap on a phone; a client that
-#' drops it shows the wide layout.
+#' every mail client draws, Outlook included. Shared by the notification of
+#' new signals, the email a scheduled report is attached to, and the
+#' blocks an email template receives, so the three look the same.
 #'
-#' @param model From `episodic_notify_signals()`.
+#' Every block meant for the message column is a table row
+#' (`<tr><td>...</td></tr>`), to go between `frame_open` and
+#' `frame_close`; `card_open` and `card_close` wrap a block of one's own in
+#' a card.
+#'
 #' @param pal The palette, from `episodic_palette()`.
-#' @return A list of `html` (the whole document) and `content` (the
-#'   inside of its `<body>`).
+#' @param lang Language.
+#' @return A list of functions and strings.
 #' @keywords internal
 #' @noRd
-episodic_notify_signals_html <- function(model, pal = episodic_palette()) {
-  lang <- model$lang
+episodic_mail_kit <- function(pal = episodic_palette(), lang = episodic_lang()) {
   esc <- episodic_html_escape
   st <- episodic_mail_style_attr
   tr <- function(key, ...) episodic_tr(key, ..., lang = lang)
   font <- paste0("font-family:", pal$font)
-  h <- episodic_notify_signals_heading(model)
-  subject <- episodic_notify_signals_subject(model)
 
   chip <- function(text, fill) {
     paste0(
@@ -823,7 +857,7 @@ episodic_notify_signals_html <- function(model, pal = episodic_palette()) {
       }
     )
   }
-  curve_html <- function(curve) {
+  curve_html <- function(curve, asof) {
     if (is.null(curve)) {
       return("")
     }
@@ -868,7 +902,7 @@ episodic_notify_signals_html <- function(model, pal = episodic_palette()) {
       "<table role='presentation' dir='ltr' cellpadding='0' cellspacing='0'", st("margin:10px 0 0;border-collapse:collapse"), ">",
       "<tr>", paste(cells, collapse = ""), "</tr><tr>", paste(track, collapse = ""), "</tr></table>",
       "<table role='presentation' dir='ltr' cellpadding='0' cellspacing='0' width='", max(width, 160L), "'", st(paste0("font-size:10px;line-height:1.4;color:", pal$muted)), ">",
-      "<tr><td>", esc(episodic_ov_day(v$start[1], lang = lang)), "</td><td align='right'>", esc(episodic_ov_day(model$run_date, lang = lang)), "</td></tr>",
+      "<tr><td>", esc(episodic_ov_day(v$start[1], lang = lang)), "</td><td align='right'>", esc(episodic_ov_day(asof, lang = lang)), "</td></tr>",
       "<tr><td", st(paste0("color:", pal$primary_text)), ">", esc(label(curve$days_with, "ov.curve.day_with", "ov.curve.days_with")), "</td>",
       "<td align='right'", st(paste0("color:", pal$success_text)), ">", esc(label(curve$days_free, "ov.curve.day_free", "ov.curve.days_free")), "</td></tr>",
       "<tr><td colspan='2'>", esc(tr(if (curve$unit == "week") "notif.signals.curve_weeks" else "notif.signals.curve_days")), "</td></tr>",
@@ -897,20 +931,139 @@ episodic_notify_signals_html <- function(model, pal = episodic_palette()) {
     )
   }
   open_text <- function(x) tr(if (x$kind == "epidemic") "notif.signals.open_epidemic" else "notif.signals.open_dossier")
-  signal_card <- function(x) {
-    if (model$backfill) {
-      return("")
-    }
+  signal_card <- function(x, asof) {
     accent <- if (x$kind == "epidemic") episodic_ui_severity_colour(x$band) else NULL
     card(paste0(
       title_block(x, badge = x$kind == "outbreak"),
       headline(x),
-      if (x$kind == "epidemic") weekly_html(x$weekly) else curve_html(x$curve),
+      if (x$kind == "epidemic") weekly_html(x$weekly) else curve_html(x$curve, asof),
       figures(x$figures),
       context(x$context),
       button(open_text(x), x$url)
     ), accent = accent)
   }
+  row <- function(inner, padding = "4px 0 0") {
+    paste0("<tr><td", st(paste0("padding:", padding)), ">", inner, "</td></tr>")
+  }
+  stripe <- paste(vapply(pal$header_brand_bar, function(colour) {
+    paste0("<td height='4'", st(paste0("height:4px;line-height:4px;font-size:0;background-color:", colour)), ">&nbsp;</td>")
+  }, character(1)), collapse = "")
+  header <- function(right) {
+    paste0(
+      "<tr><td", st(paste0("padding:12px 18px;border-radius:10px 10px 0 0;background-color:", pal$header_navbar)), ">",
+      "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'><tr>",
+      "<td", st(paste0(font, ";font-size:17px;font-weight:600;letter-spacing:0.4px;color:", pal$header_navbar_on)), ">EpiSODIC</td>",
+      "<td align='right'", st(paste0("font-size:12px;color:", pal$header_navbar_on)), ">", esc(right), "</td>",
+      "</tr></table></td></tr>",
+      "<tr><td><table role='presentation' width='100%' cellpadding='0' cellspacing='0'><tr>", stripe, "</tr></table></td></tr>"
+    )
+  }
+  heading <- function(title, sub = NULL) {
+    row(paste0(
+      "<div", st(paste0("font-size:24px;font-weight:600;line-height:1.25;color:", pal$ink)), ">", esc(title), "</div>",
+      if (length(sub) > 0 && nzchar(sub)) paste0("<div", st(paste0("font-size:13px;margin:4px 0 0;color:", pal$muted)), ">", esc(sub), "</div>")
+    ), padding = "22px 2px 4px")
+  }
+  footer <- function(text) {
+    paste0("<tr><td", st(paste0("padding:4px 4px 0;font-size:11px;line-height:1.5;color:", pal$muted)), ">", esc(text), "</td></tr>")
+  }
+  text <- function(html, colour = pal$ink) {
+    paste0("<div", st(paste0("font-size:13px;line-height:1.6;margin:0 0 10px;color:", colour)), ">", html, "</div>")
+  }
+  dot_line <- function(text, concern) {
+    paste0(
+      "<div><span", st(paste0("color:", if (concern) pal$notice_action_needed else pal$success)), ">\u25cf</span> ",
+      esc(text), "</div>"
+    )
+  }
+  list(
+    pal = pal,
+    lang = lang,
+    chip = chip,
+    caption = caption,
+    button = button,
+    card = card,
+    figures = figures,
+    context = context,
+    title_block = title_block,
+    headline = headline,
+    curve = curve_html,
+    weekly = weekly_html,
+    signal_card = signal_card,
+    row = row,
+    header = header,
+    heading = heading,
+    footer = footer,
+    text = text,
+    dot_line = dot_line,
+    preheader = function(text) paste0("<div", st("display:none;max-height:0;overflow:hidden"), ">", esc(text), "</div>"),
+    frame_open = paste0(
+      "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", st(paste0("background-color:", pal$bg)), "><tr><td align='center'", st("padding:20px 10px"), ">",
+      "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", st("max-width:640px;width:100%"), ">"
+    ),
+    frame_close = "</table></td></tr></table>",
+    card_open = paste0(
+      "<tr><td", st("padding:4px 0 0"), "><table role='presentation' width='100%' cellpadding='0' cellspacing='0'", st(paste0(
+        "margin:0 0 14px;border-collapse:separate;background-color:", pal$surface, ";border:1px solid ", pal$border, ";border-radius:10px"
+      )), "><tr><td", st(paste0("padding:16px 18px;font-size:13px;line-height:1.6;color:", pal$ink)), ">"
+    ),
+    card_close = "</td></tr></table></td></tr>"
+  )
+}
+
+#' An email's HTML document around its content
+#'
+#' The one shell every EpiSODIC email has, the body of a template
+#' included: the language and its direction, the subject as the title,
+#' and the one `<style>` block, a media query that lets the key figures
+#' wrap on a phone (a client that drops it shows the wide layout).
+#'
+#' @param content The inside of `<body>`.
+#' @param title The subject line.
+#' @param lang Language.
+#' @param pal The palette.
+#' @return A single HTML string.
+#' @keywords internal
+#' @noRd
+episodic_mail_document <- function(content, title, lang = episodic_lang(), pal = episodic_palette()) {
+  esc <- episodic_html_escape
+  paste0(
+    "<!DOCTYPE html><html lang='", esc(lang), "' dir='", if (identical(episodic_lang_base(lang), "ar")) "rtl" else "ltr", "'>",
+    "<head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'>",
+    "<title>", esc(title), "</title>",
+    "<style>@media (max-width:600px){table.episodic-mail-figures td{display:inline-block !important;box-sizing:border-box !important;width:47% !important;margin:0 1% 6px !important}}</style>",
+    "</head><body", episodic_mail_style_attr(paste0(
+      "margin:0;padding:0;font-family:", pal$font, ";font-size:13px;color:", pal$ink, ";background-color:", pal$bg
+    )), ">",
+    content,
+    "</body></html>"
+  )
+}
+
+#' The HTML of a notification of new signals
+#'
+#' The App's navigation bar and brand stripe, the heading, one card per
+#' signal (by pathogen, highest priority first), what the run took in, and
+#' the closing note; see `episodic_mail_kit()`.
+#'
+#' @param model From `episodic_notify_signals()`.
+#' @param pal The palette, from `episodic_palette()`.
+#' @return A list of `html` (the whole document), `content` (the inside of
+#'   its `<body>`), `blocks` (the rows `content` is made of: `header`,
+#'   `heading`, `epidemics`, `outbreaks`, `run`, `footer`), `preheader`,
+#'   and `cards` (each signal's card, by `ref`).
+#' @keywords internal
+#' @noRd
+episodic_notify_signals_html <- function(model, pal = episodic_palette()) {
+  lang <- model$lang
+  k <- episodic_mail_kit(pal, lang)
+  esc <- episodic_html_escape
+  st <- episodic_mail_style_attr
+  tr <- function(key, ...) episodic_tr(key, ..., lang = lang)
+  h <- episodic_notify_signals_heading(model)
+  items <- c(model$epidemics, model$outbreaks)
+  cards <- if (model$backfill) list() else stats::setNames(lapply(items, function(x) k$signal_card(x, model$run_date)), vapply(items, function(x) x$ref, ""))
+
   section <- function(items, key) {
     if (length(items) == 0) {
       return("")
@@ -918,9 +1071,9 @@ episodic_notify_signals_html <- function(model, pal = episodic_palette()) {
     groups <- episodic_notify_by_pathogen(items)
     paste0(
       "<tr><td", st("padding:14px 0 0"), ">",
-      caption(paste0(tr(key), " \u00b7 ", episodic_format_number(length(items), lang = lang))),
+      k$caption(paste0(tr(key), " \u00b7 ", episodic_format_number(length(items), lang = lang))),
       if (model$backfill) {
-        card(paste0(
+        k$card(paste0(
           "<p", st(paste0("margin:0 0 10px;font-size:13px;line-height:1.5;color:", pal$ink)), ">", esc(tr("notif.signals.backfill")), "</p>",
           paste(vapply(groups, function(g) {
             refs <- vapply(g, function(x) {
@@ -941,62 +1094,36 @@ episodic_notify_signals_html <- function(model, pal = episodic_palette()) {
                 " <span", st(paste0("font-weight:400;color:", pal$muted)), ">\u00b7 ", episodic_format_number(length(g), lang = lang), "</span></div>"
               )
             },
-            paste(vapply(g, signal_card, character(1)), collapse = "")
+            paste(unlist(cards[vapply(g, function(x) x$ref, "")]), collapse = "")
           )
         }, character(1)), collapse = "")
       },
       "</td></tr>"
     )
   }
-  run_lines <- episodic_notify_signals_run_lines(model)
-  run_html <- paste(vapply(run_lines, function(l) {
-    paste0(
-      "<div><span", st(paste0("color:", if (l$concern) pal$notice_action_needed else pal$success)), ">\u25cf</span> ",
-      esc(l$text), "</div>"
-    )
-  }, character(1)), collapse = "")
-  stripe <- paste(vapply(pal$header_brand_bar, function(colour) {
-    paste0("<td height='4'", st(paste0("height:4px;line-height:4px;font-size:0;background-color:", colour)), ">&nbsp;</td>")
-  }, character(1)), collapse = "")
-  first <- c(model$epidemics, model$outbreaks)[[1]]
-
-  content <- paste0(
-    # The preview line a mail client shows beside the subject.
-    "<div", st("display:none;max-height:0;overflow:hidden"), ">", esc(if (model$backfill) h$heading else first$headline), "</div>",
-    "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", st(paste0("background-color:", pal$bg)), "><tr><td align='center'", st("padding:20px 10px"), ">",
-    "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", st("max-width:640px;width:100%"), ">",
-    "<tr><td", st(paste0("padding:12px 18px;border-radius:10px 10px 0 0;background-color:", pal$header_navbar)), ">",
-    "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'><tr>",
-    "<td", st(paste0(font, ";font-size:17px;font-weight:600;letter-spacing:0.4px;color:", pal$header_navbar_on)), ">EpiSODIC</td>",
-    "<td align='right'", st(paste0("font-size:12px;color:", pal$header_navbar_on)), ">", esc(tr("notif.signals.run_of", date = episodic_format_date(model$run_date, lang = lang))), "</td>",
-    "</tr></table></td></tr>",
-    "<tr><td><table role='presentation' width='100%' cellpadding='0' cellspacing='0'><tr>", stripe, "</tr></table></td></tr>",
-    "<tr><td", st("padding:22px 2px 4px"), ">",
-    "<div", st(paste0("font-size:24px;font-weight:600;line-height:1.25;color:", pal$ink)), ">", esc(h$heading), "</div>",
-    "<div", st(paste0("font-size:13px;margin:4px 0 0;color:", pal$muted)), ">", esc(h$sub_after_header), "</div>",
-    "</td></tr>",
-    section(model$epidemics, "notif.signals.section_epidemics"),
-    section(model$outbreaks, "notif.signals.section_outbreaks"),
-    "<tr><td", st("padding:4px 0 0"), ">",
-    card(paste0(
-      caption(tr("notif.signals.run_title")),
+  run_html <- paste(vapply(episodic_notify_signals_run_lines(model), function(l) k$dot_line(l$text, l$concern), character(1)), collapse = "")
+  blocks <- list(
+    header = k$header(tr("notif.signals.run_of", date = episodic_format_date(model$run_date, lang = lang))),
+    heading = k$heading(h$heading, h$sub_after_header),
+    epidemics = section(model$epidemics, "notif.signals.section_epidemics"),
+    outbreaks = section(model$outbreaks, "notif.signals.section_outbreaks"),
+    run = k$row(k$card(paste0(
+      k$caption(tr("notif.signals.run_title")),
       "<div", st(paste0("font-size:13px;line-height:1.7;margin:0 0 12px;color:", pal$ink)), ">", run_html, "</div>",
-      button(tr("notif.signals.open_app"), model$dashboard_url)
-    )),
-    "</td></tr>",
-    "<tr><td", st(paste0("padding:4px 4px 0;font-size:11px;line-height:1.5;color:", pal$muted)), ">", esc(episodic_notify_signals_footer(model)), "</td></tr>",
-    "</table></td></tr></table>"
+      k$button(tr("notif.signals.open_app"), model$dashboard_url)
+    ))),
+    footer = k$footer(episodic_notify_signals_footer(model))
   )
-  html <- paste0(
-    "<!DOCTYPE html><html lang='", esc(lang), "' dir='", if (identical(episodic_lang_base(lang), "ar")) "rtl" else "ltr", "'>",
-    "<head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'>",
-    "<title>", esc(subject), "</title>",
-    "<style>@media (max-width:600px){table.episodic-mail-figures td{display:inline-block !important;width:44% !important;margin:0 0 6px}}</style>",
-    "</head><body", st(paste0("margin:0;padding:0;", font, ";font-size:13px;color:", pal$ink, ";background-color:", pal$bg)), ">",
-    content,
-    "</body></html>"
+  # The preview line a mail client shows beside the subject.
+  preheader <- if (model$backfill) h$heading else items[[1]]$headline
+  content <- paste0(k$preheader(preheader), k$frame_open, paste(unlist(blocks), collapse = ""), k$frame_close)
+  list(
+    html = episodic_mail_document(content, episodic_notify_signals_subject(model), lang = lang, pal = pal),
+    content = content,
+    blocks = blocks,
+    preheader = preheader,
+    cards = cards
   )
-  list(html = html, content = content)
 }
 
 # -- Markdown, Slack and Teams -------------------------------------------------
@@ -1095,6 +1222,67 @@ episodic_notify_figure_text <- function(f) {
   paste(c(value, f$sub), collapse = ", ")
 }
 
+#' A signal's title line in Markdown: pathogen, linked reference, place
+#' @keywords internal
+#' @noRd
+episodic_notify_signal_markdown_title <- function(x, flavour = "markdown") {
+  md <- function(html) episodic_notify_inline(html, flavour)
+  esc <- episodic_html_escape
+  ref <- if (is.null(x$url)) esc(x$ref) else paste0("<a href='", esc(x$url), "'>", esc(x$ref), "</a>")
+  paste0(md(x$title_html), " \u00b7 ", md(ref), " \u00b7 ", md(esc(x$place)))
+}
+
+#' One signal in Markdown, as its email card shows it
+#'
+#' @param x An item, from `episodic_notify_signal_item()`.
+#' @param asof The run date the curve runs to.
+#' @param flavour `"markdown"` or `"slack"`.
+#' @param compact Whether to give the signal one paragraph rather than
+#'   all its figures, for ntfy's short messages.
+#' @param lang Language.
+#' @return A single string.
+#' @keywords internal
+#' @noRd
+episodic_notify_signal_markdown <- function(x,
+                                            asof,
+                                            flavour = c("markdown", "slack"),
+                                            compact = FALSE,
+                                            lang = episodic_lang()) {
+  flavour <- match.arg(flavour)
+  tr <- function(key, ...) episodic_tr(key, ..., lang = lang)
+  md <- function(html) episodic_notify_inline(html, flavour)
+  txt <- function(text) episodic_notify_inline(episodic_html_escape(text), flavour)
+  bold <- function(text) if (flavour == "slack") paste0("*", text, "*") else paste0("**", text, "**")
+  title <- episodic_notify_signal_markdown_title(x, flavour)
+  spark <- if (x$kind == "epidemic" && !is.null(x$weekly)) {
+    paste0("`", episodic_notify_sparkline(x$weekly$n, x$weekly$incomplete), "` ", txt(tr("notif.signals.curve_weekly_short")))
+  } else if (!is.null(x$curve)) {
+    paste0(
+      "`", episodic_notify_sparkline(x$curve$values$n, x$curve$values$incomplete), "` ",
+      txt(tr(
+        "ov.kpi.span",
+        from = episodic_ov_day(x$curve$values$start[1], lang = lang),
+        to = episodic_ov_day(asof, lang = lang)
+      ))
+    )
+  }
+  figures <- paste(vapply(x$figures, function(f) {
+    paste0(bold(txt(f$cap)), " ", txt(episodic_notify_figure_text(f)))
+  }, character(1)), collapse = if (compact) " \u00b7 " else "  \n")
+  context <- vapply(x$context, function(r) paste0(bold(txt(r$chip)), " ", md(r$html)), character(1))
+  paste(c(
+    if (flavour == "slack") bold(title) else paste0("### ", title),
+    paste0("> ", txt(x$headline)),
+    if (length(x$sub) > 0) txt(paste(x$sub, collapse = " \u00b7 ")),
+    spark,
+    if (compact) {
+      paste(vapply(x$figures[c(1, length(x$figures))], function(f) paste0(bold(txt(f$cap)), " ", txt(f$value)), character(1)), collapse = " \u00b7 ")
+    } else {
+      c(md(x$meta_html), figures, if (length(context) > 0) paste(context, collapse = "  \n"))
+    }
+  ), collapse = "\n\n")
+}
+
 #' A notification of new signals in Markdown
 #'
 #' @param model From `episodic_notify_signals()`.
@@ -1123,37 +1311,10 @@ episodic_notify_signals_markdown <- function(model,
   h <- episodic_notify_signals_heading(model)
 
   signal <- function(x) {
-    title <- paste0(md(x$title_html), " \u00b7 ", link(x$ref, x$url), " \u00b7 ", txt(x$place))
     if (model$backfill) {
-      return(paste0("- ", title))
+      return(paste0("- ", episodic_notify_signal_markdown_title(x, flavour)))
     }
-    spark <- if (x$kind == "epidemic" && !is.null(x$weekly)) {
-      paste0("`", episodic_notify_sparkline(x$weekly$n, x$weekly$incomplete), "` ", txt(tr("notif.signals.curve_weekly_short")))
-    } else if (!is.null(x$curve)) {
-      paste0(
-        "`", episodic_notify_sparkline(x$curve$values$n, x$curve$values$incomplete), "` ",
-        txt(tr(
-          "ov.kpi.span",
-          from = episodic_ov_day(x$curve$values$start[1], lang = lang),
-          to = episodic_ov_day(model$run_date, lang = lang)
-        ))
-      )
-    }
-    figures <- paste(vapply(x$figures, function(f) {
-      paste0(bold(txt(f$cap)), " ", txt(episodic_notify_figure_text(f)))
-    }, character(1)), collapse = if (compact) " \u00b7 " else "  \n")
-    context <- vapply(x$context, function(r) paste0(bold(txt(r$chip)), " ", md(r$html)), character(1))
-    paste(c(
-      heading(title, 3),
-      paste0("> ", txt(x$headline)),
-      if (length(x$sub) > 0) txt(paste(x$sub, collapse = " \u00b7 ")),
-      spark,
-      if (compact) {
-        paste(vapply(x$figures[c(1, length(x$figures))], function(f) paste0(bold(txt(f$cap)), " ", txt(f$value)), character(1)), collapse = " \u00b7 ")
-      } else {
-        c(md(x$meta_html), figures, if (length(context) > 0) paste(context, collapse = "  \n"))
-      }
-    ), collapse = "\n\n")
+    episodic_notify_signal_markdown(x, model$run_date, flavour = flavour, compact = compact, lang = lang)
   }
   section <- function(items, key) {
     if (length(items) == 0) {
@@ -1325,6 +1486,7 @@ episodic_notify_build_new_clusters <- function(model, pal = episodic_palette()) 
     ntfy_markdown = TRUE,
     html = html$html,
     html_content = html$content,
+    html_parts = html,
     teams_card = episodic_notify_signals_teams(model),
     slack_text = episodic_notify_signals_markdown(model, flavour = "slack", limit = episodic_notify_limits$slack)
   )

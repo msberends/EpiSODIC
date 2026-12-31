@@ -195,94 +195,111 @@ episodic_mail_style_attr <- function(css) {
   paste0(" style='", episodic_html_escape(css), "'")
 }
 
+#' What every email template receives to build with
+#'
+#' Ready to paste, so a template needs no function of EpiSODIC's own:
+#' `frame_open` and `frame_close` around the message column, each block
+#' in it a table row; `card_open` and `card_close` around a block of the
+#' template's own, to look like EpiSODIC's cards; `attr`, `style`
+#' attributes for the template's own text.
+#' @keywords internal
+#' @noRd
+episodic_mail_template_kit <- function(pal = episodic_palette(), lang = episodic_lang()) {
+  k <- episodic_mail_kit(pal, lang)
+  at <- episodic_mail_style_attr
+  list(
+    frame_open = k$frame_open,
+    frame_close = k$frame_close,
+    card_open = k$card_open,
+    card_close = k$card_close,
+    attr = list(
+      text = at(paste0("margin:0 0 8px;font-size:13px;line-height:1.6;color:", pal$ink)),
+      muted = at(paste0("margin:0 0 8px;font-size:12px;line-height:1.5;color:", pal$muted)),
+      small = at(paste0("margin:0;font-size:11px;line-height:1.5;color:", pal$muted)),
+      heading = at(paste0("margin:0 0 8px;font-size:16px;font-weight:600;color:", pal$ink)),
+      caption = at(paste0("margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:", pal$muted)),
+      link = at(paste0("color:", pal$primary_text))
+    )
+  )
+}
+
 #' The data a new-clusters email template receives
 #'
-#' @param model From `episodic_notify_signals()`: the signals as the
-#'   built-in body shows them.
-#' @param title The email's subject line.
-#' @param default_html The built-in body, as a whole HTML document.
-#' @param default_content The inside of `default_html`'s `<body>`.
-#' @param markdown The built-in message in Markdown, as the email's
-#'   plain-text part carries it.
+#' @param model From `episodic_notify_signals()`.
+#' @param built From `episodic_notify_build_new_clusters()`.
 #' @param palette The palette the email is styled from.
 #' @return A list; see `vignette("notifications")` for its documented
 #'   shape. A value that was not measured is `NA` or `NULL`, never zero.
 #' @keywords internal
 #' @noRd
-episodic_mail_data_new_clusters <- function(model,
-                                            title,
-                                            default_html,
-                                            default_content,
-                                            markdown,
-                                            palette = episodic_palette()) {
-  list(
-    kind = "new_clusters",
-    title = title,
-    run_date = as.character(model$run_date),
-    dashboard_url = model$dashboard_url,
-    outbreaks = model$outbreaks,
-    epidemics = model$epidemics,
-    n_open_outbreaks = model$n_open_outbreaks,
-    n_open_epidemics = model$n_open_epidemics,
-    min_patients = model$min_patients,
-    backfill = model$backfill,
-    run = model$run,
-    lang = episodic_lang(model$lang),
-    palette = palette,
-    mail_style = episodic_mail_style(palette),
-    default_html = default_html,
-    default_content = default_content,
-    markdown = markdown,
-    package_version = as.character(utils::packageVersion("EpiSODIC"))
+episodic_mail_data_new_clusters <- function(model, built, palette = episodic_palette()) {
+  parts <- built$html_parts
+  with_card <- function(items) {
+    lapply(items, function(x) {
+      x$card_html <- parts$cards[[x$ref]]
+      x
+    })
+  }
+  c(
+    list(
+      kind = "new_clusters",
+      title = built$title,
+      lang = episodic_lang(model$lang),
+      run_date = as.character(model$run_date),
+      dashboard_url = model$dashboard_url,
+      outbreaks = with_card(model$outbreaks),
+      epidemics = with_card(model$epidemics),
+      n_open_outbreaks = model$n_open_outbreaks,
+      n_open_epidemics = model$n_open_epidemics,
+      min_patients = model$min_patients,
+      backfill = model$backfill,
+      run = model$run,
+      preheader = parts$preheader,
+      preheader_html = episodic_mail_kit(palette, model$lang)$preheader(parts$preheader),
+      blocks = parts$blocks,
+      default_html = built$html,
+      default_content = built$html_content,
+      markdown = built$plain,
+      palette = palette,
+      mail_style = episodic_mail_style(palette),
+      package_version = as.character(utils::packageVersion("EpiSODIC"))
+    ),
+    episodic_mail_template_kit(palette, model$lang)
   )
 }
 
 #' The data a scheduled-report email template receives
 #'
-#' @param details One row of `episodic_notify_cluster_details()`.
-#' @param diff What changed since the previous report, or `NULL` when there
-#'   is nothing to compare against.
-#' @param final Whether this send ends the schedule.
-#' @param interval_days The schedule's interval.
-#' @param attachment_path Path to the attached report, or `NULL`.
-#' @param title,default_html,default_content,lang,palette As for
-#'   `episodic_mail_data_new_clusters()`.
+#' @param built From `episodic_scheduled_report_build()`.
 #' @return A list; see `vignette("scheduled-reports")` for its documented
 #'   shape.
 #' @keywords internal
 #' @noRd
-episodic_mail_data_report <- function(details,
-                                      diff,
-                                      final,
-                                      interval_days,
-                                      attachment_path,
-                                      title,
-                                      default_html,
-                                      default_content,
-                                      lang = episodic_lang(),
-                                      palette = episodic_palette()) {
-  list(
-    kind = "report",
-    title = title,
-    cluster_id = as.integer(details$cluster_id),
-    ref = episodic_object_ref(details$cluster_id, details$level, lang = lang),
-    pathogen = details$pathogen,
-    level = details$level,
-    location = episodic_notify_location(details, lang = lang),
-    first_day = as.character(details$first_day),
-    last_day = as.character(details$last_day),
-    period = episodic_format_date_range(details$first_day, details$last_day, lang = lang),
-    n_cases = as.integer(details$n_cases),
-    diff = diff,
-    final = isTRUE(final),
-    interval_days = as.integer(interval_days),
-    attachment_name = if (is.null(attachment_path)) NULL else basename(attachment_path),
-    lang = episodic_lang(lang),
-    palette = palette,
-    mail_style = episodic_mail_style(palette),
-    default_html = default_html,
-    default_content = default_content,
-    package_version = as.character(utils::packageVersion("EpiSODIC"))
+episodic_mail_data_report <- function(built) {
+  c(
+    list(
+      kind = "report",
+      title = built$title,
+      lang = episodic_lang(built$lang),
+      run_date = as.character(built$run_date),
+      dashboard_url = built$dashboard_url,
+      signal = built$item,
+      diff = built$diff,
+      final = built$final,
+      interval_days = built$interval_days,
+      attachment_name = built$attachment_name,
+      min_patients = built$min_patients,
+      preheader = built$preheader,
+      preheader_html = episodic_mail_kit(built$palette, built$lang)$preheader(built$preheader),
+      blocks = built$blocks,
+      default_html = built$html,
+      default_content = built$html_content,
+      markdown = built$plain,
+      palette = built$palette,
+      mail_style = episodic_mail_style(built$palette),
+      package_version = as.character(utils::packageVersion("EpiSODIC"))
+    ),
+    episodic_mail_template_kit(built$palette, built$lang)
   )
 }
 
@@ -396,10 +413,36 @@ episodic_mail_render <- function(kind, data, template_path) {
     readLines(output, encoding = "UTF-8", warn = FALSE),
     collapse = "\n"
   )
-  if (!nzchar(trimws(html))) {
+  body <- episodic_mail_template_body(html)
+  if (!nzchar(trimws(gsub("<[^>]*>", "", body)))) {
     stop("The email template rendered to an empty document.", call. = FALSE)
   }
-  enc2utf8(html)
+  # The shell is EpiSODIC's, not Quarto's: the language and its
+  # direction, the subject as the title, and the phone layout are those
+  # of every email EpiSODIC sends.
+  enc2utf8(episodic_mail_document(
+    body,
+    title = data$title,
+    lang = data$lang %||% episodic_lang(),
+    pal = data$palette %||% episodic_palette()
+  ))
+}
+
+#' The inside of a rendered template's `<body>`
+#'
+#' What Quarto puts around it (its `<head>`, its own styles) is left out:
+#' an email client would drop most of it, and what it kept would differ
+#' from one client to the next.
+#' @param html The rendered document.
+#' @return A single HTML string.
+#' @keywords internal
+#' @noRd
+episodic_mail_template_body <- function(html) {
+  if (!grepl("<body", html, fixed = TRUE)) {
+    return(html)
+  }
+  body <- sub("(?s)^.*?<body[^>]*>", "", html, perl = TRUE)
+  trimws(sub("(?s)</body>.*$", "", body, perl = TRUE))
 }
 
 #' Preview an Email Template
@@ -481,69 +524,15 @@ episodic_mail_template_preview <- function(kind = c("new_clusters", "report"),
 #' Example data for a template preview
 #'
 #' Made-up signals passed through the same builders a real send uses
-#' (`episodic_notify_signals_example()` for new signals; two clusters
-#' shaped as `episodic_notify_cluster_details()` returns them for a
-#' report), so a template that renders here renders against a real run
+#' (`episodic_notify_signals_example()`; the report is on its first
+#' outbreak), so a template that renders here renders against a real run
 #' too.
 #' @keywords internal
 #' @noRd
 episodic_mail_preview_data <- function(kind, lang = episodic_lang()) {
-  details <- data.frame(
-    cluster_id = c(101L, 102L),
-    pathogen = c("Klebsiella pneumoniae", "Norovirus"),
-    level = c("pathogen_ward", "pathogen_institution"),
-    institution_name = c("Example Hospital", "Example Hospital"),
-    ward = c("Ward 3B", NA_character_),
-    region_code = c(NA_character_, NA_character_),
-    n_cases = c(4L, 11L),
-    case_days = c(4L, 7L),
-    expected = c(0.6, 3.2),
-    excess = c(3.4, 7.8),
-    ratio = c(6.7, 3.4),
-    priority_score = c(64, 71),
-    detector_agreement = c(1L, 2L),
-    first_day = c("2025-01-06", "2025-01-02"),
-    last_day = c("2025-01-14", "2025-01-15"),
-    stringsAsFactors = FALSE
-  )
-  dashboard_url <- "https://episodic.example.org"
+  model <- episodic_notify_signals_example(lang = lang, dashboard_url = "https://episodic.example.org")
   if (identical(kind, "new_clusters")) {
-    model <- episodic_notify_signals_example(lang = lang, dashboard_url = dashboard_url)
-    built <- episodic_notify_build_new_clusters(model)
-    return(episodic_mail_data_new_clusters(
-      model,
-      title = built$title,
-      default_html = built$html,
-      default_content = built$html_content,
-      markdown = built$plain
-    ))
+    return(episodic_mail_data_new_clusters(model, episodic_notify_build_new_clusters(model)))
   }
-  row <- details[2, , drop = FALSE]
-  diff <- list(
-    previous_version_no = 1L,
-    previous_rendered_at = "2025-01-09 08:00:00",
-    n_new_cases = 3L,
-    n_cases_delta = 3L,
-    priority_score_delta = 5,
-    ratio_delta = 0.4,
-    period_extended = TRUE
-  )
-  built <- episodic_scheduled_report_build(
-    row,
-    diff = diff,
-    final = FALSE,
-    interval_days = 7L,
-    lang = lang
-  )
-  episodic_mail_data_report(
-    row,
-    diff = diff,
-    final = FALSE,
-    interval_days = 7L,
-    attachment_path = "outbreak-102-v2.html",
-    title = built$title,
-    default_html = built$html,
-    default_content = built$html_content,
-    lang = lang
-  )
+  episodic_mail_data_report(episodic_scheduled_report_example(lang = lang, model = model))
 }

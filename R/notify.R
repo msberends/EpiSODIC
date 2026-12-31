@@ -98,27 +98,12 @@ episodic_notify <- function(con, config, result, run_id, run_date, host) {
     return(invisible(NULL))
   }
 
-  dashboard_url <- notif$dashboard_url
-  url_problem <- episodic_notify_dashboard_url_problem(dashboard_url)
-  if (!is.na(url_problem)) {
-    # A link a mail client cannot follow is worse than none: the
-    # notification goes out without links, and the run log says why.
-    episodic_trace(url_problem, "; notifications sent without links", severity = "danger")
-    dashboard_url <- NULL
-  }
+  settings <- episodic_notify_settings(notif)
+  dashboard_url <- settings$dashboard_url
+  min_patients <- settings$min_patients
   lang <- episodic_lang()
 
   if (trigger_new) {
-    # The demography rule fails closed: a setting that cannot be read
-    # withholds age, sex and postcode from every outbreak, and the alert
-    # still goes out.
-    min_patients <- tryCatch(
-      episodic_notify_demography_min(notif),
-      error = function(e) {
-        episodic_trace(conditionMessage(e), "; demography withheld from this notification", severity = "danger")
-        .Machine$integer.max
-      }
-    )
     model <- episodic_notify_signals(
       con,
       new_cluster_ids,
@@ -139,13 +124,7 @@ episodic_notify <- function(con, config, result, run_id, run_date, host) {
     ) {
       message$email_html <- episodic_mail_body(
         "new_clusters",
-        episodic_mail_data_new_clusters(
-          model,
-          title = message$title,
-          default_html = message$html,
-          default_content = message$html_content,
-          markdown = message$plain
-        )
+        episodic_mail_data_new_clusters(model, message)
       )
     }
     episodic_notify_dispatch(channels, message)
@@ -619,6 +598,37 @@ episodic_notify_build_pathogen_names <- function(names,
       }
     )
   )
+}
+
+#' The links and the demography rule every notification is built with
+#'
+#' Both fail safe, and both say so in the run log: a dashboard URL a mail
+#' client cannot follow is dropped (a link that goes nowhere is worse than
+#' none), and a demography setting that cannot be read withholds age, sex
+#' and postcode from every signal. The notification still goes out.
+#'
+#' @param notif The `notifications` section of the configuration.
+#' @return A list of `dashboard_url` (or `NULL`) and `min_patients`.
+#' @keywords internal
+#' @noRd
+episodic_notify_settings <- function(notif) {
+  dashboard_url <- notif$dashboard_url
+  url_problem <- episodic_notify_dashboard_url_problem(dashboard_url)
+  if (!is.na(url_problem)) {
+    episodic_trace(url_problem, "; notifications sent without links", severity = "danger")
+    dashboard_url <- NULL
+  }
+  if (!is.null(dashboard_url) && !nzchar(dashboard_url)) {
+    dashboard_url <- NULL
+  }
+  min_patients <- tryCatch(
+    episodic_notify_demography_min(notif),
+    error = function(e) {
+      episodic_trace(conditionMessage(e), "; demography withheld from this notification", severity = "danger")
+      .Machine$integer.max
+    }
+  )
+  list(dashboard_url = dashboard_url, min_patients = min_patients)
 }
 
 #' Escape HTML special characters

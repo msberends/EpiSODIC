@@ -4,23 +4,31 @@
 # it, adapt it, and point the environment variable at your copy; preview
 # it with episodic_mail_template_preview("new_clusters", template_path = "...").
 #
-# It places EpiSODIC's own message (d$default_content: the navigation bar,
-# a card per signal, the run's summary) between a letterhead and a
-# signature of your organisation's, and shows how to add a section of your
-# own from d$outbreaks and d$epidemics. Replace either part, or build the
-# whole body from those lists.
+# What this file renders is the inside of the email's <body>. EpiSODIC
+# puts it in the document every one of its emails has: the language and
+# its direction, the subject as the title, the layout for phones. So a
+# template writes no <html> or <head> of its own, and anything Quarto adds
+# there is left out.
 #
-# An email is not a web page. Outlook drops <style> blocks and every
-# client drops scripts, so every style here is inline, taken from
-# d$palette and d$mail_style (the dashboard's own colours and font), and
-# `minimal: true` keeps Quarto from adding Bootstrap and JavaScript that
-# no inbox would run. Images embedded in the HTML are blocked by Gmail and
-# Outlook, so this template carries text and tables only.
+# d holds the message EpiSODIC would send, in blocks ready to paste
+# (d$blocks: header, heading, epidemics, outbreaks, run, footer; each a
+# table row for the message column between d$frame_open and
+# d$frame_close), each signal's own card (d$outbreaks[[i]]$card_html),
+# and what to build your own blocks with: d$card_open and d$card_close
+# around a block of your own, d$attr for your own text's style. All of
+# it is in the instance palette. See vignette("notifications").
+#
+# An email is not a web page: Outlook drops most of what a <style> block
+# says, so every style is inline; no client runs scripts; Gmail and
+# Outlook block embedded images. `minimal: true` keeps Bootstrap and
+# JavaScript out, and `html-table-processing: none` keeps Quarto from
+# rewriting the tables the layout is built from.
 pagetitle: "EpiSODIC"
 format:
   html:
     minimal: true
     embed-resources: true
+    html-table-processing: none
 params:
   data_path: "mail_data.rds"
 ---
@@ -28,64 +36,53 @@ params:
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
 d <- readRDS(params$data_path)
-lang <- d$lang
-s <- d$mail_style
-p <- d$palette
-tr <- function(key, ...) EpiSODIC:::episodic_tr(key, lang = lang, ...)
-esc <- function(x) EpiSODIC:::episodic_html_escape(x)
-at <- function(css) EpiSODIC:::episodic_mail_style_attr(css)
+esc <- function(x) htmltools::htmlEscape(x, attribute = TRUE)
 ```
 
 ```{r body, results='asis'}
-# Your organisation's letterhead.
+# Your organisation, under EpiSODIC's navigation bar and brand stripe.
 letterhead <- paste0(
-  "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at(paste0("background-color:", p$bg)), ">",
-  "<tr><td align='center'", at("padding:16px 10px 0"), ">",
-  "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at("max-width:640px"), "><tr>",
-  "<td", at(paste0(s$paragraph, ";font-size:12px;color:", p$muted)), ">",
-  "Your organisation &middot; Department",
-  "</td></tr></table></td></tr></table>"
+  "<tr><td style='padding:10px 2px 0'>",
+  "<p", d$attr$small, ">Your organisation &middot; Department of infection prevention</p>",
+  "</td></tr>"
 )
 
-# A section of your own: one line per new outbreak, highest priority
-# first, each linked to its dossier when a dashboard URL is configured.
-# Every item carries ref, url, pathogen, short, place, headline and
-# figures (the five key figures: cap, value, unit, sub), as the built-in
-# body shows them; see vignette("notifications").
-lines <- vapply(d$outbreaks, function(x) {
-  ref <- if (is.null(x$url)) esc(x$ref) else paste0("<a href='", esc(x$url), "'", at(s$link), ">", esc(x$ref), "</a>")
-  paste0("<li", at(s$paragraph), ">", ref, " &middot; ", x$title_html, " &middot; ", esc(x$place), "</li>")
-}, character(1))
-own <- if (length(lines) == 0) {
-  ""
-} else {
-  paste0(
-    "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at(paste0("background-color:", p$bg)), ">",
-    "<tr><td align='center'", at("padding:0 10px"), ">",
-    "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at("max-width:640px"), "><tr><td>",
-    "<ul", at("margin:0;padding-inline-start:18px"), ">", paste(lines, collapse = ""), "</ul>",
-    "</td></tr></table></td></tr></table>"
-  )
-}
+# A block of your own, in a card: what a recipient should do next. The
+# wording is yours to write; d$outbreaks and d$epidemics say what the
+# message holds, highest priority first.
+n_signals <- length(d$outbreaks) + length(d$epidemics)
+own <- paste0(
+  d$card_open,
+  "<p", d$attr$caption, ">Infection prevention</p>",
+  "<p", d$attr$text, ">",
+  if (n_signals == 1) "One new signal needs" else paste(n_signals, "new signals need"),
+  " an assessment. Call the infection prevention team on extension 1234, or see ",
+  "<a href='https://intranet.example.org/outbreaks'", d$attr$link, ">the outbreak protocol</a>.</p>",
+  d$card_close
+)
 
-# Your organisation's signature.
+# Your signature, under EpiSODIC's own closing note.
 signature <- paste0(
-  "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at(paste0("background-color:", p$bg)), ">",
-  "<tr><td align='center'", at("padding:0 10px 20px"), ">",
-  "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at("max-width:640px"), "><tr>",
-  "<td", at(paste0(s$paragraph, ";font-size:11px;color:", p$muted)), ">EpiSODIC ", esc(d$package_version), "</td>",
-  "</tr></table></td></tr></table>"
+  "<tr><td style='padding:6px 4px 0'>",
+  "<p", d$attr$small, ">", esc(d$title), " &middot; EpiSODIC ", esc(d$package_version), "</p>",
+  "</td></tr>"
 )
 
 cat(
   "```{=html}\n",
-  "<div", at(s$body), ">",
+  d$preheader_html,
+  d$frame_open,
+  d$blocks$header,
   letterhead,
-  d$default_content,
+  d$blocks$heading,
+  d$blocks$epidemics,
+  d$blocks$outbreaks,
   own,
+  d$blocks$run,
+  d$blocks$footer,
   signature,
-  "</div>\n",
-  "```\n",
+  d$frame_close,
+  "\n```\n",
   sep = ""
 )
 ```

@@ -73,6 +73,9 @@
 - Its subject names the signal of highest priority, Teams receives an Adaptive Card with a container per signal, and each channel's message stays within the size the channel accepts
 - `notifications.dashboard_url` must start with `http://` or `https://`; `episodic_notify_test()` and the Settings screen report one that does not, and a run then sends its notifications without links
 - An email template for new signals receives the signals as the built-in body shows them (`outbreaks`, `epidemics`, `run`, `markdown`) instead of a table of clusters
+- The email a scheduled report is attached to shows what changed since the previous report and the signal as its dossier describes it, with a plain-text part in Markdown
+- An email template renders the inside of the email's body, which EpiSODIC places in the document all its emails have (language and direction, subject, phone layout); it receives the built-in message in blocks, with the pieces to add cards of its own, and needs no internal EpiSODIC function
+- The shipped email templates keep Quarto from rewriting their tables (`html-table-processing: none`)
 - In Dutch the line list is the inventarisatielijst
 - The package's screenshots are of the four main screens, and `vignette("overview")` describes the dashboard as it is
 
