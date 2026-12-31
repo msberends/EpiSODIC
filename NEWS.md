@@ -89,6 +89,7 @@
 
 ## Fixed
 
+- On a phone every pane scrolls its last row clear of the bottom bar; the dossier and assessment panes stopped short of it
 - On a phone the Pathogens screen's switcher names its panes Trends and Properties instead of Dossier and Season
 - The rail's Bulk assessment switch stands on a row of its own, aligned with the filters, instead of wrapping to the right among them
 - Choosing a season MEM did not use in the season table draws its line, dashed

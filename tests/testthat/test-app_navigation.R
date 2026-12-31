@@ -217,6 +217,14 @@ test_that("in Dutch the Institutions and Settings screens cannot be read as each
   expect_identical(episodic_tr("nav.settings", lang = "nl"), "App-instellingen")
 })
 
+test_that("on a phone the visible pane scrolls its last row clear of the bottom bar", {
+  css <- episodic_nav_css()
+  rule <- regmatches(css, regexpr('\\.episodic-shell\\[data-pane="rail"\\] \\.episodic-pane-rail,[^}]*\\}', css))
+  expect_length(rule, 1)
+  # On the visible pane's own selector, which outranks a screen's padding of its panes.
+  expect_match(rule, "padding-block-end: calc(88px + env(safe-area-inset-bottom, 0px))", fixed = TRUE)
+})
+
 test_that("each rail is marked within its own container, not across the document", {
   html <- as.character(episodic_app_ui("en"))
   for (scope in c("outbreaks", "epidemics")) {

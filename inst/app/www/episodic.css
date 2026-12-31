@@ -1830,15 +1830,17 @@ dl.episodic-settings dd { margin: 0; }
   .episodic-pane {
     display: none !important;
     width: 100%;
-    /* The room the fixed segmented control below needs, so a pane's last
-       row of content is not hidden behind it. */
-    padding-bottom: 88px;
     box-sizing: border-box;
   }
   .episodic-shell[data-pane="rail"] .episodic-pane-rail,
   .episodic-shell[data-pane="dossier"] .episodic-pane-dossier,
   .episodic-shell[data-pane="assessment"] .episodic-pane-assessment {
     display: block !important;
+    /* The room the fixed segmented control below needs (its label, its
+       tabs and the home indicator), so that a pane scrolls its last row
+       of content clear of it. Set on the visible pane, whose selector
+       outranks a screen's own padding of its panes. */
+    padding-block-end: calc(88px + env(safe-area-inset-bottom, 0px));
     /* The one visible pane is the row: it takes the whole width and the
        whole height, and scrolls inside itself rather than letting the
        document scroll under a fixed bar. */
