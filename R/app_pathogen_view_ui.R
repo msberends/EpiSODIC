@@ -33,6 +33,23 @@ episodic_pv_pct <- function(x, lang) {
   paste0(if (r > 0) "+" else if (r < 0) "\u2212" else "", episodic_format_number(abs(r), lang = lang), "%")
 }
 
+#' An ISO week as "week 43", or "week 43 (2024)" outside the year of `current`
+#'
+#' The year is the ISO week's own: the week starting 30 December 2024 is
+#' "week 1 (2025)", never week 1 with the year of its Monday.
+#' @param monday The week's Monday.
+#' @keywords internal
+#' @noRd
+episodic_pv_week <- function(monday, current = NULL, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  monday <- as.Date(monday)
+  week <- as.integer(format(monday, "%V"))
+  year <- format(monday, "%G")
+  if (!is.null(current) && !is.na(current) && year != format(as.Date(current), "%G")) {
+    return(episodic_tr("pv.week_year", week = week, year = year, lang = lang))
+  }
+  episodic_tr("pv.side.week", week = week, lang = lang)
+}
+
 #' A run of seasons by its first and last, both included: "2022/2023 t/m 2024/2025"
 #' @keywords internal
 #' @noRd
@@ -131,9 +148,9 @@ episodic_pv_headline <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     } else if (case == "past_above") {
       add(episodic_tr(
         "pv.h.mem.past_above",
-        from = mem$from_week,
-        to = mem$to_week,
-        week = mem$peak_week,
+        from = episodic_pv_week(mem$from_monday, current = m$asof, lang = lang),
+        to = episodic_pv_week(mem$to_monday, current = m$asof, lang = lang),
+        week = episodic_pv_week(mem$peak_monday, current = m$asof, lang = lang),
         band = episodic_tr(paste0("ev.band.", mem$peak_band %||% "baseline"), lang = lang),
         lang = lang
       ))
@@ -660,7 +677,12 @@ episodic_ui_pv_kpis <- function(m, lang) {
       episodic_ui_ov_kpi(
         episodic_tr("pv.kpi.weeks_above", lang = lang),
         big(episodic_format_number(sum(w$n_cases > th), lang = lang)),
-        sub(episodic_tr("pv.kpi.weeks_range", from = mem$from_week, to = mem$to_week, lang = lang))
+        sub(episodic_tr(
+          "pv.kpi.weeks_range",
+          from = episodic_pv_week(mem$from_monday, current = m$asof, lang = lang),
+          to = episodic_pv_week(mem$to_monday, current = m$asof, lang = lang),
+          lang = lang
+        ))
       )
     } else {
       episodic_ui_ov_kpi(
@@ -1095,7 +1117,6 @@ episodic_ui_pv_side <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       shiny::tags$p(class = "episodic-ov-muted", episodic_tr(if (single) "pv.side.this_text_single" else "pv.side.this_text", lang = lang)),
       aside = episodic_tr("pv.side.this_aside", lang = lang)
     ),
-    episodic_ui_pv_taxonomy(m$pathogen$pathogen_id, lang = lang),
     if (length(season_rows) > 0) {
       episodic_ui_in_section(
         episodic_tr("pv.side.season", lang = lang),
@@ -1120,6 +1141,7 @@ episodic_ui_pv_side <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
         shiny::tags$button(type = "button", class = "episodic-ov-link episodic-in-all", `data-pv-tab-open` = "settings", episodic_tr("pv.side.settings", lang = lang)),
         aside = episodic_tr("pv.side.detection_aside", lang = lang)
       )
-    }
+    },
+    episodic_ui_pv_taxonomy(m$pathogen$pathogen_id, lang = lang)
   )
 }

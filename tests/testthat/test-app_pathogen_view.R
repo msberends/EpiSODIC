@@ -294,6 +294,16 @@ test_that("a pathogen's taxonomy runs from domain to subspecies, from AMR or ICT
   flu <- episodic_pathogen_taxonomy("V_FLUAV", lang = "en")
   expect_identical(flu$rank, c("realm", "kingdom", "phylum", "class", "order", "family", "genus", "species", "genome"))
   expect_identical(flu$value[flu$rank == "family"], "Orthomyxoviridae")
+  # The family is the highest rank set in italics.
+  expect_identical(coli$italic[coli$rank %in% c("order", "family", "genus")], c(FALSE, TRUE, TRUE))
+  expect_identical(flu$italic[flu$rank %in% c("order", "family")], c(FALSE, TRUE))
   expect_identical(nrow(episodic_pathogen_taxonomy("unknown pathogen", lang = "en")), 0L)
   expect_null(episodic_ui_pv_taxonomy("unknown pathogen", lang = "en"))
+})
+
+test_that("a week outside the current year names its year", {
+  expect_identical(episodic_pv_week("2024-10-21", current = "2026-02-01", lang = "nl"), "week 43 (2024)")
+  expect_identical(episodic_pv_week("2026-01-26", current = "2026-02-01", lang = "nl"), "week 5")
+  # An ISO week names its own year, never the year of its Monday.
+  expect_identical(episodic_pv_week("2024-12-30", current = "2026-02-01", lang = "en"), "week 1 (2025)")
 })

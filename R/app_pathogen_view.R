@@ -513,6 +513,9 @@ episodic_pv_mem <- function(p, history, weekly, resolved, kind, present, last_we
       out$from_week <- weekly$week[which(above)[1]]
       out$to_week <- weekly$week[max(which(above))]
       out$peak_week <- weekly$week[peak]
+      out$from_monday <- as.Date(weekly$week_start[which(above)[1]])
+      out$to_monday <- as.Date(weekly$week_start[max(which(above))])
+      out$peak_monday <- as.Date(weekly$week_start[peak])
       out$peak_band <- episodic_mem_intensity_level(weekly$n_cases[peak], th$pre_epidemic, th$intensity)
     } else {
       out$case <- "past_never"

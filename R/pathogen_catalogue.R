@@ -514,7 +514,7 @@ episodic_pathogen_suggest <- function(names, con = NULL) {
 #'   release), with `rank` (`domain`, `realm`, `kingdom`, `phylum`,
 #'   `class`, `order`, `family`, `genus`, `species`, `subspecies`, then
 #'   `gramstain`, `oxygen`, `yeast` or `genome`), `value` and `italic`
-#'   (whether the value is a genus or lower, set in italics). No rows when
+#'   (whether the value is a family or lower, set in italics). No rows when
 #'   neither source knows the pathogen.
 #' @keywords internal
 #' @noRd
@@ -544,7 +544,7 @@ episodic_pathogen_taxonomy <- function(pathogen_id,
 
   if (nrow(entry) == 1 && identical(entry$kind, "virus")) {
     for (rank in c("realm", "kingdom", "phylum", "class", "order", "family")) {
-      out <- add(out, rank, entry[[paste0("ictv_", rank)]])
+      out <- add(out, rank, entry[[paste0("ictv_", rank)]], italic = rank == "family")
     }
     single <- function(x) if (is.na(x) || grepl("|", x, fixed = TRUE)) NA_character_ else x
     species <- single(entry$ictv_species)
@@ -568,7 +568,7 @@ episodic_pathogen_taxonomy <- function(pathogen_id,
     out <- add(out, "domain", text(row$domain))
   }
   for (rank in c("kingdom", "phylum", "class", "order", "family")) {
-    out <- add(out, rank, text(row[[rank]]))
+    out <- add(out, rank, text(row[[rank]]), italic = rank == "family")
   }
   out <- add(out, "genus", text(row$genus), italic = TRUE)
   if (nzchar(text(row$species))) {
