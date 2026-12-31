@@ -194,3 +194,27 @@ test_that("episodic_db_app_users() lists every account", {
   expect_equal(nrow(users), 2)
   expect_equal(users$username, c("a", "b")) # ORDER BY username
 })
+
+test_that("episodic_app_settings_build_notifications() refuses a dashboard URL without its scheme", {
+  expect_error(
+    episodic_app_settings_build_notifications(list(stg_notif_dashboard_url = "dash.example.org"), existing = NULL, lang = "en"),
+    episodic_tr("notif.problem.dashboard_url", lang = "en"),
+    fixed = TRUE
+  )
+  notif <- episodic_app_settings_build_notifications(list(stg_notif_dashboard_url = "http://10.0.0.5:3838"), existing = NULL)
+  expect_equal(notif$dashboard_url, "http://10.0.0.5:3838")
+})
+
+test_that("episodic_app_settings_build_notifications() stores the demography threshold, or leaves it to the default", {
+  notif <- episodic_app_settings_build_notifications(list(stg_notif_min_patients = 8), existing = NULL)
+  expect_identical(notif$min_patients_for_demography, 8L)
+  notif <- episodic_app_settings_build_notifications(list(stg_notif_min_patients = NA), existing = NULL)
+  expect_null(notif$min_patients_for_demography)
+  for (bad in list(0, 2.5, -3)) {
+    expect_error(
+      episodic_app_settings_build_notifications(list(stg_notif_min_patients = bad), existing = NULL, lang = "en"),
+      episodic_tr("notif.problem.min_patients", lang = "en"),
+      fixed = TRUE
+    )
+  }
+})

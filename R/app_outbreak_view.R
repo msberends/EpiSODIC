@@ -35,13 +35,17 @@
 #'   returns them, for the rank and the other outbreaks of the same
 #'   pathogen; `NULL` reads them.
 #' @param lang Session language.
+#' @param config The resolved configuration, for the outbreak-end
+#'   threshold; `NULL` resolves the instance's own. A detection run passes
+#'   its own, so that its notification reads the settings it ran with.
 #' @return A list; see the fields set below.
 #' @keywords internal
 #' @noRd
 episodic_ov_model <- function(con,
                               cluster_id,
                               open = NULL,
-                              lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+                              lang = Sys.getenv("EPISODIC_LANGUAGE"),
+                              config = NULL) {
   cluster_id <- as.integer(cluster_id)
   head <- episodic_db_get_query(
     con,
@@ -150,7 +154,7 @@ episodic_ov_model <- function(con,
     },
     outbreak_end = episodic_db_cluster_forecast_latest(con, cluster_id, "outbreak_end"),
     outbreak_end_threshold = episodic_outbreak_end_settings(
-      episodic_config_resolve()
+      if (is.null(config)) episodic_config_resolve() else config
     )$probability_threshold,
     history = episodic_db_get_query(
       con,

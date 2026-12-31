@@ -105,14 +105,7 @@ test_that("the built-in emails carry the palette's colours and font, and no fixe
   pal$font <- "Georgia, serif"
   style <- episodic_mail_style(pal)
 
-  msg <- episodic_notify_build_new_clusters(
-    mail_test_details(),
-    2L,
-    "2026-08-15",
-    "https://episodic.example.org",
-    lang = "en",
-    style = style
-  )
+  msg <- episodic_notify_build_new_clusters(episodic_notify_signals_example(lang = "en"), pal = pal)
   expect_match(msg$html, "font-family:Georgia, serif", fixed = TRUE)
   expect_match(msg$html, "background-color:#ABCDEF", fixed = TRUE)
   expect_match(msg$html, "color:#123456", fixed = TRUE)
@@ -138,43 +131,37 @@ test_that("the built-in emails carry the palette's colours and font, and no fixe
   expect_false(grepl("#666", report$html, fixed = TRUE))
 })
 
-test_that("a new-clusters template receives every cluster, with an unmeasured value as NA rather than zero", {
-  details <- mail_test_details()
+test_that("a new-clusters template receives the signals as the built-in body shows them", {
+  model <- episodic_notify_signals_example(lang = "en", dashboard_url = NULL)
+  built <- episodic_notify_build_new_clusters(model)
   data <- episodic_mail_data_new_clusters(
-    details,
-    n_new = 2L,
-    run_date = "2026-08-15",
-    dashboard_url = NULL,
-    title = "Title",
-    default_html = "<html></html>",
-    default_content = "<h2>Title</h2>",
-    lang = "en"
+    model,
+    title = built$title,
+    default_html = built$html,
+    default_content = built$html_content,
+    markdown = built$plain
   )
   expect_equal(data$kind, "new_clusters")
   expect_null(data$dashboard_url)
-  expect_equal(nrow(data$clusters), 2L)
+  expect_length(data$outbreaks, 2L)
+  expect_length(data$epidemics, 1L)
   expect_true(all(c(
-    "cluster_id", "ref", "url", "pathogen", "level", "location", "first_day",
-    "last_day", "period", "duration_days", "n_cases", "case_days", "expected",
-    "ratio", "priority_score"
-  ) %in% names(data$clusters)))
-  # ordered as every cluster table is: most recent last case day first
-  expect_equal(data$clusters$cluster_id, c(1L, 2L))
-  expect_true(all(is.na(data$clusters$url)))
-  norovirus <- data$clusters[data$clusters$cluster_id == 2L, ]
-  expect_true(is.na(norovirus$expected))
-  expect_true(is.na(norovirus$ratio))
+    "kind", "id", "ref", "url", "pathogen", "short", "title_html", "place", "level",
+    "state", "meta_html", "headline", "sub", "figures", "context", "priority", "curve"
+  ) %in% names(data$outbreaks[[1]])))
+  # highest priority first
+  expect_equal(vapply(data$outbreaks, function(x) x$ref, ""), c("O-102", "O-101"))
+  # without a dashboard URL there is nothing to link to
+  expect_null(data$outbreaks[[1]]$url)
+  # four patients are fewer than the default five: no age, and no age range
+  small <- data$outbreaks[[2]]
+  expect_identical(small$figures[[2]]$value, episodic_tr("misc.dash", lang = "en"))
+  expect_length(small$sub, 0L)
+  expect_identical(data$min_patients, episodic_notify_demography_default)
+  expect_equal(data$markdown, built$plain)
   expect_equal(data$palette, episodic_palette())
   expect_equal(data$mail_style, episodic_mail_style(episodic_palette()))
-  expect_equal(data$default_content, "<h2>Title</h2>")
-
-  with_url <- episodic_mail_data_new_clusters(
-    details, 2L, "2026-08-15", "https://episodic.example.org",
-    "Title", "<html></html>", "",
-    lang = "en"
-  )
-  expect_equal(with_url$dashboard_url, "https://episodic.example.org")
-  expect_equal(with_url$clusters$url[1], "https://episodic.example.org?cluster=1")
+  expect_equal(data$default_content, built$html_content)
 })
 
 test_that("a report template receives its cluster, and no diff when there is nothing to compare", {
@@ -253,7 +240,7 @@ test_that("the new-clusters alert renders the template only for an email channel
   rendered$n <- 0L
   sent <- new.env()
   local_mocked_bindings(
-    episodic_notify_cluster_details = function(con, cluster_ids) mail_test_details(),
+    episodic_notify_signals = function(con, cluster_ids, ...) episodic_notify_signals_example(lang = "en"),
     episodic_quarto_available = function() TRUE,
     episodic_mail_render = function(kind, data, template_path) {
       rendered$n <- rendered$n + 1L
@@ -347,7 +334,7 @@ test_that("a preview with no template writes the built-in body the email would g
     )
     expect_equal(path, out)
     html <- paste(readLines(out, encoding = "UTF-8", warn = FALSE), collapse = "\n")
-    expect_match(html, "<html><body", fixed = TRUE)
+    expect_match(html, "<body", fixed = TRUE)
     expect_match(html, episodic_palette()$primary_text, fixed = TRUE)
     unlink(out)
   }

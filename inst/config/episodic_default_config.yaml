@@ -284,6 +284,11 @@ plugins:
   enabled: {}
 
 # Notifications. See vignette("notifications") for setup.
+# dashboard_url: the App's full address, with http:// or https://; every
+# link in a notification starts with it.
+# min_patients_for_demography: age, sex and postcode are shown only for an
+# outbreak of at least this many patients (default 5), since a notification
+# passes through mail servers, ntfy, Teams and Slack.
 notifications: ~
 
 # Stale data: a case feed that stops refreshing looks like a quiet week.

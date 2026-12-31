@@ -320,17 +320,17 @@ episodic_pkg_versions_extended <- function() {
 #' }
 #' @export
 episodic_cron <- function(cases,
-                              denominators = NULL,
-                              institution_activity = NULL,
-                              imports = NULL,
-                              episodic_config_path = Sys.getenv("EPISODIC_CONFIG", unset = NA),
-                              pathogen_config_path = Sys.getenv("EPISODIC_PATHOGEN_CONFIG", unset = NA),
-                              db_path = Sys.getenv("EPISODIC_DB"),
-                              host = Sys.info()[["nodename"]],
-                              account = Sys.info()[["user"]],
-                              run_date = Sys.Date(),
-                              backfill = NULL,
-                              debug = FALSE) {
+                          denominators = NULL,
+                          institution_activity = NULL,
+                          imports = NULL,
+                          episodic_config_path = Sys.getenv("EPISODIC_CONFIG", unset = NA),
+                          pathogen_config_path = Sys.getenv("EPISODIC_PATHOGEN_CONFIG", unset = NA),
+                          db_path = Sys.getenv("EPISODIC_DB"),
+                          host = Sys.info()[["nodename"]],
+                          account = Sys.info()[["user"]],
+                          run_date = Sys.Date(),
+                          backfill = NULL,
+                          debug = FALSE) {
   start_time <- Sys.time()
   episodic_trace(
     "episodic_cron() starting (host=",
@@ -2308,6 +2308,9 @@ episodic_run_cron_body <- function(con,
     new_cluster_ids = new_cluster_ids_all,
     is_backfill = backfill,
     stale_data = stale_data,
+    # The import sources this run could not take in, by name, for the
+    # notification to say so beside what it found.
+    imports_failed = vapply(imports_failed, function(e) e$source_name, character(1)),
     # A run that finished but could not take in a registered import source
     # says which and why on its own row, not only in the import records.
     error_text = if (length(imports_failed) > 0) {

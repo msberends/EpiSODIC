@@ -7,6 +7,7 @@
   "info.about.license": "License: {license}",
   "info.reference.style.invalid_colour": "`{role}` is set to \"{value}\", which is not a hex color (#RGB, #RRGGBB, or #RRGGBBAA, in quotes: a bare # starts a YAML comment), so the shipped {default} is used instead.",
   "misc.language.en": "British English",
+  "notif.signals.weekly_note": "Cases per week, colored by MEM intensity band; an outlined week still has results coming in.",
   "ov.as.close_auto": "Ticked automatically for artifact and expected variation.",
   "ov.bulk.hint": "Often they are artifacts. Ordered from closing (left) to escalating (right).",
   "ov.curve.colour_label": "Color cases by",

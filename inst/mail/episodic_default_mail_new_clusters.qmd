@@ -1,12 +1,18 @@
 ---
 # A starting point for EPISODIC_MAIL_TEMPLATE_NEW_CLUSTERS: the body of the
-# email sent when a detection run finds new clusters. Copy it, adapt it,
-# and point the environment variable at your copy; preview it with
-# episodic_mail_template_preview("new_clusters", template_path = "...").
+# email sent when a detection run finds new outbreaks or epidemics. Copy
+# it, adapt it, and point the environment variable at your copy; preview
+# it with episodic_mail_template_preview("new_clusters", template_path = "...").
 #
-# An email is not a web page. Email clients drop <style> blocks and
-# scripts, so every style here is inline, taken from d$mail_style (built
-# from the instance palette, the dashboard's own colours and font), and
+# It places EpiSODIC's own message (d$default_content: the navigation bar,
+# a card per signal, the run's summary) between a letterhead and a
+# signature of your organisation's, and shows how to add a section of your
+# own from d$outbreaks and d$epidemics. Replace either part, or build the
+# whole body from those lists.
+#
+# An email is not a web page. Outlook drops <style> blocks and every
+# client drops scripts, so every style here is inline, taken from
+# d$palette and d$mail_style (the dashboard's own colours and font), and
 # `minimal: true` keeps Quarto from adding Bootstrap and JavaScript that
 # no inbox would run. Images embedded in the HTML are blocked by Gmail and
 # Outlook, so this template carries text and tables only.
@@ -24,68 +30,60 @@ knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
 d <- readRDS(params$data_path)
 lang <- d$lang
 s <- d$mail_style
+p <- d$palette
 tr <- function(key, ...) EpiSODIC:::episodic_tr(key, lang = lang, ...)
 esc <- function(x) EpiSODIC:::episodic_html_escape(x)
 at <- function(css) EpiSODIC:::episodic_mail_style_attr(css)
-# Every number is written the way `lang` writes one; a value that was not
-# measured is NA and shows as a dash, never as a zero.
-num <- function(x, digits = NULL) {
-  if (is.na(x)) tr("misc.dash") else EpiSODIC:::episodic_format_number(x, digits = digits, lang = lang)
-}
 ```
 
 ```{r body, results='asis'}
-rows <- vapply(seq_len(nrow(d$clusters)), function(i) {
-  row <- d$clusters[i, ]
-  ref <- if (is.na(row$url)) {
-    esc(row$ref)
-  } else {
-    paste0("<a href='", esc(row$url), "'", at(s$link), ">", esc(row$ref), "</a>")
-  }
-  centre <- paste0("<td", at(paste0("text-align:center;", s$td)), ">")
-  paste0(
-    "<tr>",
-    "<td", at(s$td), ">", ref, "</td>",
-    "<td", at(s$td), ">", EpiSODIC::episodic_ui_italicise_taxon(row$pathogen, lang = lang), "</td>",
-    "<td", at(s$td), ">", esc(row$location), "</td>",
-    centre, esc(row$period), "</td>",
-    centre, num(row$n_cases), "</td>",
-    centre, num(row$priority_score, digits = 0), "</td>",
-    "</tr>"
-  )
+# Your organisation's letterhead.
+letterhead <- paste0(
+  "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at(paste0("background-color:", p$bg)), ">",
+  "<tr><td align='center'", at("padding:16px 10px 0"), ">",
+  "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at("max-width:640px"), "><tr>",
+  "<td", at(paste0(s$paragraph, ";font-size:12px;color:", p$muted)), ">",
+  "Your organisation &middot; Department",
+  "</td></tr></table></td></tr></table>"
+)
+
+# A section of your own: one line per new outbreak, highest priority
+# first, each linked to its dossier when a dashboard URL is configured.
+# Every item carries ref, url, pathogen, short, place, headline and
+# figures (the five key figures: cap, value, unit, sub), as the built-in
+# body shows them; see vignette("notifications").
+lines <- vapply(d$outbreaks, function(x) {
+  ref <- if (is.null(x$url)) esc(x$ref) else paste0("<a href='", esc(x$url), "'", at(s$link), ">", esc(x$ref), "</a>")
+  paste0("<li", at(s$paragraph), ">", ref, " &middot; ", x$title_html, " &middot; ", esc(x$place), "</li>")
 }, character(1))
-
-header <- function(key, align) {
-  paste0("<th", at(paste0("text-align:", align, ";", s$th)), ">", esc(tr(key)), "</th>")
-}
-
-footer <- if (is.null(d$dashboard_url)) {
+own <- if (length(lines) == 0) {
   ""
 } else {
   paste0(
-    "<p", at(s$paragraph), "><a href='", esc(d$dashboard_url), "'", at(s$link), ">",
-    esc(tr("notif.open_dashboard")), "</a></p>"
+    "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at(paste0("background-color:", p$bg)), ">",
+    "<tr><td align='center'", at("padding:0 10px"), ">",
+    "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at("max-width:640px"), "><tr><td>",
+    "<ul", at("margin:0;padding-inline-start:18px"), ">", paste(lines, collapse = ""), "</ul>",
+    "</td></tr></table></td></tr></table>"
   )
 }
+
+# Your organisation's signature.
+signature <- paste0(
+  "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at(paste0("background-color:", p$bg)), ">",
+  "<tr><td align='center'", at("padding:0 10px 20px"), ">",
+  "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'", at("max-width:640px"), "><tr>",
+  "<td", at(paste0(s$paragraph, ";font-size:11px;color:", p$muted)), ">EpiSODIC ", esc(d$package_version), "</td>",
+  "</tr></table></td></tr></table>"
+)
 
 cat(
   "```{=html}\n",
   "<div", at(s$body), ">",
-  # Your organisation's letterhead goes here.
-  "<h2", at(s$heading), ">", esc(d$title), "</h2>",
-  "<table", at(s$table), ">",
-  "<tr", at(s$head_row), ">",
-  header("column.id", "left"),
-  header("column.pathogen", "left"),
-  header("column.place", "left"),
-  header("column.period", "center"),
-  header("column.cases", "center"),
-  header("column.priority", "center"),
-  "</tr>",
-  paste(rows, collapse = "\n"),
-  "</table>",
-  footer,
-  "<p", at(s$muted), ">EpiSODIC ", esc(d$package_version), "</p>",
+  letterhead,
+  d$default_content,
+  own,
+  signature,
   "</div>\n",
   "```\n",
   sep = ""

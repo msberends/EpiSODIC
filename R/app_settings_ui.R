@@ -109,6 +109,27 @@ episodic_ui_settings_notif_panel <- function(notif,
       )
     ),
     shiny::tags$div(
+      class = "episodic-form-group",
+      shiny::tags$label(
+        class = "episodic-form-label",
+        `for` = "stg_notif_min_patients",
+        episodic_tr("settings.notif.min_patients", lang = lang)
+      ),
+      shiny::tags$input(
+        type = "number",
+        id = "stg_notif_min_patients",
+        class = "episodic-settings-input",
+        min = 1,
+        step = 1,
+        placeholder = episodic_notify_demography_default,
+        value = notif$min_patients_for_demography %||% ""
+      ),
+      shiny::tags$div(
+        class = "episodic-form-hint",
+        episodic_tr("settings.notif.min_patients_hint", n = episodic_notify_demography_default, lang = lang)
+      )
+    ),
+    shiny::tags$div(
       class = "episodic-form-group episodic-settings-notif-triggers",
       shiny::tags$label(
         class = "episodic-form-checkbox-label",

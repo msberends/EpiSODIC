@@ -74,9 +74,11 @@ test_that("an instance of one institution is not notified of an epidemic", {
   config$scale$single_institution <- TRUE
   run(ids)
   run(ids["epidemic"])
+  # Both signals, then the outbreak alone, then nothing.
   expect_length(sent, 2)
-  expect_match(sent[1], "2")
-  expect_match(sent[2], "1")
+  expect_match(sent[1], "and 1 more", fixed = TRUE)
+  expect_match(sent[2], "(O-", fixed = TRUE)
+  expect_false(grepl("more", sent[2], fixed = TRUE))
 })
 
 test_that("episodic_config_hash() is unchanged by notification config", {
@@ -135,63 +137,6 @@ test_that("episodic_notify_location() describes streams", {
   expect_equal(episodic_notify_location(row3), "region")
 })
 
-test_that("episodic_notify_build_new_clusters() produces all message formats", {
-  details <- data.frame(
-    cluster_id = 1L,
-    pathogen = "MRSA",
-    level = "pathogen_institution",
-    institution_name = "Hospital A",
-    ward = NA_character_,
-    region_code = NA_character_,
-    n_cases = 5L,
-    case_days = 4L,
-    expected = 1.2,
-    excess = 3.8,
-    ratio = 4.2,
-    priority_score = 72.3,
-    detector_agreement = 2L,
-    first_day = "2026-08-01",
-    last_day = "2026-08-15",
-    stringsAsFactors = FALSE
-  )
-  msg <- episodic_notify_build_new_clusters(details, 1L, "2026-08-15", NULL)
-
-  expect_true(is.list(msg))
-  expect_true(all(
-    c("title", "plain", "html", "teams_card", "slack_text") %in% names(msg)
-  ))
-  expect_match(msg$title, "1 new signal")
-  expect_match(msg$plain, "MRSA")
-  expect_match(msg$plain, "Hospital A")
-  expect_match(msg$html, "<table")
-  expect_match(msg$html, "MRSA")
-  expect_match(msg$slack_text, "\\*MRSA\\*")
-})
-
-test_that("episodic_notify_build_new_clusters() caps at 10 and shows remainder", {
-  details <- data.frame(
-    cluster_id = 1:12,
-    pathogen = paste0("pathogen_", 1:12),
-    level = rep("pathogen_region", 12),
-    institution_name = rep("", 12),
-    ward = rep(NA_character_, 12),
-    region_code = rep("NL", 12),
-    n_cases = rep(3L, 12),
-    case_days = rep(3L, 12),
-    expected = rep(1.0, 12),
-    excess = rep(2.0, 12),
-    ratio = rep(3.0, 12),
-    priority_score = rep(50.0, 12),
-    detector_agreement = rep(1L, 12),
-    first_day = rep("2026-08-01", 12),
-    last_day = rep("2026-08-15", 12),
-    stringsAsFactors = FALSE
-  )
-  msg <- episodic_notify_build_new_clusters(details, 12L, "2026-08-15", NULL)
-  expect_match(msg$plain, "and 2 more")
-  expect_match(msg$title, "12 new signals")
-})
-
 test_that("episodic_notify_build_failure() produces all message formats", {
   msg <- episodic_notify_build_failure("bad data", "2026-08-15", "myhost")
 
@@ -202,106 +147,7 @@ test_that("episodic_notify_build_failure() produces all message formats", {
   expect_match(msg$slack_text, "`bad data`")
 })
 
-test_that("episodic_notify_build_new_clusters() renders the Period column like the app", {
-  details <- data.frame(
-    cluster_id = 1L,
-    pathogen = "MRSA",
-    level = "pathogen_institution",
-    institution_name = "Hospital A",
-    ward = NA_character_,
-    region_code = NA_character_,
-    n_cases = 5L,
-    case_days = 4L,
-    expected = 1.2,
-    excess = 3.8,
-    ratio = 4.2,
-    priority_score = 72.3,
-    detector_agreement = 2L,
-    first_day = "2026-08-01",
-    last_day = "2026-08-15",
-    stringsAsFactors = FALSE
-  )
-  msg <- episodic_notify_build_new_clusters(details, 1L, "2026-08-15", NULL)
-  # The table carries first case and last case as one range, the same
-  # way the app's own cluster tables do, not as two separate date columns.
-  range_str <- episodic_format_date_range("2026-08-01", "2026-08-15", lang = "en")
-  expect_match(msg$html, range_str, fixed = TRUE)
-  expect_match(msg$html, "15 days", fixed = TRUE)
-  expect_match(msg$plain, range_str, fixed = TRUE)
-})
-
-test_that("episodic_notify_build_new_clusters() centre-aligns everything after the place", {
-  details <- data.frame(
-    cluster_id = 1L,
-    pathogen = "MRSA",
-    level = "pathogen_institution",
-    institution_name = "Hospital A",
-    ward = NA_character_,
-    region_code = NA_character_,
-    n_cases = 5L,
-    case_days = 4L,
-    expected = 1.2,
-    excess = 3.8,
-    ratio = 4.2,
-    priority_score = 72.3,
-    detector_agreement = 2L,
-    first_day = "2026-08-01",
-    last_day = "2026-08-15",
-    stringsAsFactors = FALSE
-  )
-  msg <- episodic_notify_build_new_clusters(details, 1L, "2026-08-15", NULL)
-  header <- sub(
-    ".*(<tr style='background-color:[^']*'>.*?</tr>).*",
-    "\\1",
-    msg$html,
-    perl = TRUE
-  )
-  # cluster, pathogen and place read as text; case period, cases, case
-  # days, duration, priority, expected and ratio are all numbers (or,
-  # for the period, a range centred the same way)
-  expect_equal(
-    lengths(regmatches(header, gregexpr("text-align:left", header))),
-    3
-  )
-  expect_equal(
-    lengths(regmatches(header, gregexpr("text-align:center", header))),
-    7
-  )
-  row <- sub(".*(<tr>.*?</tr>).*", "\\1", msg$html, perl = TRUE)
-  expect_equal(lengths(regmatches(row, gregexpr("text-align:center", row))), 7)
-})
-
-test_that("episodic_notify_build_new_clusters() and episodic_notify_build_failure() honour lang", {
-  details <- data.frame(
-    cluster_id = 1L,
-    pathogen = "MRSA",
-    level = "pathogen_institution",
-    institution_name = "Hospital A",
-    ward = NA_character_,
-    region_code = NA_character_,
-    n_cases = 5L,
-    case_days = 4L,
-    expected = 1.2,
-    excess = 3.8,
-    ratio = 4.2,
-    priority_score = 72.3,
-    detector_agreement = 2L,
-    first_day = "2026-08-01",
-    last_day = "2026-08-15",
-    stringsAsFactors = FALSE
-  )
-  msg_nl <- episodic_notify_build_new_clusters(
-    details,
-    1L,
-    "2026-08-15",
-    NULL,
-    lang = "nl"
-  )
-  expect_match(msg_nl$title, "nieuw signaal")
-  expect_match(msg_nl$title, "gedetecteerd")
-  expect_match(msg_nl$html, "Verwekker")
-  expect_match(msg_nl$html, "Prioriteit")
-
+test_that("episodic_notify_build_failure() honours lang", {
   msg_failed_nl <- episodic_notify_build_failure(
     "bad data",
     "2026-08-15",
@@ -322,54 +168,6 @@ test_that("episodic_notify_location() translates the level label", {
   expect_equal(episodic_notify_location(row, lang = "nl"), "regio")
 })
 
-test_that("episodic_notify_build_new_clusters() includes dashboard link when given", {
-  details <- data.frame(
-    cluster_id = 1L,
-    pathogen = "MRSA",
-    level = "pathogen_institution",
-    institution_name = "Hospital A",
-    ward = NA_character_,
-    region_code = NA_character_,
-    n_cases = 5L,
-    case_days = 4L,
-    expected = 1.2,
-    excess = 3.8,
-    ratio = 4.2,
-    priority_score = 72.3,
-    detector_agreement = 2L,
-    first_day = "2026-08-01",
-    last_day = "2026-08-15",
-    stringsAsFactors = FALSE
-  )
-  msg <- episodic_notify_build_new_clusters(
-    details,
-    1L,
-    "2026-08-15",
-    "https://episodic.example.org"
-  )
-  expect_match(msg$plain, "https://episodic.example.org")
-  expect_match(msg$html, "https://episodic.example.org")
-  expect_match(msg$slack_text, "episodic.example.org")
-
-  # and each cluster's id is the deep link into its own dossier, not
-  # just a reference the reader then has to find in the queue
-  expect_match(
-    msg$html,
-    "https://episodic.example.org?cluster=1",
-    fixed = TRUE
-  )
-  expect_match(
-    msg$plain,
-    "https://episodic.example.org?cluster=1",
-    fixed = TRUE
-  )
-  expect_match(
-    msg$slack_text,
-    "<https://episodic.example.org?cluster=1|O-1>",
-    fixed = TRUE
-  )
-})
-
 test_that("episodic_notify_cluster_url() appends to whatever query the dashboard URL already has", {
   expect_null(episodic_notify_cluster_url(NULL, 1L))
   expect_null(episodic_notify_cluster_url("", 1L))
@@ -381,59 +179,6 @@ test_that("episodic_notify_cluster_url() appends to whatever query the dashboard
     episodic_notify_cluster_url("https://x.example.org/?lang=nl", 7L),
     "https://x.example.org/?lang=nl&cluster=7"
   )
-})
-
-test_that("the notification names every cluster by id and shows them last case day first", {
-  details <- data.frame(
-    cluster_id = c(11L, 12L, 13L),
-    pathogen = c("MRSA", "Norovirus", "VRE"),
-    level = rep("pathogen_region", 3),
-    institution_name = rep("", 3),
-    ward = rep(NA_character_, 3),
-    region_code = rep("NL", 3),
-    n_cases = c(4L, 9L, 2L),
-    case_days = c(3L, 6L, 2L),
-    expected = rep(1.0, 3),
-    excess = rep(2.0, 3),
-    ratio = rep(3.0, 3),
-    priority_score = c(50, 61.4, 88.6),
-    detector_agreement = rep(1L, 3),
-    first_day = c("2026-01-02", "2026-02-01", "2026-03-01"),
-    last_day = c("2026-01-06", "2026-03-20", "2026-03-20"),
-    stringsAsFactors = FALSE
-  )
-  msg <- episodic_notify_build_new_clusters(details, 3L, "2026-03-21", NULL)
-
-  # the id leads every row, exactly as it does on screen;
-  # pathogen_region is L5 (epidemic scale), so these render as E-
-  for (id in details$cluster_id) {
-    expect_match(
-      msg$html,
-      episodic_tr("dossier.epidemic_ref", id = id, lang = "en"),
-      fixed = TRUE
-    )
-    expect_match(
-      msg$plain,
-      episodic_tr("dossier.epidemic_ref", id = id, lang = "en"),
-      fixed = TRUE
-    )
-  }
-
-  # and the same order: 13 and 12 share a last day, so priority breaks
-  # the tie, and 11 (last seen in January) comes last
-  positions <- vapply(
-    c(13L, 12L, 11L),
-    function(id) {
-      as.integer(regexpr(
-        episodic_tr("dossier.epidemic_ref", id = id, lang = "en"),
-        msg$html,
-        fixed = TRUE
-      ))
-    },
-    integer(1)
-  )
-  expect_false(any(positions < 0))
-  expect_equal(positions, sort(positions))
 })
 
 test_that("episodic_notify_validate_config() passes for disabled notifications", {

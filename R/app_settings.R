@@ -167,10 +167,13 @@ episodic_settings_set_path <- function(x, path, value) {
 #'   those inputs empty with a "leave blank to keep" hint), so "blank" is
 #'   ambiguous between "no change" and "clear it", and this treats it as
 #'   "no change".
+#' @param lang Session language, for a refusal's message.
 #' @return A list suitable for `config$notifications`.
 #' @keywords internal
 #' @noRd
-episodic_app_settings_build_notifications <- function(input, existing) {
+episodic_app_settings_build_notifications <- function(input,
+                                                      existing,
+                                                      lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   specs <- episodic_settings_channel_specs()
   channels <- list()
   for (ch in names(specs)) {
@@ -211,9 +214,29 @@ episodic_app_settings_build_notifications <- function(input, existing) {
   }
 
   dashboard_url <- trimws(input$stg_notif_dashboard_url %||% "")
+  url_problem <- episodic_notify_dashboard_url_problem(dashboard_url, lang = lang)
+  if (!is.na(url_problem)) {
+    stop(url_problem, call. = FALSE)
+  }
+  # Empty keeps the shipped default; anything else must be a whole
+  # number of at least 1, refused here rather than written and then
+  # withheld at every send.
+  # An empty number field arrives as NA: that leaves the default in place.
+  min_patients_raw <- input$stg_notif_min_patients
+  min_patients_raw <- if (length(min_patients_raw) == 0 || all(is.na(min_patients_raw))) "" else trimws(as.character(min_patients_raw))
+  min_patients <- if (!nzchar(min_patients_raw)) {
+    NULL
+  } else {
+    x <- suppressWarnings(as.numeric(min_patients_raw))
+    if (is.na(x) || x < 1 || x != round(x)) {
+      stop(episodic_tr("notif.problem.min_patients", lang = lang), call. = FALSE)
+    }
+    as.integer(x)
+  }
   list(
     enabled = isTRUE(input$stg_notif_enabled),
     dashboard_url = if (nzchar(dashboard_url)) dashboard_url else NULL,
+    min_patients_for_demography = min_patients,
     triggers = list(
       new_clusters = isTRUE(input$stg_notif_trigger_new_clusters),
       run_failure = isTRUE(input$stg_notif_trigger_run_failure),
@@ -272,7 +295,7 @@ episodic_app_server_settings <- function(input,
     result <- tryCatch(
       {
         existing <- episodic_config_resolve()$notifications
-        notif <- episodic_app_settings_build_notifications(input, existing)
+        notif <- episodic_app_settings_build_notifications(input, existing, lang = lang)
         episodic_config_set("notifications", notif)
       },
       error = function(e) e

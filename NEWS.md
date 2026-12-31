@@ -35,6 +35,8 @@
 - A dossier names what else its cases count as, and its line list shows pathogen and marker where they differ from the dossier's own
 - Short names for viruses and resistance groups (RSV, MRSA) where space is short
 - An outbreak added by hand says so, without a patient count or a detection it never had
+- `notifications.min_patients_for_demography` (default 5, also on the Settings screen) shows age, sex and postcode in a notification only for outbreaks of at least that many patients
+- An email notification carries its message in Markdown as a plain-text part beside the HTML, and ntfy receives Markdown
 - Vignettes `detecting-without-the-app`, `outbreak-simulation` and `external-validation`, the last with scripts in `inst/validation` for a laboratory validating EpiSODIC on its own data
 
 ## Changed
@@ -67,6 +69,11 @@
 - The bundled postcode geometry covers 7000-9999 only, keeping the package under 5 MB
 - `episodic_generator()` is the only outbreak generator, with options for background volume, baselines, pathogen copies, onset window, outbreak rate and paired seeds; the scripted `episodic_synthetic_cases()` is removed
 - `episodic_validate_detection()` and `episodic_validate_comparator()` measure on `episodic_generator()`, with `n_outbreaks = 0` as the negative control
+- The notification of new outbreaks and epidemics describes each as its dossier does: headline, key figures, a curve of its cases, context and a button to it, in the App's colours, highest priority first and grouped by pathogen, with what the run took in
+- Its subject names the signal of highest priority, Teams receives an Adaptive Card with a container per signal, and each channel's message stays within the size the channel accepts
+- `notifications.dashboard_url` must start with `http://` or `https://`; `episodic_notify_test()` and the Settings screen report one that does not, and a run then sends its notifications without links
+- An email template for new signals receives the signals as the built-in body shows them (`outbreaks`, `epidemics`, `run`, `markdown`) instead of a table of clusters
+- In Dutch the line list is the inventarisatielijst
 - The package's screenshots are of the four main screens, and `vignette("overview")` describes the dashboard as it is
 
 ## Fixed

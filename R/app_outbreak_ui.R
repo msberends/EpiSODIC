@@ -1181,9 +1181,29 @@ episodic_ui_ov_place <- function(m, lang) {
   )
 }
 
+#' The rows of an outbreak's Context card: a chip and a sentence each
+#'
+#' Shared by the dossier's Context card and the notification of a new
+#' outbreak, so the two say the same thing in the same words. Each
+#' sentence is HTML: escaped text, the pathogen italicised and every
+#' other signal named through `link`.
+#'
+#' @param m From `episodic_ov_model()`.
+#' @param link A function `(text, cluster_id, scale)` returning the HTML
+#'   of a reference to another signal: an in-app link in the dossier, the
+#'   dossier's address in an email.
+#' @param actions Whether each row ends in its action in the dossier
+#'   ("Open", "See in context"), which only the App can carry out.
+#' @param lang Language.
+#' @return A list of rows, each `list(chip = <text>, html = <HTML string>)`.
 #' @keywords internal
 #' @noRd
-episodic_ui_ov_related <- function(m, lang) {
+episodic_ov_related_rows <- function(m,
+                                     link = function(text, cluster_id, scale) {
+                                       as.character(episodic_ui_cluster_link(text, cluster_id, scale, lang = lang))
+                                     },
+                                     actions = TRUE,
+                                     lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   ref <- function(id, scale = "outbreak") episodic_object_ref(id, scale, lang = lang)
   rows <- list()
   if (nrow(m$epidemics) == 0) {
@@ -1191,27 +1211,28 @@ episodic_ui_ov_related <- function(m, lang) {
     if (!episodic_single_institution()) {
       rows[[length(rows) + 1]] <- list(
         chip = episodic_tr("ov.context.epidemic", lang = lang),
-        text = episodic_tr_taxon("ov.context.no_epidemic", pathogen = m$pathogen, lang = lang)
+        html = as.character(episodic_tr_taxon("ov.context.no_epidemic", pathogen = m$pathogen, lang = lang))
       )
     }
   } else {
     e <- m$epidemics[1, ]
     rows[[length(rows) + 1]] <- list(
       chip = episodic_tr("ov.context.epidemic", lang = lang),
-      text = shiny::tags$span(
-        episodic_tr_html(
+      html = paste0(
+        as.character(episodic_tr_html(
           "ov.context.during",
-          html = list(ref = episodic_ui_cluster_link(ref(e$cluster_id, "epidemic"), e$cluster_id, "epidemic", lang = lang)),
+          html = list(ref = shiny::HTML(link(ref(e$cluster_id, "epidemic"), e$cluster_id, "epidemic"))),
           n = e$n_cases,
           from = episodic_ov_day(e$first_day, lang = lang),
           lang = lang
-        ),
-        " ",
-        shiny::tags$a(
-          href = "#",
-          `data-episodic-epidemic` = e$cluster_id,
-          episodic_tr("ov.context.open", lang = lang)
-        )
+        )),
+        if (actions) {
+          paste0(" ", as.character(shiny::tags$a(
+            href = "#",
+            `data-episodic-epidemic` = e$cluster_id,
+            episodic_tr("ov.context.open", lang = lang)
+          )))
+        }
       )
     )
   }
@@ -1222,8 +1243,8 @@ episodic_ui_ov_related <- function(m, lang) {
       shown <- if (!is.na(l$suppressed_by)) l$suppressed_by else l$cluster_id
       rows[[length(rows) + 1]] <- list(
         chip = episodic_tr("ov.context.linked", lang = lang),
-        text = shiny::tags$span(
-          episodic_tr_html(
+        html = paste0(
+          as.character(episodic_tr_html(
             "ov.context.linked_text",
             part = l$shared_cases,
             n = m$n_cases,
@@ -1235,18 +1256,19 @@ episodic_ui_ov_related <- function(m, lang) {
               to = episodic_ov_day(l$last_day, lang = lang),
               lang = lang
             ),
-            html = list(ref = episodic_ui_cluster_link(ref(shown), shown, lang = lang)),
+            html = list(ref = shiny::HTML(link(ref(shown), shown, "outbreak"))),
             lang = lang
-          ),
-          " ",
-          shiny::tags$a(href = "#", `data-ov-tab-open` = "context", episodic_tr("ov.context.see", lang = lang))
+          )),
+          if (actions) {
+            paste0(" ", as.character(shiny::tags$a(href = "#", `data-ov-tab-open` = "context", episodic_tr("ov.context.see", lang = lang))))
+          }
         )
       )
     }
   } else {
     rows[[length(rows) + 1]] <- list(
       chip = episodic_tr("ov.context.linked", lang = lang),
-      text = episodic_tr("ov.context.none", lang = lang)
+      html = as.character(htmltools::htmlEscape(episodic_tr("ov.context.none", lang = lang)))
     )
   }
   earlier <- m$earlier
@@ -1255,7 +1277,7 @@ episodic_ui_ov_related <- function(m, lang) {
     items <- vapply(seq_len(nrow(shown)), function(i) {
       v <- shown$verdict[i]
       parts <- c(
-        as.character(episodic_ui_cluster_link(ref(shown$cluster_id[i]), shown$cluster_id[i], lang = lang)),
+        link(ref(shown$cluster_id[i]), shown$cluster_id[i], "outbreak"),
         episodic_tr(
           "ov.context.earlier_ended",
           month = episodic_tr(paste0("date.month.", format(as.Date(shown$last_day[i]), "%m")), lang = lang),
@@ -1276,14 +1298,21 @@ episodic_ui_ov_related <- function(m, lang) {
       chip = episodic_tr("ov.context.earlier", lang = lang),
       # No link to In context: its window starts weeks before this
       # outbreak, and an earlier one at the same place can be years back.
-      text = episodic_tr_html(
+      html = as.character(episodic_tr_html(
         if (nrow(earlier) == 1) "ov.context.earlier_text_one" else "ov.context.earlier_text",
         n = nrow(earlier),
         html = list(pathogen = episodic_ui_italicise_taxon(m$pathogen, lang = lang), list = shiny::HTML(list_text)),
         lang = lang
-      )
+      ))
     )
   }
+  rows
+}
+
+#' @keywords internal
+#' @noRd
+episodic_ui_ov_related <- function(m, lang) {
+  rows <- episodic_ov_related_rows(m, lang = lang)
   shiny::tags$div(
     class = "episodic-ov-card episodic-ov-evidence-card",
     shiny::tags$div(
@@ -1297,7 +1326,7 @@ episodic_ui_ov_related <- function(m, lang) {
         shiny::tags$div(
           class = "episodic-ov-related-row",
           shiny::tags$span(class = "episodic-ov-chip episodic-ov-chip-grey", r$chip),
-          shiny::tags$span(r$text)
+          shiny::tags$span(shiny::HTML(r$html))
         )
       })
     )

@@ -197,79 +197,42 @@ episodic_mail_style_attr <- function(css) {
 
 #' The data a new-clusters email template receives
 #'
-#' @param details From `episodic_notify_cluster_details()`.
-#' @param n_new Total number of new signals.
-#' @param run_date The run date.
-#' @param dashboard_url The configured dashboard URL, or `NULL`/`""`.
+#' @param model From `episodic_notify_signals()`: the signals as the
+#'   built-in body shows them.
 #' @param title The email's subject line.
 #' @param default_html The built-in body, as a whole HTML document.
 #' @param default_content The inside of `default_html`'s `<body>`.
-#' @param lang Language the email is written in.
+#' @param markdown The built-in message in Markdown, as the email's
+#'   plain-text part carries it.
 #' @param palette The palette the email is styled from.
 #' @return A list; see `vignette("notifications")` for its documented
-#'   shape. A value that was not measured is `NA` in `clusters` and `NULL`
-#'   elsewhere, never zero.
+#'   shape. A value that was not measured is `NA` or `NULL`, never zero.
 #' @keywords internal
 #' @noRd
-episodic_mail_data_new_clusters <- function(details,
-                                            n_new,
-                                            run_date,
-                                            dashboard_url,
+episodic_mail_data_new_clusters <- function(model,
                                             title,
                                             default_html,
                                             default_content,
-                                            lang = episodic_lang(),
+                                            markdown,
                                             palette = episodic_palette()) {
-  details <- details[episodic_cluster_table_order(details), , drop = FALSE]
-  has_dashboard <- !is.null(dashboard_url) && nzchar(dashboard_url)
-  clusters <- data.frame(
-    cluster_id = as.integer(details$cluster_id),
-    ref = vapply(
-      seq_len(nrow(details)),
-      function(i) episodic_object_ref(details$cluster_id[i], details$level[i], lang = lang),
-      character(1)
-    ),
-    url = vapply(
-      details$cluster_id,
-      function(id) episodic_notify_cluster_url(dashboard_url, id) %||% NA_character_,
-      character(1)
-    ),
-    pathogen = details$pathogen,
-    level = details$level,
-    location = vapply(
-      seq_len(nrow(details)),
-      function(i) episodic_notify_location(details[i, , drop = FALSE], lang = lang),
-      character(1)
-    ),
-    first_day = as.character(details$first_day),
-    last_day = as.character(details$last_day),
-    period = vapply(
-      seq_len(nrow(details)),
-      function(i) {
-        episodic_format_date_range(details$first_day[i], details$last_day[i], lang = lang)
-      },
-      character(1)
-    ),
-    duration_days = episodic_cluster_duration_days(details$first_day, details$last_day),
-    n_cases = as.integer(details$n_cases),
-    case_days = as.integer(details$case_days),
-    expected = as.numeric(details$expected),
-    ratio = as.numeric(details$ratio),
-    priority_score = as.numeric(details$priority_score),
-    stringsAsFactors = FALSE
-  )
   list(
     kind = "new_clusters",
     title = title,
-    n_new = as.integer(n_new),
-    run_date = as.character(run_date),
-    dashboard_url = if (has_dashboard) dashboard_url else NULL,
-    clusters = clusters,
-    lang = episodic_lang(lang),
+    run_date = as.character(model$run_date),
+    dashboard_url = model$dashboard_url,
+    outbreaks = model$outbreaks,
+    epidemics = model$epidemics,
+    n_open_outbreaks = model$n_open_outbreaks,
+    n_open_epidemics = model$n_open_epidemics,
+    min_patients = model$min_patients,
+    backfill = model$backfill,
+    run = model$run,
+    lang = episodic_lang(model$lang),
     palette = palette,
     mail_style = episodic_mail_style(palette),
     default_html = default_html,
     default_content = default_content,
+    markdown = markdown,
     package_version = as.character(utils::packageVersion("EpiSODIC"))
   )
 }
@@ -517,10 +480,11 @@ episodic_mail_template_preview <- function(kind = c("new_clusters", "report"),
 
 #' Example data for a template preview
 #'
-#' Two made-up clusters, shaped exactly as
-#' `episodic_notify_cluster_details()` returns real ones and passed through
-#' the same builders a real send uses, so a template that renders here
-#' renders against a real run too.
+#' Made-up signals passed through the same builders a real send uses
+#' (`episodic_notify_signals_example()` for new signals; two clusters
+#' shaped as `episodic_notify_cluster_details()` returns them for a
+#' report), so a template that renders here renders against a real run
+#' too.
 #' @keywords internal
 #' @noRd
 episodic_mail_preview_data <- function(kind, lang = episodic_lang()) {
@@ -544,22 +508,14 @@ episodic_mail_preview_data <- function(kind, lang = episodic_lang()) {
   )
   dashboard_url <- "https://episodic.example.org"
   if (identical(kind, "new_clusters")) {
-    built <- episodic_notify_build_new_clusters(
-      details,
-      n_new = nrow(details),
-      run_date = "2025-01-16",
-      dashboard_url = dashboard_url,
-      lang = lang
-    )
+    model <- episodic_notify_signals_example(lang = lang, dashboard_url = dashboard_url)
+    built <- episodic_notify_build_new_clusters(model)
     return(episodic_mail_data_new_clusters(
-      details,
-      n_new = nrow(details),
-      run_date = "2025-01-16",
-      dashboard_url = dashboard_url,
+      model,
       title = built$title,
       default_html = built$html,
       default_content = built$html_content,
-      lang = lang
+      markdown = built$plain
     ))
   }
   row <- details[2, , drop = FALSE]

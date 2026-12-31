@@ -41,9 +41,16 @@ episodic_notify_ntfy <- function(channel, message) {
     Title = episodic_notify_header_encode(message$title),
     Priority = as.character(channel$priority %||% 4L)
   )
+  # A message may carry a shorter text of its own for ntfy, which turns
+  # anything over 4,096 bytes into an attachment, and say it is Markdown,
+  # which the ntfy apps then render.
+  text <- message$ntfy_text %||% message$plain
+  if (isTRUE(message$ntfy_markdown)) {
+    req <- httr2::req_headers(req, Markdown = "yes")
+  }
   req <- httr2::req_body_raw(
     req,
-    charToRaw(enc2utf8(message$plain)),
+    charToRaw(enc2utf8(text)),
     type = "text/plain; charset=utf-8"
   )
 
@@ -80,6 +87,7 @@ episodic_notify_smtp <- function(channel, message) {
     to,
     message$title,
     message$html,
+    text_body = message$plain,
     attachment_path = message$attachment_path
   )
 
@@ -165,22 +173,24 @@ episodic_notify_base64_wrap <- function(x, width = 76L) {
 
 #' Build a MIME message for SMTP/sendmail
 #'
-#' Two shapes, chosen by whether `attachment_path` is given: a plain
-#' `text/html` message (every ordinary notification: new clusters, run
-#' failures), or a `multipart/mixed` message carrying that same HTML
-#' body alongside one file attachment (a scheduled report - see
-#' `R/scheduled_reports.R`), base64-encoded, `Content-Disposition:
+#' The body is the HTML, with `text_body` beside it as the plain-text
+#' alternative (`multipart/alternative`) when one is given: a client
+#' that shows no HTML, or a reader who prefers text, gets the message's
+#' own text rather than markup. With `attachment_path`, that body and one
+#' file go into a `multipart/mixed` message (a scheduled report - see
+#' `R/scheduled_reports.R`), the file base64-encoded, `Content-Disposition:
 #' attachment` so it opens as a file rather than rendering inline.
 #'
-#' Both the headers and the HTML body are transfer-encoded rather than
+#' Both the headers and every body part are transfer-encoded rather than
 #' sent as raw 8-bit octets. `8BITMIME` is an SMTP extension a relay is
 #' free not to advertise, and a relay that does not will either strip the
 #' high bit or refuse the message - so a Dutch cluster location, a
-#' Spanish pathogen name or an entire Arabic or Chinese report email was
-#' arriving corrupted or not at all, depending on the hop. Base64 is
+#' Spanish pathogen name or an entire Arabic or Chinese report email
+#' would arrive corrupted or not at all, depending on the hop. Base64 is
 #' 7-bit clean by construction and is understood everywhere.
 #'
 #' @param from,to,subject,html_body As sent to the recipient.
+#' @param text_body The plain-text alternative, or `NULL` for HTML only.
 #' @param attachment_path Path to a file to attach, or `NULL` (default)
 #'   for a plain message.
 #' @param attachment_type The attachment's MIME type.
@@ -190,6 +200,7 @@ episodic_notify_mime_message <- function(from,
                                          to,
                                          subject,
                                          html_body,
+                                         text_body = NULL,
                                          attachment_path = NULL,
                                          attachment_type = "text/html") {
   headers <- paste0(
@@ -198,24 +209,40 @@ episodic_notify_mime_message <- function(from,
     "Subject: ", episodic_notify_header_encode(subject), "\r\n",
     "MIME-Version: 1.0\r\n"
   )
-  body_b64 <- episodic_notify_base64_wrap(
-    jsonlite::base64_enc(charToRaw(enc2utf8(html_body)))
-  )
-
-  if (is.null(attachment_path)) {
-    return(paste0(
-      headers,
-      "Content-Type: text/html; charset=UTF-8\r\n",
+  part <- function(type, body) {
+    paste0(
+      "Content-Type: ", type, "; charset=UTF-8\r\n",
       "Content-Transfer-Encoding: base64\r\n",
       "\r\n",
-      body_b64,
+      episodic_notify_base64_wrap(jsonlite::base64_enc(charToRaw(enc2utf8(body)))),
       "\r\n"
-    ))
+    )
+  }
+  # Boundaries that cannot plausibly collide with anything in a body or
+  # the base64 that follows them.
+  stamp <- digest::digest(list(subject, attachment_path, Sys.time()))
+  body <- if (is.null(text_body) || !nzchar(text_body)) {
+    part("text/html", html_body)
+  } else {
+    alt <- paste0("EpiSODIC-alt-", stamp)
+    paste0(
+      "Content-Type: multipart/alternative; boundary=\"", alt, "\"\r\n",
+      "\r\n",
+      "--", alt, "\r\n",
+      part("text/plain", text_body),
+      "\r\n",
+      "--", alt, "\r\n",
+      part("text/html", html_body),
+      "\r\n",
+      "--", alt, "--\r\n"
+    )
   }
 
-  # A boundary that cannot plausibly collide with anything in the HTML
-  # body or the base64-encoded attachment that follows it.
-  boundary <- paste0("EpiSODIC-", digest::digest(list(subject, attachment_path, Sys.time())))
+  if (is.null(attachment_path)) {
+    return(paste0(headers, body))
+  }
+
+  boundary <- paste0("EpiSODIC-", stamp)
   attachment_raw <- readBin(attachment_path, what = "raw", n = file.size(attachment_path))
   attachment_b64 <- episodic_notify_base64_wrap(
     jsonlite::base64_enc(attachment_raw)
@@ -231,11 +258,8 @@ episodic_notify_mime_message <- function(from,
     "Content-Type: multipart/mixed; boundary=\"", boundary, "\"\r\n",
     "\r\n",
     "--", boundary, "\r\n",
-    "Content-Type: text/html; charset=UTF-8\r\n",
-    "Content-Transfer-Encoding: base64\r\n",
+    body,
     "\r\n",
-    body_b64,
-    "\r\n\r\n",
     "--", boundary, "\r\n",
     "Content-Type: ", attachment_type, "; charset=UTF-8; name=\"", filename, "\"\r\n",
     "Content-Transfer-Encoding: base64\r\n",
@@ -264,6 +288,7 @@ episodic_notify_sendmail <- function(channel, message) {
     to,
     message$title,
     message$html,
+    text_body = message$plain,
     attachment_path = message$attachment_path
   )
 
