@@ -204,6 +204,19 @@ test_that("everything that navigates says so with a data attribute", {
   ))
 })
 
+test_that("the Pathogens screen's phone switcher names its trends and properties", {
+  html <- as.character(episodic_ui_pane_switcher(scale = "pathogen", lang = "nl"))
+  expect_match(html, ">Trends<", fixed = TRUE)
+  expect_match(html, ">Eigenschappen<", fixed = TRUE)
+  expect_no_match(html, ">Dossier<|>Seizoen<")
+  expect_match(as.character(episodic_ui_pane_switcher(lang = "nl")), ">Dossier<", fixed = TRUE)
+})
+
+test_that("in Dutch the Institutions and Settings screens cannot be read as each other", {
+  expect_identical(episodic_tr("nav.institutions", lang = "nl"), "Zorginstellingen")
+  expect_identical(episodic_tr("nav.settings", lang = "nl"), "App-instellingen")
+})
+
 test_that("each rail is marked within its own container, not across the document", {
   html <- as.character(episodic_app_ui("en"))
   for (scope in c("outbreaks", "epidemics")) {

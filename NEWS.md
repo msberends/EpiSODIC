@@ -77,6 +77,7 @@
 - An email template renders the inside of the email's body, which EpiSODIC places in the document all its emails have (language and direction, subject, phone layout); it receives the built-in message in blocks, with the pieces to add cards of its own, and needs no internal EpiSODIC function
 - The shipped email templates keep Quarto from rewriting their tables (`html-table-processing: none`)
 - In Dutch the line list is the inventarisatielijst
+- In Dutch the Institutions screen is Zorginstellingen and the Settings screen App-instellingen, so that neither reads as the other
 - The assessment pane's suggested phrases are sentences ("7,5 keer het verwachte aantal", "betreft 1 instelling", cases among patients), with reasons such as no epidemiological link, sporadic infections, repeat samples or typing, each offered for the classifications it suits
 - A mute's end date reads as inclusive ("Gedempt t/m")
 - Text on a fill is white wherever white reaches a contrast of 3.8:1, so mid-tone blues and reds carry white instead of black
@@ -88,6 +89,7 @@
 
 ## Fixed
 
+- On a phone the Pathogens screen's switcher names its panes Trends and Properties instead of Dossier and Season
 - The rail's Bulk assessment switch stands on a row of its own, aligned with the filters, instead of wrapping to the right among them
 - Choosing a season MEM did not use in the season table draws its line, dashed
 - The label of the very high band writes its threshold with the language's decimal mark

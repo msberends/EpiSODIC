@@ -341,9 +341,10 @@ episodic_ui_render_markdown <- function(text) {
 #' @param scale Which screen this switcher belongs to: `"outbreak"`,
 #'   `"epidemic"`, `"institution"` or `"pathogen"`. It decides the first segment's
 #'   label, which `uiOutput()` names the open object, since the screens
-#'   hold separate selections and each has to name its own, and the third
-#'   segment's label: nothing is assessed on the Institutions and
-#'   Pathogens screens.
+#'   hold separate selections and each has to name its own, and the labels
+#'   of the other two: the Pathogens screen shows a pathogen's trends and
+#'   properties, and nothing is assessed on it or on the Institutions
+#'   screen.
 #' @param lang Session language.
 #' @return A `shiny::tags$div`.
 #' @keywords internal
@@ -379,12 +380,16 @@ episodic_ui_pane_switcher <- function(scale = "outbreak",
       ),
       episodic_ui_pane_tab(
         "dossier",
-        episodic_tr("pane.dossier", lang = lang)
+        episodic_tr(if (scale == "pathogen") "pane.trends" else "pane.dossier", lang = lang)
       ),
       episodic_ui_pane_tab(
         "assessment",
         episodic_tr(
-          switch(scale, institution = "in.side.outbreaks", pathogen = "pv.side.season", "assessment.verdict_label"),
+          switch(scale,
+            institution = "in.side.outbreaks",
+            pathogen = "pane.properties",
+            "assessment.verdict_label"
+          ),
           lang = lang
         )
       )

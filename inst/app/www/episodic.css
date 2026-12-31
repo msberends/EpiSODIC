@@ -1809,7 +1809,9 @@ dl.episodic-settings dd { margin: 0; }
   .episodic-nav-link {
     flex: 0 0 auto;
     font-size: clamp(0.7rem, 2.95vw, 0.923rem);
-    padding-inline: clamp(3px, 1.4vw, 12px);
+    /* Narrow enough for the five links in their longest language
+       (Dutch "Zorginstellingen") to share one row from 360px. */
+    padding-inline: clamp(2px, 0.8vw, 12px);
   }
   .episodic-nav-count {
     margin-inline-start: 3px;
