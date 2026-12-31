@@ -5,12 +5,18 @@
 \alias{episodic_ui_code_join}
 \title{Format Text for Outbreak Reports and the Dashboard}
 \usage{
-episodic_ui_italicise_taxon(pathogen)
+episodic_ui_italicise_taxon(pathogen, lang = Sys.getenv("EPISODIC_LANGUAGE"))
 
 episodic_ui_code_join(identifiers, sep = ", ")
 }
 \arguments{
-\item{pathogen}{A character vector of pathogen display names.}
+\item{pathogen}{A character vector of pathogen names, as stored or
+as already shown: a stored name is shown in the reader's language
+first, a name already translated is left as it is.}
+
+\item{lang}{Language in which pathogen names are shown: \code{"en"},
+\code{"ar"}, \code{"nl"}, \code{"fr"}, \code{"de"}, \code{"hi"}, \code{"zh"}, or \code{"es"}. Defaults
+to the \code{EPISODIC_LANGUAGE} environment variable.}
 
 \item{identifiers}{A character vector of technical identifiers.}
 

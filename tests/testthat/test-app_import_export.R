@@ -217,6 +217,9 @@ test_that("the Import and export screen renders in every shipped language, with 
     expect_true(grepl("env:PARTNER_URL", html, fixed = TRUE), info = lang)
     # The case count goes through the language's own number format.
     expect_true(grepl(episodic_format_number(1234L, lang = lang), html, fixed = TRUE), info = lang)
+    # The opening explains how an exchange works, and links to the guide.
+    expect_true(grepl("episodic_import_export_keygen()", html, fixed = TRUE), info = lang)
+    expect_true(grepl("articles/import-export.html", html, fixed = TRUE), info = lang)
   }
 })
 

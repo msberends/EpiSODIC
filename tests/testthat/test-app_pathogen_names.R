@@ -123,6 +123,8 @@ test_that("an admin decides on a name, adds a pathogen and withdraws a decision 
     expect_match(screen, episodic_tr("pathogen_names.urgent", lang = "en"), fixed = TRUE)
     # Without run.command the screen says the next scheduled run applies it.
     expect_match(screen, "run.command", fixed = TRUE)
+    # The introduction links to the AMR package it names.
+    expect_match(screen, 'href="https://amr-for-r.org"', fixed = TRUE)
 
     session$setInputs(pathogen_names_action = list(action = "assign", name = "Mazelenvirus IgM", pathogen = "Measles virus", nonce = 1))
     session$flushReact()

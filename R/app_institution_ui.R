@@ -147,8 +147,8 @@ episodic_ui_in_status <- function(verdict, is_open, level, lang) {
 #' A taxon in SVG text: the HTML italics as an italic tspan
 #' @keywords internal
 #' @noRd
-episodic_ui_in_svg_taxon <- function(name) {
-  html <- episodic_ui_italicise_taxon(episodic_ov_short_name(name))
+episodic_ui_in_svg_taxon <- function(name, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  html <- episodic_ui_italicise_taxon(episodic_ov_short_name(name, lang = lang), lang = lang)
   html <- gsub("<i>", '<tspan font-style="italic">', html, fixed = TRUE)
   gsub("</i>", "</tspan>", html, fixed = TRUE)
 }
@@ -672,14 +672,14 @@ episodic_ui_in_timeline <- function(m, lang) {
     yy <- top + (i - 1) * lh + lh / 2
     svg <- c(
       svg,
-      sprintf('<text class="episodic-in-lane" x="0" y="%.1f">%s</text>', yy + 4, episodic_ui_in_svg_taxon(lanes[i])),
+      sprintf('<text class="episodic-in-lane" x="0" y="%.1f">%s</text>', yy + 4, episodic_ui_in_svg_taxon(lanes[i], lang = lang)),
       sprintf('<line class="episodic-in-track" x1="%d" x2="%d" y1="%.1f" y2="%.1f"/>', L, W - R, yy, yy)
     )
   }
   ob <- ob[order(ob$n_cases, decreasing = TRUE), , drop = FALSE]
   spans <- episodic_ui_in_spans(ob$first_day, ob$last_day, lang)
   statuses <- episodic_ui_in_statuses(ob$verdict, ob$is_open, ob$level, lang)
-  shorts <- episodic_ov_short_name(ob$pathogen)
+  shorts <- episodic_ov_short_name(ob$pathogen, lang = lang)
   cases <- episodic_in_count_vec(ob$n_cases, "case", lang)
   colours <- episodic_ui_in_colours(ob$verdict, ob$is_open)
   refs <- episodic_object_ref(ob$cluster_id, "outbreak", lang = lang)
@@ -768,7 +768,7 @@ episodic_ui_in_positives_card <- function(m, lang) {
     title,
     hint,
     episodic_ui_in_bars(
-      lapply(head$pathogen, function(x) shiny::HTML(episodic_ui_italicise_taxon(episodic_ov_short_name(x)))),
+      lapply(head$pathogen, function(x) shiny::HTML(episodic_ui_italicise_taxon(episodic_ov_short_name(x, lang = lang), lang = lang))),
       head$n,
       lang
     ),
@@ -905,7 +905,7 @@ episodic_ui_in_elsewhere_card <- function(m, lang) {
             lang = lang
           )),
           " ",
-          episodic_ui_italicise_taxon(episodic_ov_short_name(e$pathogen[i])),
+          episodic_ui_italicise_taxon(episodic_ov_short_name(e$pathogen[i], lang = lang), lang = lang),
           ", ",
           episodic_in_esc(if (nzchar(e$place[i])) e$place[i] else episodic_tr(paste0("level.", e$level[i]), lang = lang)),
           ", ",
@@ -953,7 +953,7 @@ episodic_ui_in_outbreak_table <- function(m, lang) {
     return(shiny::tags$p(class = "episodic-panel-empty", episodic_tr("in.timeline.none", lang = lang)))
   }
   head <- c("ref", "pathogen", "place", "period", "cases", "status")
-  names_html <- episodic_ui_italicise_taxon(episodic_ov_short_name(ob$pathogen))
+  names_html <- episodic_ui_italicise_taxon(episodic_ov_short_name(ob$pathogen, lang = lang), lang = lang)
   spans <- episodic_ui_in_spans(ob$first_day, ob$last_day, lang)
   statuses <- episodic_ui_in_statuses(ob$verdict, ob$is_open, ob$level, lang)
   colours <- episodic_ui_in_colours(ob$verdict, ob$is_open)
@@ -1009,7 +1009,7 @@ episodic_ui_in_positives_table <- function(m, lang) {
       shiny::tags$tbody(lapply(seq_len(nrow(totals)), function(i) {
         p <- totals$pathogen[i]
         shiny::tags$tr(
-          shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(episodic_ov_short_name(p)))),
+          shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(episodic_ov_short_name(p, lang = lang), lang = lang))),
           lapply(years, function(y) {
             shiny::tags$td(class = "episodic-in-num", episodic_format_number(sum(mo$n_cases[mo$pathogen == p & mo$year == y]), lang = lang))
           }),
@@ -1061,7 +1061,7 @@ episodic_ui_in_side <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
         shiny::tags$div(
           episodic_ui_cluster_link(episodic_object_ref(o$cluster_id, "outbreak", lang = lang), o$cluster_id, lang = lang),
           " ",
-          shiny::HTML(episodic_ui_italicise_taxon(episodic_ov_short_name(o$pathogen)))
+          shiny::HTML(episodic_ui_italicise_taxon(episodic_ov_short_name(o$pathogen, lang = lang), lang = lang))
         ),
         shiny::tags$div(
           class = "episodic-in-item-when",

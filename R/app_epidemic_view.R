@@ -104,7 +104,7 @@ episodic_ev_model <- function(con,
   )] <- list(
     kind = "epidemic",
     ref = episodic_object_ref(cluster_id, "epidemic", lang = lang),
-    short = episodic_ov_short_name(obj$pathogen),
+    short = episodic_ov_short_name(obj$pathogen, lang = lang),
     region_code = head$region_code,
     runs_since_detected = head$runs_since_detected,
     state = state,
@@ -242,7 +242,7 @@ episodic_ev_rail_data <- function(con, open, asof = episodic_app_data_asof(con),
   if (nrow(open) == 0) {
     return(open)
   }
-  rail <- episodic_ov_rail_data(con, open, asof = asof)
+  rail <- episodic_ov_rail_data(con, open, asof = asof, lang = lang)
   ids <- as.integer(rail$cluster_id)
   declared <- episodic_db_get_query_in(
     con,

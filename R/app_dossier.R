@@ -628,7 +628,7 @@ episodic_ui_related_panel <- function(con,
           if (names_differ) {
             list(episodic_ui_cluster_col(
               episodic_tr("column.pathogen", lang = lang),
-              function(row) shiny::HTML(episodic_ui_italicise_taxon(row$pathogen))
+              function(row) shiny::HTML(episodic_ui_italicise_taxon(row$pathogen, lang = lang))
             ))
           },
           list(
@@ -715,7 +715,7 @@ episodic_ui_linelist_panel <- function(con,
               value <- episodic_sex_label(value, lang = lang)
             }
             if (identical(c, "pathogen")) {
-              return(shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(value))))
+              return(shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(value, lang = lang))))
             }
             if (identical(c, "marker") && is.na(value)) {
               value <- NULL
@@ -1183,7 +1183,8 @@ episodic_ui_streams_screen <- function(screen,
             }
             shiny::tags$tr(
               shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(
-                row$pathogen
+                row$pathogen,
+                lang = lang
               ))),
               shiny::tags$td(episodic_tr(
                 paste0("level.", row$level),

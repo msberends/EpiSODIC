@@ -50,15 +50,20 @@
 #' [episodic_ui_detector_names()], which names them in the reader's
 #' language.
 #'
-#' @param pathogen A character vector of pathogen display names.
+#' @param pathogen A character vector of pathogen names, as stored or
+#'   as already shown: a stored name is shown in the reader's language
+#'   first, a name already translated is left as it is.
+#' @param lang Language in which pathogen names are shown: `"en"`,
+#'   `"ar"`, `"nl"`, `"fr"`, `"de"`, `"hi"`, `"zh"`, or `"es"`. Defaults
+#'   to the `EPISODIC_LANGUAGE` environment variable.
 #' @return A character vector (or, for `episodic_ui_code_join()`, a single
 #'   string), safe to pass to [shiny::HTML()].
 #' @examples
 #' episodic_ui_italicise_taxon(c("Escherichia coli", "Norovirus", "Influenza A virus"))
 #' episodic_ui_code_join(c("EPISODIC_CONFIG", "EPISODIC_LANGUAGE"))
 #' @export
-episodic_ui_italicise_taxon <- function(pathogen) {
-  pathogen <- episodic_pathogen_display_name(as.character(pathogen))
+episodic_ui_italicise_taxon <- function(pathogen, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  pathogen <- episodic_pathogen_display_name(as.character(pathogen), lang = lang)
   escaped <- gsub("&", "&amp;", pathogen, fixed = TRUE)
   escaped <- gsub("<", "&lt;", escaped, fixed = TRUE)
   escaped <- gsub(">", "&gt;", escaped, fixed = TRUE)
@@ -81,35 +86,63 @@ episodic_ui_italicise_taxon <- function(pathogen) {
   out
 }
 
-#' A pathogen's name as the dashboard shows it
+#' A pathogen's name as the dashboard shows it, in the reader's language
 #'
-#' Virus names from the pathogen catalogue are shown in title case
-#' ("Respiratory Syncytial Virus"), without "Human" except where the
-#' field keeps it (Human Metapneumovirus, Human Herpesvirus 6, Human
-#' Immunodeficiency Virus, Human T-Lymphotropic Virus): RSV, not HRSV;
-#' Adenovirus, not Human adenovirus. The stored name is not changed; it is what cases,
-#' streams and the pathogen configuration are matched on. Every other
-#' name is returned as it is.
+#' The stored name is not changed; it is what cases, streams and the
+#' pathogen configuration are matched on. What the reader sees is:
 #'
-#' @param pathogen A character vector of pathogen names.
+#' * for a pathogen from EpiSODIC's catalogue, its translated name
+#'   (`pathogen.name.<id>` in `inst/i18n/`). The English names are the
+#'   catalogue's virus names in title case and without "Human" except
+#'   where the field keeps it (Respiratory Syncytial Virus, Adenovirus,
+#'   Human Metapneumovirus, Human Herpesvirus 6, Human Immunodeficiency
+#'   Virus, Human T-Lymphotropic Virus);
+#' * for a taxon of the AMR package, [AMR::mo_fullname()] in the reader's
+#'   language;
+#' * for a combined pathogen, its markers as they are ("NDM-") in front of
+#'   the translated name of its species;
+#' * any other name, such as a pathogen an admin added, as it was stored.
+#'
+#' Translation is for display only: no name shown here is ever matched on.
+#'
+#' @param pathogen A character vector of stored pathogen names.
+#' @param lang Session language.
 #' @return A character vector of the same length.
 #' @keywords internal
 #' @noRd
-episodic_pathogen_display_name <- function(pathogen) {
+episodic_pathogen_display_name <- function(pathogen, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  episodic_pathogen_names_cached("name", pathogen, lang, episodic_pathogen_display_lookup)
+}
+
+#' The display names of pathogens not yet looked up
+#' @keywords internal
+#' @noRd
+episodic_pathogen_display_lookup <- function(pathogen, lang) {
   out <- pathogen
-  virus <- episodic_ov_taxa()$virus
-  is_virus <- !is.na(pathogen) & pathogen %in% names(virus)
-  if (!any(is_virus)) {
-    return(out)
+  id <- episodic_pathogen_catalogue_id(pathogen)
+  key <- paste0("pathogen.name.", id)
+  listed <- !is.na(id) & key %in% names(episodic_i18n_load(episodic_language_fallback))
+  out[listed] <- vapply(key[listed], episodic_tr, character(1), lang = lang, USE.NAMES = FALSE)
+  mo <- episodic_pathogen_amr_code(pathogen)
+  amr <- is.na(id) & !is.na(mo)
+  if (any(amr)) {
+    out[amr] <- suppressMessages(suppressWarnings(
+      AMR::mo_fullname(mo[amr], language = episodic_lang_base(lang), keep_synonyms = TRUE)
+    ))
   }
-  name <- pathogen[is_virus]
-  abbreviation <- unname(virus[name])
-  # "Human" goes, wherever it stands, except where the field keeps it:
-  # hMPV, and the HHV, HIV and HTLV viruses.
-  keep <- (!is.na(abbreviation) & grepl("^h", abbreviation)) |
-    grepl("^Human (metapneumovirus|herpesvirus|immunodeficiency virus|T-lymphotropic virus)", name)
-  name[!keep] <- gsub("^Human |(?<= )human ", "", name[!keep], perl = TRUE)
-  out[is_virus] <- gsub("(^|[ /-])([a-z])", "\\1\\U\\2", name, perl = TRUE)
+  # A combined pathogen: the markers stay, the species is translated.
+  rest <- is.na(id) & is.na(mo)
+  if (any(rest)) {
+    labels <- paste(episodic_marker_catalogue()$markers$label, collapse = "|")
+    front_pattern <- paste0("^((", labels, ")([+](", labels, "))*-)(.+)$")
+    marked <- rest & grepl(front_pattern, pathogen)
+    if (any(marked)) {
+      front <- sub(front_pattern, "\\1", pathogen[marked])
+      species <- sub(front_pattern, "\\5", pathogen[marked])
+      known <- !is.na(episodic_pathogen_amr_code(species)) | !is.na(episodic_pathogen_catalogue_id(species))
+      out[marked][known] <- paste0(front[known], episodic_pathogen_display_lookup(species[known], lang))
+    }
+  }
   out
 }
 
@@ -117,13 +150,19 @@ episodic_pathogen_display_name <- function(pathogen) {
 #' the pathogen has one ("RSV \u00b7 Respiratory Syncytial Virus",
 #' "MRSA \u00b7 Methicillin-resistant *Staphylococcus aureus*"), the
 #' name alone otherwise. A shortened species ("C. difficile") is no
-#' abbreviation and is not repeated.
+#' abbreviation, nor is a short name the full name begins with
+#' ("Dengue"), and neither is repeated.
 #' @keywords internal
 #' @noRd
-episodic_ui_pathogen_title <- function(pathogen, short = episodic_ov_short_name(pathogen)) {
-  name <- episodic_ui_italicise_taxon(pathogen)
+episodic_ui_pathogen_title <- function(pathogen,
+                                       short = episodic_ov_short_name(pathogen, lang = lang),
+                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  name <- episodic_ui_italicise_taxon(pathogen, lang = lang)
+  shown <- tolower(episodic_pathogen_display_name(pathogen, lang = lang))
+  # A short name that is the start of the full name ("Influenza A",
+  # "甲型流感") is no abbreviation of it.
   abbreviated <- !is.na(short) && !grepl(" ", short, fixed = TRUE) &&
-    !identical(tolower(short), tolower(episodic_pathogen_display_name(pathogen)))
+    !startsWith(shown, tolower(short))
   if (!abbreviated) {
     return(shiny::HTML(name))
   }
@@ -196,7 +235,7 @@ episodic_tr_taxon <- function(key,
   text <- episodic_tr(key, pathogen = marker, ..., lang = lang)
   shiny::HTML(gsub(
     marker,
-    episodic_ui_italicise_taxon(pathogen),
+    episodic_ui_italicise_taxon(pathogen, lang = lang),
     htmltools::htmlEscape(text),
     fixed = TRUE
   ))
@@ -962,7 +1001,7 @@ episodic_ui_also_counted <- function(pathogens,
     class = class,
     shiny::HTML(episodic_tr(
       "pathogen.also_counted",
-      names = paste(episodic_ui_italicise_taxon(pathogens), collapse = ", "),
+      names = paste(episodic_ui_italicise_taxon(pathogens, lang = lang), collapse = ", "),
       lang = lang
     ))
   )
@@ -993,7 +1032,7 @@ episodic_ui_pathogen_formerly <- function(pathogen,
     class = class,
     shiny::HTML(episodic_tr(
       "pathogen.formerly",
-      name = episodic_ui_italicise_taxon(former),
+      name = episodic_ui_italicise_taxon(former, lang = lang),
       lang = lang
     ))
   )

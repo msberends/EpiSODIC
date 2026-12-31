@@ -111,7 +111,7 @@ episodic_ui_ev_header <- function(m, lang) {
         class = "episodic-ov-title-row",
         shiny::tags$h1(
           class = "episodic-ov-title",
-          episodic_ui_pathogen_title(m$pathogen),
+          episodic_ui_pathogen_title(m$pathogen, lang = lang),
           " ",
           shiny::tags$span(class = "episodic-ov-ref", m$ref)
         ),

@@ -805,6 +805,21 @@ test_that("the Archive is drawn a page at a time", {
   expect_false(grepl("archive_page_select", short, fixed = TRUE))
 })
 
+test_that("the Archive finds a pathogen by its stored name and by the name the reader sees", {
+  archive <- data.frame(
+    cluster_id = 1:2,
+    pathogen = c("Measles virus", "Human respiratory syncytial virus"),
+    place = c("Ward B4", "Region"),
+    level = "pathogen_ward",
+    stringsAsFactors = FALSE
+  )
+  ids <- function(query, lang) episodic_app_archive_filter(archive, query = query, lang = lang)$cluster_id
+  expect_equal(ids("mazelen", "nl"), 1L)
+  expect_equal(ids("measles", "nl"), 1L)
+  expect_equal(ids("respiratoir", "nl"), 2L)
+  expect_equal(length(ids("mazelen", "en")), 0)
+})
+
 test_that("the Archive's controls keep the search that was typed", {
   html <- as.character(episodic_ui_archive_controls(query = "noro", lang = "en"))
   expect_true(grepl('value="noro"', html, fixed = TRUE))

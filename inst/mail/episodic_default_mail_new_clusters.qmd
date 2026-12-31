@@ -46,7 +46,7 @@ rows <- vapply(seq_len(nrow(d$clusters)), function(i) {
   paste0(
     "<tr>",
     "<td", at(s$td), ">", ref, "</td>",
-    "<td", at(s$td), ">", EpiSODIC::episodic_ui_italicise_taxon(row$pathogen), "</td>",
+    "<td", at(s$td), ">", EpiSODIC::episodic_ui_italicise_taxon(row$pathogen, lang = lang), "</td>",
     "<td", at(s$td), ">", esc(row$location), "</td>",
     centre, esc(row$period), "</td>",
     centre, num(row$n_cases), "</td>",

@@ -425,14 +425,14 @@ episodic_in_headline <- function(m, lang) {
       "in.headline.open_one",
       html = list(
         ref = as.character(ref(1)),
-        pathogen = episodic_ui_italicise_taxon(episodic_ov_short_name(open$pathogen[1]))
+        pathogen = episodic_ui_italicise_taxon(episodic_ov_short_name(open$pathogen[1], lang = lang), lang = lang)
       ),
       day = episodic_ov_day(open$first_day[1], lang = lang),
       lang = lang
     )
   } else {
     refs <- vapply(seq_len(nrow(open)), function(i) {
-      paste0(as.character(ref(i)), " ", episodic_ui_italicise_taxon(episodic_ov_short_name(open$pathogen[i])))
+      paste0(as.character(ref(i)), " ", episodic_ui_italicise_taxon(episodic_ov_short_name(open$pathogen[i], lang = lang), lang = lang))
     }, character(1))
     episodic_tr_html(
       "in.headline.open_many",

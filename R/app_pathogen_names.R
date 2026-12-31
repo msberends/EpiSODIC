@@ -215,7 +215,19 @@ episodic_ui_pathogen_names_screen <- function(data,
   shiny::tags$div(
     class = "episodic-streams-screen",
     shiny::tags$h1(class = "episodic-screen-title", episodic_tr("nav.pathogen_names", lang = lang)),
-    shiny::tags$p(class = "episodic-screen-lead", episodic_tr("pathogen_names.lead", lang = lang)),
+    shiny::tags$p(
+      class = "episodic-screen-lead",
+      episodic_tr_html(
+        "pathogen_names.lead",
+        html = list(amr = shiny::tags$a(
+          href = "https://amr-for-r.org",
+          target = "_blank",
+          rel = "noopener noreferrer",
+          "AMR"
+        )),
+        lang = lang
+      )
+    ),
     if (!is.null(message)) {
       shiny::tags$div(
         class = if (identical(message$type, "error")) "episodic-form-error" else "episodic-form-hint",
@@ -298,7 +310,7 @@ episodic_ui_pathogen_markers_panel <- function(markers, lang = Sys.getenv("EPISO
               unread("pathogen_names.markers.no_meaning", row$no_meaning)
             ),
             shiny::tags$td(shiny::HTML(paste(
-              episodic_ui_italicise_taxon(row$counted_as[[1]]),
+              episodic_ui_italicise_taxon(row$counted_as[[1]], lang = lang),
               collapse = ", "
             ))),
             shiny::tags$td(episodic_format_number(row$n_cases, lang = lang))
@@ -404,7 +416,7 @@ episodic_ui_pathogen_names_table <- function(names, held, lang = Sys.getenv("EPI
               episodic_tr(paste0("pathogen_names.status.", row$status), lang = lang)
             } else {
               shiny::tagList(
-                shiny::HTML(episodic_ui_italicise_taxon(row$pathogen)),
+                shiny::HTML(episodic_ui_italicise_taxon(row$pathogen, lang = lang)),
                 episodic_ui_pathogen_formerly(row$pathogen, lang = lang, class = "episodic-form-hint"),
                 episodic_ui_also_counted(
                   setdiff(row$counted_as[[1]], row$pathogen),
@@ -424,7 +436,7 @@ episodic_ui_pathogen_names_table <- function(names, held, lang = Sys.getenv("EPI
               shiny::tags$span(class = "episodic-panel-empty", episodic_tr("pathogen_names.no_suggestion", lang = lang))
             } else {
               shiny::tagList(
-                shiny::HTML(episodic_ui_italicise_taxon(row$suggestion)),
+                shiny::HTML(episodic_ui_italicise_taxon(row$suggestion, lang = lang)),
                 if (!is.na(row$suggestion_score)) {
                   # The score is the AMR package's, and "AMR" alone reads as
                   # antimicrobial resistance: the label names no package, and
@@ -506,7 +518,7 @@ episodic_ui_pathogen_properties <- function(properties, lang = Sys.getenv("EPISO
     )
   }
   taxon <- function(name) {
-    if (is.na(name)) NULL else shiny::HTML(episodic_ui_italicise_taxon(name))
+    if (is.na(name)) NULL else shiny::HTML(episodic_ui_italicise_taxon(name, lang = lang))
   }
   snomed <- properties$snomed[[1]]
   lines <- list(

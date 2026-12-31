@@ -376,7 +376,7 @@ episodic_app_server_factory <- function(db_path,
     pathogens_data <- shiny::reactive({
       db_version()
       shiny::req(access_granted())
-      episodic_app_pathogens(con, geography = episodic_geography_config(pv_config))
+      episodic_app_pathogens(con, geography = episodic_geography_config(pv_config), lang = lang)
     })
 
     selected_pathogen_id <- shiny::reactiveVal(NULL)
@@ -464,7 +464,7 @@ episodic_app_server_factory <- function(db_path,
       if (is.null(p)) {
         return(NULL)
       }
-      episodic_pv_name_html(p$short[match(selected_pathogen_id(), p$stream_id)])
+      episodic_pv_name_html(p$short[match(selected_pathogen_id(), p$stream_id)], lang = lang)
     })
 
     # Rt, the map, the tests and the detection settings are the earlier
@@ -552,7 +552,7 @@ episodic_app_server_factory <- function(db_path,
       # sign-in/out, matching dossier_pane's own choice below for the same
       # reason.
       episodic_ui_ov_rail(
-        episodic_ov_rail_data(con, open_clusters()),
+        episodic_ov_rail_data(con, open_clusters(), lang = lang),
         lang = lang,
         current_user = current_user()
       )
@@ -1130,7 +1130,8 @@ episodic_app_server_factory <- function(db_path,
         episodic_app_archive_filter(
           archive_rows(),
           query = archive_query(),
-          level = archive_levels()
+          level = archive_levels(),
+          lang = lang
         ),
         page = archive_page(),
         lang = lang

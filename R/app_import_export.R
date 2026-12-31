@@ -211,6 +211,21 @@ episodic_ui_import_export_screen <- function(data,
     class = "episodic-streams-screen",
     shiny::tags$h1(class = "episodic-screen-title", episodic_tr("nav.import_export", lang = lang)),
     shiny::tags$p(class = "episodic-screen-lead", episodic_tr("import_export.lead", lang = lang)),
+    shiny::tags$p(
+      class = "episodic-panel-note",
+      episodic_tr("import_export.how", lang = lang),
+      " ",
+      episodic_tr_html(
+        "import_export.how_guide",
+        html = list(guide = shiny::tags$a(
+          href = "https://msberends.github.io/EpiSODIC/articles/import-export.html",
+          target = "_blank",
+          rel = "noopener noreferrer",
+          episodic_tr("import_export.how_guide_link", lang = lang)
+        )),
+        lang = lang
+      )
+    ),
     if (!is.null(message)) {
       shiny::tags$div(
         class = if (identical(message$type, "error")) "episodic-form-error" else "episodic-form-hint",

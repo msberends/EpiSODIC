@@ -156,7 +156,7 @@ episodic_ui_pathogen_config_panel <- function(screen,
   title <- shiny::tagList(
     episodic_tr("pathogen.panel.config.title", lang = lang),
     " ",
-    shiny::HTML(episodic_ui_italicise_taxon(screen$pathogen))
+    shiny::HTML(episodic_ui_italicise_taxon(screen$pathogen, lang = lang))
   )
   if (is.null(pc)) {
     return(episodic_ui_panel(

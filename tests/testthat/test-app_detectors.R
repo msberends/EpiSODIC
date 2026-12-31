@@ -45,6 +45,14 @@ test_that("every detector a run can store has a name, a type and an explanation"
   }
 })
 
+test_that("the CUSUM explanation spells out the abbreviation in every language", {
+  cusum <- Filter(function(d) identical(d$detector, "cusum"), episodic_detector_register())[[1]]
+  for (lang in all_languages) {
+    html <- as.character(episodic_ui_detector_entry(cusum, NULL, lang = lang))
+    expect_true(grepl("CUSUM[^<]*cumulative sum", html), info = lang)
+  }
+})
+
 test_that("method names are the same in every language, and the rules are translated", {
   expect_equal(
     episodic_detector_label(all_detectors, lang = "en"),

@@ -36,8 +36,8 @@ episodic_pv_pct <- function(x, lang) {
 #' A pathogen's name with its taxon in italics, as HTML
 #' @keywords internal
 #' @noRd
-episodic_pv_name_html <- function(name) {
-  shiny::HTML(episodic_ui_italicise_taxon(name))
+episodic_pv_name_html <- function(name, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  shiny::HTML(episodic_ui_italicise_taxon(name, lang = lang))
 }
 
 #' The headline's sentences, by the approved rules
@@ -261,12 +261,12 @@ episodic_ui_pv_rail <- function(data, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       `data-pv-top` = r$activity_rank,
       `data-pv-seasonal` = if (isTRUE(r$seasonal)) "1" else "0",
       `data-pv-signals` = if (r$n_open_outbreaks + r$n_open_epidemics > 0) "1" else "0",
-      `data-pv-find` = tolower(paste(r$short, r$pathogen, episodic_pathogen_display_name(r$pathogen))),
+      `data-pv-find` = tolower(paste(r$short, r$pathogen, episodic_pathogen_display_name(r$pathogen, lang = lang))),
       shiny::tags$div(
         class = "episodic-ov-row-body",
         shiny::tags$div(
           class = "episodic-ov-row-line",
-          shiny::tags$span(class = "episodic-ov-row-place episodic-pv-name", episodic_pv_name_html(r$short)),
+          shiny::tags$span(class = "episodic-ov-row-place episodic-pv-name", episodic_pv_name_html(r$short, lang = lang)),
           chip
         ),
         shiny::tags$div(
@@ -491,7 +491,7 @@ episodic_ui_pv_header <- function(m, lang) {
       class = "episodic-ov-header-text",
       shiny::tags$div(
         class = "episodic-ov-title-row",
-        shiny::tags$h1(class = "episodic-ov-title", episodic_ui_pathogen_title(p$pathogen, p$short)),
+        shiny::tags$h1(class = "episodic-ov-title", episodic_ui_pathogen_title(p$pathogen, p$short, lang = lang)),
         chips
       ),
       season,

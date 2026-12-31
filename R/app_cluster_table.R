@@ -446,7 +446,7 @@ episodic_ui_cluster_table <- function(clusters,
 episodic_ui_cluster_col_pathogen <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   episodic_ui_cluster_col(
     episodic_tr("column.pathogen", lang = lang),
-    function(row) shiny::HTML(episodic_ui_italicise_taxon(row$pathogen))
+    function(row) shiny::HTML(episodic_ui_italicise_taxon(row$pathogen, lang = lang))
   )
 }
 

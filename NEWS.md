@@ -6,7 +6,7 @@
 - `episodic_detector()` finds outbreaks and epidemics in a data frame of cases without a database, dashboard or configuration, week by week or for one day; `case_rows` names the rows of each
 - `episodic_line_list()` makes the line list of an outbreak, with empty columns for onset, symptoms and exposures; the app downloads it for Excel, with drop-down lists and date validation (needs openxlsx2), or as CSV
 - `episodic_generator()` returns laboratory cases with a known set of outbreaks; `episodic_generator_outbreaks()` lists them and `episodic_generator_parameters()` gives outbreak size and duration by setting and pathogen, with sources
-- Redesigned Outbreaks screen: a rail grouped by pathogen with filters, search and sparklines, and per outbreak a one-sentence headline, five key figures, an epicurve of one box per case at ward, institution or area level, and the person, place and context of its cases
+- Redesigned Outbreaks screen: a rail grouped by pathogen with filters, search and sparklines, and per outbreak a one-sentence headline, five key figures, an epicurve of one box per case at ward, institution or area level, and the patients, place and context of its cases
 - The In context tab shows five years of positives at the outbreak's place and every outbreak of the same pathogen there, one dot per case
 - The Context card names earlier closed outbreaks of the same pathogen at the same place, with when they ended and how they were classified
 - Every reference to another outbreak or epidemic in a dossier links to it on its own screen
@@ -20,10 +20,12 @@
 - Estimates stand where they are read: the end-of-outbreak probability in the Case-free card, the chances of growth and of being past the peak in the Growth card, and expected recent counts as a dashed outline in the chart
 - An epidemic's Rt card gives the doubling or halving time when Rt is clearly above or below 1, and its latest week says how many cases to expect once all results are in
 - Every chart has an immediate tooltip: ISO week, the days an Rt covers, positives beside tests, the signal threshold, incomplete weeks, and a case's sex and age
-- A detector's name opens an explanation of all detectors with this instance's settings; `episodic_ui_detector_names()` names them in a report template
+- A detector's name opens an explanation of all detectors with this instance's settings, which replaces the Info screen's table of detectors; `episodic_ui_detector_names()` names them in a report template
+- Pathogen names are shown in the reader's language: EpiSODIC's catalogue in all eight languages, the AMR package's taxa by `AMR::mo_fullname()` and `AMR::mo_shortname()`, while cases are matched on the stored name as before
 - The navigation bar counts open outbreaks and epidemics and shows the last run and the signed-in user
 - On a phone the five links of the navigation bar share one row, the dossier's title, headline and figures are set smaller, and each lane of In context puts its name above its track
 - The Info screen shows the three parts in one figure, who can read what, what each role may do, and both developers
+- The Import and export screen opens with how an exchange between two instances works, linked to its guide, and the Pathogen names screen links to the AMR package's website
 - `scale: single_institution: true` configures an instance for one institution: no Epidemics screen or epidemic notifications, and Institutions becomes Institution; detection is unchanged
 - An optional `marker` column (`NDM`, `ESBL`, `mecA`) adds a case to CPE, ESBL, MRSA, VRE, STEC and other groups; a marker written before the species (`NDM-Klebsiella pneumoniae`) is read the same way
 - Any OXA except OXA-1 and OXA-51-like is read as a carbapenemase and CTX-M as an ESBL; *A. baumannii* complex with a carbapenemase counts as carbapenemase-producing *A. baumannii*

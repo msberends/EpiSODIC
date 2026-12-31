@@ -126,7 +126,8 @@ episodic_ui_performance_screen <- function(performance,
               episodic_ui_detector_links(row$detector, lang = lang)
             )),
             shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(
-              row$pathogen
+              row$pathogen,
+              lang = lang
             ))),
             shiny::tags$td(episodic_format_number(
               row$n_detections,
@@ -206,7 +207,7 @@ episodic_ui_performance_outlook <- function(outlook,
         shiny::tags$tbody(lapply(seq_len(nrow(outlook)), function(i) {
           row <- outlook[i, ]
           shiny::tags$tr(
-            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen))),
+            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen, lang = lang))),
             shiny::tags$td(episodic_format_number(row$horizon, lang = lang)),
             shiny::tags$td(episodic_tr(
               "performance.scored_value",
@@ -270,7 +271,7 @@ episodic_ui_performance_direction <- function(direction,
         shiny::tags$tbody(lapply(seq_len(nrow(direction)), function(i) {
           row <- direction[i, ]
           shiny::tags$tr(
-            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen))),
+            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen, lang = lang))),
             shiny::tags$td(episodic_tr(
               paste0("performance.quantity.", row$quantity),
               lang = lang
@@ -341,7 +342,7 @@ episodic_ui_performance_outbreak_end <- function(outbreak_end,
         shiny::tags$tbody(lapply(seq_len(nrow(outbreak_end)), function(i) {
           row <- outbreak_end[i, ]
           shiny::tags$tr(
-            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen))),
+            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen, lang = lang))),
             shiny::tags$td(episodic_tr(
               "performance.scored_value",
               n = episodic_format_number(row$n_scored, lang = lang),

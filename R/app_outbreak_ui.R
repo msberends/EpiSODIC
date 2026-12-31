@@ -67,59 +67,91 @@ episodic_ov_num <- function(x, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   episodic_format_number(round(x, digits), digits = digits, lang = lang)
 }
 
-#' The short name a rail group is headed by
+#' The short name a rail group is headed by, in the reader's language
 #'
-#' Bacteria and fungi by the AMR package's short name (S. aureus); a
-#' virus by the name EpiSODIC knows it by, which is already short.
+#' Bacteria and fungi by the AMR package's short name in that language
+#' (S. aureus, CNS); a pathogen from EpiSODIC's catalogue by its
+#' translated short name where it has one (RSV, VRS, MRSA, SARM), and by
+#' its translated name where it has none. Any other name is its display
+#' name ([episodic_pathogen_display_name()]).
+#'
+#' @param pathogen A character vector of stored pathogen names.
+#' @param lang Session language.
+#' @return A character vector of the same length.
 #' @keywords internal
 #' @noRd
-episodic_ov_short_name <- function(pathogen) {
-  # Kept for the session's process: the AMR lookup is the slow part.
-  known <- episodic_ov_cache$short
-  todo <- setdiff(unique(pathogen), names(known))
-  if (length(todo) > 0) {
-    known <- c(known, stats::setNames(episodic_ov_short_name_lookup(todo), todo))
-    episodic_ov_cache$short <- known
-  }
-  unname(known[pathogen])
+episodic_ov_short_name <- function(pathogen, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  episodic_pathogen_names_cached("short", pathogen, lang, episodic_ov_short_name_lookup)
 }
 
 #' The short names of pathogens not yet looked up
 #' @keywords internal
 #' @noRd
-episodic_ov_short_name_lookup <- function(pathogen) {
-  out <- pathogen
-  taxa <- episodic_ov_taxa()
-  bacterial <- pathogen %in% taxa$amr & grepl(" ", pathogen, fixed = TRUE)
-  if (any(bacterial)) {
-    out[bacterial] <- suppressMessages(suppressWarnings(
-      AMR::mo_shortname(pathogen[bacterial], language = NULL)
+episodic_ov_short_name_lookup <- function(pathogen, lang) {
+  out <- episodic_pathogen_display_name(pathogen, lang = lang)
+  mo <- episodic_pathogen_amr_code(pathogen)
+  # A genus is short already; only a name below it has a short form.
+  species <- !is.na(mo) & grepl(" ", pathogen, fixed = TRUE)
+  if (any(species)) {
+    out[species] <- suppressMessages(suppressWarnings(
+      AMR::mo_shortname(mo[species], language = episodic_lang_base(lang), keep_synonyms = TRUE)
     ))
   }
-  # Viruses and resistance groups are not in the AMR package: their short
-  # name, where they have one, comes from the pathogen catalogue.
-  known <- match(pathogen, names(taxa$short))
-  out[!is.na(known)] <- taxa$short[known[!is.na(known)]]
+  id <- episodic_pathogen_catalogue_id(pathogen)
+  key <- paste0("pathogen.short.", id)
+  short <- !is.na(id) & key %in% names(episodic_i18n_load(episodic_language_fallback))
+  out[short] <- vapply(key[short], episodic_tr, character(1), lang = lang, USE.NAMES = FALSE)
   out
 }
 
-#' The formal taxon names, read once per R process
+#' The catalogue id of a stored pathogen name, `NA` for any other name
 #' @keywords internal
 #' @noRd
-episodic_ov_taxa <- function() {
-  if (is.null(episodic_ov_cache$taxa)) {
-    catalogue <- episodic_pathogen_catalogue()$pathogens
-    keep <- !is.na(catalogue$short_name) & nzchar(catalogue$short_name)
-    virus <- catalogue$kind == "virus"
-    abbreviation <- ifelse(keep, catalogue$short_name, catalogue$ictv_abbreviation)
-    episodic_ov_cache$taxa <- list(
-      amr = AMR::microorganisms$fullname,
-      genera = catalogue$name[catalogue$rank == "genus" & catalogue$name %in% catalogue$ictv_genus],
-      short = stats::setNames(catalogue$short_name[keep], catalogue$name[keep]),
-      virus = stats::setNames(abbreviation[virus], catalogue$name[virus])
+episodic_pathogen_catalogue_id <- function(pathogen) {
+  catalogue <- episodic_pathogen_catalogue()$pathogens
+  catalogue$id[match(pathogen, catalogue$name)]
+}
+
+#' The AMR code of a stored pathogen name, `NA` for any other name
+#'
+#' A stored name is the AMR package's own full name, so this is an exact
+#' lookup in `AMR::microorganisms` and never a name recognition. A
+#' synonym has a code of its own, which AMR's name functions keep with
+#' `keep_synonyms = TRUE`: a former name, shown as such beside the
+#' current one, stays itself.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_amr_code <- function(pathogen) {
+  if (is.null(episodic_ov_cache$amr)) {
+    episodic_ov_cache$amr <- stats::setNames(
+      as.character(AMR::microorganisms$mo),
+      AMR::microorganisms$fullname
     )
   }
-  episodic_ov_cache$taxa
+  unname(episodic_ov_cache$amr[pathogen])
+}
+
+#' Pathogen names per language, kept for the R process
+#'
+#' The AMR lookups are the slow part, so each distinct name is looked
+#' up once per language and kind (`"name"` or `"short"`).
+#' @param lookup A function of `(pathogen, lang)` for the names not yet
+#'   known.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_names_cached <- function(kind, pathogen, lang, lookup) {
+  pathogen <- as.character(pathogen)
+  slot <- paste(kind, episodic_lang(lang))
+  known <- episodic_ov_cache$names[[slot]] %||% character(0)
+  todo <- setdiff(unique(pathogen[!is.na(pathogen)]), names(known))
+  if (length(todo) > 0) {
+    known <- c(known, stats::setNames(lookup(todo, lang), todo))
+    if (is.null(episodic_ov_cache$names)) episodic_ov_cache$names <- list()
+    episodic_ov_cache$names[[slot]] <- known
+  }
+  out <- unname(known[pathogen])
+  out[is.na(pathogen)] <- NA_character_
+  out
 }
 
 episodic_ov_cache <- new.env(parent = emptyenv())
@@ -127,13 +159,13 @@ episodic_ov_cache <- new.env(parent = emptyenv())
 #' A pathogen name as HTML, italicised where it is a taxon
 #' @keywords internal
 #' @noRd
-episodic_ov_taxon <- function(pathogen) {
+episodic_ov_taxon <- function(pathogen, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   # An abbreviated species ("C. difficile") is not a name the
   # italicising helper knows, so it is italicised here.
   if (grepl("^[A-Z][a-z]?\\. [a-z]+$", pathogen)) {
     return(shiny::tags$em(pathogen))
   }
-  shiny::HTML(episodic_ui_italicise_taxon(pathogen))
+  shiny::HTML(episodic_ui_italicise_taxon(pathogen, lang = lang))
 }
 
 #' A segmented control; the browser keeps which segment is on
@@ -192,7 +224,7 @@ episodic_ov_stepper <- function(weeks, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 #' three reads for the whole list, never one per outbreak.
 #' @keywords internal
 #' @noRd
-episodic_ov_rail_data <- function(con, open, asof = episodic_app_data_asof(con)) {
+episodic_ov_rail_data <- function(con, open, asof = episodic_app_data_asof(con), lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   if (nrow(open) == 0) {
     return(open)
   }
@@ -248,7 +280,7 @@ episodic_ov_rail_data <- function(con, open, asof = episodic_app_data_asof(con))
   )
   until <- snooze$snooze_until[match(ids, snooze$cluster_id)]
   open$snoozed <- !is.na(until) & as.Date(substr(until, 1, 10)) > asof
-  open$short <- episodic_ov_short_name(open$pathogen)
+  open$short <- episodic_ov_short_name(open$pathogen, lang = lang)
   open
 }
 
@@ -395,7 +427,7 @@ episodic_ui_ov_rail_groups <- function(rows, lang, can_assess, kind = "outbreak"
           },
           shiny::tags$span(
             class = "episodic-ov-group-name",
-            episodic_ov_taxon(group$short[1])
+            episodic_ov_taxon(group$short[1], lang = lang)
           ),
           if (multi) {
             shiny::tags$span(
@@ -436,10 +468,10 @@ episodic_ui_ov_rail_row <- function(row, lang, can_assess, kind = "outbreak") {
     `data-ov-unassessed` = if (identical(row$state, "new")) "1" else "0",
     `data-ov-changed` = if (as.logical(row$changed_since_assessment) %in% TRUE) "1" else "0",
     `data-ov-snoozed` = if (isTRUE(row$snoozed)) "1" else "0",
-    `data-ov-find` = tolower(paste(row$pathogen, row$short, row$place, ref)),
+    `data-ov-find` = tolower(paste(row$pathogen, episodic_pathogen_display_name(row$pathogen, lang = lang), row$short, row$place, ref)),
     `data-ov-ref` = ref,
     `data-ov-pathogen` = row$short,
-    `data-ov-pathogen-html` = episodic_ui_italicise_taxon(row$short),
+    `data-ov-pathogen-html` = episodic_ui_italicise_taxon(row$short, lang = lang),
     `data-ov-place` = row$place,
     if (can_assess) {
       shiny::tags$input(
@@ -556,7 +588,7 @@ episodic_ui_ov_header <- function(m, lang, can_report = TRUE) {
       episodic_tr_html(
         "ov.header.others_now",
         html = list(
-          pathogen = episodic_ui_italicise_taxon(m$pathogen),
+          pathogen = episodic_ui_italicise_taxon(m$pathogen, lang = lang),
           refs = episodic_ui_cluster_links(m$others, "outbreak", lang = lang)
         ),
         lang = lang
@@ -571,7 +603,7 @@ episodic_ui_ov_header <- function(m, lang, can_report = TRUE) {
         class = "episodic-ov-title-row",
         shiny::tags$h1(
           class = "episodic-ov-title",
-          episodic_ui_pathogen_title(m$pathogen),
+          episodic_ui_pathogen_title(m$pathogen, lang = lang),
           " ",
           shiny::tags$span(class = "episodic-ov-ref", m$ref)
         ),
@@ -1247,7 +1279,7 @@ episodic_ui_ov_related <- function(m, lang) {
       text = episodic_tr_html(
         if (nrow(earlier) == 1) "ov.context.earlier_text_one" else "ov.context.earlier_text",
         n = nrow(earlier),
-        html = list(pathogen = episodic_ui_italicise_taxon(m$pathogen), list = shiny::HTML(list_text)),
+        html = list(pathogen = episodic_ui_italicise_taxon(m$pathogen, lang = lang), list = shiny::HTML(list_text)),
         lang = lang
       )
     )
@@ -1316,7 +1348,7 @@ episodic_ui_ov_context <- function(m, lang) {
       shiny::tags$div(class = "episodic-ov-history", `data-ov-chart` = "history"),
       shiny::tags$div(
         class = "episodic-ov-legend episodic-ov-legend-start",
-        shiny::tags$span(shiny::tags$i(class = "episodic-ov-swatch episodic-ov-fill-primary"), episodic_ov_taxon(m$pathogen)),
+        shiny::tags$span(shiny::tags$i(class = "episodic-ov-swatch episodic-ov-fill-primary"), episodic_ov_taxon(m$pathogen, lang = lang)),
         shiny::tags$span(shiny::tags$i(class = "episodic-ov-swatch episodic-ov-fill-other"), episodic_tr("ov.hist.other", lang = lang))
       )
     )
@@ -1433,10 +1465,10 @@ episodic_ov_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
     list(
       id = m$id,
       ref = m$ref,
-      pathogen = m$pathogen,
+      pathogen = episodic_pathogen_display_name(m$pathogen, lang = lang),
       # Escaped by the helper, with the taxon in italics: the script puts
       # it in as markup wherever a sentence names the pathogen.
-      pathogenHtml = episodic_ui_italicise_taxon(m$pathogen),
+      pathogenHtml = episodic_ui_italicise_taxon(m$pathogen, lang = lang),
       place = m$place,
       historyPlace = episodic_ov_history_place(m, lang),
       depth = match(m$level, levels),
@@ -1484,7 +1516,7 @@ episodic_ov_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 episodic_ov_history_tips <- function(m, lang) {
   h <- m$history
   d <- as.Date(h$month_start)
-  short <- episodic_ov_short_name(m$pathogen)
+  short <- episodic_ov_short_name(m$pathogen, lang = lang)
   # The month the data run up to, unless they reach its last day.
   asof <- as.Date(m$asof)
   h$partial <- !is.na(asof) & d == episodic_view_month_start(asof) &

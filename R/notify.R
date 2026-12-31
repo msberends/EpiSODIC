@@ -358,10 +358,11 @@ episodic_notify_build_new_clusters <- function(details,
         lang = lang
       )
     }
+    pathogen <- episodic_pathogen_display_name(row$pathogen, lang = lang)
     line <- episodic_tr(
       "notif.cluster_line",
       ref = ref,
-      pathogen = row$pathogen,
+      pathogen = pathogen,
       location = location,
       cases = cases_str,
       expected = expected_str,
@@ -411,7 +412,7 @@ episodic_notify_build_new_clusters <- function(details,
         id_cell,
         "</td>",
         td_text,
-        episodic_html_escape(row$pathogen),
+        episodic_html_escape(pathogen),
         "</td>",
         td_text,
         episodic_html_escape(location),
@@ -443,7 +444,7 @@ episodic_notify_build_new_clusters <- function(details,
     teams_facts <- c(
       teams_facts,
       list(list(
-        title = paste0(ref, " \u00b7 ", row$pathogen, " \u00b7 ", location),
+        title = paste0(ref, " \u00b7 ", pathogen, " \u00b7 ", location),
         value = summary_str
       ))
     )
@@ -452,7 +453,7 @@ episodic_notify_build_new_clusters <- function(details,
       paste0(
         if (is.null(url)) ref else paste0("<", url, "|", ref, ">"),
         " *",
-        row$pathogen,
+        pathogen,
         "* \u00b7 ",
         location,
         ": ",
@@ -822,7 +823,11 @@ episodic_notify_build_pathogen_names <- function(names,
           if (!is.na(suggestion[i])) {
             paste0(
               "; ",
-              episodic_tr("notif.pathogen_names.suggestion", pathogen = suggestion[i], lang = lang)
+              episodic_tr(
+                "notif.pathogen_names.suggestion",
+                pathogen = episodic_pathogen_display_name(suggestion[i], lang = lang),
+                lang = lang
+              )
             )
           } else {
             ""

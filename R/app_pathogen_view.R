@@ -134,7 +134,8 @@ episodic_pv_verdicts <- function(con, cluster_ids) {
 #' @noRd
 episodic_app_pathogens <- function(con,
                                    geography = episodic_geography_config(),
-                                   asof = episodic_app_data_asof(con)) {
+                                   asof = episodic_app_data_asof(con),
+                                   lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   if (!DBI::dbExistsTable(con, "episodic_cache_pathogen")) {
     return(NULL)
   }
@@ -188,7 +189,7 @@ episodic_app_pathogens <- function(con,
     e <- open[open$pathogen_id == id & open$scale == "epidemic", , drop = FALSE]
     if (nrow(e) == 0) NA_integer_ else e$cluster_id[which.max(e$priority_score)]
   }, integer(1))
-  p$short <- episodic_ov_short_name(p$pathogen)
+  p$short <- episodic_ov_short_name(p$pathogen, lang = lang)
   rank <- c(very_high = 5, high = 4, medium = 3, low = 2, baseline = 0)
   p$band_rank <- ifelse(is.na(p$band), 0, unname(rank[p$band]))
   p$band_rank[is.na(p$band_rank)] <- 0

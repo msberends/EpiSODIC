@@ -459,12 +459,11 @@ test_that("episodic_ui_code_join() wraps each item in <code> and escapes, HTML-s
   expect_equal(episodic_ui_code_join("a&b<c>"), "<code>a&amp;b&lt;c&gt;</code>")
 })
 
-test_that("episodic_ui_info_screen() renders in every shipped language and names every detector as a link", {
+test_that("episodic_ui_info_screen() renders in every shipped language and leaves the detectors to their modal", {
   for (lang in c("nl", "en", "es", "fr", "de", "zh", "hi", "ar")) {
     html <- as.character(episodic_ui_info_screen(lang = lang))
     for (detector in c("farrington", "cusum", "same_place", "rare_trigger", "mem")) {
-      expect_true(grepl(episodic_ui_detector_links(detector, lang = lang), html, fixed = TRUE))
-      expect_false(grepl(sprintf("<code>%s", detector), html, fixed = TRUE))
+      expect_false(grepl(episodic_tr(paste0("detectors.about.", detector), lang = lang), html, fixed = TRUE))
     }
     # a translation miss falls through to episodic_tr()'s "[[key]]" placeholder
     expect_false(grepl("[[", html, fixed = TRUE))

@@ -55,10 +55,10 @@ episodic_app_package_meta <- function() {
 
 #' The "Info" screen
 #'
-#' Reference material - what the detection algorithms actually do, what
-#' the cluster states mean, who can see and do what - in one place. A
-#' detector's name anywhere in the app opens the same explanation in a
-#' modal (`episodic_ui_detectors_modal()`).
+#' Reference material - what the cluster states mean, who can see and do
+#' what - in one place. The detectors are explained in a modal that a
+#' detector's name anywhere in the app opens
+#' (`episodic_ui_detectors_modal()`).
 #'
 #' It also answers the question no other screen does: what the
 #' instance's own `EPISODIC_*` reference files actually delivered. An
@@ -157,11 +157,6 @@ episodic_ui_info_screen <- function(con = NULL,
       episodic_tr("info.intro", lang = lang)
     ),
     episodic_ui_panel(
-      episodic_tr("info.algorithms.title", lang = lang),
-      note = shiny::HTML(episodic_tr("info.algorithms.note", lang = lang)),
-      episodic_ui_info_algorithms_table(lang = lang)
-    ),
-    episodic_ui_panel(
       episodic_tr("info.states.title", lang = lang),
       episodic_ui_info_states_table(lang = lang)
     ),
@@ -217,36 +212,6 @@ episodic_ui_info_instance <- function(con, lang = Sys.getenv("EPISODIC_LANGUAGE"
         shiny::tags$code(id)
       )
     }
-  )
-}
-
-#' @keywords internal
-#' @noRd
-episodic_ui_info_algorithms_table <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  shiny::tags$table(
-    class = "episodic-table",
-    shiny::tags$thead(shiny::tags$tr(
-      shiny::tags$th(episodic_tr("info.algorithms.col.name", lang = lang)),
-      shiny::tags$th(episodic_tr("info.algorithms.col.type", lang = lang)),
-      shiny::tags$th(episodic_tr("info.algorithms.col.how", lang = lang))
-    )),
-    shiny::tags$tbody(
-      lapply(episodic_detector_register(), function(d) {
-        shiny::tags$tr(
-          shiny::tags$td(shiny::HTML(
-            episodic_ui_detector_links(d$detector, lang = lang)
-          )),
-          shiny::tags$td(episodic_tr(
-            paste0("info.algorithms.type.", d$type),
-            lang = lang
-          )),
-          shiny::tags$td(shiny::HTML(episodic_tr(
-            paste0("info.algorithms.", d$detector),
-            lang = lang
-          )))
-        )
-      })
-    )
   )
 }
 

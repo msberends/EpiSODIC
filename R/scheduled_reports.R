@@ -374,7 +374,7 @@ episodic_scheduled_report_build <- function(details,
   title <- episodic_tr(
     "scheduled_report.email_subject",
     ref = ref,
-    pathogen = details$pathogen,
+    pathogen = episodic_pathogen_display_name(details$pathogen, lang = lang),
     location = location,
     lang = lang
   )
@@ -387,7 +387,7 @@ episodic_scheduled_report_build <- function(details,
     p_open(),
     episodic_tr(
       "scheduled_report.email_intro",
-      pathogen = episodic_html_escape(details$pathogen),
+      pathogen = episodic_html_escape(episodic_pathogen_display_name(details$pathogen, lang = lang)),
       location = episodic_html_escape(location),
       period = episodic_html_escape(period_str),
       lang = lang

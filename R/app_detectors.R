@@ -26,7 +26,7 @@
 #'
 #' @return A list of lists: `detector` (the stored name), `label` (the name
 #'   shown, `NULL` where it is a word and so translated) and `type` (the
-#'   `info.algorithms.type.*` key suffix).
+#'   `detectors.type.*` key suffix).
 #' @keywords internal
 #' @noRd
 episodic_detector_register <- function() {
@@ -270,7 +270,7 @@ episodic_ui_detector_fires <- function(detector,
       lang = lang
     )
   }
-  taxa <- function(x) episodic_ui_italicise_taxon(x)
+  taxa <- function(x) episodic_ui_italicise_taxon(x, lang = lang)
 
   # Both hold back alarms of Farrington and CUSUM, and neither is on by
   # default, so each is said only where it is.
@@ -402,7 +402,7 @@ episodic_ui_detector_entry <- function(entry,
       episodic_detector_label(detector, lang = lang),
       shiny::tags$span(
         class = "episodic-detector-entry-type",
-        episodic_tr(paste0("info.algorithms.type.", entry$type), lang = lang)
+        episodic_tr(paste0("detectors.type.", entry$type), lang = lang)
       )
     ),
     if (!enabled) {
@@ -412,7 +412,7 @@ episodic_ui_detector_entry <- function(entry,
       )
     },
     shiny::tags$p(shiny::HTML(episodic_tr(
-      paste0("info.algorithms.", detector),
+      paste0("detectors.about.", detector),
       lang = lang
     ))),
     if (!is.null(config) && identical(detector, "farrington")) {
