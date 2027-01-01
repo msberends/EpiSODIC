@@ -124,6 +124,12 @@ illustrative, chosen for the demo, not estimates for any setting.
 A fourth, \verb{<name>-detection.log}, holds the detection runs' full
 progress trace, which the console summarises in one line per step.
 
+The console names the three parts of EpiSODIC in turn: the EpiSODIC
+Generator and the cases it made (or your own, when \code{cases} is given),
+the EpiSODIC Detector and the outbreaks and epidemics it leaves open,
+as the App counts them, and the EpiSODIC App with the account to sign
+in with.
+
 They are left in place, so a database built with \code{launch = FALSE} can
 be re-opened later with the same geography by setting \code{EPISODIC_DB},
 \code{EPISODIC_CONFIG}, \code{EPISODIC_PC_PROVINCE_MAP},

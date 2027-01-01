@@ -109,6 +109,12 @@
 #' A fourth, `<name>-detection.log`, holds the detection runs' full
 #' progress trace, which the console summarises in one line per step.
 #'
+#' The console names the three parts of EpiSODIC in turn: the EpiSODIC
+#' Generator and the cases it made (or your own, when `cases` is given),
+#' the EpiSODIC Detector and the outbreaks and epidemics it leaves open,
+#' as the App counts them, and the EpiSODIC App with the account to sign
+#' in with.
+#'
 #' They are left in place, so a database built with `launch = FALSE` can
 #' be re-opened later with the same geography by setting `EPISODIC_DB`,
 #' `EPISODIC_CONFIG`, `EPISODIC_PC_PROVINCE_MAP`,
@@ -187,9 +193,6 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     cases <- episodic_resolve_data(cases)
     if (!supplied_run_date) {
       run_date <- episodic_demo_run_date(cases)
-      cli::cli_alert_info(
-        "Running detection as of {format(run_date)}, the last day your case data covers."
-      )
     }
   }
   if (!supplied_cases) {
@@ -201,10 +204,6 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     if (!supplied_denominators) {
       denominators <- bundled$denominators
     }
-    cli::cli_alert_info(paste0(
-      "Demo data: {format(nrow(cases), big.mark = ',')} synthetic cases from ",
-      "{format(min(as.Date(cases$sample_date)))} to {format(bundled$run_date)}"
-    ))
   }
   run_dates <- if (supplied_cases) {
     as.Date(run_date)
@@ -262,7 +261,20 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
   # that is what a scheduled run's log is for, not what somebody trying
   # the system out wants to scroll through. It goes to a file beside the
   # database, and the console shows one line per step.
+  # Each of the three parts of EpiSODIC under its own name, since the
+  # demo is where most people first meet them: what the Generator made,
+  # what the Detector found in it, and the App to assess it in.
+  episodic_demo_say_cases(cases, generated = !supplied_cases)
+  cli::cli_rule(
+    left = cli::style_bold("EpiSODIC Detector"),
+    right = "finds outbreaks and epidemics"
+  )
+  if (supplied_cases && !supplied_run_date) {
+    cli::cli_alert_info("Detecting as of {format(run_date)}, the last day your case data covers")
+  }
   episodic_demo_detect(db_path, cases, denominators, run_dates, log = demo$log)
+  episodic_demo_say_found(db_path)
+  cli::cli_alert_info("Detection log: {.path {demo$log}}")
 
   episodic_add_user(
     db_path = db_path,
@@ -279,12 +291,19 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     # the sign-in path of a package other people deploy.
     must_change = FALSE
   )
-  cli::cli_rule(left = "EpiSODIC demo ready")
-  cli::cli_alert_success(
-    "EpiSODIC demo account (admin): username {.strong {username}}, password {.strong {password}}"
+  cli::cli_rule(
+    left = cli::style_bold("EpiSODIC App"),
+    right = "assess, classify, report"
   )
-  cli::cli_alert_info("Detection log: {.path {demo$log}}")
-  cli::cli_text("To re-open this demo later, with its geography:")
+  if (isTRUE(launch)) {
+    cli::cli_alert_success("Starting the App")
+  } else {
+    cli::cli_alert_success("The App is ready")
+  }
+  cli::cli_bullets(c(
+    " " = "Sign in as {.strong {username}}, password {.strong {password}} (admin)",
+    " " = "To re-open this demo later, with its geography:"
+  ))
   cli::cli_code(c(
     paste0("Sys.setenv("),
     paste0("  EPISODIC_DB = \"", db_path, "\","),
@@ -347,6 +366,91 @@ episodic_demo_restore <- function(env_old, seed_old) {
 #' @noRd
 episodic_demo_written <- function(db_path) {
   c(unname(unlist(episodic_demo_files(db_path))), paste0(db_path, c("-wal", "-shm")))
+}
+
+#' Say what the demo detects on, under the EpiSODIC Generator's name
+#'
+#' The bundled cases are the Generator's, with outbreaks seeded in them;
+#' somebody's own extract is announced as theirs, not as the Generator's.
+#'
+#' @param cases The case data the demo detects on.
+#' @param generated Whether they are the bundled, generated ones.
+#' @return Invisible `NULL`.
+#' @keywords internal
+#' @noRd
+episodic_demo_say_cases <- function(cases, generated) {
+  # Grouped for reading, so cli is told the count apart from its text.
+  n_cases <- nrow(cases)
+  n_cases_text <- format(n_cases, big.mark = ",")
+  n_pathogens <- length(unique(cases$pathogen))
+  n_institutions <- length(unique(cases$institution_key))
+  dates <- as.Date(cases$sample_date)
+  from <- format(min(dates, na.rm = TRUE))
+  to <- format(max(dates, na.rm = TRUE))
+  if (generated) {
+    cli::cli_rule(
+      left = cli::style_bold("EpiSODIC Generator"),
+      right = "synthetic cases with known outbreaks"
+    )
+  } else {
+    cli::cli_rule(left = cli::style_bold("Your case data"))
+  }
+  cli::cli_alert_success(paste0(
+    "Cases retrieved: {n_cases_text} {cli::qty(n_cases)}", if (generated) "synthetic " else "",
+    "case{?s} of {n_pathogens} pathogen{?s} from {n_institutions} institution{?s}, ",
+    "{from} to {to}"
+  ))
+  invisible(NULL)
+}
+
+#' Say what the demo's detection leaves open, as the App counts it
+#'
+#' The same two lists the App's navigation bar counts
+#' (`episodic_app_open_clusters()`, `episodic_app_open_epidemics()`), so
+#' the numbers here are the ones the App opens with.
+#'
+#' @param db_path The demo database.
+#' @return Invisible `NULL`.
+#' @keywords internal
+#' @noRd
+episodic_demo_say_found <- function(db_path) {
+  con <- episodic_db_connect(db_path)
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+  outbreaks <- episodic_app_open_clusters(con, lang = "en")
+  epidemics <- episodic_app_open_epidemics(con, lang = "en")
+  n_outbreaks <- nrow(outbreaks)
+  n_epidemics <- nrow(epidemics)
+  if (n_outbreaks + n_epidemics == 0) {
+    cli::cli_alert_info("No outbreak or epidemic is open at the end of the runs")
+    return(invisible(NULL))
+  }
+  cli::cli_alert_success(paste0(
+    "Found {n_outbreaks} open outbreak{?s} and {n_epidemics} open epidemic{?s}, ",
+    "ready to assess"
+  ))
+  by_pathogen <- function(rows) {
+    names <- episodic_ov_short_name(rows$pathogen, lang = "en")
+    counts <- sort(table(names), decreasing = TRUE)
+    paste0(names(counts), " (", as.integer(counts), ")", collapse = ", ")
+  }
+  found <- c(
+    if (n_outbreaks > 0) paste0("Outbreaks: ", by_pathogen(outbreaks)),
+    if (n_epidemics > 0) {
+      paste0(
+        if (n_epidemics == 1) "Epidemic: " else "Epidemics: ",
+        paste0(
+          episodic_ov_short_name(epidemics$pathogen, lang = "en"),
+          " (", sub("^pathogen_", "", epidemics$level), ")",
+          collapse = ", "
+        )
+      )
+    }
+  )
+  # Interpolated, not passed as format strings: a pathogen name is text.
+  for (line in found) {
+    cli::cli_bullets(c(" " = "{line}"))
+  }
+  invisible(NULL)
 }
 
 #' Run the demo's detection, once or as a replay of daily runs

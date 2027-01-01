@@ -88,7 +88,15 @@ test_that("episodic_demo(launch = FALSE) sets up a working demo database in one 
       denominators = small_denominator
     )
   )
-  expect_true(any(grepl("demo account", shown)))
+  # Own cases are not the Generator's; the Detector and the App are
+  # named, in that order, with the account to sign in with.
+  at <- function(pattern) which(grepl(pattern, shown, fixed = TRUE))[1]
+  expect_false(any(grepl("EpiSODIC Generator", shown, fixed = TRUE)))
+  expect_lt(at("Your case data"), at("EpiSODIC Detector"))
+  expect_lt(at("EpiSODIC Detector"), at("EpiSODIC App"))
+  expect_true(any(grepl("Cases retrieved: ", shown, fixed = TRUE)))
+  expect_true(any(grepl("The App is ready", shown, fixed = TRUE)))
+  expect_true(any(grepl("Sign in as demo, password demo (admin)", shown, fixed = TRUE)))
   # The instructions to re-open it name the map as well, or a demo
   # re-opened by them has none.
   expect_true(any(grepl("EPISODIC_GEO_DATA", shown, fixed = TRUE)))
@@ -369,4 +377,15 @@ test_that("the epidemic rail shows each seasonal epidemic's band as its dossier 
   expect_equal(weeks$week_start[1], as.Date(season$onset_week_start))
   expect_equal(max(weeks$week_start), evaluated)
   expect_identical(seasonal$intensity_level[1], weeks$intensity_level[nrow(weeks)])
+})
+
+test_that("the demo's own cases are announced as the EpiSODIC Generator's", {
+  cases <- episodic_demo_data()$cases
+  shown <- testthat::capture_messages(episodic_demo_say_cases(cases, generated = TRUE))
+  expect_true(any(grepl("EpiSODIC Generator", shown, fixed = TRUE)))
+  expect_true(any(grepl(
+    paste0("Cases retrieved: ", format(nrow(cases), big.mark = ","), " synthetic cases of "),
+    shown,
+    fixed = TRUE
+  )))
 })
