@@ -101,35 +101,28 @@
     return String(Math.round(x * 10) / 10).replace(".", data.t.decimal || ".");
   }
 
-  /* The counts a season starts above and has ended at, as MEM set them
-     from the seasons before it, highest first. */
-  function limits(th, top) {
-    if (!th) { return []; }
-    return [
-      { v: th.pre, text: data.t.start_threshold, kind: "start" },
-      { v: th.post, text: data.t.end_threshold, kind: "end" }
-    ].filter(function (l) { return typeof l.v === "number" && l.v <= top; }).map(function (l) {
-      l.text = fmt(l.text, { x: decimal(l.v) });
-      return l;
-    }).sort(function (a, b) { return b.v - a.v; });
+  /* Whether the start threshold lies within the axis. The end threshold
+     is not drawn: the note under the chart gives both. */
+  function startDrawn(th, top) {
+    return !!th && typeof th.pre === "number" && th.pre <= top;
   }
 
-  /* Room on the right for the names of the bands and thresholds: the
-     longest of those drawn under the axis's top, at the axis text's
+  /* Room on the right for the names of the bands and the start
+     threshold: the longest of those drawn under the axis's top, at the axis text's
      size, or the given minimum. */
   function bandRoom(th, min, top) {
     var names = bands(th).filter(function (b) { return b.from < top; }).map(function (b) {
       return b.level === "very_high" ? fmt(data.t.very_high_from, { x: decimal(b.from) }) : data.levels[b.level];
-    }).concat(limits(th, top).map(function (l) { return l.text; }));
+    }).concat(startDrawn(th, top) ? [data.t.start_threshold] : []);
     if (!names.length) { return min; }
     var longest = Math.max.apply(null, names.map(function (n) { return String(n).length; }));
     return Math.max(min, Math.ceil(longest * 6.2) + 10);
   }
 
   function drawBands(th, g, y, x0, x1, top, label) {
-    /* The start and end thresholds are always named, moved apart where
-       they nearly coincide. A band's name moves within its own band to
-       stay clear of the others, and is left out where it cannot. */
+    /* The start threshold is always named. A band's name moves within
+       its own band to stay clear of the others, and is left out where it
+       cannot. */
     var gap = 12;
     var placed = [];
     var labels = [];
@@ -148,21 +141,15 @@
         labels.push({ y: ty, text: text, min: y(hi) + 6, max: b.level === "very_high" ? ty : y(b.from) });
       }
     });
-    var lines = limits(th, top);
-    lines.forEach(function (l) {
-      var line = { x1: x0, x2: x1, y1: y(l.v), y2: y(l.v), "class": "episodic-ev-limit episodic-ev-limit-" + l.kind };
-      g.appendChild(svg("line", line));
-    });
-    if (!label) { return; }
-    var ys = lines.map(function (l) { return y(l.v) + 4; });
-    if (ys.length === 2 && ys[1] - ys[0] < gap) {
-      var mid = (ys[0] + ys[1]) / 2;
-      ys = [mid - gap / 2, mid + gap / 2];
+    var start = startDrawn(th, top);
+    if (start) {
+      g.appendChild(svg("line", { x1: x0, x2: x1, y1: y(th.pre), y2: y(th.pre), "class": "episodic-ev-start" }));
     }
-    lines.forEach(function (l, i) {
-      placed.push(ys[i]);
-      g.appendChild(svg("text", { x: x1 + 4, y: ys[i], "class": "episodic-ev-band-label episodic-ev-limit-label" }, l.text));
-    });
+    if (!label) { return; }
+    if (start) {
+      placed.push(y(th.pre) + 4);
+      g.appendChild(svg("text", { x: x1 + 4, y: y(th.pre) + 4, "class": "episodic-ev-band-label" }, data.t.start_threshold));
+    }
     labels.reverse().forEach(function (l) {
       var free = function (v) {
         return v >= l.min && v <= l.max && placed.every(function (p) { return Math.abs(p - v) >= gap; });

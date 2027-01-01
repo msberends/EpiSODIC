@@ -558,6 +558,26 @@ episodic_ui_ev_tabs <- function(m, seasonal, lang) {
   )
 }
 
+#' MEM's start and end thresholds of a season, as a sentence
+#'
+#' @param th The thresholds, with `pre_epidemic` and `post_epidemic`, or
+#'   `NULL`.
+#' @return A string, or `NULL` where either threshold is not known.
+#' @keywords internal
+#' @noRd
+episodic_ev_limits_note <- function(th, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  values <- suppressWarnings(as.numeric(c(th$pre_epidemic, th$post_epidemic)))
+  if (length(values) != 2 || !all(is.finite(values))) {
+    return(NULL)
+  }
+  episodic_tr(
+    "ev.weekly.limits",
+    pre = episodic_ov_num(values[1], lang = lang),
+    post = episodic_ov_num(values[2], lang = lang),
+    lang = lang
+  )
+}
+
 #' @keywords internal
 #' @noRd
 episodic_ui_ev_weekly_card <- function(m, lang) {
@@ -585,6 +605,7 @@ episodic_ui_ev_weekly_card <- function(m, lang) {
   } else {
     episodic_tr("ev.weekly.note_plain", lang = lang)
   }
+  note <- paste(c(episodic_ev_limits_note(th, lang = lang), note), collapse = " ")
   shiny::tags$div(
     class = "episodic-ov-card episodic-ov-curve-card",
     shiny::tags$div(
@@ -778,6 +799,7 @@ episodic_ui_ev_unavailable <- function(m, lang) {
 #' @noRd
 episodic_ui_ev_seasons <- function(m, lang) {
   s <- m$seasons
+  limits <- episodic_ev_limits_note(m$thresholds, lang = lang)
   cur <- s$rows[[s$current]]
   earlier <- Filter(function(r) !r$current && r$used, s$rows)
   biggest <- if (length(earlier) > 0) earlier[[which.max(vapply(earlier, function(r) as.numeric(r$cases), numeric(1)))]] else NULL
@@ -877,7 +899,8 @@ episodic_ui_ev_seasons <- function(m, lang) {
         },
         if (!is.null(typ)) shiny::tags$span(shiny::tags$span(class = "episodic-ev-line episodic-ev-line-typical"), episodic_tr("ev.seasons.typical_legend", lang = lang)),
         if (!is.null(m$thresholds$intensity)) shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-bands-swatch"), episodic_ui_mem_link(episodic_tr("ev.seasons.bands_legend", lang = lang), lang = lang))
-      )
+      ),
+      if (!is.null(limits)) shiny::tags$div(class = "episodic-ov-hint episodic-ov-curve-note", episodic_ui_mem_link(limits, lang = lang))
     ),
     episodic_ui_ev_season_table(m, lang = lang)
   )
@@ -1136,12 +1159,12 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE"), co
   th <- m$thresholds
   th_json <- function(th) {
     if (!is.null(th$pre_epidemic)) {
-      list(pre = th$pre_epidemic, post = th$post_epidemic, medium = th$intensity[["medium"]], high = th$intensity[["high"]], very_high = th$intensity[["very_high"]])
+      list(pre = th$pre_epidemic, medium = th$intensity[["medium"]], high = th$intensity[["high"]], very_high = th$intensity[["very_high"]])
     }
   }
-  # The axes reach the start and end thresholds also in a season that
-  # stays below them: how far below is what the line is there to show.
-  limits <- function(th) suppressWarnings(as.numeric(c(th$pre_epidemic, th$post_epidemic)))
+  # The axes reach the start threshold also in a season that stays below
+  # it: how far below is what the line is there to show.
+  start_of <- function(th) suppressWarnings(as.numeric(th$pre_epidemic))
   levels <- c("low", "medium", "high", "very_high", "baseline")
   colours <- stats::setNames(lapply(levels, episodic_ui_intensity_colour), levels)
   level_names <- stats::setNames(lapply(levels, function(lv) tolower(episodic_tr(paste0("pathogen.intensity.", lv), lang = lang))), levels)
@@ -1185,10 +1208,10 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE"), co
       levels = level_names,
       overlay = overlay,
       axis = list(
-        weekly = episodic_ui_axis_breaks(max(w$n_cases, w$nowcast_high, limits(th), 0, na.rm = TRUE)),
+        weekly = episodic_ui_axis_breaks(max(w$n_cases, w$nowcast_high, start_of(th), 0, na.rm = TRUE)),
         overlay = if (!is.null(s)) {
           shown <- Filter(function(r) isTRUE(r$used) || isTRUE(r$current), s$rows)
-          values <- suppressWarnings(as.numeric(unlist(c(lapply(shown, function(r) r$n), s$typical$upper, limits(m$overlay_thresholds %||% th)))))
+          values <- suppressWarnings(as.numeric(unlist(c(lapply(shown, function(r) r$n), s$typical$upper, start_of(m$overlay_thresholds %||% th)))))
           episodic_ui_axis_breaks(max(c(values, 0), na.rm = TRUE))
         }
       ),
@@ -1196,7 +1219,6 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE"), co
       t = list(
         very_high_from = episodic_tr("ev.weekly.very_high_from", lang = lang),
         start_threshold = episodic_tr("ev.weekly.start_threshold", lang = lang),
-        end_threshold = episodic_tr("ev.weekly.end_threshold", lang = lang),
         # The language's decimal mark, for the numbers the browser writes.
         decimal = substr(episodic_format_number(1.5, digits = 1, lang = lang), 2, 2),
         week = episodic_tr("ev.week_short", lang = lang),

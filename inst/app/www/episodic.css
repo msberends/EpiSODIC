@@ -3969,14 +3969,10 @@ dl.episodic-settings dd { margin: 0; }
   font-size: 10.5px;
   fill: var(--episodic-muted);
 }
-.episodic-ev-limit {
-  stroke: var(--episodic-ink);
-  stroke-width: 1.3;
-}
-.episodic-ev-limit-end { stroke-dasharray: 6 4; }
-.episodic-ev-limit-label {
-  font-weight: 600;
-  fill: var(--episodic-ink);
+.episodic-ev-start {
+  stroke: var(--episodic-muted);
+  stroke-width: 1;
+  stroke-opacity: 0.55;
 }
 .episodic-ev-now {
   font-size: 12px;

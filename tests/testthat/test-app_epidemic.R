@@ -225,24 +225,29 @@ test_that("the doubling time under an Rt follows from that Rt, and is left out w
   expect_identical(episodic_rt_doubling_days(rt(1.1, 0.9, 1.3), si), NA_real_)
 })
 
-test_that("both charts get the season's start and end thresholds, with or without intensity, and an axis that reaches them", {
+test_that("the charts get the season's start threshold, with or without intensity, and an axis that reaches it", {
   m <- ev_model()
   j <- jsonlite::fromJSON(episodic_ev_chart_json(m, "en"))
   expect_equal(j$thresholds$pre, 20)
-  expect_equal(j$thresholds$post, 18)
-  expect_identical(j$t$start_threshold, "start threshold {x}")
-  expect_identical(j$t$end_threshold, "end threshold {x}")
+  expect_identical(j$t$start_threshold, "start threshold")
 
   # MEM can give a start and an end without its intensity levels.
   m$thresholds <- list(pre_epidemic = 900, post_epidemic = 950, intensity = NULL)
   j <- jsonlite::fromJSON(episodic_ev_chart_json(m, "en"))
   expect_equal(j$thresholds$pre, 900)
-  expect_equal(j$thresholds$post, 950)
   expect_null(j$thresholds$medium)
-  expect_gte(max(j$axis$weekly), 950)
+  expect_gte(max(j$axis$weekly), 900)
 
   m["thresholds"] <- list(NULL)
   j <- jsonlite::fromJSON(episodic_ev_chart_json(m, "en"))
   expect_null(j$thresholds)
   expect_lt(max(j$axis$weekly), 900)
+})
+
+test_that("the start and end thresholds are given under the weekly chart, and nothing where one is unknown", {
+  m <- ev_model()
+  html <- gsub("<[^>]+>", "", as.character(episodic_ui_ev_weekly_card(m, lang = "en")))
+  expect_match(html, "start threshold 20, end threshold 18 cases per week", fixed = TRUE)
+  expect_null(episodic_ev_limits_note(NULL, lang = "en"))
+  expect_null(episodic_ev_limits_note(list(pre_epidemic = 20, post_epidemic = NA), lang = "en"))
 })

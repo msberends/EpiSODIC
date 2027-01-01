@@ -752,7 +752,7 @@ episodic_ui_pv_weekly_card <- function(m, lang) {
       lang = lang
     )
   } else if (m$seasonal) {
-    episodic_tr("pv.weekly.note_no_mem", lang = lang)
+    episodic_ev_limits_note(th, lang = lang) %||% episodic_tr("pv.weekly.note_no_mem", lang = lang)
   } else {
     episodic_tr("pv.weekly.note_plain", lang = lang)
   }
