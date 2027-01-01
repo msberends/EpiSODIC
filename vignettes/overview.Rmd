@@ -71,7 +71,7 @@ The **Pathogens** screen describes one pathogen across the whole catchment over 
 
 The headline states what the period shows, in rules agreed on beforehand: the latest or the peak week, the comparison with the same weeks of the year before, where the pathogen stands against the MEM thresholds and the typical onset, whether a season was declared, and which signals are open and how many of them are not yet assessed. Below it:
 
-- weekly incidence, with the Moving Epidemic Method's start threshold and its medium, high and very high intensity bands drawn on it, fitted only on the seasons *before* the one being looked at;
+- weekly incidence, with the Moving Epidemic Method's start and end thresholds and its medium, high and very high intensity bands drawn on it, fitted only on the seasons *before* the one being looked at;
 - the season laid over earlier seasons on a shared week-of-season axis, with the typical season beside it, so "earlier", "later", "bigger" and "smaller" can be read directly;
 - the cases per institution, by age and sex against earlier weeks, and by area;
 - the outbreaks and epidemics of the period, each with its verdict, as the way back to the operational screens;

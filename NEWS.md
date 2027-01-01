@@ -17,6 +17,7 @@
 - An epidemic's assessment offers its five classifications and, separately, a season declaration with the MEM onset as evidence
 - New Institutions screen: each institution's outbreaks with classification and rationale, against institutions of the same kind and against its positives per pathogen
 - Rebuilt Pathogens screen: the pathogens active in the last eight weeks, each with its weekly course against the MEM thresholds, earlier seasons, signals and who it reaches; its headline never says a season started unless one was declared
+- Both weekly charts and both season comparisons draw the start and end threshold MEM set for the season as labelled lines, also where MEM gives no intensity bands
 - Estimates stand where they are read: the end-of-outbreak probability in the Case-free card, the chances of growth and of being past the peak in the Growth card, and expected recent counts as a dashed outline in the chart
 - An epidemic's Rt card gives the doubling or halving time when Rt is clearly above or below 1, and its latest week says how many cases to expect once all results are in
 - Every chart has an immediate tooltip: ISO week, the days an Rt covers, positives beside tests, the signal threshold, incomplete weeks, and a case's sex and age

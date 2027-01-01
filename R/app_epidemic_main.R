@@ -1135,10 +1135,13 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE"), co
   w <- m$weekly
   th <- m$thresholds
   th_json <- function(th) {
-    if (!is.null(th$intensity)) {
-      list(pre = th$pre_epidemic, medium = th$intensity[["medium"]], high = th$intensity[["high"]], very_high = th$intensity[["very_high"]])
+    if (!is.null(th$pre_epidemic)) {
+      list(pre = th$pre_epidemic, post = th$post_epidemic, medium = th$intensity[["medium"]], high = th$intensity[["high"]], very_high = th$intensity[["very_high"]])
     }
   }
+  # The axes reach the start and end thresholds also in a season that
+  # stays below them: how far below is what the line is there to show.
+  limits <- function(th) suppressWarnings(as.numeric(c(th$pre_epidemic, th$post_epidemic)))
   levels <- c("low", "medium", "high", "very_high", "baseline")
   colours <- stats::setNames(lapply(levels, episodic_ui_intensity_colour), levels)
   level_names <- stats::setNames(lapply(levels, function(lv) tolower(episodic_tr(paste0("pathogen.intensity.", lv), lang = lang))), levels)
@@ -1182,16 +1185,18 @@ episodic_ev_chart_json <- function(m, lang = Sys.getenv("EPISODIC_LANGUAGE"), co
       levels = level_names,
       overlay = overlay,
       axis = list(
-        weekly = episodic_ui_axis_breaks(max(w$n_cases, w$nowcast_high, 0, na.rm = TRUE)),
+        weekly = episodic_ui_axis_breaks(max(w$n_cases, w$nowcast_high, limits(th), 0, na.rm = TRUE)),
         overlay = if (!is.null(s)) {
           shown <- Filter(function(r) isTRUE(r$used) || isTRUE(r$current), s$rows)
-          values <- suppressWarnings(as.numeric(unlist(c(lapply(shown, function(r) r$n), s$typical$upper))))
+          values <- suppressWarnings(as.numeric(unlist(c(lapply(shown, function(r) r$n), s$typical$upper, limits(m$overlay_thresholds %||% th)))))
           episodic_ui_axis_breaks(max(c(values, 0), na.rm = TRUE))
         }
       ),
       months = unname(months),
       t = list(
         very_high_from = episodic_tr("ev.weekly.very_high_from", lang = lang),
+        start_threshold = episodic_tr("ev.weekly.start_threshold", lang = lang),
+        end_threshold = episodic_tr("ev.weekly.end_threshold", lang = lang),
         # The language's decimal mark, for the numbers the browser writes.
         decimal = substr(episodic_format_number(1.5, digits = 1, lang = lang), 2, 2),
         week = episodic_tr("ev.week_short", lang = lang),

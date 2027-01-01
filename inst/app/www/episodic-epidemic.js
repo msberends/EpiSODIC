@@ -86,7 +86,8 @@
 
   /* The bands MEM's thresholds make, lowest first. */
   function bands(th) {
-    if (!th) { return []; }
+    /* A season can have its start and end thresholds without intensity. */
+    if (!th || typeof th.medium !== "number") { return []; }
     return [
       { level: "low", from: th.pre, to: th.medium },
       { level: "medium", from: th.medium, to: th.high },
@@ -100,23 +101,37 @@
     return String(Math.round(x * 10) / 10).replace(".", data.t.decimal || ".");
   }
 
-  /* Room on the right for the bands' names: the longest of those drawn
-     under the axis's top, at the axis text's size, or the given
-     minimum. */
+  /* The counts a season starts above and has ended at, as MEM set them
+     from the seasons before it, highest first. */
+  function limits(th, top) {
+    if (!th) { return []; }
+    return [
+      { v: th.pre, text: data.t.start_threshold, kind: "start" },
+      { v: th.post, text: data.t.end_threshold, kind: "end" }
+    ].filter(function (l) { return typeof l.v === "number" && l.v <= top; }).map(function (l) {
+      l.text = fmt(l.text, { x: decimal(l.v) });
+      return l;
+    }).sort(function (a, b) { return b.v - a.v; });
+  }
+
+  /* Room on the right for the names of the bands and thresholds: the
+     longest of those drawn under the axis's top, at the axis text's
+     size, or the given minimum. */
   function bandRoom(th, min, top) {
     var names = bands(th).filter(function (b) { return b.from < top; }).map(function (b) {
       return b.level === "very_high" ? fmt(data.t.very_high_from, { x: decimal(b.from) }) : data.levels[b.level];
-    });
+    }).concat(limits(th, top).map(function (l) { return l.text; }));
     if (!names.length) { return min; }
     var longest = Math.max.apply(null, names.map(function (n) { return String(n).length; }));
     return Math.max(min, Math.ceil(longest * 6.2) + 10);
   }
 
   function drawBands(th, g, y, x0, x1, top, label) {
-    /* Labels are drawn top band first, and one that would overlap the
-       label above it is left out (thresholds close together, or a tall
-       axis over low thresholds). */
-    var lastY = -Infinity;
+    /* The start and end thresholds are always named, moved apart where
+       they nearly coincide. A band's name moves within its own band to
+       stay clear of the others, and is left out where it cannot. */
+    var gap = 12;
+    var placed = [];
     var labels = [];
     bands(th).forEach(function (b) {
       if (b.from >= top) { return; }
@@ -130,13 +145,33 @@
       if (label) {
         var text = b.level === "very_high" ? fmt(data.t.very_high_from, { x: decimal(b.from) }) : data.levels[b.level];
         var ty = b.level === "very_high" ? y(b.from) - 3 : (y(b.from) + y(hi)) / 2 + 3;
-        labels.push({ y: ty, text: text });
+        labels.push({ y: ty, text: text, min: y(hi) + 6, max: b.level === "very_high" ? ty : y(b.from) });
       }
     });
+    var lines = limits(th, top);
+    lines.forEach(function (l) {
+      var line = { x1: x0, x2: x1, y1: y(l.v), y2: y(l.v), "class": "episodic-ev-limit episodic-ev-limit-" + l.kind };
+      g.appendChild(svg("line", line));
+    });
+    if (!label) { return; }
+    var ys = lines.map(function (l) { return y(l.v) + 4; });
+    if (ys.length === 2 && ys[1] - ys[0] < gap) {
+      var mid = (ys[0] + ys[1]) / 2;
+      ys = [mid - gap / 2, mid + gap / 2];
+    }
+    lines.forEach(function (l, i) {
+      placed.push(ys[i]);
+      g.appendChild(svg("text", { x: x1 + 4, y: ys[i], "class": "episodic-ev-band-label episodic-ev-limit-label" }, l.text));
+    });
     labels.reverse().forEach(function (l) {
-      if (l.y - lastY < 12) { return; }
-      g.appendChild(svg("text", { x: x1 + 4, y: l.y, "class": "episodic-ev-band-label" }, l.text));
-      lastY = l.y;
+      var free = function (v) {
+        return v >= l.min && v <= l.max && placed.every(function (p) { return Math.abs(p - v) >= gap; });
+      };
+      var spot = [l.y].concat(placed.map(function (p) { return p - gap; }), placed.map(function (p) { return p + gap; }))
+        .filter(free).sort(function (a, b) { return Math.abs(a - l.y) - Math.abs(b - l.y); })[0];
+      if (spot === undefined) { return; }
+      g.appendChild(svg("text", { x: x1 + 4, y: spot, "class": "episodic-ev-band-label" }, l.text));
+      placed.push(spot);
     });
   }
 
@@ -202,7 +237,7 @@
           reported = svg("text", { x: cx, y: y(w.n) + 13, "text-anchor": "middle", "class": "episodic-ev-value" }, w.n);
         }
       } else if (values) {
-        reported = svg("text", { x: cx, y: y(w.n) - 4, "text-anchor": "middle", "class": "episodic-ev-value" }, w.n);
+        reported = svg("text", { x: cx, y: y(w.n) - 4, "text-anchor": "middle", "class": "episodic-ev-value episodic-ev-value-clear" }, w.n);
       }
       if (reported) { g.appendChild(reported); }
       if (w.l) {
