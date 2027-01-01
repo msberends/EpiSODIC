@@ -265,10 +265,7 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
   # demo is where most people first meet them: what the Generator made,
   # what the Detector found in it, and the App to assess it in.
   episodic_demo_say_cases(cases, generated = !supplied_cases)
-  cli::cli_rule(
-    left = cli::style_bold("EpiSODIC Detector"),
-    right = "finds outbreaks and epidemics"
-  )
+  cli::cli_rule(left = cli::style_bold("EpiSODIC Detector"))
   if (supplied_cases && !supplied_run_date) {
     cli::cli_alert_info("Detecting as of {format(run_date)}, the last day your case data covers")
   }
@@ -291,10 +288,7 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     # the sign-in path of a package other people deploy.
     must_change = FALSE
   )
-  cli::cli_rule(
-    left = cli::style_bold("EpiSODIC App"),
-    right = "assess, classify, report"
-  )
+  cli::cli_rule(left = cli::style_bold("EpiSODIC App"))
   if (isTRUE(launch)) {
     cli::cli_alert_success("Starting the App")
   } else {
@@ -304,7 +298,8 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     " " = "Sign in as {.strong {username}}, password {.strong {password}} (admin)",
     " " = "To re-open this demo later, with its geography:"
   ))
-  cli::cli_code(c(
+  # Indented under the line that introduces them, as the sign-in is.
+  cli::cli_code(paste0("  ", c(
     paste0("Sys.setenv("),
     paste0("  EPISODIC_DB = \"", db_path, "\","),
     paste0("  EPISODIC_CONFIG = \"", demo$config, "\","),
@@ -316,7 +311,7 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     if (file.exists(geo_path)) paste0("  EPISODIC_GEO_DATA = \"", geo_path, "\""),
     ")",
     "episodic_app()"
-  ))
+  )))
   cli::cli_rule()
 
   if (isTRUE(launch)) {
@@ -388,10 +383,7 @@ episodic_demo_say_cases <- function(cases, generated) {
   from <- format(min(dates, na.rm = TRUE))
   to <- format(max(dates, na.rm = TRUE))
   if (generated) {
-    cli::cli_rule(
-      left = cli::style_bold("EpiSODIC Generator"),
-      right = "synthetic cases with known outbreaks"
-    )
+    cli::cli_rule(left = cli::style_bold("EpiSODIC Generator"))
   } else {
     cli::cli_rule(left = cli::style_bold("Your case data"))
   }
