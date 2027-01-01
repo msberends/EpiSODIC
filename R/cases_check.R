@@ -1513,7 +1513,8 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
   counted <- function(n, singular, plural = paste0(singular, "s")) {
     paste0(count(n), " ", if (n == 1) singular else plural)
   }
-  grey <- function(text) cli::col_grey(text)
+  # Labels in the console's own colour: cli's grey all but disappears on
+  # a dark theme, and the fixed column already sets them apart.
   wrap <- function(text, indent = 0L, exdent = indent) {
     cli::ansi_strwrap(text, width = width, indent = indent, exdent = exdent)
   }
@@ -1521,7 +1522,7 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
   labelled <- function(label, text, indent, label_width) {
     rows <- cli::ansi_strwrap(text, width = max(20L, width - indent - label_width))
     c(
-      paste0(strrep(" ", indent), grey(formatC(label, width = -label_width)), rows[1]),
+      paste0(strrep(" ", indent), formatC(label, width = -label_width), rows[1]),
       if (length(rows) > 1) paste0(strrep(" ", indent + label_width), rows[-1])
     )
   }
