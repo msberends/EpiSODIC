@@ -311,10 +311,59 @@ episodic_check_denominators <- function(denominators) {
   )
   episodic_check_report(
     found,
-    info = list(n_rows = nrow(resolved), n_cols = ncol(resolved)),
+    info = episodic_check_denominators_summary(resolved),
     title = title,
-    what = what
+    what = what,
+    feed = "denominators"
   )
+}
+
+#' What was read from a denominator feed, shown above the findings
+#' @keywords internal
+#' @noRd
+episodic_check_denominators_summary <- function(denominators) {
+  info <- list(n_rows = nrow(denominators), n_cols = ncol(denominators))
+  if (nrow(denominators) == 0) {
+    return(info)
+  }
+  if ("sample_date" %in% names(denominators)) {
+    dates <- episodic_check_as_date(denominators$sample_date)
+    if (any(!is.na(dates))) {
+      info$date_min <- min(dates, na.rm = TRUE)
+      info$date_max <- max(dates, na.rm = TRUE)
+    }
+    info$n_dates_unread <- sum(is.na(dates) & !is.na(denominators$sample_date))
+  }
+  tests <- if ("n_tests" %in% names(denominators) && is.numeric(denominators$n_tests)) {
+    denominators$n_tests
+  }
+  if ("pathogen" %in% names(denominators)) {
+    names_given <- episodic_check_chr(denominators$pathogen)
+    keep <- !is.na(names_given) & nzchar(names_given)
+    info$n_pathogens <- length(unique(names_given[keep]))
+    if (any(keep)) {
+      # Ranked by the tests each pathogen had, or by its rows when the
+      # test counts are not numbers.
+      weight <- if (is.null(tests)) rep(1, sum(keep)) else tests[keep]
+      totals <- tapply(weight, names_given[keep], sum, na.rm = TRUE)
+      totals <- sort(totals, decreasing = TRUE)
+      info$pathogens <- stats::setNames(as.numeric(totals), names(totals))
+      info$pathogens_unit <- if (is.null(tests)) "rows" else "tests"
+    }
+  }
+  if ("care_line" %in% names(denominators)) {
+    lines <- episodic_check_chr(denominators$care_line)
+    counts <- table(lines[!is.na(lines) & nzchar(lines)])
+    info$care_lines <- stats::setNames(as.integer(counts), names(counts))
+  }
+  if (!is.null(tests)) {
+    info$n_tests_total <- sum(tests, na.rm = TRUE)
+  }
+  if ("area_code" %in% names(denominators)) {
+    values <- episodic_check_chr(denominators$area_code)
+    info$filled <- c(area_code = mean(!is.na(values) & nzchar(trimws(values))))
+  }
+  info
 }
 
 #' @keywords internal
@@ -342,14 +391,16 @@ episodic_check_denominators_structure <- function(denominators) {
       column = paste(missing_cols, collapse = ", "),
       values = missing_cols,
       message = paste0(
-        "Denominator data is missing required column(s): ",
-        paste(missing_cols, collapse = ", "),
+        "Denominator data is missing the required ",
+        if (length(missing_cols) == 1) "column " else "columns ",
+        episodic_check_and(paste0("`", missing_cols, "`")),
         "."
       ),
       fix = paste0(
-        "Add the column(s): `pathogen`, `sample_date`, `care_line`, ",
-        "`area_code` and `n_tests` (see ?episodic_synthetic_denominators ",
-        "for the shape). `care_line` and `area_code` may be all-NA."
+        if (length(missing_cols) == 1) "Add the column. " else "Add the columns. ",
+        "The feed takes ",
+        episodic_check_and(paste0("`", episodic_check_denominators_columns, "`")),
+        "; `care_line` and `area_code` may be all-NA."
       )
     )
   }
@@ -380,7 +431,8 @@ episodic_check_denominators_values <- function(denominators) {
           length(idx),
           " of ",
           nrow(denominators),
-          " rows, and must always be filled."
+          if (nrow(denominators) == 1) " row" else " rows",
+          ", and must always be filled."
         ),
         fix = "Every denominator row must name the pathogen, week and test count it counts."
       )
@@ -403,7 +455,8 @@ episodic_check_denominators_values <- function(denominators) {
           length(idx),
           " of ",
           nrow(denominators),
-          " rows with a value outside the allowed set (",
+          if (nrow(denominators) == 1) " row" else " rows",
+          " with a value outside the allowed set (",
           paste0("\"", episodic_care_lines, "\"", collapse = ", "),
           ", or NA)."
         ),
@@ -428,7 +481,8 @@ episodic_check_denominators_values <- function(denominators) {
           length(idx),
           " of ",
           nrow(denominators),
-          " rows that are not a Date and do not read as YYYY-MM-DD."
+          if (nrow(denominators) == 1) " row that is not a Date and does not" else " rows that are not a Date and do not",
+          " read as YYYY-MM-DD."
         ),
         fix = episodic_check_date_fix(denominators$sample_date, idx)
       )
@@ -472,27 +526,52 @@ episodic_check_denominators_advice <- function(denominators) {
     return(found)
   }
   if ("n_tests" %in% names(denominators) && is.numeric(denominators$n_tests)) {
-    idx <- which(!is.na(denominators$n_tests) & denominators$n_tests <= 0)
+    n_tests <- denominators$n_tests
+    idx <- which(!is.na(n_tests) & n_tests < 0)
     if (length(idx) > 0) {
       found[[length(found) + 1]] <- episodic_check_finding(
         severity = "advice",
-        issue = "n_tests_not_positive",
+        issue = "n_tests_negative",
         column = "n_tests",
         n_rows = length(idx),
         rows = idx,
-        values = as.character(denominators$n_tests[idx]),
+        values = as.character(n_tests[idx]),
         message = paste0(
-          "`n_tests` is zero or negative in ",
+          "`n_tests` is negative in ",
           length(idx),
           " of ",
           nrow(denominators),
-          " rows."
+          if (nrow(denominators) == 1) " row." else " rows."
         ),
         fix = paste0(
-          "A period with zero tests performed is unusual but not ",
-          "impossible; a negative count is always a mistake upstream. ",
-          "Either way, positivity cannot be computed for that row and it ",
-          "is skipped."
+          "A negative test count is always a mistake upstream, often a ",
+          "correction booked as a count. It is stored as given; the App ",
+          "adds up each pathogen's rows per week, so it lowers that week's ",
+          "tests and raises its positivity, and a week whose tests add up ",
+          "to zero or less shows no positivity at all."
+        )
+      )
+    }
+    idx <- which(!is.na(n_tests) & n_tests == 0)
+    if (length(idx) > 0) {
+      found[[length(found) + 1]] <- episodic_check_finding(
+        severity = "advice",
+        issue = "n_tests_zero",
+        column = "n_tests",
+        n_rows = length(idx),
+        rows = idx,
+        message = paste0(
+          "`n_tests` is 0 in ",
+          length(idx),
+          " of ",
+          nrow(denominators),
+          if (nrow(denominators) == 1) " row." else " rows."
+        ),
+        fix = paste0(
+          "Possible, for a stratum that tested nothing that week, but often ",
+          "a missing figure filled in as 0. A zero adds nothing to its ",
+          "week's tests; a week whose tests are all zero shows no ",
+          "positivity. Leave out the rows for which no figure exists."
         )
       )
     }

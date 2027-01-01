@@ -1005,7 +1005,8 @@ episodic_check_finding <- function(severity,
 episodic_check_report <- function(found,
                                   info = list(),
                                   title = "EpiSODIC case data check",
-                                  what = "Case data") {
+                                  what = "Case data",
+                                  feed = "cases") {
   problems <- if (length(found) == 0) {
     data.frame(
       severity = character(0),
@@ -1026,6 +1027,7 @@ episodic_check_report <- function(found,
   attr(problems, "summary") <- info
   attr(problems, "title") <- title
   attr(problems, "what") <- what
+  attr(problems, "feed") <- feed
   class(problems) <- c("episodic_case_check", "data.frame")
   problems
 }
@@ -1476,11 +1478,11 @@ episodic_check_failure_message <- function(problems, what = "Case data") {
 #' fallback there adds the markup's target in parentheses.
 #' @keywords internal
 #' @noRd
-episodic_check_case_data_link <- function() {
+episodic_check_case_data_link <- function(topic = "episodic_case_data") {
   if (isTRUE(cli::ansi_has_hyperlink_support())) {
-    cli::format_inline("{.help [?episodic_case_data](EpiSODIC::episodic_case_data)}")
+    cli::format_inline(paste0("{.help [?", topic, "](EpiSODIC::", topic, ")}"))
   } else {
-    "?episodic_case_data"
+    paste0("?", topic)
   }
 }
 
@@ -1514,7 +1516,7 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
   info <- attr(x, "summary") %||% list()
   title <- attr(x, "title") %||% "EpiSODIC case data check"
   what <- attr(x, "what") %||% "Case data"
-  is_cases <- identical(what, "Case data")
+  feed <- attr(x, "feed") %||% "cases"
   shown <- attr(x, "values_shown")
   problems <- x[x$severity == "problem", , drop = FALSE]
   advice <- x[x$severity == "advice", , drop = FALSE]
@@ -1525,7 +1527,7 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
 
   count <- function(n) formatC(n, format = "d", big.mark = ",")
   counted <- function(n, singular, plural = paste0(singular, "s")) {
-    paste0(count(n), " ", if (n == 1) singular else plural)
+    paste0(count(n), " ", ifelse(n == 1, singular, plural))
   }
   # Labels in the console's own colour: cli's grey all but disappears on
   # a dark theme, and the fixed column already sets them apart.
@@ -1580,7 +1582,7 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
   }
   if (!is.null(info$date_min)) {
     weeks <- as.integer(info$date_max - info$date_min) %/% 7L + 1L
-    read$`Sample dates` <- paste0(
+    read[[info$date_label %||% "Sample dates"]] <- paste0(
       cli::format_inline("{.val {info$date_min}}"), " to ",
       cli::format_inline("{.val {info$date_max}}"),
       ", ", counted(weeks, "week"),
@@ -1591,7 +1593,7 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
       }
     )
   } else if (isTRUE(info$n_dates_unread > 0)) {
-    read$`Sample dates` <- "none read as a date"
+    read[[info$date_label %||% "Sample dates"]] <- "none read as a date"
   }
   # On no rows, the counts below are all zero and say nothing the row
   # count has not.
@@ -1604,7 +1606,7 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
       count(info$n_pathogens),
       if (length(top) > 0) {
         paste0(
-          ", most cases: ",
+          ", most ", info$pathogens_unit %||% "cases", ": ",
           paste0(
             vapply(names(top), function(name) cli::format_inline("{.val {name}}"), character(1)),
             " (", count(top), ")",
@@ -1643,6 +1645,23 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
   if (!is.null(info$n_patients)) {
     read$Patients <- count(info$n_patients)
   }
+  if (!is.null(info$care_lines)) {
+    read$`Care lines` <- if (length(info$care_lines) == 0) {
+      "none given"
+    } else {
+      paste0(
+        vapply(names(info$care_lines), function(name) cli::format_inline("{.val {name}}"), character(1)),
+        " (", counted(info$care_lines, "row"), ")",
+        collapse = ", "
+      )
+    }
+  }
+  if (!is.null(info$n_tests_total)) {
+    read$Tests <- paste0(count(info$n_tests_total), " in total")
+  }
+  if (!is.null(info$patient_days_total)) {
+    read$`Patient-days` <- paste0(count(info$patient_days_total), " in total")
+  }
   if (length(info$filled) > 0) {
     pct <- round(100 * info$filled)
     # Under 1% and over 99% are said as such, not rounded to 0 or 100.
@@ -1678,8 +1697,11 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
         paste0("  ", mark(number), text[1]),
         if (length(text) > 1) paste0("      ", text[-1])
       )
-      # The values are left out when the sentence already lists them.
-      if (nzchar(rows$values[i]) && !grepl(rows$values[i], rows$message[i], fixed = TRUE)) {
+      # The values are left out when the sentence already names them.
+      listed <- values_shown[[i]]$values %||% rows$values[i]
+      named <- isTRUE((values_shown[[i]]$n_more %||% 0L) == 0L) &&
+        all(vapply(listed, grepl, logical(1), x = rows$message[i], fixed = TRUE))
+      if (nzchar(rows$values[i]) && !named) {
         lines <- c(lines, labelled(
           "Values",
           episodic_check_inline_values(values_shown[[i]], rows$values[i]),
@@ -1703,29 +1725,57 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
     out <- c(out, section(advice, "Advice", cli::col_yellow, shown_of$advice))
   }
 
-  # What to do next.
-  reference <- if (is_cases) {
-    paste0(" ", episodic_check_case_data_link(), " describes each column and the values it accepts.")
-  } else {
+  # What to do next: each feed has its own reference and its own place
+  # in a run.
+  reference <- switch(feed,
+    cases = paste0(
+      " ", episodic_check_case_data_link(), " describes each column and the values it accepts."
+    ),
+    denominators = paste0(
+      " ", episodic_check_case_data_link("episodic_synthetic_denominators"),
+      " shows the shape of this feed."
+    ),
+    institution_activity = paste0(
+      " ", episodic_check_case_data_link("episodic_synthetic_institution_activity"),
+      " shows the shape of this feed."
+    ),
     ""
-  }
+  )
   next_step <- if (nrow(problems) > 0) {
     paste0(
       "Nothing was changed. Fix the problems in your own extract step, then check again.",
       reference
     )
   } else if (nrow(advice) > 0) {
-    paste0("Judge the advice above; a scheduled run names it in its log each time.", reference)
+    paste0(
+      "Judge the advice above; ",
+      if (feed == "cases") {
+        "a scheduled run names it in its log each time."
+      } else {
+        "a scheduled run takes this data as it is, without a word."
+      },
+      reference
+    )
   } else {
     trimws(reference)
   }
-  if (is_cases && nrow(problems) == 0) {
-    next_step <- paste0(
-      next_step,
-      if (nzchar(next_step)) " " else "",
-      "Next: episodic_cron(cases = ...) runs detection into a database for the App, ",
-      "and episodic_detector(...) finds outbreaks in this data frame without one."
+  if (nrow(problems) == 0) {
+    follow_up <- switch(feed,
+      cases = paste0(
+        "Next: episodic_cron(cases = ...) runs detection into a database for the App, ",
+        "and episodic_detector(...) finds outbreaks in this data frame without one."
+      ),
+      denominators = paste0(
+        "Next: episodic_cron(cases = ..., denominators = ...) stores this feed, ",
+        "and the App shows positivity beside each pathogen's case counts."
+      ),
+      institution_activity = paste0(
+        "Next: episodic_cron(cases = ..., institution_activity = ...) stores this feed, ",
+        "and Farrington weighs each institution's case counts against its patient-days."
+      ),
+      ""
     )
+    next_step <- paste0(next_step, if (nzchar(next_step) && nzchar(follow_up)) " " else "", follow_up)
   }
   c(out, "", cli::rule(width = width), wrap(next_step))
 }
