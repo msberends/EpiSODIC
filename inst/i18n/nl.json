@@ -551,7 +551,7 @@
   "in.positives.hint": "deze periode, per verwekker",
   "in.positives.more": "en nog {pathogens}, met {count}",
   "in.positives.none": "Geen positieven in deze periode.",
-  "in.positives.table_note": "Positieven per kalenderjaar binnen de periode, zoals de laatste run ze telde.",
+  "in.positives.table_note": "Positieven per kalenderjaar binnen de periode, één per patiënt, per verwekker, per episode, zoals de laatste run ze telde.",
   "in.positives.title": "Positieven",
   "in.rail.all": "Alle {n}",
   "in.rail.badge": "Badge: open uitbraken nu",

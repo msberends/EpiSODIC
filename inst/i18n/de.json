@@ -551,7 +551,7 @@
   "in.positives.hint": "dieser Zeitraum, nach Erreger",
   "in.positives.more": "und {pathogens} mehr, mit {count}",
   "in.positives.none": "Keine Positivbefunde in diesem Zeitraum.",
-  "in.positives.table_note": "Positivbefunde je Kalenderjahr innerhalb des Zeitraums, wie der letzte Lauf sie zählte.",
+  "in.positives.table_note": "Positivbefunde je Kalenderjahr innerhalb des Zeitraums, einer je Patient, je Erreger, je Episode, wie der letzte Lauf sie zählte.",
   "in.positives.title": "Positivbefunde",
   "in.rail.all": "Alle {n}",
   "in.rail.badge": "Abzeichen: jetzt offene Ausbrüche",

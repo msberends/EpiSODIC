@@ -551,7 +551,7 @@
   "in.positives.hint": "este periodo, por patógeno",
   "in.positives.more": "y {pathogens} más, con {count}",
   "in.positives.none": "Ningún positivo en este periodo.",
-  "in.positives.table_note": "Positivos por año natural dentro del periodo, según los contó la última ejecución.",
+  "in.positives.table_note": "Positivos por año natural dentro del periodo, uno por paciente, por patógeno y por episodio, según los contó la última ejecución.",
   "in.positives.title": "Positivos",
   "in.rail.all": "Todas {n}",
   "in.rail.badge": "Insignia: brotes abiertos ahora",

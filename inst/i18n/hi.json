@@ -551,7 +551,7 @@
   "in.positives.hint": "यह अवधि, रोगजनक अनुसार",
   "in.positives.more": "और {pathogens}, {count} के साथ",
   "in.positives.none": "इस अवधि में कोई पॉज़िटिव नहीं।",
-  "in.positives.table_note": "अवधि के भीतर प्रति कैलेंडर वर्ष पॉज़िटिव, जैसा पिछले रन ने गिना।",
+  "in.positives.table_note": "अवधि के भीतर प्रति कैलेंडर वर्ष पॉज़िटिव, प्रति रोगी, प्रति रोगजनक, प्रति एपिसोड एक, जैसा पिछले रन ने गिना।",
   "in.positives.title": "पॉज़िटिव",
   "in.rail.all": "सभी {n}",
   "in.rail.badge": "बैज: अभी खुले प्रकोप",

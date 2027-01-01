@@ -551,7 +551,7 @@
   "in.positives.hint": "cette période, par pathogène",
   "in.positives.more": "et {pathogens} de plus, avec {count}",
   "in.positives.none": "Aucun positif sur cette période.",
-  "in.positives.table_note": "Positifs par année civile dans la période, tels que la dernière exécution les a comptés.",
+  "in.positives.table_note": "Positifs par année civile dans la période, un par patient, par pathogène et par épisode, tels que la dernière exécution les a comptés.",
   "in.positives.title": "Positifs",
   "in.rail.all": "Tous {n}",
   "in.rail.badge": "Pastille : flambées ouvertes",

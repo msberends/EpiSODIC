@@ -87,6 +87,7 @@
 - EpiSODIC's pathogen catalogue holds each virus's ICTV realm, kingdom, phylum, subphylum, class, order, suborder, family, subfamily, subgenus and genome
 - The package's screenshots are of the four main screens, and `vignette("overview")` describes the dashboard as it is
 - Dutch texts no longer refer to things with a personal pronoun such as "haar", "hij" or "hem"; they name the thing, or use "die" or "het", and a thing's possessive is "zijn"
+- The Positives table of an institution states that it counts one positive per patient, per pathogen, per episode
 
 ## Fixed
 
@@ -94,6 +95,7 @@
 - On a phone the app starts on the list too; only a `?cluster=` link opens on that cluster's dossier
 - On a phone the bars of a narrow card, such as an epidemic's care lines, were hidden behind their labels
 - The Regional signal colouring of the epicurve draws cases also in a wider signal in a colour of their own, not a second blue
+- The Chinese note on a pathogen's parameters called an episode 每集, an episode of a series; it is now 每个病程
 - On a phone every pane scrolls its last row clear of the bottom bar; the dossier and assessment panes stopped short of it
 - On a phone the Pathogens screen's switcher names its panes Trends and Properties instead of Dossier and Season
 - The rail's Bulk assessment switch stands on a row of its own, aligned with the filters, instead of wrapping to the right among them

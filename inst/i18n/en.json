@@ -551,7 +551,7 @@
   "in.positives.hint": "this period, by pathogen",
   "in.positives.more": "and {pathogens} more, with {count}",
   "in.positives.none": "No positives in this period.",
-  "in.positives.table_note": "Positives per calendar year within the period, as the latest run counted them.",
+  "in.positives.table_note": "Positives per calendar year within the period, one per patient, per pathogen, per episode, as the latest run counted them.",
   "in.positives.title": "Positives",
   "in.rail.all": "All {n}",
   "in.rail.badge": "Badge: open outbreaks now",
