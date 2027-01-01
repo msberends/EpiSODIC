@@ -71,7 +71,8 @@
 #'   probability, and `0` builds the demo in one run, without them. A `cases`
 #'   extract you supply is always run once, as of `run_date`: its receipt
 #'   dates are not necessarily the dates its cases were reported.
-#' @param lang Dashboard language when `launch = TRUE`: `"en"`, `"ar"`,
+#' @param lang Language of the dashboard and of the pathogen names in the
+#'   console: `"en"`, `"ar"`,
 #'   `"nl"`, `"fr"`, `"de"`, `"hi"`, `"zh"`, or `"es"`, or a regional variant of
 #'   one (`"en-US"`, `"es-419"`). Defaults to the
 #'   `EPISODIC_LANGUAGE` environment variable, falling back to `"en"` if
@@ -270,7 +271,7 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
     cli::cli_alert_info("Detecting as of {format(run_date)}, the last day your case data covers")
   }
   episodic_demo_detect(db_path, cases, denominators, run_dates, log = demo$log)
-  episodic_demo_say_found(db_path)
+  episodic_demo_say_found(db_path, lang = lang)
   cli::cli_alert_info("Detection log: {.path {demo$log}}")
 
   episodic_add_user(
@@ -419,14 +420,15 @@ episodic_demo_say_cases <- function(cases, generated) {
 #' the numbers here are the ones the App opens with.
 #'
 #' @param db_path The demo database.
+#' @param lang The language of the pathogen names, the one the App opens in.
 #' @return Invisible `NULL`.
 #' @keywords internal
 #' @noRd
-episodic_demo_say_found <- function(db_path) {
+episodic_demo_say_found <- function(db_path, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   con <- episodic_db_connect(db_path)
   on.exit(DBI::dbDisconnect(con), add = TRUE)
-  outbreaks <- episodic_app_open_clusters(con, lang = "en")
-  epidemics <- episodic_app_open_epidemics(con, lang = "en")
+  outbreaks <- episodic_app_open_clusters(con, lang = lang)
+  epidemics <- episodic_app_open_epidemics(con, lang = lang)
   n_outbreaks <- nrow(outbreaks)
   n_epidemics <- nrow(epidemics)
   if (n_outbreaks + n_epidemics == 0) {
@@ -438,7 +440,7 @@ episodic_demo_say_found <- function(db_path) {
     "ready to assess"
   ))
   by_pathogen <- function(rows) {
-    names <- episodic_ov_short_name(rows$pathogen, lang = "en")
+    names <- episodic_ov_short_name(rows$pathogen, lang = lang)
     counts <- sort(table(names), decreasing = TRUE)
     paste0(names(counts), " (", as.integer(counts), ")", collapse = ", ")
   }
@@ -448,7 +450,7 @@ episodic_demo_say_found <- function(db_path) {
       paste0(
         if (n_epidemics == 1) "Epidemic: " else "Epidemics: ",
         paste0(
-          episodic_ov_short_name(epidemics$pathogen, lang = "en"),
+          episodic_ov_short_name(epidemics$pathogen, lang = lang),
           " (", sub("^pathogen_", "", epidemics$level), ")",
           collapse = ", "
         )

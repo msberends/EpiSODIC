@@ -65,7 +65,8 @@ probability, and \code{0} builds the demo in one run, without them. A \code{case
 extract you supply is always run once, as of \code{run_date}: its receipt
 dates are not necessarily the dates its cases were reported.}
 
-\item{lang}{Dashboard language when \code{launch = TRUE}: \code{"en"}, \code{"ar"},
+\item{lang}{Language of the dashboard and of the pathogen names in the
+console: \code{"en"}, \code{"ar"},
 \code{"nl"}, \code{"fr"}, \code{"de"}, \code{"hi"}, \code{"zh"}, or \code{"es"}, or a regional variant of
 one (\code{"en-US"}, \code{"es-419"}). Defaults to the
 \code{EPISODIC_LANGUAGE} environment variable, falling back to \code{"en"} if
