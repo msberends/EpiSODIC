@@ -328,10 +328,18 @@ test_that("the report gives its verdict first, then what was read, then each fin
   text <- paste(lines, collapse = "\n")
   # A missing column and a stray one that looks like it point at each other.
   expect_match(text, "missing the required column pc.", fixed = TRUE)
-  expect_match(text, "`postcode` looks like `pc`: rename it if so. Otherwise add the column.", fixed = TRUE)
-  # The values are not repeated when the sentence lists them already.
+  # Printed, a name in backticks is a cli field: green, or plain text
+  # where the console has no colour. The sentence itself keeps them.
+  expect_match(text, "postcode looks like pc: rename it if so. Otherwise add the column.", fixed = TRUE)
+  expect_match(
+    episodic_check_cases(cases)$fix[1],
+    "`postcode` looks like `pc`: rename it if so.",
+    fixed = TRUE
+  )
+  # The values are not repeated when the sentence lists them already,
+  # and each is a cli value: quoted text.
   expect_false(any(grepl("^ +Values +pc$", lines)))
-  expect_true(any(grepl("^ +Values +male$", lines)))
+  expect_true(any(grepl('^ +Values +"male"$', lines)))
   expect_match(text, "Fix the problems in your own extract step, then check again.", fixed = TRUE)
 })
 
@@ -389,5 +397,26 @@ test_that("stop_on_problem = TRUE throws on something that is not a data set", {
     episodic_check_cases("not a data set", stop_on_problem = TRUE),
     "data frame",
     fixed = TRUE
+  )
+})
+
+test_that("printed, names in backticks and quoted values are styled as cli styles them", {
+  withr::local_options(cli.num_colors = 256)
+  styled <- episodic_check_inline(
+    "`sex` is not in (\"M\", \"F\"); see `episodic_sex_codes` and `episodic_cron()`, {not markup}."
+  )
+  expect_identical(
+    styled,
+    paste0(
+      cli::format_inline("{.field sex}"), " is not in (",
+      cli::format_inline("{.val M}"), ", ", cli::format_inline("{.val F}"), "); see ",
+      cli::format_inline("{.code episodic_sex_codes}"), " and ",
+      cli::format_inline("{.fun episodic_cron}"), ", {not markup}."
+    )
+  )
+  expect_identical(episodic_check_inline("no markup, {braces} stay"), "no markup, {braces} stay")
+  expect_identical(
+    cli::ansi_strip(episodic_check_inline_values(list(values = c("a", "b"), n_more = 3L), "")),
+    '"a", "b" (and 3 more)'
   )
 })

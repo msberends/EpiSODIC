@@ -168,7 +168,7 @@ episodic_check_structure <- function(cases) {
       message = paste0(
         "Case data is missing the required ",
         if (length(missing_cols) == 1) "column " else "columns ",
-        paste(missing_cols, collapse = ", "),
+        paste0("`", missing_cols, "`", collapse = ", "),
         "."
       ),
       fix = paste0(
@@ -182,9 +182,9 @@ episodic_check_structure <- function(cases) {
         length(episodic_case_columns),
         " in order. A column your laboratory does not record may be ",
         "all-NA, except ",
-        episodic_check_and(episodic_case_columns_required),
+        episodic_check_and(paste0("`", episodic_case_columns_required, "`")),
         "; only ",
-        episodic_check_and(episodic_case_columns_optional),
+        episodic_check_and(paste0("`", episodic_case_columns_optional, "`")),
         " may be left out."
       )
     )
@@ -202,7 +202,7 @@ episodic_check_structure <- function(cases) {
         "Case data has ",
         if (length(extra_cols) == 1) "a column" else "columns",
         " outside the allow-list: ",
-        paste(extra_cols, collapse = ", "),
+        paste0("`", extra_cols, "`", collapse = ", "),
         ". The case data interface is an explicit allow-list; a new ",
         "upstream column must not leak in silently."
       ),
@@ -228,7 +228,7 @@ episodic_check_structure <- function(cases) {
         rows = idx,
         values = key[idx],
         message = paste0(
-          "Case data contains duplicate source_key values, in ",
+          "Case data contains duplicate `source_key` values, in ",
           length(idx),
           " of ",
           nrow(cases),
@@ -973,7 +973,10 @@ episodic_check_finding <- function(severity,
                                    values = character(0),
                                    message,
                                    fix = NA_character_) {
-  data.frame(
+  # The values themselves, beside their text, so the printed report can
+  # style each one; the data frame keeps the text.
+  distinct <- unique(episodic_check_chr(values))
+  finding <- data.frame(
     severity = severity,
     issue = issue,
     column = column,
@@ -984,6 +987,11 @@ episodic_check_finding <- function(severity,
     fix = fix,
     stringsAsFactors = FALSE
   )
+  attr(finding, "values_shown") <- list(
+    values = utils::head(distinct, 5),
+    n_more = max(0L, length(distinct) - 5L)
+  )
+  finding
 }
 
 #' @param title Heading shown by `print.episodic_case_check()`, and the
@@ -1014,6 +1022,7 @@ episodic_check_report <- function(found,
     do.call(rbind, found)
   }
   rownames(problems) <- NULL
+  attr(problems, "values_shown") <- lapply(found, attr, "values_shown")
   attr(problems, "summary") <- info
   attr(problems, "title") <- title
   attr(problems, "what") <- what
@@ -1506,8 +1515,13 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
   title <- attr(x, "title") %||% "EpiSODIC case data check"
   what <- attr(x, "what") %||% "Case data"
   is_cases <- identical(what, "Case data")
+  shown <- attr(x, "values_shown")
   problems <- x[x$severity == "problem", , drop = FALSE]
   advice <- x[x$severity == "advice", , drop = FALSE]
+  shown_of <- list(
+    problem = shown[which(x$severity == "problem")],
+    advice = shown[which(x$severity == "advice")]
+  )
 
   count <- function(n) formatC(n, format = "d", big.mark = ",")
   counted <- function(n, singular, plural = paste0(singular, "s")) {
@@ -1567,7 +1581,8 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
   if (!is.null(info$date_min)) {
     weeks <- as.integer(info$date_max - info$date_min) %/% 7L + 1L
     read$`Sample dates` <- paste0(
-      format(info$date_min), " to ", format(info$date_max),
+      cli::format_inline("{.val {info$date_min}}"), " to ",
+      cli::format_inline("{.val {info$date_max}}"),
       ", ", counted(weeks, "week"),
       if (isTRUE(info$n_dates_unread > 0)) {
         paste0("; ", count(info$n_dates_unread), " not read as a date")
@@ -1590,7 +1605,11 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
       if (length(top) > 0) {
         paste0(
           ", most cases: ",
-          paste0(names(top), " (", count(top), ")", collapse = ", "),
+          paste0(
+            vapply(names(top), function(name) cli::format_inline("{.val {name}}"), character(1)),
+            " (", count(top), ")",
+            collapse = ", "
+          ),
           if (length(info$pathogens) > 3) paste0(" and ", count(length(info$pathogens) - 3), " more") else ""
         )
       } else {
@@ -1633,7 +1652,11 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
         ifelse(pct < 1, "<1%", ifelse(pct > 99 & info$filled < 1, ">99%", paste0(pct, "%")))
       )
     )
-    read$`Filled in` <- paste0(names(info$filled), " ", shown, collapse = ", ")
+    read$`Filled in` <- paste0(
+      vapply(names(info$filled), function(column) cli::format_inline("{.field {column}}"), character(1)),
+      " ", shown,
+      collapse = ", "
+    )
   }
   if (length(read) > 0) {
     label_width <- max(nchar(names(read))) + 2L
@@ -1644,11 +1667,11 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
   }
 
   # Every finding, numbered, with what it concerns.
-  section <- function(rows, heading, mark) {
+  section <- function(rows, heading, mark, values_shown) {
     lines <- c("", cli::style_bold(heading))
     for (i in seq_len(nrow(rows))) {
       number <- formatC(paste0(i, "."), width = -4)
-      text <- cli::ansi_strwrap(rows$message[i], width = width - 6L)
+      text <- cli::ansi_strwrap(episodic_check_inline(rows$message[i]), width = width - 6L)
       lines <- c(
         lines,
         "",
@@ -1657,22 +1680,27 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
       )
       # The values are left out when the sentence already lists them.
       if (nzchar(rows$values[i]) && !grepl(rows$values[i], rows$message[i], fixed = TRUE)) {
-        lines <- c(lines, labelled("Values", rows$values[i], indent = 6L, label_width = 8L))
+        lines <- c(lines, labelled(
+          "Values",
+          episodic_check_inline_values(values_shown[[i]], rows$values[i]),
+          indent = 6L,
+          label_width = 8L
+        ))
       }
       if (nzchar(rows$rows[i])) {
         lines <- c(lines, labelled("Rows", rows$rows[i], indent = 6L, label_width = 8L))
       }
       if (!is.na(rows$fix[i]) && nzchar(rows$fix[i])) {
-        lines <- c(lines, labelled("Fix", rows$fix[i], indent = 6L, label_width = 8L))
+        lines <- c(lines, labelled("Fix", episodic_check_inline(rows$fix[i]), indent = 6L, label_width = 8L))
       }
     }
     lines
   }
   if (nrow(problems) > 0) {
-    out <- c(out, section(problems, "Problems", cli::col_red))
+    out <- c(out, section(problems, "Problems", cli::col_red, shown_of$problem))
   }
   if (nrow(advice) > 0) {
-    out <- c(out, section(advice, "Advice", cli::col_yellow))
+    out <- c(out, section(advice, "Advice", cli::col_yellow, shown_of$advice))
   }
 
   # What to do next.
@@ -1700,4 +1728,73 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
     )
   }
   c(out, "", cli::rule(width = width), wrap(next_step))
+}
+
+#' A finding's sentence, with its names styled for the console
+#'
+#' The sentences keep plain backticks, since they also reach an error, a
+#' run's log and the Activity screen. Printed, a column name in
+#' backticks is a `{.field}`, a function `{.fun}`, and any other R name
+#' or code `{.code}`; a value in double quotes outside them is a
+#' `{.val}`. The text around them is left as written, so a brace in it
+#' is never read as `cli` markup.
+#'
+#' @param text One sentence.
+#' @return The sentence, with ANSI styling where the console has it.
+#' @keywords internal
+#' @noRd
+episodic_check_inline <- function(text) {
+  if (is.na(text) || !grepl("[`\"]", text)) {
+    return(text)
+  }
+  parts <- strsplit(text, "`", fixed = TRUE)[[1]]
+  # Inside backticks are the even parts; a backtick left unpaired at the
+  # end leaves what follows it as written.
+  inside <- seq_along(parts) %% 2 == 0
+  if (length(parts) %% 2 == 0 && !endsWith(text, "`")) {
+    inside[length(parts)] <- FALSE
+    parts[length(parts)] <- paste0("`", parts[length(parts)])
+  }
+  parts[inside] <- vapply(parts[inside], function(name) {
+    if (grepl("^[A-Za-z_.][A-Za-z0-9_.]*\\(\\)$", name)) {
+      name <- sub("\\(\\)$", "", name)
+      cli::format_inline("{.fun {name}}")
+    } else if (grepl("^[a-z][a-z0-9_]*$", name) && !startsWith(name, "episodic_")) {
+      cli::format_inline("{.field {name}}")
+    } else {
+      cli::format_inline("{.code {name}}")
+    }
+  }, character(1))
+  parts[!inside] <- vapply(parts[!inside], function(plain) {
+    quoted <- gregexpr("\"[^\"\n]*\"", plain)
+    regmatches(plain, quoted) <- lapply(regmatches(plain, quoted), function(found) {
+      vapply(found, function(q) {
+        value <- substr(q, 2L, nchar(q) - 1L)
+        cli::format_inline("{.val {value}}")
+      }, character(1))
+    })
+    plain
+  }, character(1))
+  paste(parts, collapse = "")
+}
+
+#' A finding's values, each styled as a value for the console
+#'
+#' @param shown The finding's `values_shown`: the first distinct values
+#'   and how many more there are, or `NULL`.
+#' @param text The finding's `values` text, used where `shown` is absent.
+#' @return One string.
+#' @keywords internal
+#' @noRd
+episodic_check_inline_values <- function(shown, text) {
+  if (is.null(shown) || length(shown$values) == 0) {
+    return(text)
+  }
+  paste0(
+    paste(
+      vapply(shown$values, function(value) cli::format_inline("{.val {value}}"), character(1)),
+      collapse = ", "
+    ),
+    if (shown$n_more > 0) paste0(" (and ", shown$n_more, " more)") else ""
+  )
 }
