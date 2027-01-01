@@ -3974,6 +3974,7 @@ dl.episodic-settings dd { margin: 0; }
   stroke-width: 1;
   stroke-opacity: 0.55;
 }
+.episodic-ev-start-label { font-style: italic; }
 .episodic-ev-now {
   font-size: 12px;
   font-weight: 600;

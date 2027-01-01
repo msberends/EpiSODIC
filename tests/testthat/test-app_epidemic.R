@@ -229,7 +229,7 @@ test_that("the charts get the season's start threshold, with or without intensit
   m <- ev_model()
   j <- jsonlite::fromJSON(episodic_ev_chart_json(m, "en"))
   expect_equal(j$thresholds$pre, 20)
-  expect_identical(j$t$start_threshold, "start threshold")
+  expect_identical(j$t$start_threshold, "start threshold from {x}")
 
   # MEM can give a start and an end without its intensity levels.
   m$thresholds <- list(pre_epidemic = 900, post_epidemic = 950, intensity = NULL)

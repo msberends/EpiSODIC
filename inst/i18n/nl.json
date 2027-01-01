@@ -369,7 +369,7 @@
   "ev.weekly.note": "Banden en de strook onder de staven: MEM-intensiteit, drempels {pre}, {medium}, {high} en {very_high} casussen per week uit de afgelopen {n} seizoenen. Wijs een staaf aan voor details.",
   "ev.weekly.note_plain": "Wijs een staaf aan voor details.",
   "ev.weekly.other": "overige {pathogen}, {where}",
-  "ev.weekly.start_threshold": "startdrempel",
+  "ev.weekly.start_threshold": "startdrempel vanaf {x}",
   "ev.weekly.sub": "{where}, weken {from} tot {to}",
   "ev.weekly.tip_band": "intensiteit {band}",
   "ev.weekly.tip_counted": "{n} geteld in {ref}",

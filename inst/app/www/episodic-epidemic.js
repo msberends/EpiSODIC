@@ -107,13 +107,17 @@
     return !!th && typeof th.pre === "number" && th.pre <= top;
   }
 
+  function startLabel(th) {
+    return fmt(data.t.start_threshold, { x: decimal(th.pre) });
+  }
+
   /* Room on the right for the names of the bands and the start
      threshold: the longest of those drawn under the axis's top, at the axis text's
      size, or the given minimum. */
   function bandRoom(th, min, top) {
     var names = bands(th).filter(function (b) { return b.from < top; }).map(function (b) {
       return b.level === "very_high" ? fmt(data.t.very_high_from, { x: decimal(b.from) }) : data.levels[b.level];
-    }).concat(startDrawn(th, top) ? [data.t.start_threshold] : []);
+    }).concat(startDrawn(th, top) ? [startLabel(th)] : []);
     if (!names.length) { return min; }
     var longest = Math.max.apply(null, names.map(function (n) { return String(n).length; }));
     return Math.max(min, Math.ceil(longest * 6.2) + 10);
@@ -148,7 +152,7 @@
     if (!label) { return; }
     if (start) {
       placed.push(y(th.pre) + 4);
-      g.appendChild(svg("text", { x: x1 + 4, y: y(th.pre) + 4, "class": "episodic-ev-band-label" }, data.t.start_threshold));
+      g.appendChild(svg("text", { x: x1 + 4, y: y(th.pre) + 4, "class": "episodic-ev-band-label episodic-ev-start-label" }, startLabel(th)));
     }
     labels.reverse().forEach(function (l) {
       var free = function (v) {

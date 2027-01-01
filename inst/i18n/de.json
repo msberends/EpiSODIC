@@ -369,7 +369,7 @@
   "ev.weekly.note": "Bänder und der Streifen unter den Balken: MEM-Intensität, Schwellen {pre}, {medium}, {high} und {very_high} Fälle pro Woche aus den letzten {n} Saisons. Auf einen Balken zeigen für Details.",
   "ev.weekly.note_plain": "Auf einen Balken zeigen für Details.",
   "ev.weekly.other": "übrige {pathogen}, {where}",
-  "ev.weekly.start_threshold": "Startschwelle",
+  "ev.weekly.start_threshold": "Startschwelle ab {x}",
   "ev.weekly.sub": "{where}, Wochen {from} bis {to}",
   "ev.weekly.tip_band": "Intensität {band}",
   "ev.weekly.tip_counted": "{n} gezählt in {ref}",
