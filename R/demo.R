@@ -296,7 +296,13 @@ episodic_demo <- function(db_path = tempfile(fileext = ".sqlite"),
   }
   cli::cli_bullets(c(
     " " = "Sign in as {.strong {username}}, password {.strong {password}} (admin)",
-    " " = "To re-open this demo later, with its geography:"
+    " " = paste0(
+      "To re-open this demo later",
+      # R removes its session's temporary directory when the session
+      # ends, and the demo's files with it.
+      if (episodic_demo_in_tempdir(db_path)) " (ONLY in this session)" else "",
+      ", with its geography:"
+    )
   ))
   # Indented under the line that introduces them, as the sign-in is.
   cli::cli_code(paste0("  ", c(
@@ -361,6 +367,17 @@ episodic_demo_restore <- function(env_old, seed_old) {
 #' @noRd
 episodic_demo_written <- function(db_path) {
   c(unname(unlist(episodic_demo_files(db_path))), paste0(db_path, c("-wal", "-shm")))
+}
+
+#' Whether a path lies in this R session's temporary directory
+#' @param path A file path.
+#' @return `TRUE` or `FALSE`.
+#' @keywords internal
+#' @noRd
+episodic_demo_in_tempdir <- function(path) {
+  dir <- normalizePath(dirname(path), winslash = "/", mustWork = FALSE)
+  temp <- normalizePath(tempdir(), winslash = "/", mustWork = FALSE)
+  identical(dir, temp) || startsWith(dir, paste0(temp, "/"))
 }
 
 #' Say what the demo detects on, under the EpiSODIC Generator's name

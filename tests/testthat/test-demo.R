@@ -97,6 +97,7 @@ test_that("episodic_demo(launch = FALSE) sets up a working demo database in one 
   expect_true(any(grepl("Cases retrieved: ", shown, fixed = TRUE)))
   expect_true(any(grepl("The App is ready", shown, fixed = TRUE)))
   expect_true(any(grepl("Sign in as demo, password demo (admin)", shown, fixed = TRUE)))
+  expect_true(any(grepl("To re-open this demo later (ONLY in this session), with its geography:", shown, fixed = TRUE)))
   # The instructions to re-open it name the map as well, or a demo
   # re-opened by them has none.
   expect_true(any(grepl("EPISODIC_GEO_DATA", shown, fixed = TRUE)))
@@ -388,4 +389,10 @@ test_that("the demo's own cases are announced as the EpiSODIC Generator's", {
     shown,
     fixed = TRUE
   )))
+})
+
+test_that("the demo says its re-open lines last only as long as a temporary directory", {
+  expect_true(episodic_demo_in_tempdir(tempfile(fileext = ".sqlite")))
+  expect_true(episodic_demo_in_tempdir(file.path(tempdir(), "sub", "demo.sqlite")))
+  expect_false(episodic_demo_in_tempdir(file.path(dirname(tempdir()), "elsewhere", "demo.sqlite")))
 })
