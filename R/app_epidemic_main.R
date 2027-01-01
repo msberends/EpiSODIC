@@ -898,7 +898,7 @@ episodic_ui_ev_seasons <- function(m, lang) {
           )
         },
         if (!is.null(typ)) shiny::tags$span(shiny::tags$span(class = "episodic-ev-line episodic-ev-line-typical"), episodic_tr("ev.seasons.typical_legend", lang = lang)),
-        if (!is.null(m$thresholds$intensity)) shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-bands-swatch"), episodic_ui_mem_link(episodic_tr("ev.seasons.bands_legend", lang = lang), lang = lang))
+        if (!is.null(m$thresholds$intensity)) shiny::tags$span(shiny::tags$span(class = "episodic-ov-swatch episodic-ev-bands-swatch"), shiny::tags$span(episodic_ui_mem_link(episodic_tr("ev.seasons.bands_legend", lang = lang), lang = lang)))
       ),
       if (!is.null(limits)) shiny::tags$div(class = "episodic-ov-hint episodic-ov-curve-note", episodic_ui_mem_link(limits, lang = lang))
     ),
