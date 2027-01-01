@@ -94,7 +94,7 @@ episodic_stale_data_threshold <- function(config) {
 episodic_stale_data_trace <- function(check) {
   if (is.null(check)) {
     episodic_trace(
-      "Stale-data check: not judged (switched off, or no case of this ",
+      "Fresh data: not judged (switched off, or no case of this ",
       "instance's own has arrived yet)"
     )
     return(invisible(NULL))
@@ -102,8 +102,8 @@ episodic_stale_data_trace <- function(check) {
   if (isTRUE(check$stale)) {
     episodic_trace(
       "No new cases of this instance's own for ",
-      check$days,
-      " day(s), more than the ",
+      episodic_trace_n(check$days, "day"),
+      ", more than the ",
       check$threshold,
       " allowed: the last arrived in the run of ",
       format(check$last_new_cases_date),
@@ -112,12 +112,15 @@ episodic_stale_data_trace <- function(check) {
     )
   } else {
     episodic_trace(
-      "Stale-data check: new cases last arrived in the run of ",
+      "Fresh data: new cases last arrived in the run of ",
       format(check$last_new_cases_date),
-      " (",
-      check$days,
-      " day(s) ago, ",
-      check$threshold,
+      if (check$days == 0) {
+        " (this run"
+      } else {
+        paste0(" (", episodic_trace_n(check$days, "day"), " ago")
+      },
+      "; ",
+      episodic_trace_n(check$threshold, "day"),
       " allowed)"
     )
   }

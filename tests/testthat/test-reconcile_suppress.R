@@ -460,9 +460,12 @@ test_that("the pass says what it weighed and what it suppressed", {
       invokeRestart("muffleMessage")
     }
   )
-  expect_true(any(grepl("weighing 2 cluster(s) across 1 pathogen(s)", lines, fixed = TRUE)))
-  expect_true(any(grepl("19 case link(s) read for 2 cluster(s)", lines, fixed = TRUE)))
-  expect_true(any(grepl("1 cluster(s) suppressed (1 parent(s) behind a dominant child", lines, fixed = TRUE)))
+  expect_true(any(grepl("weighing 2 clusters of 1 pathogen (19 case links)", lines, fixed = TRUE)))
+  expect_true(any(grepl(
+    "1 of 2 clusters filed as the same event as another (1 behind a finer level that holds most of their cases)",
+    lines,
+    fixed = TRUE
+  )))
 })
 
 test_that("a long pass writes progress lines while it runs", {

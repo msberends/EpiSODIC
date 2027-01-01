@@ -742,9 +742,14 @@ test_that("a run over case data with advisory findings reports them and proceeds
     )
   )
 
-  expect_match(logged, "advisory finding", all = FALSE)
-  expect_match(logged, "0 problems", all = FALSE)
-  expect_false(any(grepl("0 advisory finding", logged, fixed = TRUE)))
+  expect_match(logged, "no problems, [0-9]+ advisory finding", all = FALSE)
+  # Each finding is a row of its own under that line.
+  checked <- logged[grepl("Case data: ", logged, fixed = TRUE)]
+  expect_length(checked, 1)
+  expect_identical(
+    sum(grepl("^ +- ", strsplit(checked, "\n", fixed = TRUE)[[1]])),
+    sum(report$severity == "advice")
+  )
 
   con <- episodic_db_connect(path)
   on.exit(DBI::dbDisconnect(con), add = TRUE)

@@ -42,6 +42,10 @@
 #' @param mem_fit The function that fits MEM to a matrix of completed
 #'   seasons; see `episodic_mem_status()`. By default `episodic_mem_fit()`
 #'   with the configured `mem.typical_curve`.
+#' @param tally Optional environment the run collects, per stream, why
+#'   MEM declined it (`declined`, a data frame of `stream` and `reason`),
+#'   so the run's log says it once for all streams. Without one, each
+#'   decline is its own line. Either way it changes nothing detected.
 #' @return A data frame of detection records (zero or one row).
 #' @references
 #' Vega T, Lozano JE, Meerhoff T, Snacken R, Mott J, Ortiz de Lejarazu R,
@@ -63,7 +67,8 @@ episodic_detect_mem <- function(cases_for_stream,
                                     historical,
                                     typical_curve = episodic_mem_typical_curve(config)
                                   )
-                                }) {
+                                },
+                                tally = NULL) {
   empty <- episodic_detection_none()
 
   if (!episodic_detector_enabled(config, "mem")) {
@@ -77,42 +82,41 @@ episodic_detect_mem <- function(cases_for_stream,
   }
 
   tag <- stream_label %||% stream_id
+  # A stream MEM does not take on is an ordinary outcome, not a fault:
+  # most pathogens are not seasonal, and the pathogen configuration can
+  # say so outright.
+  decline <- function(reason, detail = "") {
+    if (is.null(tally)) {
+      episodic_trace("MEM: declined stream ", tag, ", ", reason, detail)
+    } else {
+      tally$declined <- rbind(
+        tally$declined,
+        data.frame(stream = as.character(tag), reason = reason)
+      )
+    }
+    empty
+  }
 
   if (identical(mem_mode, "no")) {
-    episodic_trace(
-      "MEM: declined stream ", tag, ", disabled by mem_mode",
-      severity = "warn"
-    )
-    return(empty)
+    return(decline("switched off by mem_mode"))
   }
 
   anchor <- episodic_mem_season_anchor(cases_for_stream, config)
   if (is.null(anchor)) {
-    episodic_trace(
-      "MEM: declined stream ", tag, ", insufficient history for climatology",
-      severity = "warn"
-    )
-    return(empty)
+    return(decline("too little history to place a season"))
   }
 
   seasonality_stat <- NA_real_
   if (identical(mem_mode, "auto")) {
     seas <- episodic_mem_seasonality(cases_for_stream, config)
     if (is.null(seas)) {
-      episodic_trace(
-        "MEM: declined stream ", tag,
-        ", insufficient history for seasonality test",
-        severity = "warn"
-      )
-      return(empty)
+      return(decline("too little history to test for seasonality"))
     }
     if (!isTRUE(seas$seasonal)) {
-      episodic_trace(
-        "MEM: declined stream ", tag,
-        ", not seasonal (statistic = ", round(seas$statistic, 3), ")",
-        severity = "warn"
-      )
-      return(empty)
+      return(decline(
+        "not seasonal",
+        paste0(" (statistic = ", round(seas$statistic, 3), ")")
+      ))
     }
     seasonality_stat <- seas$statistic
   }

@@ -50,7 +50,8 @@
 #' @param run_date The run's date.
 #' @param geography The run's geography, from `episodic_geography_config()`.
 #' @param config The run's resolved configuration, for MEM.
-#' @return The number of open outbreaks summarised, invisibly.
+#' @return Invisibly, the counts summarised: a named integer vector of
+#'   `outbreaks`, `epidemics`, `pathogens` and `institution_months`.
 #' @keywords internal
 #' @noRd
 episodic_view_cache_run <- function(con,
@@ -64,12 +65,40 @@ episodic_view_cache_run <- function(con,
   }
   # Before the epidemics: an epidemic on a region stream finds that
   # stream's day counts already written.
-  episodic_view_cache_pathogens(con, run_id, run_date, geography, config)
-  episodic_view_cache_epidemics(con, run_id, geography)
-  episodic_view_cache_institutions(con, run_id, run_date)
+  n_pathogens <- episodic_view_cache_pathogens(con, run_id, run_date, geography, config)
+  n_epidemics <- episodic_view_cache_epidemics(con, run_id, geography)
+  n_months <- episodic_view_cache_institutions(con, run_id, run_date)
+  n_outbreaks <- episodic_view_cache_outbreaks(con, run_id, run_date, geography)
+  episodic_trace(
+    "Dashboard summaries: ",
+    episodic_trace_n(n_outbreaks, "open outbreak"),
+    ", ",
+    episodic_trace_n(n_epidemics, "open epidemic"),
+    ", ",
+    episodic_trace_n(n_pathogens, "pathogen"),
+    ", ",
+    episodic_trace_n(n_months, "institution month")
+  )
+  invisible(c(
+    outbreaks = as.integer(n_outbreaks),
+    epidemics = as.integer(n_epidemics),
+    pathogens = as.integer(n_pathogens),
+    institution_months = as.integer(n_months)
+  ))
+}
+
+#' Write the summaries of every open outbreak
+#'
+#' The part of `episodic_view_cache_run()` described there for each
+#' open outbreak.
+#'
+#' @inheritParams episodic_view_cache_run
+#' @return The number of open outbreaks summarised, invisibly.
+#' @keywords internal
+#' @noRd
+episodic_view_cache_outbreaks <- function(con, run_id, run_date, geography) {
   open <- episodic_db_clusters_not_closed(con, "outbreak")
   if (nrow(open) == 0) {
-    episodic_trace("Dashboard summaries: no open outbreak")
     return(invisible(0L))
   }
   streams <- episodic_db_get_query_in(
@@ -123,7 +152,6 @@ episodic_view_cache_run <- function(con,
       )
     }
   }
-  episodic_trace("Dashboard summaries: ", nrow(open), " open outbreak(s) summarised")
   invisible(nrow(open))
 }
 
@@ -204,7 +232,6 @@ episodic_view_cache_epidemics <- function(con, run_id, geography) {
       )
     )
   }
-  episodic_trace("Dashboard summaries: ", nrow(open), " open epidemic(s) summarised")
   invisible(nrow(open))
 }
 
@@ -347,7 +374,6 @@ episodic_view_cache_pathogens <- function(con, run_id, run_date, geography, conf
     unlist(lapply(rows, function(r) r[[col]]))
   })
   episodic_db_write_many(con, table = "episodic_cache_pathogen", cols = cols, values = values)
-  episodic_trace("Dashboard summaries: ", nrow(streams), " pathogen(s) summarised")
   invisible(nrow(streams))
 }
 
@@ -487,7 +513,6 @@ episodic_view_cache_institutions <- function(con, run_id, run_date) {
       n_cases = as.integer(counts$n_cases)
     )
   )
-  episodic_trace("Dashboard summaries: ", k, " institution month(s) counted")
   invisible(k)
 }
 

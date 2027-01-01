@@ -42,16 +42,28 @@ episodic_trace <- function(..., severity = c("plain", "warn", "danger")) {
   # Collapsed the way `message()` collapses its own `...`: a fragment
   # that arrives as a vector belongs on the one line with the rest of
   # them, not on a line of its own per element.
+  stamp <- format(Sys.time(), "%Y-%m-%d %H:%M:%OS3")
   line <- paste0(
     c(
-      format(Sys.time(), "%Y-%m-%d %H:%M:%OS3"),
+      stamp,
       " | ",
       unlist(lapply(list(...), as.character))
     ),
     collapse = ""
   )
+  # A continuation row (a validation report names one problem per line)
+  # is indented to the text of the row above it, so a block stays one
+  # block under its timestamp, and a grep for the timestamp still finds
+  # only the first row of each.
+  # A severe row is marked by cli's symbol and a space in front.
+  marker <- if (identical(severity, "plain")) 0L else 2L
+  indent <- strrep(" ", nchar(stamp) + 3L + marker)
+  rows <- strsplit(line, "\n", fixed = TRUE)[[1]]
+  if (length(rows) > 1) {
+    rows[-1] <- paste0(indent, rows[-1])
+  }
   if (identical(severity, "plain")) {
-    message(line)
+    message(paste(rows, collapse = "\n"))
     return(invisible(NULL))
   }
   # cli formats the alert; `message()` emits it, as every plain line is
@@ -70,7 +82,6 @@ episodic_trace <- function(..., severity = c("plain", "warn", "danger")) {
   # operator greps. `{head_row}` interpolates the text rather than
   # passing it as a format string, so a brace in a configuration path or
   # an error message is text and not cli markup.
-  rows <- strsplit(line, "\n", fixed = TRUE)[[1]]
   head_row <- rows[1]
   old_width <- options(cli.width = 10000L)
   on.exit(options(old_width), add = TRUE)
@@ -88,6 +99,216 @@ episodic_trace <- function(..., severity = c("plain", "warn", "danger")) {
     class = c(paste0("episodic_trace_", severity), "message", "condition"),
     list(message = paste0(text, "\n"), call = NULL)
   ))
+  invisible(NULL)
+}
+
+#' A count and its noun, for a progress line
+#'
+#' `"1 stream"`, `"3 streams"`: a run log is read by people, and `(s)` on
+#' every noun makes them parse each count twice. The number is written as
+#' it is, ungrouped, so a log stays greppable for it.
+#'
+#' @param n A count, or a vector of them.
+#' @param singular,plural The noun forms; `plural` defaults to `singular`
+#'   with an `s`.
+#' @return A character string.
+#' @keywords internal
+#' @noRd
+episodic_trace_n <- function(n, singular, plural = paste0(singular, "s")) {
+  paste(n, ifelse(!is.na(n) & n == 1, singular, plural))
+}
+
+#' Only the parts of a breakdown that are not zero
+#'
+#' @param counts A named numeric vector; names are the labels, written
+#'   after their count.
+#' @return The non-zero parts as `"<n> <label>"`, joined by `", "`, or `""`.
+#' @keywords internal
+#' @noRd
+episodic_trace_nonzero <- function(counts) {
+  counts <- counts[!is.na(counts) & counts != 0]
+  paste(paste(counts, names(counts)), collapse = ", ")
+}
+
+#' The rest of a breakdown, as a clause after its headline
+#'
+#' @param counts As for `episodic_trace_nonzero()`.
+#' @return `"; "` and the non-zero parts, or `""` when all are zero.
+#' @keywords internal
+#' @noRd
+episodic_trace_rest <- function(counts) {
+  rest <- episodic_trace_nonzero(counts)
+  if (nzchar(rest)) paste0("; ", rest) else ""
+}
+
+#' The detectors' names as a run log writes them
+#'
+#' The names a reader of the App sees (`episodic_ui_detector_names()`),
+#' untranslated: a log is read by whoever runs the instance, in English.
+#' @keywords internal
+#' @noRd
+episodic_trace_detector_names <- c(
+  farrington = "Farrington",
+  mem = "MEM",
+  same_place = "Same place",
+  rare_trigger = "Rare trigger",
+  cusum = "CUSUM"
+)
+
+#' Say what the case check found, and each advisory finding
+#'
+#' Problems stop the run before this is reached, so what is left to say
+#' is the count and the advice. Each advisory finding is a row of its
+#' own under the count, so a scheduled run's log carries all of them
+#' without the rows they concern, which is what `episodic_check_cases()`
+#' run on the extract shows.
+#'
+#' @param report `episodic_check_cases()`'s report.
+#' @param n_rows The number of case rows checked.
+#' @return Invisible `NULL`.
+#' @keywords internal
+#' @noRd
+episodic_trace_case_check <- function(report, n_rows) {
+  advice <- report$message[report$severity == "advice"]
+  episodic_trace(
+    "Case data: ",
+    episodic_trace_n(n_rows, "row"),
+    " checked, no problems",
+    if (length(advice) > 0) {
+      paste0(
+        ", ",
+        episodic_trace_n(length(advice), "advisory finding"),
+        " (episodic_check_cases() on the extract shows the rows):",
+        paste0("\n- ", advice, collapse = "")
+      )
+    } else {
+      ""
+    }
+  )
+  invisible(NULL)
+}
+
+#' Say once what MEM did with the streams it was offered
+#'
+#' One line for all of them: on an instance with MEM at province level a
+#' line per declined stream is dozens of lines about an ordinary outcome.
+#' The streams declined are named, grouped by reason, in the row below.
+#'
+#' @param tally The run's MEM tally: `reused`, `fitted` and `declined`.
+#' @return Invisible `NULL`.
+#' @keywords internal
+#' @noRd
+episodic_trace_mem <- function(tally) {
+  declined <- tally$declined
+  n_declined <- if (is.null(declined)) 0L else nrow(declined)
+  if (tally$reused + tally$fitted + n_declined == 0L) {
+    return(invisible(NULL))
+  }
+  reasons <- if (n_declined > 0) {
+    by_reason <- split(declined$stream, declined$reason)
+    paste0(
+      "\n- ",
+      names(by_reason),
+      ": ",
+      vapply(by_reason, function(x) paste(sort(unique(x)), collapse = ", "), character(1)),
+      collapse = ""
+    )
+  } else {
+    ""
+  }
+  episodic_trace(
+    "MEM: ",
+    episodic_trace_n(tally$reused + tally$fitted, "stream"),
+    " fitted",
+    if (tally$reused > 0) paste0(" (", tally$reused, " reused from the cache, the input unchanged)") else "",
+    if (n_declined > 0) paste0(", ", n_declined, " declined:") else "",
+    reasons
+  )
+  invisible(NULL)
+}
+
+#' Say once which alarms the gates held back, and on which streams
+#'
+#' @param held_back A list of named integer vectors, `season` (outbreak
+#'   detector alarms within a season's expected intensity,
+#'   `episodic_mem_season_gate()`) and `cusum` (Farrington alarms without
+#'   CUSUM over the same weeks, `episodic_farrington_cusum_gate()`), each
+#'   the number held per stream label.
+#' @return Invisible `NULL`.
+#' @keywords internal
+#' @noRd
+episodic_trace_held_back <- function(held_back) {
+  describe <- function(x) {
+    paste0(names(x), " (", x, ")", collapse = ", ")
+  }
+  if (length(held_back$season) > 0) {
+    episodic_trace(
+      "Held back: ",
+      episodic_trace_n(sum(held_back$season), "outbreak detector alarm"),
+      " within the season's expected intensity:\n- ",
+      describe(held_back$season)
+    )
+  }
+  if (length(held_back$cusum) > 0) {
+    episodic_trace(
+      "Held back: ",
+      episodic_trace_n(sum(held_back$cusum), "Farrington alarm"),
+      " without CUSUM over the same weeks:\n- ",
+      describe(held_back$cusum)
+    )
+  }
+  invisible(NULL)
+}
+
+#' The run's last line: how it ended, and what it leaves
+#'
+#' The line an operator reads first, in a cron mail or at the bottom of a
+#' log: the run, its date, its status with the reason when it is not
+#' `success`, and what it found. Plain whatever the status, as every
+#' summary is; the failure it reports has its own `danger` line above.
+#'
+#' @param run_id,run_date The run.
+#' @param result The run body's result, or `episodic_run_cron_failure()`'s.
+#' @param elapsed Seconds the run took.
+#' @return Invisible `NULL`.
+#' @keywords internal
+#' @noRd
+episodic_trace_run_summary <- function(run_id, run_date, result, elapsed) {
+  status <- result$status %||% "success"
+  head <- paste0(
+    "Run ", run_id, " for ", format(run_date), " finished in ", elapsed, "s: ", status
+  )
+  if (identical(status, "failed")) {
+    episodic_trace(head, ", nothing written: ", result$error_text)
+    return(invisible(NULL))
+  }
+  trace <- result$trace %||% list()
+  rows <- c(
+    if (length(trace$partial) > 0) paste0("- partial: ", paste(trace$partial, collapse = "; ")),
+    paste0(
+      "- ",
+      episodic_trace_n(result$n_detections %||% 0L, "detection"),
+      ", ",
+      episodic_trace_n(result$n_signals_new %||% 0L, "new cluster"),
+      ", ",
+      result$n_signals_updated %||% 0L,
+      " updated",
+      if (isTRUE(trace$n_suppressed > 0)) {
+        paste0(", ", trace$n_suppressed, " filed as the same event as another")
+      } else {
+        ""
+      }
+    ),
+    if (!is.null(trace$n_open_outbreaks)) {
+      paste0(
+        "- open: ",
+        episodic_trace_n(trace$n_open_outbreaks, "outbreak"),
+        ", ",
+        episodic_trace_n(trace$n_open_epidemics, "epidemic")
+      )
+    }
+  )
+  episodic_trace(head, paste0("\n", rows, collapse = ""))
   invisible(NULL)
 }
 
@@ -333,9 +554,13 @@ episodic_cron <- function(cases,
                           debug = FALSE) {
   start_time <- Sys.time()
   episodic_trace(
-    "episodic_cron() starting (host=",
+    "EpiSODIC ",
+    format(utils::packageVersion("EpiSODIC")),
+    ": detection run for ",
+    format(run_date),
+    " (host ",
     host,
-    ", account=",
+    ", account ",
     account,
     ")"
   )
@@ -343,11 +568,16 @@ episodic_cron <- function(cases,
     episodic_trace_session_info(db_path)
   }
 
-  episodic_trace("Resolving configuration")
   config <- episodic_config_resolve(episodic_config_path)
   hashed <- episodic_config_hash(config)
   episodic_trace(
-    "Configuration resolved (hash ",
+    "Configuration: ",
+    if (is.na(episodic_config_path) || !nzchar(episodic_config_path)) {
+      "shipped defaults"
+    } else {
+      episodic_config_path
+    },
+    " (hash ",
     substr(hashed$hash, 1, 12),
     ")"
   )
@@ -361,14 +591,17 @@ episodic_cron <- function(cases,
   )
   if (length(detectors_off) > 0) {
     episodic_trace(
-      "Switched off by configuration, and so raising nothing this run: ",
+      "Detectors switched off by configuration, raising nothing this run: ",
       paste(detectors_off, collapse = ", "),
       severity = "warn"
     )
   }
 
-  episodic_trace("Connecting to database")
-  con <- if (episodic_db_exists(db_path)) {
+  # Said before connecting, because connecting is where a run waits on
+  # a server that does not answer.
+  episodic_trace("Connecting to the database")
+  created <- !episodic_db_exists(db_path)
+  con <- if (!created) {
     episodic_run_cron_connect(
       db_path,
       config,
@@ -377,11 +610,9 @@ episodic_cron <- function(cases,
       run_date = run_date
     )
   } else {
-    episodic_trace("No existing database found - creating one")
     episodic_db_create(db_path)
   }
   on.exit(DBI::dbDisconnect(con), add = TRUE)
-  episodic_trace("Database connected (", episodic_db_server_label(con), ")")
 
   run_id <- episodic_db_run_start(
     con,
@@ -389,7 +620,14 @@ episodic_cron <- function(cases,
     account = account,
     run_date = run_date
   )
-  episodic_trace("Run ", run_id, " started")
+  episodic_trace(
+    "Run ",
+    run_id,
+    " started on ",
+    if (created) "a new " else "",
+    episodic_db_server_label(con),
+    if (created) " database" else ""
+  )
   episodic_palette_trace()
   episodic_mail_template_trace()
 
@@ -399,7 +637,7 @@ episodic_cron <- function(cases,
   # reason left an empty dashboard and a run row nobody was looking at -
   # which is exactly the situation somebody connecting their own extract
   # for the first time finds themselves in.
-  episodic_trace("Resolving and checking case data")
+  episodic_trace("Checking the data")
   prepared <- tryCatch(
     {
       # A PC-to-province mapping an operator configured and this run
@@ -419,21 +657,15 @@ episodic_cron <- function(cases,
         " rows)"
       )
       report <- episodic_check_cases(cases, stop_on_problem = TRUE)
-      episodic_trace(
-        "Case data checked: ",
-        nrow(cases),
-        " rows, 0 problems, ",
-        sum(report$severity == "advice"),
-        " advisory finding(s)"
-      )
+      episodic_trace_case_check(report, nrow(cases))
       denominators <- episodic_resolve_data(denominators)
       if (!is.null(denominators)) {
-        episodic_trace(
-          "Validating denominator data (",
-          nrow(denominators),
-          " rows)"
-        )
         episodic_validate_denominators(denominators)
+        episodic_trace(
+          "Denominator data: ",
+          episodic_trace_n(nrow(denominators), "row"),
+          " checked, no problems"
+        )
       }
       # institution_activity is resolved against the institutions table,
       # which only exists once cases have loaded, so it cannot be
@@ -445,12 +677,12 @@ episodic_cron <- function(cases,
       if (
         !is.null(institution_activity) && is.data.frame(institution_activity)
       ) {
-        episodic_trace(
-          "Validating institution activity data (",
-          nrow(institution_activity),
-          " rows)"
-        )
         episodic_validate_institution_activity(institution_activity)
+        episodic_trace(
+          "Institution activity data: ",
+          episodic_trace_n(nrow(institution_activity), "row"),
+          " checked, no problems"
+        )
       }
       entries <- c(
         lapply(
@@ -462,11 +694,13 @@ episodic_cron <- function(cases,
       combined <- episodic_import_export_combine(con, cases, entries)
       if (length(combined$entries) > 0) {
         episodic_trace(
-          "Imports combined: ",
-          sum(vapply(combined$entries, function(e) identical(e$status, "imported"), logical(1))),
-          " file(s), ",
-          sum(!is.na(combined$origin_instance_id)),
-          " imported case row(s)",
+          "Imports: ",
+          episodic_trace_n(
+            sum(vapply(combined$entries, function(e) identical(e$status, "imported"), logical(1))),
+            "file"
+          ),
+          ", ",
+          episodic_trace_n(sum(!is.na(combined$origin_instance_id)), "case row"),
           if (combined$n_repeated > 0) {
             paste0(", ", combined$n_repeated, " repeated in more than one file and kept once")
           } else {
@@ -495,21 +729,6 @@ episodic_cron <- function(cases,
       host = host
     )
     stop(conditionMessage(prepared), call. = FALSE)
-  }
-
-  # The data is usable, but usable is not the same as intended. Say once
-  # that there is something to look at, rather than either burying it or
-  # repeating the whole report into every scheduled run's log.
-  advice <- prepared[prepared$severity == "advice", , drop = FALSE]
-  if (nrow(advice) > 0) {
-    message(
-      "episodic_check_cases() has ",
-      nrow(advice),
-      if (nrow(advice) == 1) " advisory finding" else " advisory findings",
-      " about this case data, starting with: ",
-      advice$message[1],
-      " Run episodic_check_cases() on it to see them all."
-    )
   }
 
   # Not a failure - an empty extract is a legitimate thing to hand over -
@@ -569,7 +788,6 @@ episodic_cron <- function(cases,
     stop(refusal, call. = FALSE)
   }
 
-  episodic_trace("Beginning transaction")
   result <- tryCatch(
     {
       DBI::dbBegin(con)
@@ -586,7 +804,6 @@ episodic_cron <- function(cases,
         debug = debug,
         import_entries = combined$entries
       )
-      episodic_trace("Committing transaction")
       DBI::dbCommit(con)
       stats
     },
@@ -654,13 +871,6 @@ episodic_cron <- function(cases,
     }
   )
 
-  episodic_trace(
-    "Finishing run ",
-    run_id,
-    " (status: ",
-    result$status %||% "success",
-    ")"
-  )
   episodic_run_cron_finish(con, run_id, hashed, result)
 
   # After the run row is final, so a plugin is told the run's own status,
@@ -691,13 +901,7 @@ episodic_cron <- function(cases,
     as.numeric(difftime(Sys.time(), start_time, units = "secs")),
     1
   )
-  episodic_trace(
-    "episodic_cron() finished in ",
-    elapsed,
-    "s (status: ",
-    result$status %||% "success",
-    ")"
-  )
+  episodic_trace_run_summary(run_id, run_date, result, elapsed)
   if (isTRUE(debug)) {
     episodic_trace_debug(
       debug,
@@ -1194,7 +1398,6 @@ episodic_run_cron_body <- function(con,
                                    backfill = NULL,
                                    debug = FALSE,
                                    import_entries = list()) {
-  episodic_trace("Loading pathogen configuration")
   pathogen_config <- episodic_pathogen_config_resolve(pathogen_config_path)
   # The configuration names pathogens the way a laboratory might; every
   # one is resolved to the formal name the cases carry, or the run stops.
@@ -1204,17 +1407,15 @@ episodic_run_cron_body <- function(con,
   )
   config <- named$config
   pathogen_config <- named$pathogen_config
-  if (!is.na(pathogen_config_path) && nzchar(pathogen_config_path)) {
-    episodic_trace(
-      "Pathogen configuration overlaid from ",
-      pathogen_config_path
-    )
-  }
   episodic_db_pathogen_config_load(con, pathogen_config)
   episodic_trace(
-    "Pathogen configuration loaded (",
-    nrow(pathogen_config),
-    " pathogen(s))"
+    "Pathogen configuration: ",
+    episodic_trace_n(nrow(pathogen_config), "pathogen"),
+    if (!is.na(pathogen_config_path) && nzchar(pathogen_config_path)) {
+      paste0(", shipped defaults overlaid from ", pathogen_config_path)
+    } else {
+      ", shipped defaults"
+    }
   )
 
   relabelled <- episodic_pathogen_relabel(con, pathogens$names)
@@ -1230,7 +1431,7 @@ episodic_run_cron_body <- function(con,
       released$n_released,
       " taken in, ",
       released$n_excluded,
-      " dropped as not a pathogen"
+      " left out as not a pathogen"
     )
     episodic_marker_trace(released$unread)
   }
@@ -1239,7 +1440,7 @@ episodic_run_cron_body <- function(con,
   # their windows are reported and their weeks tested though they lie
   # behind the lookback (episodic_detector_windows_within()).
   decided <- unique(c(released$source_keys, relabelled$source_keys))
-  episodic_trace("Loading case data into the database")
+  episodic_trace("Loading the cases")
   case_counts <- episodic_cases_load(
     con,
     cases,
@@ -1249,12 +1450,13 @@ episodic_run_cron_body <- function(con,
     resolved = rbind(pathogens$resolved, released$resolved)
   )
   episodic_trace(
-    "Case data loaded: supplied=",
-    case_counts$n_supplied,
-    ", deduplicated=",
+    "Cases: ",
+    episodic_trace_n(case_counts$n_supplied, "row"),
+    " supplied, ",
     case_counts$n_deduplicated,
-    ", inserted=",
-    case_counts$n_inserted
+    " of them the first of a patient's episode, ",
+    if (case_counts$n_inserted == 0) "none" else case_counts$n_inserted,
+    " new to the database"
   )
   episodic_db_import_record(con, run_id, import_entries)
   imports_failed <- Filter(function(e) identical(e$status, "failed"), import_entries)
@@ -1266,17 +1468,22 @@ episodic_run_cron_body <- function(con,
 
   denominators <- episodic_resolve_data(denominators)
   if (!is.null(denominators)) {
-    episodic_trace("Loading denominator (positivity) data")
     denominator_counts <- episodic_denominators_load(
       con,
       denominators,
       names = pathogens$names
     )
     episodic_trace(
-      "Denominator data loaded: supplied=",
-      denominator_counts$n_supplied,
-      ", written=",
-      denominator_counts$n_written
+      "Denominators: ",
+      episodic_trace_n(denominator_counts$n_supplied, "row"),
+      " supplied, ",
+      if (denominator_counts$n_written == 0) "none" else denominator_counts$n_written,
+      " new or changed",
+      if (isTRUE(denominator_counts$n_skipped > 0)) {
+        paste0(", ", denominator_counts$n_skipped, " skipped")
+      } else {
+        ""
+      }
     )
   } else {
     denominator_counts <- list(
@@ -1286,7 +1493,6 @@ episodic_run_cron_body <- function(con,
     )
   }
 
-  episodic_trace("Fetching all known cases and institutions")
   cases_all <- episodic_db_cases(con)
   institutions <- episodic_db_institutions(con)
   episodic_trace_debug(
@@ -1308,30 +1514,41 @@ episodic_run_cron_body <- function(con,
     episodic_pathogen_ancestry(con),
     pathogen_config
   )
-  if (nrow(cases_all) > n_own_cases) {
-    episodic_trace(
-      "Counted ", nrow(cases_all) - n_own_cases,
-      " case(s) also towards the pathogen(s) they belong to"
-    )
-  }
+  episodic_trace(
+    "Cases on file: ",
+    n_own_cases,
+    if (nrow(cases_all) > n_own_cases) {
+      paste0(
+        ", with ",
+        nrow(cases_all) - n_own_cases,
+        " more counted towards the broader pathogens they belong to"
+      )
+    } else {
+      ""
+    }
+  )
 
   institution_activity <- episodic_resolve_data(
     institution_activity,
     institutions
   )
   if (!is.null(institution_activity)) {
-    episodic_trace("Loading institution activity (patient-days) data")
     activity_counts <- episodic_institution_activity_load(
       con,
       institution_activity
     )
     episodic_trace(
-      "Institution activity loaded: supplied=",
-      activity_counts$n_supplied,
-      ", written=",
+      "Institution activity: ",
+      episodic_trace_n(activity_counts$n_supplied, "row"),
+      " supplied, ",
       activity_counts$n_written,
-      ", skipped=",
-      activity_counts$n_skipped
+      " written",
+      if (isTRUE(activity_counts$n_skipped > 0)) {
+        paste0(", ", activity_counts$n_skipped, " skipped: no known institution has their key")
+      } else {
+        ""
+      },
+      severity = if (isTRUE(activity_counts$n_skipped > 0)) "warn" else "plain"
     )
   } else {
     activity_counts <- list(
@@ -1366,8 +1583,8 @@ episodic_run_cron_body <- function(con,
       } else {
         paste0(
           "Clusters whose last case is more than ",
-          stale_days,
-          " day(s) before this run's date close in this same run and go ",
+          episodic_trace_n(stale_days, "day"),
+          " before this run's date close in this same run and go ",
           "straight to the Archive; the rest open for assessment. "
         )
       },
@@ -1387,7 +1604,7 @@ episodic_run_cron_body <- function(con,
   # keep nothing out.
   episodic_trace_case_recency(cases_all, config, run_date, backfill = backfill)
 
-  episodic_trace("Enumerating lattice streams")
+  episodic_trace("Enumerating the streams")
   episodic_lattice_enumerate(con, cases_all, institutions, config)
   geography <- episodic_geography_config(config)
 
@@ -1418,7 +1635,6 @@ episodic_run_cron_body <- function(con,
   farrington_expected_false <- 0
   muted_stream_ids <- episodic_db_muted_stream_ids(con, run_date)
 
-  episodic_trace("Running same-place detector")
   same_place_detections <- episodic_detect_same_place(
     con,
     cases_all,
@@ -1428,13 +1644,7 @@ episodic_run_cron_body <- function(con,
     backfill = backfill,
     decided = decided
   )
-  episodic_trace(
-    "Same-place detector found ",
-    nrow(same_place_detections),
-    " detection(s)"
-  )
-  episodic_detector_trace_lookback(same_place_detections, "same_place")
-  episodic_trace("Running rare-trigger detector")
+  episodic_detector_trace_found(same_place_detections, "same_place")
   rare_trigger_detections <- episodic_detect_rare_trigger(
     con,
     cases_all,
@@ -1443,12 +1653,7 @@ episodic_run_cron_body <- function(con,
     backfill = backfill,
     decided = decided
   )
-  episodic_trace(
-    "Rare-trigger detector found ",
-    nrow(rare_trigger_detections),
-    " detection(s)"
-  )
-  episodic_detector_trace_lookback(rare_trigger_detections, "rare_trigger")
+  episodic_detector_trace_found(rare_trigger_detections, "rare_trigger")
 
   # Asked once, not per stream: it is a property of the run, not of any
   # one stream.
@@ -1458,15 +1663,15 @@ episodic_run_cron_body <- function(con,
     config,
     backfill = backfill
   )
-  if (backfill) {
-    episodic_trace(
-      "Farrington tests every week its streams can carry this run, ",
-      "rather than the ",
-      config$farrington$max_weeks_tested %||% 8L,
-      "-week catch-up cap: there is no earlier run to catch up to"
-    )
+  farrington_weeks_line <- if (backfill) {
+    "every week its streams can carry (no earlier run to catch up to)"
   } else {
-    episodic_trace("Farrington owes ", farrington_weeks, " week(s) this run")
+    paste0(
+      episodic_trace_n(farrington_weeks, "week"),
+      " since the last run (at most ",
+      config$farrington$max_weeks_tested %||% 8L,
+      ", `farrington.max_weeks_tested`)"
+    )
   }
 
   streams <- episodic_db_streams(con) # refresh: same_place/rare_trigger may have created streams
@@ -1482,9 +1687,10 @@ episodic_run_cron_body <- function(con,
     )$stream_id
   )
   episodic_trace(
-    "Reconciling ",
-    nrow(streams),
-    " stream(s) (Farrington/MEM detection, triangle update, cluster reconciliation)"
+    "Detecting and reconciling on ",
+    episodic_trace_n(nrow(streams), "stream"),
+    "; Farrington tests ",
+    farrington_weeks_line
   )
 
   # Everything the loop would otherwise ask of the database or of the full
@@ -1546,6 +1752,9 @@ episodic_run_cron_body <- function(con,
   mem_tally <- new.env(parent = emptyenv())
   mem_tally$reused <- 0L
   mem_tally$fitted <- 0L
+  mem_tally$declined <- NULL
+  # Alarms a gate held back, per stream, said once after the loop.
+  held_back <- list(season = integer(0), cusum = integer(0))
 
   for (i in seq_len(nrow(streams))) {
     stream <- streams[i, ]
@@ -1618,6 +1827,7 @@ episodic_run_cron_body <- function(con,
             config,
             mem_mode = mem_mode,
             stream_label = episodic_stream_label(stream),
+            tally = mem_tally,
             mem_fit = episodic_mem_fit_cached(
               con,
               stream_id = stream$stream_id,
@@ -1710,8 +1920,9 @@ episodic_run_cron_body <- function(con,
       unjudged <- episodic_farrington_unjudged(farrington)
       if (unjudged > 0L) {
         episodic_trace(
-          "Farrington: stream ", episodic_stream_label(stream), ", ", unjudged,
-          " week(s) not judged: the confirmed epidemics left out of its ",
+          "Farrington: stream ", episodic_stream_label(stream), ", ",
+          episodic_trace_n(unjudged, "week"),
+          " not judged: the confirmed epidemics left out of its ",
           "baseline leave too little to compare them with",
           severity = "warn"
         )
@@ -1810,9 +2021,9 @@ episodic_run_cron_body <- function(con,
     # seasons reached is no excess (`episodic_mem_season_gate()`).
     gated <- episodic_mem_season_gate(stream_detections, config)
     if (gated$n_held > 0) {
-      episodic_trace(
-        "MEM: stream ", episodic_stream_label(stream), ", ", gated$n_held,
-        " outbreak detector alarm(s) within the season's expected intensity"
+      held_back$season <- c(
+        held_back$season,
+        stats::setNames(gated$n_held, episodic_stream_label(stream))
       )
     }
     stream_detections <- gated$detections
@@ -1822,9 +2033,9 @@ episodic_run_cron_body <- function(con,
     # (`episodic_farrington_cusum_gate()`).
     gated <- episodic_farrington_cusum_gate(stream_detections, stream$level, config)
     if (gated$n_held > 0) {
-      episodic_trace(
-        "Farrington: stream ", episodic_stream_label(stream), ", ", gated$n_held,
-        " alarm(s) without CUSUM over the same weeks"
+      held_back$cusum <- c(
+        held_back$cusum,
+        stats::setNames(gated$n_held, episodic_stream_label(stream))
       )
     }
     stream_detections <- gated$detections
@@ -2061,35 +2272,28 @@ episodic_run_cron_body <- function(con,
     "Stream loop time by stage: ",
     stage$line(),
     " (",
-    nrow(streams),
-    " stream(s))"
+    episodic_trace_n(nrow(streams), "stream"),
+    ")"
   )
-  if (mem_tally$reused + mem_tally$fitted > 0L) {
-    episodic_trace(
-      "MEM fits: ",
-      mem_tally$reused,
-      " reused from the cache (identical input), ",
-      mem_tally$fitted,
-      " fitted"
-    )
-  }
+  episodic_trace_mem(mem_tally)
+  episodic_trace_held_back(held_back)
   if (n_muted_streams > 0) {
     episodic_trace(
-      "Detection suppressed on ",
-      n_muted_streams,
-      " muted stream(s); their existing clusters still age and close normally"
+      "Muted: ",
+      episodic_trace_n(n_muted_streams, "stream"),
+      " not detected on; their open clusters still age and close as usual"
     )
   }
   if (!is.null(farrington_short) && nrow(farrington_short) > 0) {
     n_farrington_fitted <- n_eligible_streams - nrow(farrington_short)
     episodic_trace(
-      "Farrington fitted on ",
+      "Farrington: fitted on ",
       n_farrington_fitted,
       " of the ",
-      n_eligible_streams,
-      " eligible stream(s): the other ",
+      episodic_trace_n(n_eligible_streams, "eligible stream"),
+      "; the other ",
       nrow(farrington_short),
-      " had too little history. It needs ",
+      " have too little history. It needs ",
       max(farrington_short$need),
       " weeks for the configured b, and the longest of those streams has ",
       max(farrington_short$have),
@@ -2115,23 +2319,28 @@ episodic_run_cron_body <- function(con,
   }
   if (farrington_n_tests > 0L) {
     episodic_trace(
-      "Farrington tested ",
-      farrington_n_tests,
-      " stream-week(s) and raised ",
-      n_detections_by[["farrington"]],
-      " detection(s); were nothing happening anywhere, it would raise ",
+      "Farrington: ",
+      episodic_trace_n(farrington_n_tests, "stream-week"),
+      " tested, ",
+      episodic_trace_n(n_detections_by[["farrington"]], "detection"),
+      "; by chance alone it would raise ",
       format(round(farrington_expected_false, 2), nsmall = 2),
       " on average"
     )
   }
+  by_detector <- episodic_trace_nonzero(stats::setNames(
+    n_detections_by,
+    episodic_trace_detector_names[names(n_detections_by)]
+  ))
   episodic_trace(
-    "Stream reconciliation done: ",
-    n_detections_total,
-    " detection(s), ",
-    n_new_total,
-    " new signal(s), ",
-    n_updated_total,
-    " updated signal(s)"
+    "Detections: ",
+    if (n_detections_total == 0) "none" else n_detections_total,
+    if (nzchar(by_detector)) paste0(" (", by_detector, ")") else "",
+    "; ",
+    episodic_trace_n(n_new_total, "new cluster"),
+    ", ",
+    episodic_trace_n(n_updated_total, "cluster"),
+    " updated"
   )
   if (backfill) {
     n_backfill_closed <- episodic_db_clusters_autoclosed_count(
@@ -2140,10 +2349,10 @@ episodic_run_cron_body <- function(con,
     )
     episodic_trace(
       "Backfill: ",
-      n_new_total,
-      " cluster(s) opened from the case history, ",
+      episodic_trace_n(n_new_total, "cluster"),
+      " opened from the case history; ",
       n_backfill_closed,
-      " of them already closed by the system and in the Archive, ",
+      " of them closed by the system and in the Archive, ",
       n_new_total - n_backfill_closed,
       " left open for assessment"
     )
@@ -2195,8 +2404,8 @@ episodic_run_cron_body <- function(con,
     if (n_closed_epidemics > 0) {
       episodic_trace(
         "Epidemic closure: ",
-        n_closed_epidemics,
-        " seasonal epidemic(s) closed"
+        episodic_trace_n(n_closed_epidemics, "seasonal epidemic"),
+        " closed"
       )
     }
   }
@@ -2211,14 +2420,14 @@ episodic_run_cron_body <- function(con,
   )
   if (n_links > 0L) {
     episodic_trace(
-      "During links: ", n_links, " outbreak-to-epidemic link(s) written"
+      "During links: ", episodic_trace_n(n_links, "outbreak"), " linked to an epidemic it occurs during"
     )
   }
 
   # Suppression is a statement about the lattice as a whole - which level
   # of the same outbreak is the one worth a dossier - so it waits until
   # every stream in it has reconciled. It writes its own progress lines.
-  episodic_suppress_lattice(con, config)
+  n_suppressed <- episodic_suppress_lattice(con, config)
 
   # After suppression, so the streams nowcast are the ones whose clusters
   # this run leaves in the queue.
@@ -2255,7 +2464,7 @@ episodic_run_cron_body <- function(con,
     config = config
   )
   # Last, so it summarises the outbreaks exactly as this run leaves them.
-  episodic_view_cache_run(
+  summarised <- episodic_view_cache_run(
     con,
     run_id = run_id,
     run_date = run_date,
@@ -2268,19 +2477,46 @@ episodic_run_cron_body <- function(con,
     episodic_trace_memory()
   )
 
-  list(
-    # Cases held because their pathogen name is not decided are rows of
-    # this instance's data the run did not count, and a run that left
-    # rows out is never green.
-    status = if (isTRUE(activity_counts$n_skipped > 0) ||
-      isTRUE(denominator_counts$n_skipped > 0) ||
-      length(imports_failed) > 0 ||
-      any(pathogens$names$status == "held") ||
-      relabelled$n_merges > 0) {
-      "partial"
-    } else {
-      "success"
+  # Cases held because their pathogen name is not decided are rows of
+  # this instance's data the run did not count, and a run that left rows
+  # out is never green. Each reason is said in the run's last line.
+  n_held_now <- sum(pathogens$names$n_held[pathogens$names$status == "held"], na.rm = TRUE)
+  partial <- c(
+    if (isTRUE(activity_counts$n_skipped > 0)) {
+      paste(episodic_trace_n(activity_counts$n_skipped, "institution activity row"), "skipped")
     },
+    if (isTRUE(denominator_counts$n_skipped > 0)) {
+      paste(episodic_trace_n(denominator_counts$n_skipped, "denominator row"), "skipped")
+    },
+    if (length(imports_failed) > 0) {
+      paste(
+        "import source",
+        paste(vapply(imports_failed, function(e) e$source_name, character(1)), collapse = ", "),
+        "not taken in"
+      )
+    },
+    if (any(pathogens$names$status == "held")) {
+      paste(
+        episodic_trace_n(sum(pathogens$names$status == "held"), "pathogen name"),
+        "held until an admin decides",
+        if (n_held_now > 0) paste0("(", episodic_trace_n(n_held_now, "case"), " not counted)") else ""
+      )
+    },
+    if (relabelled$n_merges > 0) {
+      paste(
+        episodic_trace_n(relabelled$n_merges, "renamed pathogen"),
+        "not merged with the cases already under its new name"
+      )
+    }
+  )
+  list(
+    status = if (length(partial) > 0) "partial" else "success",
+    trace = list(
+      partial = partial,
+      n_suppressed = n_suppressed,
+      n_open_outbreaks = summarised[["outbreaks"]],
+      n_open_epidemics = summarised[["epidemics"]]
+    ),
     n_streams = nrow(streams),
     n_detections = n_detections_total,
     n_signals_new = n_new_total,

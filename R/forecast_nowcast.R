@@ -757,12 +757,12 @@ episodic_nowcast_run <- function(con,
     "Nowcast: ",
     counts[["computed"]],
     " of ",
-    length(stream_ids),
-    " stream(s) with an open cluster nowcast, ",
-    counts[["insufficient_data"]],
-    " without enough reported yet to nowcast from, ",
-    counts[["failed"]],
-    " failed"
+    episodic_trace_n(length(stream_ids), "stream"),
+    " with an open cluster nowcast",
+    episodic_trace_rest(c(
+      "without enough reported yet to nowcast from" = counts[["insufficient_data"]],
+      "failed" = counts[["failed"]]
+    ))
   )
   invisible(list(counts = counts, week_pmfs = week_pmfs))
 }

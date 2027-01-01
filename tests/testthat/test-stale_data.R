@@ -141,12 +141,12 @@ test_that("a scheduled run warns in its log once the feed has been quiet for too
     ))
   }
   log <- run(as.Date("2024-06-30"))
-  expect_true(any(grepl("new cases last arrived in the run of 2024-06-30 \\(0 day", log)))
+  expect_true(any(grepl("new cases last arrived in the run of 2024-06-30 (this run; ", log, fixed = TRUE)))
   log <- run(as.Date("2024-07-02"))
   expect_false(any(grepl("No new cases of this instance's own", log)))
   log <- run(as.Date("2024-07-03"))
   expect_true(any(grepl(
-    "No new cases of this instance's own for 3 day\\(s\\).*run of 2024-06-30",
+    "No new cases of this instance's own for 3 days.*run of 2024-06-30",
     log
   )))
 })

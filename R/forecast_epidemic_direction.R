@@ -403,12 +403,12 @@ episodic_epidemic_direction_run <- function(con,
     "Epidemic direction: ",
     counts[["computed"]],
     " of ",
-    nrow(open),
-    " open epidemic(s) estimated, ",
-    counts[["insufficient_data"]],
-    " without enough reported weeks or cases, ",
-    counts[["failed"]],
-    " failed"
+    episodic_trace_n(nrow(open), "open epidemic"),
+    " estimated",
+    episodic_trace_rest(c(
+      "without enough reported weeks or cases" = counts[["insufficient_data"]],
+      "failed" = counts[["failed"]]
+    ))
   )
   invisible(counts)
 }

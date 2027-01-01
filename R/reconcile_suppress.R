@@ -148,7 +148,7 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
 
   clusters <- episodic_db_clusters_for_suppression(con)
   if (nrow(clusters) == 0) {
-    episodic_trace("Suppressing lattice: no cluster to weigh")
+    episodic_trace("Suppression: no open cluster to weigh")
     return(invisible(0L))
   }
 
@@ -174,13 +174,6 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
   clusters$suppressed_by <- NA_integer_
 
   pathogens <- unique(clusters$pathogen)
-  episodic_trace(
-    "Suppressing lattice: weighing ",
-    nrow(clusters),
-    " cluster(s) across ",
-    length(pathogens),
-    " pathogen(s)"
-  )
   links <- episodic_db_cluster_case_dates_batch(con, clusters$cluster_id)
   case_ids_of <- split(links$case_id, links$cluster_id)
   case_dates <- stats::setNames(as.Date(links$sample_date), links$case_id)
@@ -192,13 +185,18 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
   windows <- episodic_suppression_windows(detections)
   assessed_ids <- episodic_db_assessed_cluster_ids(con, clusters$cluster_id)
   episodic_trace(
-    "Suppressing lattice: ",
-    nrow(links),
-    " case link(s) read for ",
-    length(case_ids_of),
-    " cluster(s), ",
-    length(assessed_ids),
-    " assessed cluster(s) exempt"
+    "Suppression: weighing ",
+    episodic_trace_n(nrow(clusters), "cluster"),
+    " of ",
+    episodic_trace_n(length(pathogens), "pathogen"),
+    " (",
+    episodic_trace_n(nrow(links), "case link"),
+    if (length(assessed_ids) > 0) {
+      paste0("; ", length(assessed_ids), " assessed, and so left as they are")
+    } else {
+      ""
+    },
+    ")"
   )
 
   # Every cluster that has been suppressed this run, and every cluster
@@ -379,13 +377,13 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
         progress_every
     ) {
       episodic_trace(
-        "Suppressing lattice: pathogen ",
+        "Suppression: pathogen ",
         i,
         " of ",
         length(pathogens),
         ", ",
-        n_suppressed,
-        " cluster(s) suppressed so far"
+        episodic_trace_n(n_suppressed, "cluster"),
+        " suppressed so far"
       )
       last_progress <- Sys.time()
     }
@@ -439,18 +437,19 @@ episodic_suppress_lattice <- function(con, config, progress_every = 30) {
     }
   }
 
+  how <- episodic_trace_nonzero(c(
+    "behind a finer level that holds most of their cases" = n_by_child,
+    "behind a coarser level they are scattered parts of" = n_by_parent,
+    "behind a coarser level they make up together" = n_by_children,
+    "behind a more specific pathogen" = n_by_name
+  ))
   episodic_trace(
-    "Suppressing lattice done: ",
-    n_suppressed,
-    " cluster(s) suppressed (",
-    n_by_child,
-    " parent(s) behind a dominant child, ",
-    n_by_parent,
-    " child(ren) behind a diffuse parent, ",
-    n_by_children,
-    " child(ren) behind a parent they make up together, ",
-    n_by_name,
-    " behind a more specific pathogen)"
+    "Suppression: ",
+    if (n_suppressed == 0) "none" else n_suppressed,
+    " of ",
+    episodic_trace_n(nrow(clusters), "cluster"),
+    " filed as the same event as another",
+    if (nzchar(how)) paste0(" (", how, ")") else ""
   )
   invisible(n_suppressed)
 }

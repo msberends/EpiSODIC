@@ -66,6 +66,7 @@
 - The Streams screen names each stream's place and lists the streams by pathogen, level and place
 - Weekly y axes end on a round number at most about a quarter above the highest week, with breaks from scales, now imported
 - `episodic_demo()` runs on bundled synthetic data (about 8,000 positives over four years, with an Influenza A epidemic and running outbreaks), builds in under a minute, replays 3 days, and logs its runs beside the database
+- `episodic_cron()` logs its version and run date first, one line per phase, the case check's advisory findings in full, MEM and gate outcomes once per run instead of per stream, and ends with the run's status, its reasons and what it found
 - The bundled postcode geometry covers 7000-9999 only, keeping the package under 5 MB
 - `episodic_generator()` is the only outbreak generator, with options for background volume, baselines, pathogen copies, onset window, outbreak rate and paired seeds; the scripted `episodic_synthetic_cases()` is removed
 - `episodic_validate_detection()` and `episodic_validate_comparator()` measure on `episodic_generator()`, with `n_outbreaks = 0` as the negative control

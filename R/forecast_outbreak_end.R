@@ -376,14 +376,13 @@ episodic_outbreak_end_run <- function(con, run_id, run_date, config) {
     "Outbreak-end forecast: ",
     counts[["computed"]],
     " of ",
-    n_forecast,
-    " open outbreak(s) of a transmissible pathogen computed, ",
-    counts[["not_applicable"]],
-    " point source, ",
-    counts[["insufficient_data"]],
-    " without the parameters or reporting history, ",
-    counts[["failed"]],
-    " failed"
+    episodic_trace_n(n_forecast, "open outbreak"),
+    " of a transmissible pathogen computed",
+    episodic_trace_rest(c(
+      "point source" = counts[["not_applicable"]],
+      "without the parameters or reporting history" = counts[["insufficient_data"]],
+      "failed" = counts[["failed"]]
+    ))
   )
   invisible(counts)
 }

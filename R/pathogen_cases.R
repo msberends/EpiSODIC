@@ -379,14 +379,25 @@ episodic_pathogen_cases_bind <- function(a, b) {
 episodic_pathogen_trace <- function(pathogens) {
   names <- pathogens$names
   held <- names[names$status == "held", , drop = FALSE]
+  n_excluded <- sum(names$status == "excluded")
   episodic_trace(
     "Pathogen names: ",
-    sum(names$status == "resolved"), " resolved, ",
-    nrow(held), " held, ",
-    sum(names$status == "excluded"), " not a pathogen; ",
-    "this batch: ", nrow(pathogens$cases), " row(s) taken in, ",
-    pathogens$n_held, " held, ",
-    pathogens$n_excluded, " dropped"
+    episodic_trace_n(nrow(names), "name"),
+    " known, ",
+    if (nrow(held) == 0 && n_excluded == 0) {
+      "all resolved"
+    } else {
+      episodic_trace_nonzero(c(
+        "resolved" = sum(names$status == "resolved"),
+        "held" = nrow(held),
+        "not a pathogen" = n_excluded
+      ))
+    },
+    "; ",
+    episodic_trace_n(nrow(pathogens$cases), "row"),
+    " taken in",
+    if (pathogens$n_held > 0) paste0(", ", pathogens$n_held, " held") else "",
+    if (pathogens$n_excluded > 0) paste0(", ", pathogens$n_excluded, " left out as not a pathogen") else ""
   )
   episodic_marker_trace(pathogens$unread)
   if (nrow(held) == 0) {
@@ -394,7 +405,7 @@ episodic_pathogen_trace <- function(pathogens) {
   }
   describe <- function(rows) {
     paste0(
-      "\"", rows$reported, "\" (", rows$n_held, " case(s))",
+      "\"", rows$reported, "\" (", episodic_trace_n(rows$n_held, "case"), ")",
       collapse = ", "
     )
   }
