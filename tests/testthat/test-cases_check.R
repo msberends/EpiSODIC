@@ -313,7 +313,7 @@ test_that("the report gives its verdict first, then what was read, then each fin
   expect_match(clean[1], "EpiSODIC case data check", fixed = TRUE)
   expect_true(any(grepl("No problems: ready for episodic_cron()", clean[3:4], fixed = TRUE)))
   expect_true(any(grepl("^What was read$", clean)))
-  expect_true(any(grepl("^  Filled in ", clean)))
+  expect_true(any(grepl("^  Filled in: ", clean)))
   # Plain text where the console cannot follow a link, not cli's markup.
   expect_true(any(grepl("?episodic_case_data describes each column", clean, fixed = TRUE)))
   expect_false(any(grepl("EpiSODIC::episodic_case_data", clean, fixed = TRUE)))
@@ -323,7 +323,7 @@ test_that("the report gives its verdict first, then what was read, then each fin
   names(cases)[names(cases) == "pc"] <- "postcode"
   lines <- episodic_check_format(episodic_check_cases(cases), width = 90)
   expect_match(lines[3], "3 problems: a detection run refuses this data until they are fixed", fixed = TRUE)
-  expect_true(any(grepl("^ +Sample dates +2025-01-01 to 2025-01-01, 1 week$", lines)))
+  expect_true(any(grepl("^ +Sample dates: +2025-01-01 to 2025-01-01, 1 week$", lines)))
   expect_lt(which(lines == "What was read"), which(lines == "Problems"))
   text <- paste(lines, collapse = "\n")
   # A missing column and a stray one that looks like it point at each other.
@@ -338,8 +338,8 @@ test_that("the report gives its verdict first, then what was read, then each fin
   )
   # The values are not repeated when the sentence lists them already,
   # and each is a cli value: quoted text.
-  expect_false(any(grepl("^ +Values +pc$", lines)))
-  expect_true(any(grepl('^ +Values +"male"$', lines)))
+  expect_false(any(grepl("^ +Values: +pc$", lines)))
+  expect_true(any(grepl('^ +Values: +"male"$', lines)))
   expect_match(text, "Fix the problems in your own extract step, then check again.", fixed = TRUE)
 })
 

@@ -1532,11 +1532,11 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
   wrap <- function(text, indent = 0L, exdent = indent) {
     cli::ansi_strwrap(text, width = width, indent = indent, exdent = exdent)
   }
-  # A label in a fixed column, its text wrapped beside it.
+  # A label and its colon in a fixed column, its text wrapped beside it.
   labelled <- function(label, text, indent, label_width) {
     rows <- cli::ansi_strwrap(text, width = max(20L, width - indent - label_width))
     c(
-      paste0(strrep(" ", indent), formatC(label, width = -label_width), rows[1]),
+      paste0(strrep(" ", indent), formatC(paste0(label, ":"), width = -label_width), rows[1]),
       if (length(rows) > 1) paste0(strrep(" ", indent + label_width), rows[-1])
     )
   }
@@ -1659,7 +1659,7 @@ episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
     )
   }
   if (length(read) > 0) {
-    label_width <- max(nchar(names(read))) + 2L
+    label_width <- max(nchar(names(read))) + 3L
     out <- c(out, "", cli::style_bold("What was read"))
     for (label in names(read)) {
       out <- c(out, labelled(label, read[[label]], indent = 2L, label_width = label_width))
