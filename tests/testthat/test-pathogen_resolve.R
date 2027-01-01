@@ -240,7 +240,7 @@ test_that("the settings of a genus, complex or virus reach what lies within it, 
 test_that("a virus name stays upright, a bacterial species not", {
   expect_equal(
     episodic_ui_italicise_taxon(c("Norovirus", "Influenza A virus", "Escherichia coli")),
-    c("Norovirus", "Influenza A Virus", "<i>Escherichia coli</i>")
+    c("Norovirus", "Influenza A virus", "<i>Escherichia coli</i>")
   )
 })
 
@@ -254,10 +254,10 @@ test_that("a virus is shown in title case, without Human but where the field kee
       "Methicillin-resistant Staphylococcus aureus", "Escherichia coli", NA
     )),
     c(
-      "Respiratory Syncytial Virus", "Human Metapneumovirus", "Parainfluenza Virus 3",
-      "Human Immunodeficiency Virus 1", "Varicella-Zoster Virus", "Rhinovirus/Enterovirus",
-      "Adenovirus", "Seasonal Coronavirus", "Coronavirus 229E",
-      "Human Herpesvirus 6", "Human T-Lymphotropic Virus 1", "Cytomegalovirus",
+      "Respiratory syncytial virus", "Human metapneumovirus", "Parainfluenza virus 3",
+      "Human immunodeficiency virus 1", "Varicella-zoster virus", "Rhinovirus/enterovirus",
+      "Adenovirus", "Seasonal coronavirus", "Coronavirus 229E",
+      "Human herpesvirus 6", "Human T-lymphotropic virus 1", "Cytomegalovirus",
       "Methicillin-resistant Staphylococcus aureus", "Escherichia coli", NA
     )
   )

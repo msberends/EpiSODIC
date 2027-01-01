@@ -134,7 +134,7 @@ test_that("an admin decides on a name, adds a pathogen and withdraws a decision 
     expect_match(screen, 'href="https://amr-for-r.org"', fixed = TRUE)
     # The list shows a pathogen by the name the reader knows, and carries
     # the stored name the decision is matched on.
-    expect_match(screen, '<option value="Measles Virus" data-pathogen="Measles virus"></option>', fixed = TRUE)
+    expect_match(screen, '<option value="Measles virus" data-pathogen="Measles virus"></option>', fixed = TRUE)
 
     session$setInputs(pathogen_names_action = list(action = "assign", name = "Mazelenvirus IgM", pathogen = "Measles virus", nonce = 1))
     session$flushReact()

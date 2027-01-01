@@ -61,7 +61,7 @@
 - The database schema restarts at version 26
 - An export carries the `marker` column and is of payload version 2; version 1 is still read
 - Detectors are named Farrington, CUSUM, Same Place, Rare and MEM; the default configuration holds commented examples of both Farrington methods
-- Virus names are in title case, without "Human" where the field drops it, and a dossier's title puts the abbreviation first (RSV · Respiratory Syncytial Virus)
+- Virus names are in sentence case as ICTV writes them (Measles virus, Ebola virus), without "Human" where the field drops it, and a dossier's title puts the abbreviation first (RSV · Respiratory syncytial virus)
 - Consecutive runs of one detector with the same cases are one line and one bar in an outbreak's detections
 - The Streams screen names each stream's place and lists the streams by pathogen, level and place
 - Weekly y axes end on a round number at most about a quarter above the highest week, with breaks from scales, now imported

@@ -42,10 +42,11 @@ A \emph{Salmonella} serovar keeps its serovar upright (\emph{Salmonella}
 Typhimurium), as AMR has it. Ranks above family stay upright
 (Enterobacterales). Resistance markers in front stay upright
 (NDM-\emph{Klebsiella pneumoniae}). Virus names stay upright and are shown
-in title case and without "Human" (Norovirus, Influenza A Virus,
-Respiratory Syncytial Virus, Adenovirus), except where the field keeps
-it (Human Metapneumovirus, Human Herpesvirus 6, Human Immunodeficiency
-Virus).
+in sentence case as ICTV writes them, a proper noun keeping its capital
+(Ebola virus), and without "Human" (Norovirus, Influenza A virus,
+Respiratory syncytial virus, Adenovirus), except where the field keeps
+it (Human metapneumovirus, Human herpesvirus 6, Human immunodeficiency
+virus).
 
 \code{episodic_ui_code_join()} renders technical identifiers (environment
 variables, package names) as inline \verb{<code>}, joined into one string.

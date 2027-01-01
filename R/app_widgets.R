@@ -39,10 +39,11 @@
 #' Typhimurium), as AMR has it. Ranks above family stay upright
 #' (Enterobacterales). Resistance markers in front stay upright
 #' (NDM-*Klebsiella pneumoniae*). Virus names stay upright and are shown
-#' in title case and without "Human" (Norovirus, Influenza A Virus,
-#' Respiratory Syncytial Virus, Adenovirus), except where the field keeps
-#' it (Human Metapneumovirus, Human Herpesvirus 6, Human Immunodeficiency
-#' Virus).
+#' in sentence case as ICTV writes them, a proper noun keeping its capital
+#' (Ebola virus), and without "Human" (Norovirus, Influenza A virus,
+#' Respiratory syncytial virus, Adenovirus), except where the field keeps
+#' it (Human metapneumovirus, Human herpesvirus 6, Human immunodeficiency
+#' virus).
 #'
 #' `episodic_ui_code_join()` renders technical identifiers (environment
 #' variables, package names) as inline `<code>`, joined into one string.
@@ -93,10 +94,11 @@ episodic_ui_italicise_taxon <- function(pathogen, lang = Sys.getenv("EPISODIC_LA
 #'
 #' * for a pathogen from EpiSODIC's catalogue, its translated name
 #'   (`pathogen.name.<id>` in `inst/i18n/`). The English names are the
-#'   catalogue's virus names in title case and without "Human" except
-#'   where the field keeps it (Respiratory Syncytial Virus, Adenovirus,
-#'   Human Metapneumovirus, Human Herpesvirus 6, Human Immunodeficiency
-#'   Virus, Human T-Lymphotropic Virus);
+#'   catalogue's virus names in sentence case as ICTV writes them (a
+#'   proper noun keeps its capital: Ebola virus), without "Human" except
+#'   where the field keeps it (Respiratory syncytial virus, Adenovirus,
+#'   Human metapneumovirus, Human herpesvirus 6, Human immunodeficiency
+#'   virus, Human T-lymphotropic virus);
 #' * for a taxon of the AMR package, [AMR::mo_fullname()] in the reader's
 #'   language;
 #' * for a combined pathogen, its markers as they are ("NDM-") in front of
@@ -147,7 +149,7 @@ episodic_pathogen_display_lookup <- function(pathogen, lang) {
 }
 
 #' A screen's title for a pathogen: the abbreviation in front of the full name where
-#' the pathogen has one ("RSV \u00b7 Respiratory Syncytial Virus",
+#' the pathogen has one ("RSV \u00b7 Respiratory syncytial virus",
 #' "MRSA \u00b7 Methicillin-resistant *Staphylococcus aureus*"), the
 #' name alone otherwise. A shortened species ("C. difficile") is no
 #' abbreviation, nor is a short name the full name begins with
