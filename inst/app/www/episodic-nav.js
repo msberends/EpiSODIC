@@ -402,6 +402,13 @@
    * --------------------------------------------------------------- */
 
   function register() {
+    /* On a phone a session starts on its first pane, the list, as a
+       screen chosen in the navigation bar does; a `?cluster=` link then
+       brings that cluster's dossier forward. Only there, for the reason
+       given at the navigation click above. */
+    if (window.matchMedia && window.matchMedia("(max-width: 767px)").matches) {
+      setPane("rail");
+    }
     if (!window.Shiny || !window.Shiny.addCustomMessageHandler) {
       return;
     }
@@ -413,19 +420,19 @@
     });
     window.Shiny.addCustomMessageHandler("episodic_epidemic", function (msg) {
       setEpidemic(msg.epidemic);
-      if (msg.epidemic !== null) {
+      if (msg.epidemic !== null && msg.open) {
         setPane("dossier");
       }
     });
     window.Shiny.addCustomMessageHandler("episodic_outbreak", function (msg) {
       setOutbreak(msg.outbreak);
       /* The same default the click-driven opener gives itself
-         (setOutbreak + setPane("dossier") together, above): a session
-         that starts, or lands on a `?cluster=` link or the Pathogen
-         screen's own opener, with a cluster already selected but no
-         pane chosen yet is one the phone tier would otherwise show
-         blank until the reader found the segmented control themselves. */
-      if (msg.outbreak !== null) {
+         (setOutbreak + setPane("dossier") together, above), for a
+         cluster opened by a `?cluster=` link or the Pathogen screen's
+         own opener. A cluster the server selected only because nothing
+         was selected (msg.open false) leaves the pane alone, so a
+         session starts on the list. */
+      if (msg.outbreak !== null && msg.open) {
         setPane("dossier");
       }
     });

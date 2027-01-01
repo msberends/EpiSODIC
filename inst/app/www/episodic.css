@@ -721,16 +721,19 @@ body {
   margin-bottom: 7px;
 }
 .episodic-bar-label {
-  width: 280px;
+  /* 280px where there is room; on a narrow card the label gives way,
+     ellipsised, before the bar does. */
+  flex: 0 1 280px;
+  min-width: 0;
   font-size: 0.923rem;
   color: var(--episodic-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex-shrink: 0;
 }
 .episodic-bar-track {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 30%;
   background: var(--episodic-bg-subtle);
   height: 14px;
 }

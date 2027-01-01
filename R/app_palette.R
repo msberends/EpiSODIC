@@ -321,8 +321,10 @@ episodic_palette_components <- list(
   chart_this_lane = "primary", # this outbreak's own row among the outbreaks around it
   chart_other_outbreak = "tertiary", # cases of another outbreak, on this one's epicurve
   chart_no_outbreak = "faint", # cases in no outbreak, on an epicurve
-  chart_wider_signal = "primary", # cases also in a signal at a coarser level
-  chart_this_only = "primary_soft", # cases in this outbreak only
+  # cases also in a signal at a coarser level: a hue apart from the house
+  # colour, and from those of the other outbreaks on the same epicurve
+  chart_wider_signal = "quinary",
+  chart_this_only = "primary_bright", # cases in this outbreak only, as in one colour
   # fills that stay behind the marks, so not lifted to 3:1
   backdrop_other_pathogens = "faint", # the other pathogens of a place, behind its history
   backdrop_window = "tertiary_tint" # the outbreak's own period, behind a longer history

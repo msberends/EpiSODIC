@@ -110,6 +110,12 @@ episodic_app_server_factory <- function(db_path,
     })
 
     selected_cluster_id <- shiny::reactiveVal(NULL)
+    # The cluster the server chose itself because nothing was selected,
+    # as opposed to one a reader or a `?cluster=` link opened. On a phone
+    # only an opened cluster brings its dossier forward; a chosen one
+    # leaves the reader on the list. Not reactive: it only qualifies the
+    # next `episodic_outbreak` message.
+    auto_cluster_id <- NULL
     # Bumped by `episodic_app_server_notes()` on a successful save, purely
     # to invalidate `output$notes_pane` below - the rest of the dossier
     # (several panels of which are plots) has no reason to redraw just
@@ -145,12 +151,14 @@ episodic_app_server_factory <- function(db_path,
         session$onFlushed(
           function() {
             if (is.null(shiny::isolate(selected_cluster_id()))) {
+              auto_cluster_id <<- ids[1]
               selected_cluster_id(ids[1])
             }
           },
           once = TRUE
         )
       } else if (!episodic_app_cluster_viewable(con, current)) {
+        auto_cluster_id <<- ids[1]
         selected_cluster_id(ids[1])
       }
     })
@@ -205,10 +213,21 @@ episodic_app_server_factory <- function(db_path,
           return()
         }
         cluster_scale <- episodic_app_cluster_scale(con, requested)
+        # A link opens its cluster even when the server has already
+        # selected that same one by itself: the selection then does not
+        # change and sends nothing, so the phone is told here.
         if (identical(cluster_scale, "epidemic")) {
+          auto_epidemic_id <<- NULL
+          if (identical(shiny::isolate(selected_epidemic_id()), requested)) {
+            session$sendCustomMessage("episodic_epidemic", list(epidemic = requested, open = TRUE))
+          }
           selected_epidemic_id(requested)
           view("epidemics")
         } else {
+          auto_cluster_id <<- NULL
+          if (identical(shiny::isolate(selected_cluster_id()), requested)) {
+            session$sendCustomMessage("episodic_outbreak", list(outbreak = requested, open = TRUE))
+          }
           selected_cluster_id(requested)
           view("outbreaks")
         }
@@ -281,10 +300,15 @@ episodic_app_server_factory <- function(db_path,
     # the Pathogen screen - `output$pane_label` is what names it.
     shiny::observeEvent(
       selected_cluster_id(),
-      session$sendCustomMessage(
-        "episodic_outbreak",
-        list(outbreak = selected_cluster_id())
-      ),
+      {
+        id <- selected_cluster_id()
+        opened <- !is.null(id) && !identical(id, auto_cluster_id)
+        auto_cluster_id <<- NULL
+        session$sendCustomMessage(
+          "episodic_outbreak",
+          list(outbreak = id, open = opened)
+        )
+      },
       ignoreNULL = FALSE
     )
 
@@ -761,12 +785,15 @@ episodic_app_server_factory <- function(db_path,
     })
 
     selected_epidemic_id <- shiny::reactiveVal(NULL)
+    # The epidemic the server chose itself, as `auto_cluster_id` above.
+    auto_epidemic_id <- NULL
     shiny::observeEvent(open_epidemics(), {
       ids <- open_epidemics()$cluster_id
       if (length(ids) == 0) {
         return()
       }
       if (!isTRUE(selected_epidemic_id() %in% ids)) {
+        auto_epidemic_id <<- ids[1]
         selected_epidemic_id(ids[1])
       }
     })
@@ -794,10 +821,15 @@ episodic_app_server_factory <- function(db_path,
     # own: both screens hold a selection at once.
     shiny::observeEvent(
       selected_epidemic_id(),
-      session$sendCustomMessage(
-        "episodic_epidemic",
-        list(epidemic = selected_epidemic_id())
-      ),
+      {
+        id <- selected_epidemic_id()
+        opened <- !is.null(id) && !identical(id, auto_epidemic_id)
+        auto_epidemic_id <<- NULL
+        session$sendCustomMessage(
+          "episodic_epidemic",
+          list(epidemic = id, open = opened)
+        )
+      },
       ignoreNULL = FALSE
     )
 

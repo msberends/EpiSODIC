@@ -155,9 +155,9 @@ test_that("one house colour, dark or pale, restyles the app and stays readable",
     expect_gte(episodic_colour_contrast(pal$header_navbar, pal$header_navbar_muted), episodic_contrast_text)
     expect_gte(episodic_colour_contrast(pal$header_navbar_lit, pal$header_navbar_on), episodic_contrast_text)
     expect_equal(pal$header_navbar, house)
-    # Cases are in the house colour itself, and what is beside them is lighter.
+    # Every colour here is the house colour, so the two regional-signal fills are too.
     expect_equal(pal$chart_wider_signal, house)
-    expect_gt(episodic_colour_luminance(pal$chart_this_only), episodic_colour_luminance(house))
+    expect_equal(pal$chart_this_only, pal$primary_bright)
     path <- palette_file(list(primary = house))
     expect_length(episodic_palette_problems(path), 0)
     pal <- episodic_palette_config_resolve(path)
@@ -776,4 +776,11 @@ test_that("episodic_ui_epi_curve_chart() survives an incomplete flag that is NA"
   p <- episodic_ui_epi_curve_chart(curve, lang = "en")
   expect_s3_class(p, "ggplot")
   expect_false(anyNA(p$data$alpha))
+})
+
+test_that("the regional-signal fills differ from each other and from the other outbreaks", {
+  pal <- episodic_palette()
+  expect_false(identical(pal$chart_wider_signal, pal$chart_this_only))
+  others <- unlist(pal[c("chart_other_outbreak", "secondary", "quaternary", "quinary_soft", "tertiary_strong")])
+  expect_false(any(c(pal$chart_wider_signal, pal$chart_this_only) %in% others))
 })

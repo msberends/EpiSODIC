@@ -233,6 +233,20 @@ test_that("on a phone a change of screen opens the new screen on its first pane"
   expect_match(nav, 'setPane("rail")', fixed = TRUE)
 })
 
+test_that("on a phone a session starts on its first pane unless a cluster is opened", {
+  js <- episodic_nav_js()
+  reg <- substr(js, regexpr("function register() {", js, fixed = TRUE), nchar(js))
+  first <- substr(reg, 1, regexpr("addCustomMessageHandler", reg, fixed = TRUE))
+  expect_match(first, 'matchMedia("(max-width: 767px)")', fixed = TRUE)
+  expect_match(first, 'setPane("rail")', fixed = TRUE)
+  # Only an opened cluster brings its dossier forward, not one the server chose itself.
+  expect_match(js, 'msg.outbreak !== null && msg.open', fixed = TRUE)
+  expect_match(js, 'msg.epidemic !== null && msg.open', fixed = TRUE)
+  server <- paste(deparse(episodic_app_server_factory, width.cutoff = 500L), collapse = "\n")
+  expect_match(server, "list(outbreak = id, open = opened)", fixed = TRUE)
+  expect_match(server, "list(epidemic = id, open = opened)", fixed = TRUE)
+})
+
 test_that("each rail is marked within its own container, not across the document", {
   html <- as.character(episodic_app_ui("en"))
   for (scope in c("outbreaks", "epidemics")) {
