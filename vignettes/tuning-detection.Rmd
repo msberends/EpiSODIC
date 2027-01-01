@@ -266,7 +266,7 @@ The columns and what they control:
 | Column                             | Effect                                                                                                         |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `pathogen`                         | The pathogen, by any name that resolves to it. A species with a marker in front (`ESBL-Klebsiella pneumoniae`) is followed as a pathogen of its own because it is listed here. The settings of a genus or complex hold for its species too, and those of Norovirus for its genogroups, unless they are listed themselves |
-| `episode_days`                     | Deduplication window for repeated isolates from the same patient (via `AMR::get_episode()`)                    |
+| `episode_days`                     | Deduplication window for repeated isolates from the same patient (via `AMR::get_episode()`). MRSA, VRE and the carbapenemase producers have 365 days, after how long carriage lasts (the sources are in `source_ref`); not for life, as EpiSODIC looks for spread and a carrier positive again after a year is counted again |
 | `incub_min_days`, `incub_max_days` | Incubation period bounds, shown on the dossier timeline                                                        |
 | `case_free_days`                   | Days without a new case before a cluster's episode boundary, overrides <code style="white-space: nowrap;">reconciliation:<br>&nbsp;&nbsp;case_free_days_default</code> |
 | `cooldown_days`                    | Cool-down window after closure during which new cases are absorbed rather than opening a new cluster           |
@@ -276,6 +276,7 @@ The columns and what they control:
 | `end_r`, `end_k`                   | Mean and dispersion of the negative binomial number of cases each outbreak case goes on to cause, for the probability that an outbreak is over; both or neither, `end_r` at least 0 and `end_k` above 0. Shipped empty for every pathogen |
 | `mem_mode`                         | MEM seasonal detection: `auto` (derive from data), `yes` (force on), `no` (force off)                          |
 | `severity_weight`                  | Clinical severity weight (0 to 1) feeding the priority score's severity component                              |
+| `source_ref`                       | The sources of the values in the row, shown in the pathogen's configuration on the Pathogens screen             |
 
 A common confusion point: the per-pathogen *detection* thresholds for `same_place` are in the YAML (under `same_place.overrides`), not in this CSV. The CSV holds per-pathogen *biology*, the YAML holds per-pathogen *detection rules*.
 

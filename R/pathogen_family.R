@@ -182,7 +182,7 @@ episodic_pathogen_family <- function(pathogen_id, ancestry) {
 #'
 #' A case is on file when it opens an episode of any pathogen it counts
 #' towards (`episodic_pathogen_episodes()`), so a pathogen with a longer
-#' episode than one it belongs to (MRSA 180 days, *Staphylococcus aureus*
+#' episode than one it belongs to (MRSA 365 days, *Staphylococcus aureus*
 #' 30) has rows on file that open none of its own. Its own cases are
 #' therefore taken into episodes here as well (`recount`), like cases from
 #' below.

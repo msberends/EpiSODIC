@@ -132,7 +132,7 @@ cases$comment <- NULL
 
 The result is the same as with the column. A patient's episode counts once at every pathogen, however many rows report it, and one event is one dossier (see `vignette("detection-reconciliation")`).
 
-Each pathogen takes its own episodes, whichever way the marker came in. A patient who is MRSA-positive in January and again in March is one case of MRSA, whose episode is 180 days by default, and two of *S. aureus*, whose episode is 30 days, whether the rows say `MRSA`, `mecA` or both.
+Each pathogen takes its own episodes, whichever way the marker came in. A patient who is MRSA-positive in January and again in March is one case of MRSA, whose episode is 365 days by default, and two of *S. aureus*, whose episode is 30 days, whether the rows say `MRSA`, `mecA` or both.
 
 NDM-*Klebsiella pneumoniae* is not a pathogen of its own unless you ask for it: its cases are counted under the species and under CPE. To follow it separately, or to raise an alarm on a single case of it, see "Following a species with its marker" in `vignette("pathogen-names")`.
 

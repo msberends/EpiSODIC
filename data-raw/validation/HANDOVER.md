@@ -860,6 +860,31 @@ themselves. The stored number is left alone: correcting it changes when a
 closed cluster reopens, so it is a change to detection. The replay of
 development seed 1012 is identical before and after.
 
+### 0.11 MRSA and VRE at 365 days, without a rerun (1 January 2027)
+
+Issue #105: MRSA and VRE go from an episode of 180 days to 365, like the
+carbapenemase producers, after how long carriage lasts (sources in
+`source_ref` of the pathogen configuration). Not for life: EpiSODIC looks for
+spread, and a carrier positive again after a year is counted again. This is a
+change to detection, so the code digest `8ee8a5a03f` no longer matches, but
+the study of 0.10 stands and was not rerun. Its tables and figures are left
+as they are.
+
+Why it stands: the episode length only decides for two positives of one
+patient 180 to 364 days apart, and only for the MRSA family; comparators never
+deduplicate by patient. At commit `047708f1` every detection scenario (28, 626
+replicates) was replayed with only the MRSA family's cases (reporting delays
+drawn over the full history, as the study draws them). At 180 days this
+reproduced the stored MRSA-family outbreaks, clusters and detections exactly;
+the reverse, `main` without the MRSA family, reproduced the other pathogens'
+results exactly (360 outbreaks, 1,054 clusters, 9,313 detections). At 365
+days every scenario's outbreaks found, precision and false alarms stay within
+the study's own 95% intervals, at most one outbreak and three false alarms
+apart. `main`: 295 of 355 found at both, false alarms 88 to 91, F2 0.820 to
+0.819, F1 0.804 to 0.802, time to detection unchanged. The five-seed sweeps
+lose one MRSA outbreak (seed 106, OB006), about 0.03 of their F2. Scripts and
+report are outside the repository, in `~/claude-rc/episodic-mdro-proof/`.
+
 ### 0.9 One generator: the study moves to `episodic_generator()` (decided and built 28 December 2026)
 
 #### 0.9.0 What was built, and what is left

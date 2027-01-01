@@ -216,7 +216,7 @@ test_that("a case counts towards every pathogen it belongs to, along each line",
 # ---------------------------------------------------------------------
 
 test_that("each pathogen takes its own episodes, whichever way the marker came in", {
-  days <- c(0, 40, 100, 170, 190, 200)
+  days <- c(0, 40, 100, 170, 350, 370, 380)
   sent <- list(
     marker_case("P1", as.Date("2025-01-06") + days, "MRSA"),
     marker_case("P1", as.Date("2025-01-06") + days, "Staphylococcus aureus", marker = "MRSA"),
@@ -224,15 +224,15 @@ test_that("each pathogen takes its own episodes, whichever way the marker came i
   )
   for (cases in sent) {
     cases$source_key <- paste0("K", seq_along(days))
-    con <- episodic_db_connect(marker_run(cases, "2025-08-04"))
+    con <- episodic_db_connect(marker_run(cases, "2026-02-02"))
     on_day <- function(id) {
       as.numeric(as.Date(episodic_db_cases_of_pathogen(con, id)$sample_date) - as.Date("2025-01-06"))
     }
-    expect_equal(on_day("G_MRSA"), c(0, 190))
-    expect_equal(on_day("B_STPHY_AURS"), c(0, 40, 100, 170, 200))
+    expect_equal(on_day("G_MRSA"), c(0, 370))
+    expect_equal(on_day("B_STPHY_AURS"), c(0, 40, 100, 170, 350, 380))
     options <- episodic_app_pathogen_options(con)
     expect_equal(options$n_cases[options$pathogen == "Methicillin-resistant Staphylococcus aureus"], 2)
-    expect_equal(options$n_cases[options$pathogen == "Staphylococcus aureus"], 5)
+    expect_equal(options$n_cases[options$pathogen == "Staphylococcus aureus"], 6)
     DBI::dbDisconnect(con)
   }
 })

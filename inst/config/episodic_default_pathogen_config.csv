@@ -3,9 +3,9 @@ Adenovirus,14,2,14,21,21,0,,,,,,auto,0.4,
 Bordetella pertussis,28,4,21,42,42,1,22.8,6.5,gamma,,,no,0.6,"Vink et al. 2014 Am J Epidemiol, doi:10.1093/aje/kwu209 (reanalysis of Dutch household data, de Greeff et al. 2010); consistent with te Beest et al. 2014 Epidemics, doi:10.1016/j.epidem.2014.02.001 (20-28 d by infector type)"
 Campylobacter,30,1,10,14,14,0,,,,,,auto,0.7,
 Candida auris,365,,,21,21,0,,,,,,no,1.0,
-Carbapenemase-producing Acinetobacter baumannii,365,,,21,21,0,,,,,,no,1.0,
-Carbapenemase-producing Enterobacterales,365,,,21,21,0,,,,,,no,1.0,
-Carbapenemase-producing Pseudomonas aeruginosa,365,,,21,21,0,,,,,,no,0.9,
+Carbapenemase-producing Acinetobacter baumannii,365,,,21,21,0,,,,,,no,1.0,"Episode 365 d: carriage after discharge falls from 77% at one month to 35% at twelve months (Bar-Yoseph et al. 2016 J Antimicrob Chemother, doi:10.1093/jac/dkw221), taken over from Enterobacterales; one year rather than for life, as EpiSODIC looks for spread: a carrier found positive again after a year is counted again"
+Carbapenemase-producing Enterobacterales,365,,,21,21,0,,,,,,no,1.0,"Episode 365 d: carriage after discharge falls from 77% at one month to 35% at twelve months (Bar-Yoseph et al. 2016 J Antimicrob Chemother, doi:10.1093/jac/dkw221); one year rather than for life, as EpiSODIC looks for spread: a carrier found positive again after a year is counted again"
+Carbapenemase-producing Pseudomonas aeruginosa,365,,,21,21,0,,,,,,no,0.9,"Episode 365 d: carriage after discharge falls from 77% at one month to 35% at twelve months (Bar-Yoseph et al. 2016 J Antimicrob Chemother, doi:10.1093/jac/dkw221), taken over from Enterobacterales; one year rather than for life, as EpiSODIC looks for spread: a carrier found positive again after a year is counted again"
 Clostridioides difficile,56,1,28,21,21,0,,,,,,no,0.9,
 Cryptosporidium,30,1,12,21,21,0,,,,,,auto,0.5,
 Enterovirus,21,2,10,21,21,0,,,,,,auto,0.5,
@@ -20,7 +20,7 @@ Legionella,30,2,10,21,21,0,,,,,,auto,1.0,
 Listeria monocytogenes,90,1,70,21,21,0,,,,,,no,1.0,
 Measles virus,30,7,21,42,42,1,11.7,2.0,gamma,,,no,1.0,"Vink et al. 2014 Am J Epidemiol, doi:10.1093/aje/kwu209 (pooled household mean; SD 2.0 as commonly adopted, per-study SDs 1.5-2.6)"
 Mpox virus,30,1,21,42,42,0,,,,,,no,0.7,
-MRSA,180,,,21,21,0,,,,,,no,0.8,
+MRSA,365,,,21,21,0,,,,,,no,0.8,"Episode 365 d: carriage lasts months (median 5.9 months, Larsson et al. 2011 Scand J Infect Dis, doi:10.3109/00365548.2011.562530; median 7.4 months with 58.6% cleared, Marschall and Muehlemann 2006 Infect Control Hosp Epidemiol, doi:10.1086/507917); one year rather than for life, as EpiSODIC looks for spread: a carrier found positive again after a year is counted again"
 Mumps virus,30,12,25,50,50,1,18.0,3.5,gamma,,,no,0.4,"Vink et al. 2014 Am J Epidemiol, doi:10.1093/aje/kwu209 (Simpson 1952 household data)"
 Mycobacterium tuberculosis complex,365,14,365,365,365,0,,,,,,no,1.0,
 Mycoplasma pneumoniae,42,6,32,42,42,0,,,,,,no,0.5,
@@ -36,5 +36,5 @@ Shigella,21,1,7,14,14,0,,,,,,auto,0.9,
 STEC,30,1,10,21,21,0,,,,,,auto,1.0,
 Streptococcus pneumoniae,30,1,3,14,14,0,,,,,,auto,0.8,
 Streptococcus pyogenes,30,1,3,14,14,0,,,,,,auto,0.9,
-VRE,180,,,21,21,0,,,,,,no,0.7,
+VRE,365,,,21,21,0,,,,,,no,0.7,"Episode 365 d, as for MRSA: carriage lasts months (Schechner et al. 2022 Infect Control Hosp Epidemiol, doi:10.1017/ice.2021.524); one year rather than for life, as EpiSODIC looks for spread: a carrier found positive again after a year is counted again"
 Yersinia enterocolitica,30,1,11,14,14,0,,,,,,auto,0.5,

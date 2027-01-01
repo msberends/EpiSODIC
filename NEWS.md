@@ -88,6 +88,7 @@
 - The package's screenshots are of the four main screens, and `vignette("overview")` describes the dashboard as it is
 - Dutch texts no longer refer to things with a personal pronoun such as "haar", "hij" or "hem"; they name the thing, or use "die" or "het", and a thing's possessive is "zijn"
 - The Positives table of an institution states that it counts one positive per patient, per pathogen, per episode
+- MRSA and VRE have an episode of 365 days instead of 180, like the carbapenemase producers, after how long carriage lasts; the sources are in the pathogen configuration
 
 ## Fixed
 
