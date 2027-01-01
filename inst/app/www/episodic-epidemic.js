@@ -121,12 +121,12 @@
     bands(th).forEach(function (b) {
       if (b.from >= top) { return; }
       var hi = Math.min(b.to, top);
-      if (b.level !== "very_high") {
-        g.appendChild(svg("rect", {
-          x: x0, y: y(hi), width: x1 - x0, height: Math.max(0, y(b.from) - y(hi)),
-          fill: data.colours[b.level], "fill-opacity": 0.16
-        }));
-      }
+      g.appendChild(svg("rect", {
+        x: x0, y: y(hi), width: x1 - x0, height: Math.max(0, y(b.from) - y(hi)),
+        fill: data.colours[b.level],
+        /* So dark a red reads as grey at the other bands' opacity. */
+        "fill-opacity": b.level === "very_high" ? 0.3 : 0.16
+      }));
       if (label) {
         var text = b.level === "very_high" ? fmt(data.t.very_high_from, { x: decimal(b.from) }) : data.levels[b.level];
         var ty = b.level === "very_high" ? y(b.from) - 3 : (y(b.from) + y(hi)) / 2 + 3;
