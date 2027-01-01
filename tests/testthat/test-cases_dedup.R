@@ -188,7 +188,7 @@ test_that("episodic_validate_cases() rejects a column outside the allow-list", {
 test_that("episodic_validate_cases() rejects a missing required column", {
   raw <- raw_case("K1", "P1", "2025-01-01")
   raw$pc <- NULL
-  expect_error(episodic_validate_cases(raw), "missing required")
+  expect_error(episodic_validate_cases(raw), "missing the required column")
 })
 
 test_that("episodic_validate_cases() rejects duplicate source_key values", {

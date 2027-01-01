@@ -372,7 +372,7 @@ test_that("case data that violates the requirements fails the run out loud, and 
   expect_true(is.na(run$n_cases_inserted))
   expect_match(run$error_text, "pathogen")
   # the message an operator can act on, not only the fact of a failure
-  expect_match(run$error_text, "missing required", fixed = TRUE)
+  expect_match(run$error_text, "missing the required column", fixed = TRUE)
 })
 
 test_that("a run over an empty extract warns rather than quietly writing nothing", {

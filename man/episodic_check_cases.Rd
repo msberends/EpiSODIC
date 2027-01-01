@@ -20,8 +20,10 @@ A data frame of findings with class \code{episodic_case_check} and
 one row per finding, with columns \code{severity} (\code{"problem"} or
 \code{"advice"}), \code{issue}, \code{column}, \code{n_rows}, \code{rows}, \code{values},
 \code{message} and \code{fix}. Zero rows means the data set passed every check.
-A summary of what was read (rows, columns, date range, counts) is
-attached as the \code{"summary"} attribute and shown when printing.
+A summary of what was read (rows, columns, date range, the
+pathogens with most cases, institutions by type, patients, and how
+much of each column that may be empty is filled) is attached as the
+\code{"summary"} attribute and shown when printing.
 }
 \description{
 Runs every check the \link{episodic_case_data} requirements imply over your
@@ -63,7 +65,9 @@ cannot place, sample dates in the future. A run proceeds
 regardless; these are for you to judge.}
 }
 
-The value prints as a report; it is also a plain data frame, one row
+The value prints as a report: the verdict first, then what was read,
+then each problem and each piece of advice with its values, rows and
+fix, then what to do next. It is also a plain data frame, one row
 per finding, so you can work with it programmatically (see the
 examples).
 }

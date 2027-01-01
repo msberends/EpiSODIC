@@ -56,7 +56,9 @@
 #'     regardless; these are for you to judge.}
 #' }
 #'
-#' The value prints as a report; it is also a plain data frame, one row
+#' The value prints as a report: the verdict first, then what was read,
+#' then each problem and each piece of advice with its values, rows and
+#' fix, then what to do next. It is also a plain data frame, one row
 #' per finding, so you can work with it programmatically (see the
 #' examples).
 #'
@@ -70,8 +72,10 @@
 #'   one row per finding, with columns `severity` (`"problem"` or
 #'   `"advice"`), `issue`, `column`, `n_rows`, `rows`, `values`,
 #'   `message` and `fix`. Zero rows means the data set passed every check.
-#'   A summary of what was read (rows, columns, date range, counts) is
-#'   attached as the `"summary"` attribute and shown when printing.
+#'   A summary of what was read (rows, columns, date range, the
+#'   pathogens with most cases, institutions by type, patients, and how
+#'   much of each column that may be empty is filled) is attached as the
+#'   `"summary"` attribute and shown when printing.
 #' @seealso [episodic_case_data] for what each column means and which
 #'   values it accepts.
 #' @examples
@@ -162,18 +166,25 @@ episodic_check_structure <- function(cases) {
       column = paste(missing_cols, collapse = ", "),
       values = missing_cols,
       message = paste0(
-        "Case data is missing required column(s): ",
+        "Case data is missing the required ",
+        if (length(missing_cols) == 1) "column " else "columns ",
         paste(missing_cols, collapse = ", "),
         "."
       ),
       fix = paste0(
-        "Add the column(s). `episodic_case_columns` lists all ",
+        (guesses <- episodic_check_column_guesses(
+          setdiff(names(cases), episodic_case_columns),
+          only = missing_cols
+        )),
+        if (nzchar(guesses)) "Otherwise add " else "Add ",
+        if (length(missing_cols) == 1) "the column. " else "the columns. ",
+        "`episodic_case_columns` lists all ",
         length(episodic_case_columns),
         " in order. A column your laboratory does not record may be ",
-        "all-NA, except source_key, lab_number, patient_key, sample_date, ",
-        "pathogen, institution_key, institution_display_name and ",
-        "institution_type; only ",
-        paste(episodic_case_columns_optional, collapse = ", "),
+        "all-NA, except ",
+        episodic_check_and(episodic_case_columns_required),
+        "; only ",
+        episodic_check_and(episodic_case_columns_optional),
         " may be left out."
       )
     )
@@ -188,14 +199,17 @@ episodic_check_structure <- function(cases) {
       column = paste(extra_cols, collapse = ", "),
       values = extra_cols,
       message = paste0(
-        "Case data contains column(s) outside the allow-list: ",
+        "Case data has ",
+        if (length(extra_cols) == 1) "a column" else "columns",
+        " outside the allow-list: ",
         paste(extra_cols, collapse = ", "),
         ". The case data interface is an explicit allow-list; a new ",
         "upstream column must not leak in silently."
       ),
       fix = paste0(
-        if (nzchar(guesses)) paste0(guesses, " Otherwise drop") else "Drop",
-        " the column(s) in your extract step, e.g. ",
+        if (nzchar(guesses)) paste0(guesses, "Otherwise drop") else "Drop",
+        if (length(extra_cols) == 1) " it" else " them",
+        " in your extract step, e.g. ",
         "cases <- cases[, intersect(episodic_case_columns, names(cases))]."
       )
     )
@@ -407,7 +421,8 @@ episodic_check_advice <- function(cases) {
       column = paste(factor_cols, collapse = ", "),
       values = factor_cols,
       message = paste0(
-        "Column(s) held as a factor rather than text: ",
+        if (length(factor_cols) == 1) "A column is" else "Columns are",
+        " held as a factor rather than text: ",
         paste(factor_cols, collapse = ", "),
         "."
       ),
@@ -773,7 +788,7 @@ episodic_check_marker_advice <- function(cases) {
       values = unique(rows$value),
       message = paste0(
         message, " in ", length(unique(rows$row)), " of ",
-        length(given), " row(s) with a marker."
+        length(given), if (length(given) == 1) " row with a marker." else " rows with a marker."
       ),
       fix = fix
     ))
@@ -898,7 +913,8 @@ episodic_check_institution_advice <- function(cases) {
         message = paste0(
           "`ward` is filled on ",
           length(stray),
-          " row(s) whose institution_type is neither hospital nor ",
+          if (length(stray) == 1) " row whose" else " rows whose",
+          " institution_type is neither hospital nor ",
           "ltc_institution."
         ),
         fix = paste0(
@@ -927,7 +943,8 @@ episodic_check_institution_advice <- function(cases) {
         message = paste0(
           "`municipality` is empty on ",
           length(idx),
-          " row(s) of type gp_municipality."
+          if (length(idx) == 1) " row" else " rows",
+          " of type gp_municipality."
         ),
         fix = paste0(
           "A general practice is stored as the municipality it is in, ",
@@ -1019,6 +1036,7 @@ episodic_check_summary <- function(cases) {
       info$date_min <- min(dates, na.rm = TRUE)
       info$date_max <- max(dates, na.rm = TRUE)
     }
+    info$n_dates_unread <- sum(is.na(dates) & !is.na(cases$sample_date))
   }
   distinct <- function(column) {
     if (!column %in% names(cases)) {
@@ -1030,6 +1048,34 @@ episodic_check_summary <- function(cases) {
   info$n_pathogens <- distinct("pathogen")
   info$n_institutions <- distinct("institution_key")
   info$n_patients <- distinct("patient_key")
+  if ("pathogen" %in% names(cases) && nrow(cases) > 0) {
+    names_given <- episodic_check_chr(cases$pathogen)
+    names_given <- names_given[!is.na(names_given) & nzchar(names_given)]
+    if (length(names_given) > 0) {
+      counts <- sort(table(names_given), decreasing = TRUE)
+      info$pathogens <- stats::setNames(as.integer(counts), names(counts))
+    }
+  }
+  if (all(c("institution_key", "institution_type") %in% names(cases)) && nrow(cases) > 0) {
+    keys <- episodic_check_chr(cases$institution_key)
+    first <- !duplicated(keys) & !is.na(keys) & nzchar(keys)
+    types <- table(episodic_check_chr(cases$institution_type)[first], useNA = "no")
+    info$institution_types <- stats::setNames(as.integer(types), names(types))
+  }
+  # How much of each column a laboratory may leave empty is filled: the
+  # first thing to know about what detection at each level has to go on.
+  optional <- setdiff(episodic_case_columns, episodic_case_columns_required)
+  present <- intersect(optional, names(cases))
+  if (length(present) > 0 && nrow(cases) > 0) {
+    info$filled <- vapply(
+      present,
+      function(column) {
+        values <- episodic_check_chr(cases[[column]])
+        mean(!is.na(values) & nzchar(trimws(values)))
+      },
+      numeric(1)
+    )
+  }
   info
 }
 
@@ -1263,7 +1309,7 @@ episodic_check_column_synonyms <- c(
 
 #' @keywords internal
 #' @noRd
-episodic_check_column_guesses <- function(extra_cols) {
+episodic_check_column_guesses <- function(extra_cols, only = NULL) {
   guesses <- character(0)
   for (column in extra_cols) {
     key <- gsub("[^a-z0-9]", "", tolower(column))
@@ -1277,7 +1323,7 @@ episodic_check_column_guesses <- function(extra_cols) {
         NA_character_
       }
     }
-    if (!is.na(target)) {
+    if (!is.na(target) && (is.null(only) || target %in% only)) {
       guesses <- c(
         guesses,
         paste0("`", column, "` looks like `", target, "`")
@@ -1289,8 +1335,18 @@ episodic_check_column_guesses <- function(extra_cols) {
   }
   paste0(
     paste(guesses, collapse = "; "),
-    if (length(guesses) == 1) " - rename it if so." else " - rename them if so."
+    if (length(guesses) == 1) ": rename it if so. " else ": rename them if so. "
   )
+}
+
+#' Words joined as a sentence lists them: `a`, `a and b`, `a, b and c`
+#' @keywords internal
+#' @noRd
+episodic_check_and <- function(words) {
+  if (length(words) <= 1) {
+    return(paste(words, collapse = ""))
+  }
+  paste(paste(utils::head(words, -1), collapse = ", "), "and", utils::tail(words, 1))
 }
 
 #' The pathogens the shipped configuration knows about, or NULL
@@ -1401,18 +1457,22 @@ episodic_check_failure_message <- function(problems, what = "Case data") {
   )
 }
 
-#' A clickable `?episodic_case_data` reference for console output
+#' A `?episodic_case_data` reference for console output
 #'
-#' `cat()`/`stop()`/`message()` text is not markdown, so the only way to
-#' get a link a terminal or the RStudio console can actually follow is
-#' `cli`'s own hyperlink markup - a plain `"?episodic_case_data"` string
-#' is just text to click nowhere. Degrades to that same plain text where
-#' the output stream has no hyperlink support (a log file, `Rscript`),
-#' since `cli::format_inline()` does that automatically.
+#' `cat()`/`stop()`/`message()` text is not markdown, so a link a
+#' terminal or the RStudio console can follow takes `cli`'s own
+#' hyperlink markup. Where the output has no hyperlink support (a log
+#' file, `Rscript`, a cron mail) it is the plain text
+#' `?episodic_case_data`, which is what a reader types: `cli`'s own
+#' fallback there adds the markup's target in parentheses.
 #' @keywords internal
 #' @noRd
 episodic_check_case_data_link <- function() {
-  cli::format_inline("{.help [?episodic_case_data](EpiSODIC::episodic_case_data)}")
+  if (isTRUE(cli::ansi_has_hyperlink_support())) {
+    cli::format_inline("{.help [?episodic_case_data](EpiSODIC::episodic_case_data)}")
+  } else {
+    "?episodic_case_data"
+  }
 }
 
 #' @param x An `episodic_case_check` report, as returned by
@@ -1421,163 +1481,222 @@ episodic_check_case_data_link <- function() {
 #' @export
 #' @noRd
 print.episodic_case_check <- function(x, ...) {
-  info <- attr(x, "summary")
-  width <- 76L
-  wrap <- function(text, initial, prefix) {
-    cat(
-      paste(
-        strwrap(text, width = width, initial = initial, prefix = prefix),
-        collapse = "\n"
-      ),
-      "\n",
-      sep = ""
-    )
-  }
-  count <- function(n) formatC(n, format = "d", big.mark = ",")
-  counted <- function(n, singular, plural) {
-    paste0(count(n), " ", if (n == 1) singular else plural)
-  }
+  cat(episodic_check_format(x), sep = "\n")
+  invisible(x)
+}
 
+#' The printed report, as lines
+#'
+#' The verdict first, because it is what the reader came for; then what
+#' was read, so "did it read what I think it read" is answered before any
+#' finding is; then every problem and every piece of advice, numbered,
+#' each with its values, rows and fix; then what to do next. Written to
+#' standard output through `cli`'s ANSI helpers, so colour and symbols
+#' follow the console and fall back to plain ASCII in a log, and `sink()`
+#' or `capture.output()` catch all of it.
+#'
+#' @param x An `episodic_case_check` report.
+#' @param width The width to wrap to; at most 100, so a wide console
+#'   still gives lines that read.
+#' @return A character vector of lines.
+#' @keywords internal
+#' @noRd
+episodic_check_format <- function(x, width = min(cli::console_width(), 100L)) {
+  info <- attr(x, "summary") %||% list()
   title <- attr(x, "title") %||% "EpiSODIC case data check"
-  cat(
-    "-- ",
-    title,
-    " ",
-    strrep("-", max(0L, width - nchar(title) - 4L)),
-    "\n",
-    sep = ""
-  )
-  if (!is.null(info$n_rows)) {
-    cat(
-      "   ",
-      counted(info$n_rows, "row", "rows"),
-      ", ",
-      counted(info$n_cols, "column", "columns"),
-      "\n",
-      sep = ""
-    )
-    if (!is.null(info$date_min)) {
-      cat(
-        "   sample_date from ",
-        as.character(info$date_min),
-        " to ",
-        as.character(info$date_max),
-        "\n",
-        sep = ""
-      )
-    }
-    parts <- c(
-      if (!is.null(info$n_pathogens)) {
-        counted(info$n_pathogens, "pathogen", "pathogens")
-      },
-      if (!is.null(info$n_institutions)) {
-        counted(info$n_institutions, "institution", "institutions")
-      },
-      if (!is.null(info$n_patients)) {
-        counted(info$n_patients, "patient", "patients")
-      }
-    )
-    if (length(parts) > 0) {
-      cat("   ", paste(parts, collapse = ", "), "\n", sep = "")
-    }
-  }
-  cat("\n")
-
-  show <- function(rows, header) {
-    cat(header, "\n\n", sep = "")
-    for (i in seq_len(nrow(rows))) {
-      # No column prefix: every message names its own column already,
-      # and reads as a sentence an epidemiologist can act on.
-      wrap(
-        rows$message[i],
-        initial = paste0("  ", i, ". "),
-        prefix = "     "
-      )
-      if (nzchar(rows$values[i])) {
-        wrap(
-          rows$values[i],
-          initial = "     values: ",
-          prefix = "             "
-        )
-      }
-      if (nzchar(rows$rows[i])) {
-        wrap(
-          rows$rows[i],
-          initial = "     rows:   ",
-          prefix = "             "
-        )
-      }
-      if (!is.na(rows$fix[i])) {
-        wrap(
-          rows$fix[i],
-          initial = "     fix:    ",
-          prefix = "             "
-        )
-      }
-      cat("\n")
-    }
-  }
-
+  what <- attr(x, "what") %||% "Case data"
+  is_cases <- identical(what, "Case data")
   problems <- x[x$severity == "problem", , drop = FALSE]
   advice <- x[x$severity == "advice", , drop = FALSE]
 
-  if (nrow(problems) > 0) {
-    show(
-      problems,
+  count <- function(n) formatC(n, format = "d", big.mark = ",")
+  counted <- function(n, singular, plural = paste0(singular, "s")) {
+    paste0(count(n), " ", if (n == 1) singular else plural)
+  }
+  grey <- function(text) cli::col_grey(text)
+  wrap <- function(text, indent = 0L, exdent = indent) {
+    cli::ansi_strwrap(text, width = width, indent = indent, exdent = exdent)
+  }
+  # A label in a fixed column, its text wrapped beside it.
+  labelled <- function(label, text, indent, label_width) {
+    rows <- cli::ansi_strwrap(text, width = max(20L, width - indent - label_width))
+    c(
+      paste0(strrep(" ", indent), grey(formatC(label, width = -label_width)), rows[1]),
+      if (length(rows) > 1) paste0(strrep(" ", indent + label_width), rows[-1])
+    )
+  }
+
+  out <- cli::rule(left = cli::style_bold(title), width = width)
+
+  # The verdict.
+  verdict <- c(
+    if (nrow(problems) > 0) {
       paste0(
-        "x ",
-        nrow(problems),
-        if (nrow(problems) == 1) " problem" else " problems",
-        " - a detection run refuses to start until these are fixed:"
+        cli::col_red(cli::symbol$cross), " ",
+        cli::style_bold(counted(nrow(problems), "problem")),
+        ": a detection run refuses this data until ",
+        if (nrow(problems) == 1) "it is" else "they are",
+        " fixed"
+      )
+    },
+    if (nrow(advice) > 0) {
+      paste0(
+        cli::col_yellow("!"), " ",
+        cli::style_bold(counted(nrow(advice), "piece of advice", "pieces of advice")),
+        ": allowed, and a run proceeds, but rarely intended"
+      )
+    },
+    if (nrow(problems) == 0 && nrow(advice) == 0) {
+      paste0(
+        cli::col_green(cli::symbol$tick), " ",
+        cli::style_bold("No problems and no advice"),
+        ": ready for episodic_cron()"
+      )
+    } else if (nrow(problems) == 0) {
+      paste0(cli::col_green(cli::symbol$tick), " No problems: ready for episodic_cron()")
+    }
+  )
+  out <- c(out, "", unlist(lapply(verdict, wrap, indent = 0L, exdent = 2L)))
+
+  # What was read.
+  read <- list()
+  if (!is.null(info$n_rows)) {
+    read$Rows <- paste0(counted(info$n_rows, "row"), " in ", counted(info$n_cols, "column"))
+  }
+  if (!is.null(info$date_min)) {
+    weeks <- as.integer(info$date_max - info$date_min) %/% 7L + 1L
+    read$`Sample dates` <- paste0(
+      format(info$date_min), " to ", format(info$date_max),
+      ", ", counted(weeks, "week"),
+      if (isTRUE(info$n_dates_unread > 0)) {
+        paste0("; ", count(info$n_dates_unread), " not read as a date")
+      } else {
+        ""
+      }
+    )
+  } else if (isTRUE(info$n_dates_unread > 0)) {
+    read$`Sample dates` <- "none read as a date"
+  }
+  # On no rows, the counts below are all zero and say nothing the row
+  # count has not.
+  if (isTRUE(info$n_rows == 0)) {
+    info <- info["n_rows" == names(info) | "n_cols" == names(info)]
+  }
+  if (!is.null(info$n_pathogens)) {
+    top <- utils::head(info$pathogens, 3)
+    read$Pathogens <- paste0(
+      count(info$n_pathogens),
+      if (length(top) > 0) {
+        paste0(
+          ", most cases: ",
+          paste0(names(top), " (", count(top), ")", collapse = ", "),
+          if (length(info$pathogens) > 3) paste0(" and ", count(length(info$pathogens) - 3), " more") else ""
+        )
+      } else {
+        ""
+      }
+    )
+  }
+  if (!is.null(info$n_institutions)) {
+    types <- info$institution_types
+    read$Institutions <- paste0(
+      count(info$n_institutions),
+      if (length(types) > 0) {
+        types <- sort(types, decreasing = TRUE)
+        kinds <- list(
+          hospital = c("hospital", "hospitals"),
+          ltc_institution = c("long-term care institution", "long-term care institutions"),
+          gp_municipality = c("municipality of GP practices", "municipalities of GP practices"),
+          ooh_service = c("out-of-hours service", "out-of-hours services"),
+          other = c("other", "other")
+        )
+        named <- vapply(seq_along(types), function(i) {
+          kind <- kinds[[names(types)[i]]] %||% rep(names(types)[i], 2)
+          paste(count(types[[i]]), kind[if (types[[i]] == 1) 1 else 2])
+        }, character(1))
+        paste0(": ", paste(named, collapse = ", "))
+      } else {
+        ""
+      }
+    )
+  }
+  if (!is.null(info$n_patients)) {
+    read$Patients <- count(info$n_patients)
+  }
+  if (length(info$filled) > 0) {
+    pct <- round(100 * info$filled)
+    # Under 1% and over 99% are said as such, not rounded to 0 or 100.
+    shown <- ifelse(
+      info$filled == 0, "none",
+      ifelse(info$filled == 1, "all",
+        ifelse(pct < 1, "<1%", ifelse(pct > 99 & info$filled < 1, ">99%", paste0(pct, "%")))
       )
     )
+    read$`Filled in` <- paste0(names(info$filled), " ", shown, collapse = ", ")
+  }
+  if (length(read) > 0) {
+    label_width <- max(nchar(names(read))) + 2L
+    out <- c(out, "", cli::style_bold("What was read"))
+    for (label in names(read)) {
+      out <- c(out, labelled(label, read[[label]], indent = 2L, label_width = label_width))
+    }
+  }
+
+  # Every finding, numbered, with what it concerns.
+  section <- function(rows, heading, mark) {
+    lines <- c("", cli::style_bold(heading))
+    for (i in seq_len(nrow(rows))) {
+      number <- formatC(paste0(i, "."), width = -4)
+      text <- cli::ansi_strwrap(rows$message[i], width = width - 6L)
+      lines <- c(
+        lines,
+        "",
+        paste0("  ", mark(number), text[1]),
+        if (length(text) > 1) paste0("      ", text[-1])
+      )
+      # The values are left out when the sentence already lists them.
+      if (nzchar(rows$values[i]) && !grepl(rows$values[i], rows$message[i], fixed = TRUE)) {
+        lines <- c(lines, labelled("Values", rows$values[i], indent = 6L, label_width = 8L))
+      }
+      if (nzchar(rows$rows[i])) {
+        lines <- c(lines, labelled("Rows", rows$rows[i], indent = 6L, label_width = 8L))
+      }
+      if (!is.na(rows$fix[i]) && nzchar(rows$fix[i])) {
+        lines <- c(lines, labelled("Fix", rows$fix[i], indent = 6L, label_width = 8L))
+      }
+    }
+    lines
+  }
+  if (nrow(problems) > 0) {
+    out <- c(out, section(problems, "Problems", cli::col_red))
   }
   if (nrow(advice) > 0) {
-    show(
-      advice,
-      paste0(
-        "! ",
-        nrow(advice),
-        if (nrow(advice) == 1) " thing" else " things",
-        " worth a look - a run proceeds regardless:"
-      )
+    out <- c(out, section(advice, "Advice", cli::col_yellow))
+  }
+
+  # What to do next.
+  reference <- if (is_cases) {
+    paste0(" ", episodic_check_case_data_link(), " describes each column and the values it accepts.")
+  } else {
+    ""
+  }
+  next_step <- if (nrow(problems) > 0) {
+    paste0(
+      "Nothing was changed. Fix the problems in your own extract step, then check again.",
+      reference
+    )
+  } else if (nrow(advice) > 0) {
+    paste0("Judge the advice above; a scheduled run names it in its log each time.", reference)
+  } else {
+    trimws(reference)
+  }
+  if (is_cases && nrow(problems) == 0) {
+    next_step <- paste0(
+      next_step,
+      if (nzchar(next_step)) " " else "",
+      "Next: episodic_cron(cases = ...) runs detection into a database for the App, ",
+      "and episodic_detector(...) finds outbreaks in this data frame without one."
     )
   }
-  what <- attr(x, "what") %||% "Case data"
-  is_cases <- identical(what, "Case data")
-  if (nrow(problems) == 0) {
-    if (is_cases) {
-      cat(
-        "v This data set satisfies the case data requirements, and is ready ",
-        "for\n  episodic_cron(). See ",
-        episodic_check_case_data_link(),
-        " for what each\n  column means.\n",
-        sep = ""
-      )
-    } else {
-      cat(
-        "v ",
-        what,
-        " satisfies its requirements, and is ready for episodic_cron().\n",
-        sep = ""
-      )
-    }
-  } else {
-    if (is_cases) {
-      cat(
-        "Nothing was changed here. Fix the problems above in your own ",
-        "extract step,\nthen check again. See ",
-        episodic_check_case_data_link(),
-        " for what each column means\n  and which values it accepts.\n",
-        sep = ""
-      )
-    } else {
-      cat(
-        "Nothing was changed here. Fix the problems above in your own ",
-        "extract step,\nthen check again.\n",
-        sep = ""
-      )
-    }
-  }
-  invisible(x)
+  c(out, "", cli::rule(width = width), wrap(next_step))
 }
