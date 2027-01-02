@@ -1947,6 +1947,8 @@
   "settings.users.role.viewer": "Betrachter",
   "settings.users.temp_password": "Temporäres Passwort",
   "settings.users.title": "Dashboard-Konten",
+  "share.chart": "Diese Grafik als Bild teilen",
+  "share.failed": "Aus der Grafik konnte kein Bild erstellt werden. Versuchen Sie es erneut oder erstellen Sie einen Screenshot.",
   "state.assessing": "In Bewertung",
   "state.closed": "Abgeschlossen",
   "state.monitoring": "Beobachtung",

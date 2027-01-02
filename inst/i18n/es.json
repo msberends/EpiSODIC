@@ -1947,6 +1947,8 @@
   "settings.users.role.viewer": "Visor",
   "settings.users.temp_password": "Contraseña temporal",
   "settings.users.title": "Cuentas del panel",
+  "share.chart": "Compartir este gráfico como imagen",
+  "share.failed": "No se ha podido convertir el gráfico en imagen. Inténtelo de nuevo o haga una captura de pantalla.",
   "state.assessing": "En evaluación",
   "state.closed": "Cerrado",
   "state.monitoring": "Seguimiento",

@@ -223,8 +223,14 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       shiny::tags$script(src = paste0(
         "www/episodic-pathogen.js?v=",
         episodic_app_asset_version("episodic-pathogen.js")
+      )),
+      # The button on every chart that shares it as a picture.
+      shiny::tags$script(src = paste0(
+        "www/episodic-share.js?v=",
+        episodic_app_asset_version("episodic-share.js")
       ))
     ),
+    episodic_ui_share_template(lang = lang),
     shiny::tags$div(
       class = "episodic-shell",
       # The whole of the dashboard's navigation state, and the only
@@ -472,6 +478,40 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
         episodic_ui_screen("plugins", shiny::uiOutput("plugins_screen")),
         episodic_ui_screen("pathogen_names", shiny::uiOutput("pathogen_names_screen"))
       )
+    )
+  )
+}
+
+#' The button that shares a chart as a picture
+#'
+#' A `<template>` that `www/episodic-share.js` copies into every card
+#' holding a chart the browser draws, so that the button's text is in the
+#' session language and its markup is written here rather than in the
+#' script.
+#'
+#' @param lang Session language.
+#' @return A `shiny::tags` element.
+#' @keywords internal
+#' @noRd
+episodic_ui_share_template <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  label <- episodic_tr("share.chart", lang = lang)
+  shiny::tags$template(
+    id = "episodic-share-template",
+    shiny::tags$button(
+      type = "button",
+      class = "episodic-share",
+      title = label,
+      `aria-label` = label,
+      `data-share-failed` = episodic_tr("share.failed", lang = lang),
+      # A box open at the top with an arrow rising out of it, on a
+      # 24-unit grid: the platforms' own sign for sharing.
+      shiny::HTML(paste0(
+        '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">',
+        '<path d="M8.75 10.25H7.5A2.25 2.25 0 0 0 5.25 12.5v6A2.25 2.25 0 0 0 7.5 20.75h9',
+        'a2.25 2.25 0 0 0 2.25-2.25v-6a2.25 2.25 0 0 0-2.25-2.25h-1.25"/>',
+        '<path d="M12 14.25V3.5M8.5 7 12 3.5 15.5 7"/>',
+        "</svg>"
+      ))
     )
   )
 }

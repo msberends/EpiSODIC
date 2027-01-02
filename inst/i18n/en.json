@@ -1947,6 +1947,8 @@
   "settings.users.role.viewer": "Viewer",
   "settings.users.temp_password": "Temporary password",
   "settings.users.title": "Dashboard accounts",
+  "share.chart": "Share this chart as an image",
+  "share.failed": "The chart could not be made into an image. Try again, or take a screenshot.",
   "state.assessing": "Assessing",
   "state.closed": "Closed",
   "state.monitoring": "Monitoring",

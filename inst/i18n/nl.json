@@ -1947,6 +1947,8 @@
   "settings.users.role.viewer": "Lezer",
   "settings.users.temp_password": "Tijdelijk wachtwoord",
   "settings.users.title": "Dashboardaccounts",
+  "share.chart": "Deel deze grafiek als afbeelding",
+  "share.failed": "Van de grafiek kon geen afbeelding worden gemaakt. Probeer het opnieuw, of maak een schermafbeelding.",
   "state.assessing": "In beoordeling",
   "state.closed": "Afgesloten",
   "state.monitoring": "Monitoring",

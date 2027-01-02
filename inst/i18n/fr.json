@@ -1947,6 +1947,8 @@
   "settings.users.role.viewer": "Observateur",
   "settings.users.temp_password": "Mot de passe temporaire",
   "settings.users.title": "Comptes du tableau de bord",
+  "share.chart": "Partager ce graphique en image",
+  "share.failed": "Le graphique n'a pas pu être converti en image. Réessayez, ou faites une capture d'écran.",
   "state.assessing": "En évaluation",
   "state.closed": "Clôturé",
   "state.monitoring": "Surveillance",

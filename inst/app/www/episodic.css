@@ -4467,3 +4467,64 @@ span.episodic-in-dot-open {
   color: var(--episodic-ink);
   margin-block-end: 2px;
 }
+
+/* -- Sharing a chart as a picture ---------------------------------------
+   The button episodic-share.js lays over a chart's top corner, shown
+   only while the pointer is over the chart (or a finger has touched it),
+   and while it has the keyboard's focus. */
+.episodic-share-host {
+  position: relative;
+}
+.episodic-share {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border: 1px solid var(--episodic-border);
+  box-shadow: 0 1px 2px var(--episodic-border);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--episodic-ink) 14%, transparent);
+  border-radius: var(--episodic-radius-control);
+  background: var(--episodic-surface);
+  color: var(--episodic-muted);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+.episodic-share.episodic-share-shown,
+.episodic-share:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.episodic-share svg {
+  inline-size: 17px;
+  block-size: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.episodic-share:hover,
+.episodic-share:focus-visible {
+  color: var(--episodic-primary-text);
+  border-color: var(--episodic-primary-soft);
+  background: var(--episodic-primary-tint);
+}
+.episodic-share:focus-visible {
+  outline: 2px solid var(--episodic-primary-soft);
+  outline-offset: 1px;
+}
+.episodic-share[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.5;
+}
+.episodic-share.episodic-share-failed {
+  opacity: 1;
+  pointer-events: auto;
+  color: var(--episodic-danger-text);
+}

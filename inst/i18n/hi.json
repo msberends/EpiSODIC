@@ -1947,6 +1947,8 @@
   "settings.users.role.viewer": "दर्शक",
   "settings.users.temp_password": "अस्थायी पासवर्ड",
   "settings.users.title": "डैशबोर्ड खाते",
+  "share.chart": "इस चार्ट को छवि के रूप में साझा करें",
+  "share.failed": "चार्ट को छवि में नहीं बदला जा सका। फिर से प्रयास करें, या स्क्रीनशॉट लें।",
   "state.assessing": "मूल्यांकनाधीन",
   "state.closed": "बंद",
   "state.monitoring": "निगरानी में",

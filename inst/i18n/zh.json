@@ -1947,6 +1947,8 @@
   "settings.users.role.viewer": "查看者",
   "settings.users.temp_password": "临时密码",
   "settings.users.title": "仪表盘账户",
+  "share.chart": "将此图表作为图片分享",
+  "share.failed": "无法将此图表生成为图片。请重试，或截取屏幕。",
   "state.assessing": "评估中",
   "state.closed": "已结案",
   "state.monitoring": "监测中",

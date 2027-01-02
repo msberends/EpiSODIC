@@ -1947,6 +1947,8 @@
   "settings.users.role.viewer": "مشاهد",
   "settings.users.temp_password": "كلمة مرور مؤقتة",
   "settings.users.title": "حسابات لوحة المعلومات",
+  "share.chart": "مشاركة هذا الرسم البياني كصورة",
+  "share.failed": "تعذّر تحويل الرسم البياني إلى صورة. حاول مرة أخرى، أو التقط لقطة للشاشة.",
   "state.assessing": "قيد التقييم",
   "state.closed": "مغلق",
   "state.monitoring": "تحت المراقبة",

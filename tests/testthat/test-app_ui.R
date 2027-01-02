@@ -668,6 +668,22 @@ test_that("episodic_app_ui() loads its navigation from one cached script", {
   expect_false(grepl("function episodic", html, fixed = TRUE))
 })
 
+test_that("every chart can be shared as a picture, with the button's texts in the session language", {
+  html <- episodic_test_ui_html(lang = "nl")
+  expect_true(grepl('src="www/episodic-share.js?v=', html, fixed = TRUE))
+  expect_true(grepl('<template id="episodic-share-template">', html, fixed = TRUE))
+  expect_true(grepl(
+    paste0('aria-label="', episodic_tr("share.chart", lang = "nl"), '"'),
+    html,
+    fixed = TRUE
+  ))
+  expect_true(grepl(
+    paste0('data-share-failed="', episodic_tr("share.failed", lang = "nl"), '"'),
+    html,
+    fixed = TRUE
+  ))
+})
+
 test_that("episodic_ui_pkg_versions_html() renders what a run recorded, and nothing when a run recorded nothing", {
   # No run has completed yet: the column is NA, not JSON. Parsing it is
   # what broke every dossier render on a fresh instance.
