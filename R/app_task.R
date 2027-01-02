@@ -189,7 +189,9 @@ episodic_app_task_call <- function(work, args) {
   fn <- get(work, envir = asNamespace("EpiSODIC"), mode = "function")
   tryCatch(
     list(ok = TRUE, value = do.call(fn, args)),
-    error = function(e) list(ok = FALSE, message = rlang::cnd_message(e, inherit = TRUE))
+    # The class too, so that a caller can put a known error in the
+    # session language rather than show the package's English message.
+    error = function(e) list(ok = FALSE, message = rlang::cnd_message(e, inherit = TRUE), class = class(e))
   )
 }
 

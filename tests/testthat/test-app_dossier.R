@@ -68,6 +68,7 @@ test_that("the report panel offers to render a report only to someone signed in"
   # anonymous viewer gets no render button
   expect_false(grepl("report_render_submit", html_anon, fixed = TRUE))
 
+  local_mocked_bindings(episodic_quarto_available = function() TRUE)
   html_signed_in <- as.character(episodic_ui_report_panel(
     env$con,
     env$cluster_id,
@@ -80,6 +81,23 @@ test_that("the report panel offers to render a report only to someone signed in"
     html_signed_in,
     fixed = TRUE
   ))
+
+  # Without Quarto: a note with a link to the guide, not a button that
+  # can only fail.
+  local_mocked_bindings(episodic_quarto_available = function() FALSE)
+  html_no_quarto <- as.character(episodic_ui_report_panel(
+    env$con,
+    env$cluster_id,
+    fake_user,
+    lang = "nl"
+  ))
+  expect_false(grepl("report_render_submit", html_no_quarto, fixed = TRUE))
+  expect_true(grepl(
+    htmltools::htmlEscape(episodic_tr("panel.report.no_quarto", lang = "nl")),
+    html_no_quarto,
+    fixed = TRUE
+  ))
+  expect_true(grepl("articles/deployment.html#outbreak-reports-and-quarto", html_no_quarto, fixed = TRUE))
 })
 
 test_that("the concentration read model carries the full per-PC breakdown, not just the dominant PC", {

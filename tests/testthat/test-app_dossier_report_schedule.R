@@ -24,7 +24,11 @@ test_that("episodic_ui_report_schedule_section() shows the no-channel message wh
     episodic_config_resolve = function(...) list(notifications = list(channels = list()))
   )
   html <- as.character(episodic_ui_report_schedule_section(env$con, env$cluster_id, lang = "en"))
-  expect_match(html, "No email-capable notification channel")
+  expect_match(html, episodic_tr("panel.report.schedule_no_channel", lang = "en"), fixed = TRUE)
+  # A note with a link to the guide, not an error, and no R call to type.
+  expect_match(html, "articles/notifications.html", fixed = TRUE)
+  expect_no_match(html, "episodic-form-error", fixed = TRUE)
+  expect_no_match(html, "vignette(", fixed = TRUE)
   expect_no_match(html, "report-schedule-interval")
 })
 

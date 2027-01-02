@@ -4528,3 +4528,24 @@ span.episodic-in-dot-open {
   pointer-events: auto;
   color: var(--episodic-danger-text);
 }
+/* The Reports panel's button that shares the latest report as a file:
+   an ordinary button with the same sign before its text. */
+.episodic-share-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.episodic-share-file svg {
+  inline-size: 17px;
+  block-size: 17px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.episodic-share-file[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}

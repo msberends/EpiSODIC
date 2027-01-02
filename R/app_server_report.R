@@ -74,6 +74,8 @@ episodic_app_server_report <- function(input,
   render <- episodic_app_task("episodic_app_task_report", function(result) {
     if (isTRUE(result$ok)) {
       db_touch()
+    } else if ("episodic_error_no_quarto" %in% result$class) {
+      render_error(episodic_tr("panel.report.no_quarto", lang = lang))
     } else {
       render_error(result$message)
     }
@@ -83,6 +85,12 @@ episodic_app_server_report <- function(input,
     user <- episodic_auth_refresh_user(con, current_user())
     shiny::req(episodic_user_is_assessor(user))
     render_error(NULL)
+    # Checked before the task too, so that no worker is started for a
+    # render that cannot happen.
+    if (!episodic_quarto_available()) {
+      render_error(episodic_tr("panel.report.no_quarto", lang = lang))
+      return()
+    }
 
     output_dir <- tryCatch(
       episodic_report_output_dir(episodic_config_resolve(), db_path, "reports"),

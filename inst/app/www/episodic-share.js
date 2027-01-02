@@ -654,6 +654,95 @@
     prepare(button).then(function (m) { share(button, m); }, function (e) { failed(button, e); });
   }, true);
 
+  // -- Sharing a file: a rendered report -------------------------------------
+
+  /* A `.episodic-share-file` button (R/app_dossier.R) names the file's
+     address in the session's own report route, which checks the sign-in
+     again, and the name to give it. Pressed, the file is fetched and
+     handed to the share sheet, so that it can be attached to an email or
+     a chat message; where there is no share sheet for files, it is
+     downloaded. As for a chart, the fetch starts on pointerdown, and a
+     share the browser refuses for taking too long is ready on the next
+     press. */
+  var FILE = ".episodic-share-file";
+
+  function fetchFile(button) {
+    if (button._episodicFile && Date.now() - button._episodicAt > FRESH_MS.ready) {
+      button._episodicFile = null;
+    }
+    if (!button._episodicFile) {
+      button._episodicAt = Date.now();
+      var name = button.getAttribute("data-share-name");
+      button._episodicFile = fetch(button.getAttribute("data-share-url"), { credentials: "same-origin" }).then(function (res) {
+        if (!res.ok) { throw new Error("the report could not be fetched: " + res.status); }
+        return res.blob();
+      }).then(function (blob) {
+        return {
+          file: new File([blob], name, { type: blob.type || "text/html" }),
+          title: button.getAttribute("data-share-title") || name
+        };
+      });
+    }
+    return button._episodicFile;
+  }
+
+  function fileFailed(button, error) {
+    window.console.error("EpiSODIC share:", error);
+    button._episodicFile = null;
+    button.removeAttribute("aria-busy");
+    /* Said beside the button, not only in its title: a phone shows no
+       title. */
+    var note = button.nextElementSibling;
+    if (!note || !note.classList.contains("episodic-share-file-error")) {
+      note = document.createElement("p");
+      note.className = "episodic-form-error episodic-share-file-error";
+      note.setAttribute("role", "alert");
+      button.parentNode.insertBefore(note, button.nextSibling);
+    }
+    note.textContent = button.getAttribute("data-share-failed") || "";
+  }
+
+  function fileReset(button) {
+    var note = button.nextElementSibling;
+    if (note && note.classList.contains("episodic-share-file-error")) { note.parentNode.removeChild(note); }
+  }
+
+  function shareFile(button, made) {
+    button.removeAttribute("aria-busy");
+    if (!canShare(made.file)) {
+      download(made.file);
+      return;
+    }
+    navigator.share({ files: [made.file], title: made.title }).then(function () {
+      button._episodicRetried = false;
+    }, function (e) {
+      if (e && e.name === "AbortError") {
+        /* Closed by the reader: nothing went wrong. */
+        button._episodicRetried = false;
+      } else if (e && e.name === "NotAllowedError" && !button._episodicRetried) {
+        /* Fetched too late for this press; the next one shares at once. */
+        button._episodicRetried = true;
+      } else {
+        button._episodicRetried = false;
+        fileFailed(button, e);
+      }
+    });
+  }
+
+  document.addEventListener("pointerdown", function (ev) {
+    var button = ev.target.closest && ev.target.closest(FILE);
+    if (button) { fetchFile(button).catch(function () { /* reported on click */ }); }
+  }, true);
+
+  document.addEventListener("click", function (ev) {
+    var button = ev.target.closest && ev.target.closest(FILE);
+    if (!button) { return; }
+    ev.preventDefault();
+    fileReset(button);
+    button.setAttribute("aria-busy", "true");
+    fetchFile(button).then(function (m) { shareFile(button, m); }, function (e) { fileFailed(button, e); });
+  }, true);
+
   // -- Start ------------------------------------------------------------------
 
   function start() {

@@ -39,10 +39,13 @@
 - `notifications.min_patients_for_demography` (default 5, also on the Settings screen) shows age, sex and postcode in a notification only for outbreaks of at least that many patients
 - An email notification carries its message in Markdown as a plain-text part beside the HTML, and ntfy receives Markdown
 - Pointing at or touching a chart in the App shows a share button that opens the device's share sheet with the chart as a PNG, drawn at desktop width also on a phone, or downloads it where the browser cannot share files
+- A generated outbreak report has a Share report button that opens the device's share sheet with the report file, for instance to attach it to an email in Outlook, or downloads it where the browser cannot share files
 - Vignettes `detecting-without-the-app`, `outbreak-simulation` and `external-validation`, the last with scripts in `inst/validation` for a laboratory validating EpiSODIC on its own data
 
 ## Changed
 
+- Without an email notification channel, the report tab's Scheduled reports says so in a plain note with a link to the Notifications guide, instead of an error
+- Without Quarto, the report tab shows a translated note with a link to the setup guide instead of a generate button that can only fail
 - The Farrington detector uses the improved method by default (Noufaily and colleagues, 2013) with `farrington.alpha` 0.01 instead of 0.05; the original method stays configurable
 - MEM opens an epidemic as soon as its threshold is crossed, without the minimum of 3 cases above it
 - One season is one epidemic: a second crossing in the same season is recorded in the existing epidemic, which returns for reassessment
@@ -98,6 +101,9 @@
 
 ## Fixed
 
+- A report on an epidemic, and its panel on the Epidemics screen, speak of an epidemic with its E- reference, instead of an outbreak
+- Outbreak reports are entirely in the instance language, including their title, the texts Quarto adds and the right-to-left direction for Arabic; the number of cases and new cases no longer show as untranslated keys, and changes that round away are no longer listed as changes
+- Outbreak reports render where Quarto is not on the `PATH` but came with RStudio Desktop, RStudio Server or Positron, on Linux, macOS and Windows, as when the App runs under `Rscript` or as a service
 - On a phone a screen chosen in the navigation bar opens on its list, not on the pane the previous screen was left on
 - On a phone the app starts on the list too; only a `?cluster=` link opens on that cluster's dossier
 - On a phone the bars of a narrow card, such as an epidemic's care lines, were hidden behind their labels

@@ -244,6 +244,14 @@ episodic_app()
 
 The dashboard holds its connection open as a WebSocket, not a sequence of ordinary HTTP requests, so a proxy in front of it needs the `Upgrade` handshake forwarded, not only `/`. Give that connection a generous idle timeout too: an assessor reading one dossier for minutes sends almost nothing over the socket in the meantime, and a timeout sized for ordinary HTTP traffic can drop a quiet session and grey out the page while the R process behind it is still running.
 
+## Outbreak reports and Quarto
+
+An outbreak report is rendered with [Quarto](https://quarto.org), which needs two things: the `quarto` R package and the Quarto program itself. Install Quarto from its website, or use the copy that RStudio (Desktop or Server) and Positron already include: EpiSODIC looks for Quarto on the `PATH` first, and otherwise in the places Quarto, RStudio and Positron install it, on Linux, macOS and Windows alike. That matters when the dashboard runs outside RStudio, under `Rscript`, a service or Shiny Server, where RStudio's own copy is not on the `PATH`. Installed anywhere else, set `QUARTO_PATH` to the full path of the `quarto` (or `quarto.exe`) program.
+
+Without Quarto, an assessor sees a short note in the dossier's report tab instead of the button to generate a report.
+
+Once a report has been generated, the report tab offers a **Share report** button that hands the report file to the device's share sheet, to attach it to an email or a chat message; where the browser has no share sheet for files, the file is downloaded instead. This needs no notification channel. To send a report by email on a schedule, see "Scheduled reports" below.
+
 ## Custom report templates
 
 `episodic_report_render()` renders the shipped `r EpiSODIC:::doc_system_file("inst/report/episodic_default_report.qmd")` (embedded as self-contained HTML via Quarto) unless `EPISODIC_QUARTO_REPORT` points at an operator's own `.qmd` file, in which case that is used instead - for an organisation that wants its own letterhead, section order, or house style. A custom template only needs to `readRDS(params$data_path)` and read from the same list the shipped one does (`obj`, `epi_curve`, `trend`, `linelist`, `timeline`, `similar`, `diff`, `small_count_threshold`, `rendered_at`, `lang`, `palette`, `package_version`); see the shipped template for the exact shape, including how it calls `episodic_tr(..., lang = d$lang)` to render in any of the dashboard's supported languages. `diff` is `NULL` for a cluster's first-ever render and otherwise holds what changed since the previous version - see [**Scheduled reports**](https://msberends.github.io/EpiSODIC/articles/scheduled-reports.html)'s "What changed since last time" section for what it contains.
@@ -264,7 +272,7 @@ Every optional integration point degrades to a documented fallback rather than f
 | ----------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
 | Rt estimation           | `EpiEstim`                                                                           | Panel omitted                                               |
 | MEM seasonal thresholds | `mem`                                                                                | Detector skipped for pathogens where MEM cannot fit         |
-| Outbreak reports        | `quarto` R package + the separate Quarto CLI                                         | Render errors clearly instead of silently producing nothing |
+| Outbreak reports        | `quarto` R package + the Quarto CLI (its own, or RStudio's or Positron's)           | A note in the report tab instead of the generate button     |
 | Choropleth map          | `sf` + geographic reference data                                                     | Plain bar breakdown by PC value                             |
 | Notifications           | `httr2`, `curl`, `Microsoft365R` + `AzureGraph` + `AzureAuth` (depending on channel) | No alerts; review clusters through the dashboard only       |
 

@@ -920,7 +920,8 @@ episodic_app_server_factory <- function(db_path,
           eid,
           current_user(),
           lang = lang,
-          report_href = report_href
+          report_href = report_href,
+          scale = "epidemic"
         ),
         settings = episodic_ui_settings_panel(
           con,

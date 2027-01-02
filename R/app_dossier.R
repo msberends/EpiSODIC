@@ -774,24 +774,37 @@ episodic_ui_linelist_downloads <- function(lang = Sys.getenv("EPISODIC_LANGUAGE"
 #' to anyone, since a rendered report's existence is not sensitive the
 #' way its line-list *contents* are. A version links to its report, in a
 #' new tab, only for a signed-in visitor and only while its file exists.
+#' Under the same condition, the latest version has a share button
+#' (`www/episodic-share.js`): it hands the report's file to the device's
+#' share sheet, to attach it to an email or a chat message, or downloads
+#' it where the browser has no share sheet for files.
+#'
+#' Without the Quarto CLI nothing can be rendered, so an assessor gets a
+#' note saying so, with a link to the setup guide, instead of the button.
+#' @param scale `"outbreak"` or `"epidemic"`, for the panel's words and
+#'   the reference in the shared file's name.
 #' @keywords internal
 #' @noRd
 episodic_ui_report_panel <- function(con,
                                      cluster_id,
                                      current_user,
                                      lang = Sys.getenv("EPISODIC_LANGUAGE"),
-                                     report_href = NULL) {
+                                     report_href = NULL,
+                                     scale = "outbreak") {
   reports <- episodic_db_reports_for_cluster(con, cluster_id)
   # The same condition the line list is shown on, since a rendered report
   # carries it by default; `episodic_app_report_response()` checks it again
   # when the link is followed.
   linkable <- !is.null(report_href) && !is.null(current_user)
+  latest <- if (nrow(reports) > 0) reports[nrow(reports), ]
+  shareable <- linkable && !is.null(latest) && file.exists(latest$file_path)
+  epidemic <- identical(scale, "epidemic")
   episodic_ui_panel(
-    episodic_tr("panel.report.title", lang = lang),
+    episodic_tr(if (epidemic) "panel.report.title_epidemic" else "panel.report.title", lang = lang),
     if (nrow(reports) == 0) {
       shiny::tags$p(
         class = "episodic-panel-empty",
-        episodic_tr("panel.report.empty", lang = lang)
+        episodic_tr(if (epidemic) "panel.report.empty_epidemic" else "panel.report.empty", lang = lang)
       )
     } else {
       shiny::tags$ul(
@@ -816,7 +829,22 @@ episodic_ui_report_panel <- function(con,
         })
       )
     },
-    if (episodic_user_is_assessor(current_user)) {
+    if (shareable) {
+      episodic_ui_report_share_button(latest, cluster_id, report_href, scale = scale, lang = lang)
+    },
+    if (episodic_user_is_assessor(current_user) && !episodic_quarto_available()) {
+      shiny::tags$p(
+        class = "episodic-panel-note",
+        episodic_tr("panel.report.no_quarto", lang = lang),
+        " ",
+        shiny::tags$a(
+          href = "https://msberends.github.io/EpiSODIC/articles/deployment.html#outbreak-reports-and-quarto",
+          target = "_blank",
+          rel = "noopener noreferrer",
+          episodic_tr("panel.report.no_quarto_link", lang = lang)
+        )
+      )
+    } else if (episodic_user_is_assessor(current_user)) {
       shiny::tagList(
         shiny::uiOutput("report_render_error"),
         shiny::tags$button(
@@ -845,6 +873,48 @@ episodic_ui_report_panel <- function(con,
     if (episodic_user_is_assessor(current_user)) {
       episodic_ui_report_schedule_section(con, cluster_id, lang = lang)
     }
+  )
+}
+
+#' The button that shares the latest rendered report as a file
+#'
+#' Handled by `www/episodic-share.js`, which fetches the report through
+#' the session's own route (`report_href`, so the same sign-in check
+#' applies) and hands it to the share sheet, or downloads it.
+#' @param report One row of `episodic_db_reports_for_cluster()`.
+#' @keywords internal
+#' @noRd
+episodic_ui_report_share_button <- function(report,
+                                            cluster_id,
+                                            report_href,
+                                            scale = "outbreak",
+                                            lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  ref <- episodic_object_ref(cluster_id, scale, lang = lang)
+  date <- episodic_ui_format_datetime(report$rendered_at, fmt = "%Y-%m-%d")
+  if (!grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", date)) {
+    date <- ""
+  }
+  name <- trimws(paste(
+    episodic_tr("panel.report.share_file", ref = ref, version = report$version_no, lang = lang),
+    date
+  ))
+  label <- episodic_tr("panel.report.share_button", lang = lang)
+  shiny::tags$button(
+    type = "button",
+    class = "episodic-btn episodic-share-file",
+    style = "margin-block-end:10px;",
+    `data-share-url` = report_href(report$report_id),
+    `data-share-name` = paste0(gsub("[\\\\/:*?\"<>|]+", " ", name), ".html"),
+    `data-share-title` = name,
+    `data-share-failed` = episodic_tr("panel.report.share_failed", lang = lang),
+    shiny::HTML(paste0(
+      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">',
+      '<path d="M8.75 10.25H7.5A2.25 2.25 0 0 0 5.25 12.5v6A2.25 2.25 0 0 0 7.5 20.75h9',
+      'a2.25 2.25 0 0 0 2.25-2.25v-6a2.25 2.25 0 0 0-2.25-2.25h-1.25"/>',
+      '<path d="M12 14.25V3.5M8.5 7 12 3.5 15.5 7"/>',
+      "</svg>"
+    )),
+    shiny::tags$span(label)
   )
 }
 
@@ -886,9 +956,19 @@ episodic_ui_report_schedule_section <- function(con,
       # which only concerns setting up a *new* schedule.
       episodic_ui_report_schedule_current(con, cluster_id, subscription, sends, lang = lang)
     } else if (length(available_channels) == 0) {
+      # Not an error: most instances send no email, and a report can
+      # still be shared by hand with the share button above.
       shiny::tags$p(
-        class = "episodic-form-error",
-        episodic_tr("panel.report.schedule_no_channel", lang = lang)
+        class = "episodic-panel-note",
+        style = "margin-top:4px;",
+        episodic_tr("panel.report.schedule_no_channel", lang = lang),
+        " ",
+        shiny::tags$a(
+          href = "https://msberends.github.io/EpiSODIC/articles/notifications.html",
+          target = "_blank",
+          rel = "noopener noreferrer",
+          episodic_tr("panel.report.schedule_no_channel_link", lang = lang)
+        )
       )
     } else {
       episodic_ui_report_schedule_form(cluster_id, available_channels, lang = lang)
