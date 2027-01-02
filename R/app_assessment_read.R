@@ -198,7 +198,8 @@ episodic_app_archive <- function(con,
   episodic_app_archive_filter(
     episodic_app_archive_load(con, lang = lang),
     query = query,
-    level = level
+    level = level,
+    lang = lang
   )
 }
 
@@ -251,7 +252,7 @@ episodic_app_archive_load <- function(con,
     closed_by = character(0),
     stringsAsFactors = FALSE
   )
-  clusters <- episodic_db_clusters(con, open_only = TRUE)
+  clusters <- episodic_shown_clusters(episodic_db_clusters(con, open_only = TRUE))
   if (nrow(clusters) == 0) {
     return(empty)
   }
@@ -319,6 +320,7 @@ episodic_app_archive_load <- function(con,
     closed$last_day
   )
   closed <- episodic_db_attach_case_days(con, closed)
+  closed <- episodic_app_filed_cases(con, closed)
 
   # Sorted the way every cluster table in the app is sorted - most recent
   # last case day first - rather than on closed_at: an operator scanning
@@ -336,7 +338,7 @@ episodic_app_archive_load <- function(con,
 #'
 #' Each search term is a literal, case-insensitive substring of the
 #' pathogen or the place, never a regular expression: what an
-#' epidemiologist types into a search box is text, and a stray `(` or
+#' assessor types into a search box is text, and a stray `(` or
 #' `[` in it must find nothing rather than stop the screen with a regex
 #' error. Terms combine with ` AND ` and ` OR `, written in capitals with
 #' a space either side so that the words "and" and "or" inside a place
@@ -349,11 +351,14 @@ episodic_app_archive_load <- function(con,
 #' @return `archive`, narrowed, in the same order.
 #' @keywords internal
 #' @noRd
-episodic_app_archive_filter <- function(archive, query = NULL, level = NULL) {
+episodic_app_archive_filter <- function(archive,
+                                        query = NULL,
+                                        level = NULL,
+                                        lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   if (!is.null(query) && length(query) == 1 && !is.na(query) &&
     nzchar(trimws(query))) {
     archive <- archive[
-      episodic_app_archive_match(archive, query), ,
+      episodic_app_archive_match(archive, query, lang = lang), ,
       drop = FALSE
     ]
   }
@@ -368,7 +373,8 @@ episodic_app_archive_filter <- function(archive, query = NULL, level = NULL) {
 #'
 #' The query is split on ` OR ` into alternatives and each alternative on
 #' ` AND ` into terms; a row matches when every term of at least one
-#' alternative is in its pathogen or its place. Pathogen and place are
+#' alternative is in its pathogen, as stored or as the reader sees it,
+#' or its place. Pathogen and place are
 #' searched as one text joined by a control character, so a term can
 #' match either but never a span running from one into the other.
 #'
@@ -377,11 +383,13 @@ episodic_app_archive_filter <- function(archive, query = NULL, level = NULL) {
 #'
 #' @param archive A data frame with `pathogen` and `place`.
 #' @param query A single non-empty search string.
+#' @param lang Session language, in which the pathogen is also searched.
 #' @return A logical vector, one element per row of `archive`.
 #' @keywords internal
 #' @noRd
-episodic_app_archive_match <- function(archive, query) {
-  haystack <- tolower(paste(archive$pathogen, archive$place, sep = "\u001f"))
+episodic_app_archive_match <- function(archive, query, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  shown <- episodic_pathogen_display_name(archive$pathogen, lang = lang)
+  haystack <- tolower(paste(archive$pathogen, shown, archive$place, sep = "\u001f"))
   alternatives <- lapply(
     strsplit(query, " OR ", fixed = TRUE)[[1]],
     function(alternative) {

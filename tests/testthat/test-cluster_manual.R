@@ -26,7 +26,7 @@ test_that("episodic_add_manual_cluster() creates a single cluster with origin = 
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   DBI::dbDisconnect(con)
 
@@ -91,7 +91,7 @@ test_that("episodic_add_manual_cluster() is vectorised: one call creates several
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   DBI::dbDisconnect(con)
 
@@ -131,7 +131,7 @@ test_that("episodic_add_manual_cluster() validates before writing anything, and 
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   DBI::dbDisconnect(con)
 
@@ -191,7 +191,7 @@ test_that("a manual cluster is excluded from episodic_reconcile_stream()'s match
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
 
   # Fetch the stream identity app_read_setup() already built, so the
@@ -260,40 +260,6 @@ test_that("a manual cluster is excluded from episodic_reconcile_stream()'s match
   expect_equal(nrow(states), 0L)
 })
 
-test_that("episodic_ui_dossier() renders a manual cluster with the origin badge", {
-  db_path <- episodic_test_db_path()
-  con <- episodic_db_connect(db_path)
-  user_id <- episodic_db_app_user_insert(
-    con,
-    username = "jdoe",
-    full_name = "Jane Doe",
-    email = "jdoe@example.com",
-    password_hash = "x",
-    role = "epidemiologist"
-  )
-  DBI::dbDisconnect(con)
-
-  ids <- episodic_add_manual_cluster(
-    db_path = db_path,
-    user_id = user_id,
-    pathogen = "Measles virus",
-    level = "pathogen_area",
-    first_day = "2025-01-10",
-    last_day = "2025-01-20",
-    region_code = "GR",
-    case_dates = list(as.Date(c("2025-01-10", "2025-01-14", "2025-01-20"))),
-    pc = list(c("9711AA", "9711AB", "9712CD"))
-  )
-
-  con <- episodic_db_connect(db_path)
-  on.exit(DBI::dbDisconnect(con))
-
-  html_nl <- as.character(episodic_ui_dossier(con, ids[1], lang = "nl"))
-  html_en <- as.character(episodic_ui_dossier(con, ids[1], lang = "en"))
-  expect_true(grepl(episodic_tr("dossier.manual_badge", lang = "nl"), html_nl, fixed = TRUE))
-  expect_true(grepl(episodic_tr("dossier.manual_badge", lang = "en"), html_en, fixed = TRUE))
-})
-
 test_that("a manual cluster's detector agreement is scored on the same scale as a detected one's", {
   # episodic_add_manual_cluster() promises that manual and detected
   # clusters sort comparably. Scored out of 1 rather than out of the four
@@ -352,11 +318,11 @@ test_that("a manual cluster and a detected one with the same evidence score the 
     excess = NA,
     ratio = NA,
     severity_weight = if (is.null(severity)) 1 else severity,
-    growth_slope = 0,
+    growth_slope = NA,
     detector_agreement = 1L,
     n_detectors = episodic_n_detectors,
     density_ratio = NA,
-    spatial_concentration = 0,
+    spatial_concentration = NA,
     weights = episodic_config_resolve(NA)$priority_score$weights
   )
   expect_equal(manual$priority_score[1], expected)
@@ -371,7 +337,7 @@ test_that("manual cluster at an epidemic-scale level gets scale = 'epidemic'", {
     full_name = "Tester",
     email = "t@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   DBI::dbDisconnect(con)
 
@@ -406,7 +372,7 @@ test_that("a manual cluster is filed under its pathogen's formal name and id, an
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   DBI::dbDisconnect(con)
   add <- function(pathogen) {
@@ -429,7 +395,7 @@ test_that("a manual cluster is filed under its pathogen's formal name and id, an
   expect_equal(stream$pathogen_id, "G_MRSA")
   expect_equal(
     stream$stream_key,
-    episodic_stream_key("pathogen_area", "G_MRSA", NA, "GR", NA, NA)
+    episodic_stream_key("pathogen_area", "G_MRSA", "GR", NA, NA)
   )
   expect_error(add("Some local bug"), "do not resolve")
   expect_equal(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM episodic_stream")$n, 1)

@@ -24,8 +24,10 @@
 #' aside): a name in [AMR::microorganisms], former names included and
 #' counted under the current one; a name or alias in EpiSODIC's own
 #' catalogue of viruses and of groups defined by a resistance mechanism
-#' or pathotype ([episodic_pathogen_catalogue_table()]); or a pathogen an
-#' admin added. Any other name is **held**: its cases are kept aside,
+#' or pathotype ([episodic_pathogen_catalogue_table()]); a pathogen an
+#' admin added; or a marker followed by a species it has a meaning for,
+#' such as `"NDM-K. pneumoniae"` ([episodic_pathogen_marker_table()]).
+#' Any other name is **held**: its cases are kept aside,
 #' counted by no detector, until an admin decides what it is. The run that
 #' follows the decision takes them in. Nothing is matched approximately,
 #' because an approximate match of `"S. aureus MRSA"` is *S. aureus*,
@@ -209,16 +211,23 @@ episodic_pathogen_id_of <- function(con, pathogen) {
   }
   literal <- episodic_pathogen_literal(con)
   at <- match(episodic_pathogen_key(pathogen), literal$key)
-  if (is.na(at)) {
+  id <- if (is.na(at)) {
+    episodic_combined_read_names(pathogen, con = con)
+  } else {
+    literal$pathogen_id[at]
+  }
+  if (is.na(id)) {
     stop(
       "\"", pathogen, "\" is neither a pathogen id nor a name that resolves ",
       "literally to one. Use a code from AMR::microorganisms, an id from ",
-      "episodic_pathogen_catalogue_table(), or add the pathogen with ",
+      "episodic_pathogen_catalogue_table(), a marker of ",
+      "episodic_pathogen_marker_table() followed by a species ",
+      "(\"NDM-Klebsiella pneumoniae\"), or add the pathogen with ",
       "episodic_pathogen_add().",
       call. = FALSE
     )
   }
-  episodic_pathogen_canonical(literal$pathogen_id[at], con = con)$pathogen_id
+  episodic_pathogen_canonical(id, con = con)$pathogen_id
 }
 
 #' Record an admin's decision on a pathogen name
@@ -315,10 +324,15 @@ episodic_pathogen_custom_record <- function(con,
   name <- trimws(gsub("\\s+", " ", name))
   literal <- episodic_pathogen_literal(con)
   at <- match(episodic_pathogen_key(name), literal$key)
-  if (!is.na(at)) {
+  known <- if (is.na(at)) {
+    episodic_combined_read_names(name, con = con)
+  } else {
+    literal$pathogen_id[at]
+  }
+  if (!is.na(known)) {
     stop(
       "\"", name, "\" is already a known pathogen (",
-      literal$pathogen_id[at], "); decide on the reported name instead.",
+      known, "); decide on the reported name instead.",
       call. = FALSE
     )
   }

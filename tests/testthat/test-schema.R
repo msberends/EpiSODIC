@@ -117,7 +117,7 @@ test_that("a new SQLite database accepts the three declaration verdicts", {
     full_name = "Tester",
     email = "t@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
 
   for (verdict in c("season_started", "season_not_yet", "season_ended")) {
@@ -211,7 +211,7 @@ test_that("a p-value outside [0, 1] is refused by the schema", {
   on.exit(DBI::dbDisconnect(con))
   stream_id <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_region", "X", NA, "R1", NA, NA),
+    stream_key = episodic_stream_key("pathogen_region", "X", "R1", NA, NA),
     level = "pathogen_region",
     pathogen = "X",
     care_line = NA,
@@ -235,7 +235,7 @@ test_that("the detector columns admit every detector and refuse an unknown one",
   run_id <- episodic_db_run_start(con, "host", "account")
   stream_id <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_region", "X", NA, "R1", NA, NA),
+    stream_key = episodic_stream_key("pathogen_region", "X", "R1", NA, NA),
     level = "pathogen_region",
     pathogen = "X",
     care_line = NA,

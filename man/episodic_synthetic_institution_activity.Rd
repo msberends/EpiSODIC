@@ -15,7 +15,7 @@ episodic_synthetic_institution_activity(
 \item{institutions}{A data frame (or tibble) of institutions from
 \strong{your own} registry, with \code{institution_key}, \code{institution_type}
 and \code{n_beds}; filtered internally to hospitals only. Defaults to the
-synthetic registry \code{episodic_synthetic_cases()} draws on, so the two
+synthetic registry \code{episodic_generator()} draws on, so the two
 feeds line up with no arguments at all.
 
 \code{institution_key} must be the same identifier your case feed uses,
@@ -26,8 +26,7 @@ produces a feed whose keys are already hashed, and none of it will
 match.}
 
 \item{start_date, end_date}{The period to generate weekly rows for.
-Defaults to the five years up to today, matching
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}.}
+Defaults to the five years up to today.}
 
 \item{seed}{RNG seed, for reproducible demo data.}
 }
@@ -47,7 +46,7 @@ to raw counts, which is a reasonable default, not a broken one.
 This function is a synthetic example showing the expected shape: weekly
 patient-days per hospital, modelled as bed count times occupancy, with a
 realistic winter peak. Use it as a template for your own data, which you
-pass to \code{\link[=episodic_run_cron]{episodic_run_cron()}} as \code{institution_activity} -
+pass to \code{\link[=episodic_cron]{episodic_cron()}} as \code{institution_activity} -
 normally a data frame or \code{tibble}.
 }
 \examples{

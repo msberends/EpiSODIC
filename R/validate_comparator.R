@@ -149,9 +149,7 @@ episodic_validate_comparator <- function(method = c(
                                          warmup_weeks = 13,
                                          min_recall = 0.5,
                                          min_precision = 0.5,
-                                         outbreaks = TRUE,
-                                         outbreak_offsets = NULL,
-                                         generated_outbreaks = 0L,
+                                         n_outbreaks = 6,
                                          baseline = list(),
                                          geography = "northern",
                                          n_cases = 3,
@@ -173,6 +171,7 @@ episodic_validate_comparator <- function(method = c(
   episodic_validation_check_threshold(min_precision, "min_precision")
   baseline <- episodic_synthetic_baseline_options(baseline)
   geography <- episodic_synthetic_geography_name(geography)
+  n_outbreaks <- episodic_simulation_whole_number(n_outbreaks, "n_outbreaks", at_least = 0)
   episodic_validation_check_warmup(warmup_weeks)
   if (identical(method, "scan") && !requireNamespace("scanstatistics", quietly = TRUE)) {
     stop(
@@ -193,7 +192,7 @@ episodic_validate_comparator <- function(method = c(
     by = 7
   )
   generate_from <- min(run_dates) - round(history_years * 365)
-  generated_window <- episodic_validation_generated_window(run_dates)
+  onset_window <- episodic_validation_onset_window(run_dates)
   warmup_dates <- episodic_validation_warmup_dates(run_dates, warmup_weeks)
   if (length(warmup_dates) > 0 && min(warmup_dates) <= generate_from) {
     stop(
@@ -239,12 +238,10 @@ episodic_validate_comparator <- function(method = c(
       generate_to = last_run,
       run_dates = run_dates,
       warmup_dates = warmup_dates,
-      outbreaks = outbreaks,
-      outbreak_offsets = outbreak_offsets,
+      n_outbreaks = n_outbreaks,
+      onset_window = onset_window,
       min_recall = min_recall,
       min_precision = min_precision,
-      generated_outbreaks = generated_outbreaks,
-      generated_window = generated_window,
       baseline = baseline,
       geography = geography,
       region = region
@@ -298,16 +295,10 @@ episodic_validate_comparator <- function(method = c(
         history_years = history_years,
         min_recall = min_recall,
         min_precision = min_precision,
-        outbreaks_injected = outbreaks,
-        outbreak_offsets = outbreak_offsets,
-        generated_outbreaks = generated_outbreaks,
-        generated_window = generated_window,
+        outbreaks_per_history = n_outbreaks,
+        onset_window = onset_window,
         baseline = baseline,
         geography = geography,
-        outbreaks_per_history = episodic_validation_outbreaks_per_history(
-          outbreaks,
-          generated_outbreaks
-        ),
         n_stream_weeks = sum(run_rows$stream_weeks),
         generated_at = Sys.time()
       )
@@ -399,25 +390,21 @@ episodic_validation_comparator_replicate <- function(method,
                                                      generate_to,
                                                      run_dates,
                                                      warmup_dates = as.Date(character(0)),
-                                                     outbreaks,
-                                                     outbreak_offsets,
+                                                     n_outbreaks,
+                                                     onset_window,
                                                      min_recall,
                                                      min_precision,
-                                                     generated_outbreaks = 0L,
-                                                     generated_window = NULL,
                                                      baseline = list(),
                                                      geography = "northern",
                                                      region = episodic_geography_config(
                                                        episodic_config_resolve(NA)
                                                      )) {
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_validation_history(
+    seed = seed,
     start_date = generate_from,
     end_date = generate_to,
-    seed = seed,
-    outbreaks = outbreaks,
-    outbreak_offsets = outbreak_offsets,
-    generated_outbreaks = generated_outbreaks,
-    generated_window = generated_window,
+    n_outbreaks = n_outbreaks,
+    onset_window = onset_window,
     baseline = baseline,
     geography = geography
   )

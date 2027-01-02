@@ -40,7 +40,9 @@ episodic_n_detectors <- length(episodic_detectors)
 #' measurement must not be penalised relative to one that can.
 #'
 #' The rule holds for the density component (a stream with no
-#' patient-day denominator) and just as forcefully for `excess` and
+#' patient-day denominator), for the spatial component (a cluster none of
+#' whose cases has a postcode), for the growth component (a cluster
+#' recorded without its cases), and just as forcefully for `excess` and
 #' `ratio`, which only exist for detectors that fit a baseline.
 #' `same_place` and `rare_trigger` never produce either, so scoring
 #' their absence as zero-with-weight would systematically outrank every
@@ -68,13 +70,14 @@ episodic_n_detectors <- length(episodic_detectors)
 #' @param excess Observed minus upperbound (may be `NA`).
 #' @param ratio Observed over expected, capped at 5 (may be `NA`).
 #' @param severity_weight From `episodic_stream`/`episodic_pathogen_config`.
-#' @param growth_slope Slope of the last three aggregation periods.
+#' @param growth_slope Slope of the last three aggregation periods, or
+#'   `NA` when the weekly counts are not known.
 #' @param detector_agreement,n_detectors Count of detectors that fired, and
 #'   how many exist in total.
 #' @param density_ratio Incidence per 1,000 patient-days versus baseline,
 #'   or `NA` when no patient-day denominator exists for this stream.
 #' @param spatial_concentration A 0-1 concentration measure across PC
-#'   (Gini or top-1 share).
+#'   (Gini or top-1 share), or `NA` when no case's PC is known.
 #' @param weights A list from `config$priority_score$weights`.
 #' @return A single numeric score, 0-100.
 #' @keywords internal
@@ -82,11 +85,11 @@ episodic_n_detectors <- length(episodic_detectors)
 episodic_priority_score <- function(excess = NA,
                                     ratio = NA,
                                     severity_weight = 1,
-                                    growth_slope = 0,
+                                    growth_slope = NA,
                                     detector_agreement = 1,
                                     n_detectors = 1,
                                     density_ratio = NA,
-                                    spatial_concentration = 0,
+                                    spatial_concentration = NA,
                                     weights) {
   components <- c(
     excess_component = episodic_rescale(log1p(pmax(excess, 0, na.rm = FALSE))),
@@ -138,8 +141,8 @@ episodic_cases_in_window <- function(cases, first_day, last_day) {
 #'
 #' A flat or falling candidate returns a slope of zero or below, which
 #' `episodic_rescale()` floors at zero: a shrinking cluster contributes
-#' nothing to the growth component rather than being scored negatively
-#' against clusters with no growth data at all.
+#' nothing to the growth component. That is a measurement, and unlike
+#' having no cases to measure it on, which is `NA`.
 #'
 #' The counts are taken from the stream's cases, not the cluster's, so a
 #' newly-opened cluster is still read against what the stream was doing
@@ -151,7 +154,8 @@ episodic_cases_in_window <- function(cases, first_day, last_day) {
 #' @param n_periods How many periods to fit over.
 #' @param period_days Period length in days (weekly, matching every other
 #'   aggregation in this codebase).
-#' @return A single numeric, `0` when there is nothing to fit.
+#' @return A single numeric, or `NA` when there is nothing to fit: no
+#'   dated cases, no `last_day`, or fewer than two periods.
 #' @keywords internal
 #' @noRd
 episodic_growth_slope <- function(cases,
@@ -159,14 +163,14 @@ episodic_growth_slope <- function(cases,
                                   n_periods = 3L,
                                   period_days = 7L) {
   if (is.null(cases) || nrow(cases) == 0 || n_periods < 2L) {
-    return(0)
+    return(NA_real_)
   }
   last_day <- as.Date(last_day)
-  if (is.na(last_day)) {
-    return(0)
-  }
   dates <- as.Date(cases$sample_date)
   dates <- dates[!is.na(dates)]
+  if (is.na(last_day) || length(dates) == 0) {
+    return(NA_real_)
+  }
 
   counts <- vapply(
     seq_len(n_periods),
@@ -177,9 +181,6 @@ episodic_growth_slope <- function(cases,
     },
     integer(1)
   )
-  if (all(counts == 0)) {
-    return(0)
-  }
 
   # Closed-form OLS slope rather than stats::lm(): this runs once per
   # candidate per stream inside the run transaction, and fitting a
@@ -187,8 +188,7 @@ episodic_growth_slope <- function(cases,
   # overhead there.
   x <- seq_len(n_periods)
   xc <- x - mean(x)
-  slope <- sum(xc * (counts - mean(counts))) / sum(xc^2)
-  if (is.na(slope)) 0 else slope
+  sum(xc * (counts - mean(counts))) / sum(xc^2)
 }
 
 #' How concentrated a candidate's cases are across PC
@@ -202,19 +202,17 @@ episodic_growth_slope <- function(cases,
 #'
 #' Cases with no PC are excluded from both numerator and denominator
 #' rather than counted as "somewhere else": a missing postcode is absence
-#' of evidence about localisation, not evidence of dispersal.
+#' of evidence about localisation, not evidence of dispersal. With no PC
+#' known at all there is no measurement, and the result is `NA`.
 #'
 #' @param cases A data frame with `pc`.
-#' @return A single numeric in `[0, 1]`; `0` when no case has a PC.
+#' @return A single numeric in `[0, 1]`; `NA` when no case has a PC.
 #' @keywords internal
 #' @noRd
 episodic_spatial_concentration <- function(cases) {
-  if (is.null(cases) || nrow(cases) == 0) {
-    return(0)
-  }
   pc <- cases$pc[!is.na(cases$pc)]
   if (length(pc) == 0) {
-    return(0)
+    return(NA_real_)
   }
   # Deliberately not table()/factor(): both sort their levels, and
   # sorting character data invokes locale-aware string collation

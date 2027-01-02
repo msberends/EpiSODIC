@@ -24,6 +24,35 @@
 # This is the layer that turns raw tables into the shapes the Shiny UI
 # and the interpretation engine consume.
 
+#' Show clusters with the number of cases filed under them
+#'
+#' What screens, reports and messages give as the size of an outbreak or
+#' epidemic. The stored `n_cases` is counted over the places that carry
+#' the excess in the latest run, while the cases filed under a cluster
+#' accumulate, so for an area or an epidemic it can be the lower of the
+#' two. It is left as it is, because reconciliation compares with it.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param clusters A data frame with `cluster_id` and `n_cases`.
+#' @return `clusters` with `n_cases` replaced. A cluster without filed
+#'   cases, such as one added by hand, keeps its own.
+#' @keywords internal
+#' @noRd
+episodic_app_filed_cases <- function(con, clusters) {
+  if (nrow(clusters) == 0) {
+    return(clusters)
+  }
+  filed <- episodic_db_get_query_in(
+    con,
+    "SELECT cluster_id, COUNT(*) AS n FROM episodic_cluster_case
+      WHERE cluster_id IN (%s) GROUP BY cluster_id",
+    as.integer(clusters$cluster_id)
+  )
+  n <- as.integer(filed$n[match(clusters$cluster_id, filed$cluster_id)])
+  clusters$n_cases <- ifelse(is.na(n), as.integer(clusters$n_cases), n)
+  clusters
+}
+
 #' Open clusters for the rail
 #'
 #' @param con A [DBI::DBIConnection-class].
@@ -38,6 +67,7 @@ episodic_app_open_clusters <- function(con,
   if (nrow(clusters) == 0) {
     return(clusters[, c("cluster_id", "priority_score"), drop = FALSE])
   }
+  clusters <- episodic_app_filed_cases(con, clusters)
   streams <- episodic_db_streams(con, active_only = FALSE)
   clusters$pathogen <- streams$pathogen[match(
     clusters$stream_id,
@@ -161,7 +191,7 @@ episodic_app_derive_state_for_cluster <- function(con, cluster_id) {
 #' Whether a person explicitly closed a cluster
 #'
 #' Any verdict, including artefact/expected variation, is closed only by an
-#' epidemiologist's deliberate decision, never by the classification
+#' assessor's deliberate decision, never by the classification
 #' itself - "a cluster closes when a person says so", full stop. That act
 #' is recorded as an `episodic_cluster_state` row (`trigger = "closure"`),
 #' not as a new assessment event (the classification's own rationale
@@ -297,7 +327,7 @@ episodic_cluster_object <- function(con,
   if (nrow(cluster) == 0) {
     stop("No such cluster: ", cluster_id, call. = FALSE)
   }
-  cluster <- cluster[1, ]
+  cluster <- episodic_app_filed_cases(con, cluster[1, ])
 
   stream <- episodic_db_get_query(
     con,
@@ -342,6 +372,7 @@ episodic_cluster_object <- function(con,
     id = cluster$cluster_id,
     stream_id = cluster$stream_id,
     pathogen = stream$pathogen,
+    also_counted = episodic_app_also_counted(con, cluster_id, stream$pathogen),
     level = stream$level,
     care_line = stream$care_line,
     place = place,
@@ -449,7 +480,7 @@ episodic_cluster_object <- function(con,
 #'   reason: `episodic_compute_rt()` withholds every window rather than
 #'   publish estimates it cannot tell apart from still-filling ones, and
 #'   saying "not enough case history" instead would send an
-#'   epidemiologist looking for cases that are already there.
+#'   assessor looking for cases that are already there.
 #' @return One of `"completeness_unknown"`, `"no_serial_interval"`,
 #'   `"epiestim_missing"`, `"insufficient_history"`, or `NA` if Rt is not
 #'   applicable at all.
@@ -473,7 +504,7 @@ episodic_rt_unavailable_reason <- function(pc, incomplete_days = 0L) {
 
 #' The level chip label, prefixed with the care line where known
 #'
-#' `"L2 \u00b7 instelling"` on its own tells an epidemiologist nothing
+#' `"L2 \u00b7 instelling"` on its own tells an assessor nothing
 #' about whether the institution is a GP practice or a hospital ward;
 #' prepending the care line (`"1e lijn"`/`"2e lijn"`) answers that in the
 #' same glance the level already earns. `NA` (no care line recorded for
@@ -611,7 +642,7 @@ episodic_app_density <- function(con, stream, cases) {
 #' whose OLS slope is positive for any flat series - every cluster with
 #' three or more cases would report a finite doubling time, including
 #' ones that are not growing at all, on the single stat an
-#' epidemiologist is most likely to read as "this is accelerating".
+#' assessor is most likely to read as "this is accelerating".
 #' Fitting the daily counts makes a flat series return a slope of about
 #' zero, and a declining one a negative slope, both of which yield `NA`
 #' and no stat tile.
@@ -766,7 +797,7 @@ episodic_app_concentration <- function(cases) {
 #' cosmetic notion of where it is.
 #'
 #' A misconfigured `EPISODIC_PC_PROVINCE_MAP` stops a detection run
-#' (`episodic_run_cron()`). The dashboard cannot take that literally - a
+#' (`episodic_cron()`). The dashboard cannot take that literally - a
 #' dossier that refuses to render says less about the problem than a
 #' dossier that renders and names it - so the same message is read here
 #' and handed back to be shown in the panel. Read, not swallowed: it
@@ -1118,8 +1149,8 @@ episodic_app_demography_bars <- function(cases) {
 #'   caller.
 #' @keywords internal
 #' @noRd
-episodic_app_completeness <- function(con, stream_id) {
-  completeness <- episodic_triangle_completeness(con, stream_id)
+episodic_app_completeness <- function(con, stream_id, cases = NULL) {
+  completeness <- episodic_triangle_completeness(con, stream_id, cases = cases)
   if (nrow(completeness) == 0) {
     # `NA`, not `0L`. There is no completion curve for this stream at
     # all - no case of it has ever been seen by a run that committed -
@@ -1155,6 +1186,9 @@ episodic_app_completeness <- function(con, stream_id) {
 #' others; their cases are now counted under the survivor, so their
 #' dossier would show a case list that no longer belongs to them.
 #'
+#' So is being an epidemic where the dashboard has no Epidemics screen
+#' (`episodic_single_institution()`).
+#'
 #' @param con A [DBI::DBIConnection-class].
 #' @param cluster_id A cluster id, or `NULL`.
 #' @return A single logical.
@@ -1166,9 +1200,10 @@ episodic_app_cluster_viewable <- function(con, cluster_id) {
   }
   found <- episodic_db_get_query(
     con,
-    "SELECT merged_into FROM episodic_cluster WHERE cluster_id = ?",
+    "SELECT merged_into, scale FROM episodic_cluster WHERE cluster_id = ?",
     params = list(cluster_id)
   )
+  found <- episodic_shown_clusters(found)
   nrow(found) == 1 && is.na(found$merged_into[1])
 }
 
@@ -1396,6 +1431,8 @@ episodic_app_linelist <- function(con, cluster_id) {
       "patient_key",
       "lab_number",
       "sample_date",
+      "pathogen",
+      "marker",
       "sex",
       "age",
       "pc",
@@ -1403,6 +1440,65 @@ episodic_app_linelist <- function(con, cluster_id) {
       "specialism"
     )
   ]
+}
+
+#' The line list's columns worth showing for one cluster
+#'
+#' What each case is on file as is a column of its own only where that
+#' differs from the dossier's pathogen for some case (a CPE dossier's
+#' cases are of several species), and the marker only where a case came
+#' with one.
+#'
+#' @param linelist From `episodic_app_linelist()`.
+#' @param pathogen The dossier's pathogen.
+#' @return A character vector of column names.
+#' @keywords internal
+#' @noRd
+episodic_app_linelist_columns <- function(linelist, pathogen) {
+  c(
+    "patient_key",
+    "lab_number",
+    "sample_date",
+    if (any(linelist$pathogen != pathogen)) "pathogen",
+    if (any(!is.na(linelist$marker))) "marker",
+    "sex",
+    "age",
+    "pc",
+    "ward",
+    "specialism"
+  )
+}
+
+#' What else the cases of a dossier are counted as
+#'
+#' The other pathogens its cases are on file under or counted towards, and
+#' those of the clusters filed behind it: where a laboratory delivers a
+#' row for the species and a row for the group, the dossier holds the one
+#' and the cluster behind it the other. A combined pathogen the instance
+#' does not follow is no pathogen of its own here; the line list shows it
+#' per case.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param cluster_id A cluster id.
+#' @param pathogen The dossier's own pathogen.
+#' @return A character vector of formal names, possibly empty.
+#' @keywords internal
+#' @noRd
+episodic_app_also_counted <- function(con, cluster_id, pathogen) {
+  own <- episodic_db_get_query(
+    con,
+    "SELECT DISTINCT c.pathogen_id
+       FROM episodic_cluster_case cc
+       INNER JOIN episodic_case c ON c.case_id = cc.case_id
+      WHERE cc.cluster_id = ?
+      ORDER BY c.pathogen_id",
+    params = list(cluster_id)
+  )$pathogen_id
+  names <- c(
+    unlist(episodic_pathogen_counted_as(con, own)),
+    episodic_db_clusters_suppressed_by(con, cluster_id)$pathogen
+  )
+  setdiff(unique(names), pathogen)
 }
 
 #' Detection settings for the dossier's settings panel
@@ -1477,14 +1573,35 @@ episodic_app_detection_settings <- function(con, cluster_id, obj = NULL) {
 #' @param con A [DBI::DBIConnection-class].
 #' @param page 1-based page number.
 #' @param page_size Streams per page.
+#' @param lang Language of the place names (a ward is "Ward: ...").
 #' @return A list with `streams` (a data frame, one page's worth),
 #'   `total` (the total stream count across all pages), `page`,
 #'   `page_size`, `n_pages`, and `config_snapshot` (the parsed JSON from
 #'   the latest successful run, or `NULL`).
 #' @keywords internal
 #' @noRd
-episodic_app_streams_screen <- function(con, page = 1L, page_size = 50L) {
+episodic_app_streams_screen <- function(con, page = 1L, page_size = 50L,
+                                        lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   streams_all <- episodic_db_streams(con, active_only = FALSE)
+  # Where each stream is, named as its dossiers name it, and the streams
+  # in the order a reader looks for one: pathogen, level from ward to
+  # region, place.
+  if (nrow(streams_all) > 0) {
+    institutions <- episodic_db_institutions(con)
+    streams_all$place <- vapply(seq_len(nrow(streams_all)), function(i) {
+      stream <- streams_all[i, , drop = FALSE]
+      at <- match(stream$institution_id, institutions$institution_id)
+      institution <- if (is.na(at)) NULL else institutions[at, , drop = FALSE]
+      episodic_app_place_label(stream, institution, lang = lang)
+    }, character(1))
+    levels <- c("pathogen_ward", "pathogen_institution", "pathogen_area", "pathogen_province", "pathogen_region")
+    streams_all <- streams_all[order(
+      tolower(streams_all$pathogen),
+      match(streams_all$level, levels),
+      tolower(streams_all$place)
+    ), , drop = FALSE]
+    rownames(streams_all) <- NULL
+  }
   run <- episodic_db_latest_run(con, status = episodic_run_statuses_complete)
   config_snapshot <- if (!is.null(run) && !is.na(run$config_snapshot)) {
     jsonlite::fromJSON(run$config_snapshot)
@@ -1504,7 +1621,7 @@ episodic_app_streams_screen <- function(con, page = 1L, page_size = 50L) {
   }
 
   # Excluded windows are listed on the Streams screen so a baseline is
-  # never quietly different from what an epidemiologist expects. Computed only
+  # never quietly different from what an assessor expects. Computed only
   # for this page's streams.
   if (nrow(streams) > 0) {
     streams$baseline_excluded <- episodic_baseline_excluded_windows_many(
@@ -1588,10 +1705,11 @@ episodic_app_status <- function(con) {
 #' @noRd
 episodic_app_open_epidemics <- function(con,
                                         lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  clusters <- episodic_db_clusters_not_closed(con, "epidemic")
+  clusters <- episodic_shown_clusters(episodic_db_clusters_not_closed(con, "epidemic"))
   if (nrow(clusters) == 0) {
     return(clusters[, c("cluster_id", "priority_score"), drop = FALSE])
   }
+  clusters <- episodic_app_filed_cases(con, clusters)
   streams <- episodic_db_streams(con, active_only = FALSE)
   clusters$pathogen <- streams$pathogen[match(
     clusters$stream_id,
@@ -1629,7 +1747,7 @@ episodic_app_open_epidemics <- function(con,
 #' The epidemic dossier object
 #'
 #' Builds the data a single epidemic dossier needs, organised around the
-#' questions an epidemiologist brings to an epidemic rather than to an
+#' questions an assessor brings to an epidemic rather than to an
 #' outbreak: where in its course it is (the latest complete week against
 #' the one before, the peak so far, the MEM intensity now and at the
 #' peak, the latest Rt), how it compares with earlier seasons, where it
@@ -1681,7 +1799,7 @@ episodic_epidemic_object <- function(con,
   if (nrow(cluster) == 0) {
     stop("No such cluster: ", cluster_id, call. = FALSE)
   }
-  cluster <- cluster[1, ]
+  cluster <- episodic_app_filed_cases(con, cluster[1, ])
 
   stream <- episodic_db_get_query(
     con,
@@ -1699,22 +1817,21 @@ episodic_epidemic_object <- function(con,
   )$detector
 
   # The stream's whole history, read once: the curve's lead-in, the MEM
-  # thresholds, the overlay, Rt and the age baseline all need it, and on
-  # an instance with years of history it is the largest read the dossier
-  # makes.
-  history <- episodic_db_cases_for_stream_id(
-    con,
-    cluster$stream_id,
-    columns = c(
-      "case_id",
-      "patient_key",
-      "sample_date",
-      "age",
-      "sex",
-      "care_line",
-      "institution_id"
+  # season anchor, the overlay and Rt need it, its dates and nothing
+  # else, and on an instance with years of history it is the largest
+  # read the dossier makes. The last run kept it as cases per day for an epidemic it left open,
+  # which is all the panels below read of it; the full read is the
+  # fallback, for an epidemic opened since or a geography changed since.
+  cached <- episodic_epidemic_cached_history(con, cluster_id, cluster$stream_id)
+  history <- if (!is.null(cached)) {
+    cached$history
+  } else {
+    episodic_db_cases_for_stream_id(
+      con,
+      cluster$stream_id,
+      columns = c("case_id", "sample_date", "first_seen_run")
     )
-  )
+  }
   history$sample_date <- as.Date(history$sample_date)
   history <- history[!is.na(history$sample_date), , drop = FALSE]
 
@@ -1726,7 +1843,11 @@ episodic_epidemic_object <- function(con,
   # every panel read against the history would be drawn from a partial
   # population without a word. Counted, so the dossier says so, and the
   # curve falls back to the cases the epidemic is known to hold.
-  history_missing <- sum(!(cases$case_id %in% history$case_id))
+  history_missing <- if (!is.null(cached)) {
+    cached$n_missing
+  } else {
+    sum(!(cases$case_id %in% history$case_id))
+  }
   history_problem <- if (history_missing > 0) {
     dashboard_code <- episodic_geography_config()$region_code
     list(
@@ -1749,7 +1870,8 @@ episodic_epidemic_object <- function(con,
   asof <- episodic_app_data_asof(con)
   incomplete_days <- episodic_app_completeness(
     con,
-    cluster$stream_id
+    cluster$stream_id,
+    cases = history
   )$incomplete_days
 
   anchor_week <- if (!is.null(season)) {
@@ -1774,7 +1896,8 @@ episodic_epidemic_object <- function(con,
     asof = asof,
     incomplete_days = incomplete_days,
     lead_in_weeks = lead_in_weeks,
-    tail_weeks = tail_weeks
+    tail_weeks = tail_weeks,
+    history_complete = history_missing == 0
   )
   from <- curve$from
   to <- curve$to
@@ -1900,6 +2023,7 @@ episodic_epidemic_object <- function(con,
       character(1)
     )
     during_outbreaks <- episodic_db_attach_case_days(con, during_outbreaks)
+    during_outbreaks <- episodic_app_filed_cases(con, during_outbreaks)
   }
 
   concentration <- if (nrow(institutions) > 0) {
@@ -1916,6 +2040,7 @@ episodic_epidemic_object <- function(con,
     id = cluster$cluster_id,
     stream_id = cluster$stream_id,
     pathogen = stream$pathogen,
+    also_counted = episodic_app_also_counted(con, cluster_id, stream$pathogen),
     level = stream$level,
     care_line = stream$care_line,
     scale = cluster$scale,
@@ -1951,6 +2076,7 @@ episodic_epidemic_object <- function(con,
     overlay = overlay,
     rt = rt,
     rt_applicable = !is.null(pc) && isTRUE(as.logical(pc$rt_applicable)),
+    si = if (!is.null(pc)) list(mean = pc$si_mean_days, sd = pc$si_sd_days),
     case_free_days = if (!is.null(pc)) pc$case_free_days else NA_integer_,
     rt_unavailable_reason = episodic_rt_unavailable_reason(
       pc,
@@ -1995,7 +2121,7 @@ episodic_app_epidemic_outlook <- function(con, cluster_id, pathogen) {
     return(NULL)
   }
   settings <- episodic_epidemic_outlook_settings(episodic_config_resolve())
-  scores <- episodic_epidemic_outlook_scores(con, pathogen = pathogen)
+  scores <- episodic_app_outlook_scores(con, pathogen)
   scored <- scores[scores$final, , drop = FALSE]
   n_scored <- nrow(scored)
   baseline <- sum(scored$wis_baseline)
@@ -2010,6 +2136,52 @@ episodic_app_epidemic_outlook <- function(con, cluster_id, pathogen) {
     shown = identical(forecast$status, "computed") && n_scored >= settings$min_scored &&
       isTRUE(relative_wis < 1)
   )
+}
+
+#' How a pathogen's outlooks have scored, kept until the next run
+#'
+#' The scores read the cases of every stream an outlook was made for, and
+#' change only when a run completes: the outlooks are written by runs,
+#' and so are the cases they are scored against. Kept in memory per
+#' database, pathogen, geography and latest completed run, so every user
+#' of the dashboard switching between epidemics shares one computation
+#' until the next run.
+#' @keywords internal
+#' @noRd
+episodic_app_outlook_scores <- function(con, pathogen) {
+  run <- episodic_db_latest_run(con, status = episodic_run_statuses_complete)
+  geography <- episodic_geography_config()
+  key <- paste(
+    episodic_app_db_identity(con),
+    if (is.null(run)) "none" else paste(run$run_id, run$finished_at),
+    paste(unlist(geography), collapse = "/"),
+    pathogen,
+    sep = "|"
+  )
+  hit <- episodic_app_outlook_memo[[key]]
+  if (!is.null(hit)) {
+    return(hit)
+  }
+  scores <- episodic_epidemic_outlook_scores(con, geography = geography, pathogen = pathogen)
+  # One run's worth is all that is ever read again: what an earlier run
+  # left behind is dropped rather than kept for the life of the process.
+  stale <- setdiff(ls(episodic_app_outlook_memo), key)
+  stale <- stale[!grepl(paste0("|", if (is.null(run)) "none" else paste(run$run_id, run$finished_at), "|"), stale, fixed = TRUE)]
+  rm(list = stale, envir = episodic_app_outlook_memo)
+  assign(key, scores, envir = episodic_app_outlook_memo)
+  scores
+}
+
+#' @keywords internal
+#' @noRd
+episodic_app_outlook_memo <- new.env(parent = emptyenv())
+
+#' Which database a connection is to, for keys of in-memory summaries
+#' @keywords internal
+#' @noRd
+episodic_app_db_identity <- function(con) {
+  info <- tryCatch(DBI::dbGetInfo(con), error = function(e) list())
+  paste(class(con)[1], info$host %||% "", info$port %||% "", info$dbname %||% "", sep = "/")
 }
 
 #' An epidemic's typical past season, placed on its own weeks
@@ -2056,6 +2228,57 @@ episodic_epidemic_typical <- function(season, weeks) {
   )
 }
 
+#' An epidemic's stream history as the last run kept it
+#'
+#' The cases per day of the stream, as a data frame of `sample_date` and
+#' `first_seen_run` (one row per case, `case_id` missing), and how many of the epidemic's own
+#' cases that history did not hold. `NULL` when the run kept none for
+#' this epidemic, or kept it under another geography than the
+#' dashboard's, so the caller reads the cases themselves.
+#'
+#' @param con A [DBI::DBIConnection-class].
+#' @param cluster_id The epidemic.
+#' @param stream_id Its stream.
+#' @param geography The dashboard's geography.
+#' @keywords internal
+#' @noRd
+episodic_epidemic_cached_history <- function(con, cluster_id, stream_id,
+                                             geography = episodic_geography_config()) {
+  if (!DBI::dbExistsTable(con, "episodic_cache_epidemic")) {
+    return(NULL)
+  }
+  row <- episodic_db_get_query(
+    con,
+    "SELECT stream_id, region_code, area_code_prefix, area_pc_characters, n_missing
+       FROM episodic_cache_epidemic WHERE cluster_id = ?",
+    params = list(as.integer(cluster_id))
+  )
+  if (
+    nrow(row) != 1 ||
+      !identical(as.integer(row$stream_id), as.integer(stream_id)) ||
+      !identical(row$region_code, geography$region_code) ||
+      !identical(row$area_code_prefix, geography$area_code_prefix) ||
+      !identical(as.integer(row$area_pc_characters), as.integer(geography$area_pc_characters))
+  ) {
+    return(NULL)
+  }
+  days <- episodic_db_get_query(
+    con,
+    "SELECT sample_day, first_seen_run, n_cases FROM episodic_cache_stream_day
+      WHERE stream_id = ?",
+    params = list(as.integer(stream_id))
+  )
+  n <- as.integer(days$n_cases)
+  list(
+    history = data.frame(
+      case_id = rep(NA_integer_, sum(n)),
+      sample_date = as.Date(rep(as.integer(days$sample_day), n), origin = "1970-01-01"),
+      first_seen_run = rep(as.integer(days$first_seen_run), n)
+    ),
+    n_missing = as.integer(row$n_missing)
+  )
+}
+
 #' An epidemic's weekly curve and the MEM thresholds it is read against
 #'
 #' The thresholds are the ones the epidemic was opened against, stored
@@ -2098,14 +2321,18 @@ episodic_epidemic_curve <- function(cluster,
                                     asof,
                                     incomplete_days,
                                     lead_in_weeks = 8L,
-                                    tail_weeks = 4L) {
+                                    tail_weeks = 4L,
+                                    history_complete = NULL) {
   from <- as.Date(cluster$first_day)
   to <- if (closed) {
     min(as.Date(cluster$last_day) + 7L * as.integer(tail_weeks), asof)
   } else {
     max(as.Date(cluster$last_day), asof)
   }
-  history_complete <- all(cases$case_id %in% history$case_id)
+  # Passed in when the history is day counts, which carry no case ids.
+  if (is.null(history_complete)) {
+    history_complete <- all(cases$case_id %in% history$case_id)
+  }
   # `episodic_app_pathogen_weekly()` rather than the bare weekly counts:
   # it carries the `incomplete` flag, which is what shades the weeks
   # still filling. A curve drawn without it tells the reader that this

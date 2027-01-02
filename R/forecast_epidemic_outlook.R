@@ -739,12 +739,12 @@ episodic_epidemic_outlook_run <- function(con,
     "Epidemic outlook: ",
     counts[["computed"]],
     " of ",
-    nrow(open),
-    " open epidemic(s) forecast, ",
-    counts[["insufficient_data"]],
-    " without enough history or a model that fits, ",
-    counts[["failed"]],
-    " failed"
+    episodic_trace_n(nrow(open), "open epidemic"),
+    " forecast",
+    episodic_trace_rest(c(
+      "without enough history or a model that fits" = counts[["insufficient_data"]],
+      "failed" = counts[["failed"]]
+    ))
   )
   invisible(counts)
 }

@@ -20,7 +20,7 @@
 # Archive and Activity screens: read-only, reached from the top
 # navigation. Neither needs a sign-in - last winter's assessment is
 # exactly as useful a precedent for a signed-out visitor as it is for a
-# signed-in epidemiologist.
+# signed-in assessor.
 
 #' The five stream levels, ward to region, in lattice order
 #' @keywords internal
@@ -71,7 +71,7 @@ episodic_ui_archive_controls <- function(selected_levels = character(0),
     ),
     shiny::tags$p(
       style = "font-size:12.5px;color:var(--episodic-muted);margin-bottom:16px;",
-      episodic_tr("archive.note", lang = lang)
+      episodic_tr(if (episodic_single_institution()) "instance.card.archive_single" else "archive.note", lang = lang)
     ),
     shiny::tags$input(
       type = "text",
@@ -252,7 +252,10 @@ episodic_ui_activity_screen <- function(activity,
                   episodic_tr("misc.dash", lang = lang)
                 } else if (
                   !is.null(row$target_cluster_id) &&
-                    !is.na(row$target_cluster_id)
+                    !is.na(row$target_cluster_id) &&
+                    # Named, as this is the audit trail, but no link to a
+                    # screen that is not there.
+                    !(episodic_single_institution() && row$target_scale %in% "epidemic")
                 ) {
                   episodic_ui_cluster_link(
                     row$target,
@@ -390,9 +393,14 @@ episodic_ui_run_modal <- function(con,
           closed = num(episodic_db_run_autoclosed_count(con, run)),
           lang = lang
         )),
-        episodic_app_run_detector_lines(
-          episodic_db_run_detectors(con, run$run_id),
-          lang = lang
+        # The run's id goes with its detectors' names: the detectors modal
+        # replaces this one, and offers the way back to it.
+        shiny::tags$div(
+          `data-episodic-run` = as.integer(run$run_id),
+          episodic_app_run_detector_lines(
+            episodic_db_run_detectors(con, run$run_id),
+            lang = lang
+          )
         )
       )
     },
@@ -437,7 +445,7 @@ episodic_app_run_detector_lines <- function(rows, lang) {
   num <- function(x, ...) episodic_format_number(x, ..., lang = lang)
   shiny::tagList(lapply(seq_len(nrow(rows)), function(i) {
     row <- rows[i, ]
-    detector <- episodic_ui_code_join(row$detector)
+    detector <- episodic_ui_detector_links(row$detector, lang = lang)
     line <- if (is.na(row$n_tests)) {
       episodic_tr(
         "activity.run_modal_detector_untested",

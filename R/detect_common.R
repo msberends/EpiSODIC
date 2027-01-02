@@ -118,7 +118,7 @@ episodic_detection_none <- function() {
 #' no seasonal detector at all needs too.
 #'
 #' It lives in the configuration rather than in an argument to
-#' `episodic_run_cron()` deliberately: which detectors ran changes what a
+#' `episodic_cron()` deliberately: which detectors ran changes what a
 #' run computes, so it belongs inside `config_hash`, where two runs over
 #' the same data with different detectors on cannot come out looking
 #' identical.
@@ -278,7 +278,7 @@ episodic_detector_cases_decided <- function(cases, decided) {
 #' reporting, which is what a first run against a backfilled history
 #' looks like. Recorded here as an attribute on the detector's own
 #' result - the same way `episodic_farrington_insufficient()` records a
-#' history shortfall - and read back by `episodic_detector_trace_lookback()`.
+#' history shortfall - and read back by `episodic_detector_lookback_clause()`.
 #'
 #' @param x The detection record the detector is about to return.
 #' @param dropped How many hits the lookback kept out.
@@ -300,35 +300,51 @@ episodic_detector_lookback_note <- function(x,
   x
 }
 
-#' Say in the trace what the lookback kept out, when it kept anything out
+#' What the lookback kept out, as a clause of the detector's log line
 #'
-#' Silent when the detector reported everything it found, so an ordinary
-#' nightly run gains no line; a run that discarded hits says how many,
-#' from when, and which setting decided it.
+#' Empty when the detector reported everything it found, so an ordinary
+#' nightly run's line is only its count; a run that left hits out says
+#' how many, from when, and which setting decided it.
 #'
 #' @param x A detection record annotated by
 #'   `episodic_detector_lookback_note()`.
-#' @param detector The detector's name, for the message.
+#' @param detector The detector's configuration key.
+#' @return A character string, starting with `"; "` when not empty.
+#' @keywords internal
+#' @noRd
+episodic_detector_lookback_clause <- function(x, detector) {
+  note <- attr(x, "episodic_lookback", exact = TRUE)
+  if (is.null(note) || is.null(note$dropped) || note$dropped < 1) {
+    return("")
+  }
+  paste0(
+    "; ",
+    episodic_trace_n(note$dropped, "older hit"),
+    ", whose last case fell before ",
+    format(note$cutoff),
+    ", left out by `",
+    detector,
+    ".lookback_days` (",
+    note$lookback_days,
+    ")"
+  )
+}
+
+#' Say in the trace what a rule-based detector found
+#'
+#' @inheritParams episodic_detector_lookback_clause
 #' @return Invisible `NULL`.
 #' @keywords internal
 #' @noRd
-episodic_detector_trace_lookback <- function(x, detector) {
-  note <- attr(x, "episodic_lookback", exact = TRUE)
-  if (is.null(note) || is.null(note$dropped) || note$dropped < 1) {
-    return(invisible(NULL))
-  }
+episodic_detector_trace_found <- function(x, detector) {
   episodic_trace(
-    detector,
-    " did not report ",
-    note$dropped,
-    " further hit(s), whose last case fell before ",
-    format(note$cutoff),
-    " (",
-    detector,
-    ".lookback_days is ",
-    note$lookback_days,
-    "). A run reports what falls inside that window, so a first run ",
-    "against a backfilled history reports none of the archive it holds."
+    switch(detector,
+      same_place = "Same place: ",
+      rare_trigger = "Rare trigger: ",
+      paste0(detector, ": ")
+    ),
+    episodic_trace_n(nrow(x), "detection"),
+    episodic_detector_lookback_clause(x, detector)
   )
   invisible(NULL)
 }
@@ -344,7 +360,7 @@ episodic_detector_trace_lookback <- function(x, detector) {
 #' is beyond every rule-based lookback there is, names the reason before
 #' they go looking for a defect in the detectors.
 #'
-#' A historical extract is detected against by giving `episodic_run_cron()`
+#' A historical extract is detected against by giving `episodic_cron()`
 #' a `run_date` inside the extract's own window, which is what a
 #' prospective replay (`episodic_validate_detection()`) does week by week.
 #'
@@ -366,7 +382,7 @@ episodic_trace_case_recency <- function(cases,
   if (is.null(cases) || nrow(cases) == 0 || is.null(cases$sample_date)) {
     return(invisible(NULL))
   }
-  dates <- suppressWarnings(as.Date(cases$sample_date))
+  dates <- suppressWarnings(episodic_as_date(cases$sample_date))
   dates <- dates[!is.na(dates)]
   if (length(dates) == 0) {
     return(invisible(NULL))
@@ -375,15 +391,15 @@ episodic_trace_case_recency <- function(cases,
   newest <- max(dates)
   behind <- as.integer(run_date - newest)
   episodic_trace(
-    "Case history on file spans ",
+    "Case history: ",
     format(min(dates)),
     " to ",
     format(newest),
-    ", ending ",
-    behind,
-    " day(s) before this run's date (",
-    format(run_date),
-    ")"
+    if (behind == 0) {
+      ", up to the run date"
+    } else {
+      paste0(", ", episodic_trace_n(behind, "day"), " before the run date")
+    }
   )
 
   if (isTRUE(backfill)) {
@@ -411,14 +427,14 @@ episodic_trace_case_recency <- function(cases,
     return(invisible(NULL))
   }
   episodic_trace(
-    "the newest case on file is ",
-    behind,
-    " day(s) before this run's date, which is older than every ",
+    "The newest case on file is ",
+    episodic_trace_n(behind, "day"),
+    " before this run's date, which is older than every ",
     "rule-based detector's lookback window (the longest reaches back to ",
     format(earliest),
     ") - same_place and rare_trigger can report nothing this run, ",
     "whatever the case history contains. Detect against a historical ",
-    "extract by giving episodic_run_cron() a run_date inside the ",
+    "extract by giving episodic_cron() a run_date inside the ",
     "extract's own window.",
     severity = "warn"
   )
@@ -449,6 +465,6 @@ episodic_detector_cases_asof <- function(cases, run_date) {
   if (is.null(cases) || nrow(cases) == 0) {
     return(cases)
   }
-  dates <- suppressWarnings(as.Date(cases$sample_date))
+  dates <- suppressWarnings(episodic_as_date(cases$sample_date))
   cases[which(!is.na(dates) & dates <= as.Date(run_date)), , drop = FALSE]
 }

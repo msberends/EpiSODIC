@@ -334,7 +334,7 @@ test_that("a failed run inside the cron transaction leaves no partial state", {
   )$n
 
   bad_source <- function() {
-    raw <- episodic_synthetic_cases(
+    raw <- episodic_test_cases(
       start_date = as.Date("2024-01-01"),
       end_date = as.Date("2024-01-05")
     )
@@ -345,7 +345,7 @@ test_that("a failed run inside the cron transaction leaves no partial state", {
   # The run refuses out loud - the operator whose extract this is has to
   # hear about it - and still records the attempt.
   expect_error(
-    episodic_run_cron(
+    episodic_cron(
       db_path = path,
       cases = bad_source,
       run_date = as.Date("2024-01-05")
@@ -1079,7 +1079,7 @@ test_that("a scoring closure that queries the database is scored and stored corr
   on.exit(DBI::dbDisconnect(env$con))
 
   # The behavioural companion to test-db_reentrancy.R. The real
-  # priority_score_fn (episodic_run_cron()) queries `con` itself, via
+  # priority_score_fn (episodic_cron()) queries `con` itself, via
   # episodic_app_density(). Passed inline as an argument to the cluster
   # write, that query would be a promise forced inside dbExecute() after
   # the driver had already prepared the statement - which on MariaDB frees
@@ -1142,7 +1142,6 @@ test_that("a cluster's recounted n_cases respects the stream's ward, not just it
     stream_key = episodic_stream_key(
       "pathogen_ward",
       "Norovirus",
-      care_line = "second",
       institution_id = institution_id,
       ward = "B4"
     ),
@@ -1381,4 +1380,95 @@ test_that("a season detector's window does not become an outbreak's, but a seaso
   expect_equal(season$first_day, "2025-01-01")
   expect_equal(season$last_day, "2025-03-30")
   expect_equal(season$n_cases, 140)
+})
+
+test_that("a season opens at its threshold, without the outbreak detections that do not clear the floor", {
+  env <- reconcile_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  run_id <- episodic_db_run_start(env$con, "h", "a")
+  detections <- rbind(
+    reconcile_detect(env, run_id, "2025-01-06", "2025-01-12", 13, detector = "mem"),
+    reconcile_detect(env, run_id, "2024-12-30", "2025-01-12", 13, detector = "farrington")
+  )
+  detections$upperbound <- 12
+  detections$expected <- c(NA, 10)
+  for (i in 1:2) {
+    episodic_db_detection_insert(
+      env$con, run_id, env$stream_id, detections$detector[i],
+      detections$first_day[i], detections$last_day[i], detections$n_cases[i],
+      params_json = "{}"
+    )
+  }
+  detections$detection_id <- DBI::dbGetQuery(
+    env$con, "SELECT detection_id FROM episodic_detection ORDER BY detection_id"
+  )$detection_id
+  reconcile <- function(detections) {
+    episodic_reconcile_stream(
+      env$con, env$stream_id, detections,
+      case_free_days = 14, run_id = run_id, close_after_runs = 14,
+      priority_score_fn = noop_priority_score,
+      has_assessment_fn = noop_has_assessment,
+      verdict_fn = noop_verdict,
+      min_excess_over_upperbound = 3, min_ratio_observed_expected = 1.5
+    )
+  }
+  # The weak outbreak detection alone opens nothing.
+  reconcile(detections[2, ])
+  expect_equal(nrow(episodic_db_clusters_for_stream(env$con, env$stream_id)), 0)
+
+  reconcile(detections)
+  cluster <- episodic_db_clusters_for_stream(env$con, env$stream_id)
+  expect_equal(nrow(cluster), 1)
+  expect_equal(cluster$first_day, "2025-01-06")
+  linked <- DBI::dbGetQuery(
+    env$con, "SELECT detector FROM episodic_detection WHERE cluster_id = ?",
+    params = list(cluster$cluster_id)
+  )
+  expect_equal(linked$detector, "mem")
+})
+
+test_that("a second crossing in the same season is recorded in its epidemic, and the next season opens its own", {
+  env <- reconcile_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  run_id <- episodic_db_run_start(env$con, "h", "a")
+  cross <- function(first_day, last_day, season) {
+    params <- sprintf('{"season":"%s"}', season)
+    detections <- reconcile_detect(env, run_id, first_day, last_day, 13, detector = "mem")[c(1, 1), ]
+    detections$detector[2] <- "farrington"
+    detections$upperbound <- 12
+    detections$expected <- c(NA, 10)
+    detections$params <- params
+    for (i in 1:2) {
+      episodic_db_detection_insert(
+        env$con, run_id, env$stream_id, detections$detector[i],
+        first_day, last_day, 13,
+        params_json = params
+      )
+    }
+    detections$detection_id <- utils::tail(DBI::dbGetQuery(
+      env$con, "SELECT detection_id FROM episodic_detection ORDER BY detection_id"
+    )$detection_id, 2)
+    episodic_reconcile_stream(
+      env$con, env$stream_id, detections,
+      case_free_days = 14, run_id = run_id, close_after_runs = 14,
+      priority_score_fn = noop_priority_score,
+      has_assessment_fn = noop_has_assessment,
+      verdict_fn = noop_verdict,
+      min_excess_over_upperbound = 3, min_ratio_observed_expected = 1.5
+    )
+    episodic_db_clusters_for_stream(env$con, env$stream_id)
+  }
+  cross("2025-01-06", "2025-01-12", "2024/2025")
+  clusters <- cross("2025-03-03", "2025-03-09", "2024/2025")
+  expect_equal(nrow(clusters), 1)
+  # The epidemic keeps its own days and cases, and stays a season signal:
+  # the weak outbreak detections are not linked.
+  expect_equal(c(clusters$first_day, clusters$last_day), c("2025-01-06", "2025-01-12"))
+  expect_equal(clusters$n_cases, 13)
+  linked <- DBI::dbGetQuery(
+    env$con, "SELECT detector FROM episodic_detection WHERE cluster_id IS NOT NULL"
+  )
+  expect_equal(linked$detector, c("mem", "mem"))
+
+  expect_equal(nrow(cross("2025-12-01", "2025-12-07", "2025/2026")), 2)
 })

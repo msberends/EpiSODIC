@@ -182,69 +182,7 @@ test_that("the mapping from screen to nav link exists in R only", {
 # ---------------------------------------------------------------------
 # One listener, no inline handlers
 
-test_that("the navigation layer carries no inline event handler at all", {
-  fixture <- data.frame(
-    cluster_id = 3L,
-    pathogen = "Norovirus",
-    level_label = "L1",
-    state = "new",
-    state_label = "New",
-    n_cases = 2L,
-    priority_score = NA_real_,
-    first_day = "2025-01-01",
-    last_day = "2025-01-05",
-    stringsAsFactors = FALSE
-  )
-  parts <- list(
-    nav = as.character(episodic_ui_nav_links(lang = "en")),
-    rail = as.character(episodic_ui_rail(fixture, selected_id = NULL, lang = "en")),
-    switcher = as.character(episodic_ui_pane_switcher(lang = "en")),
-    epidemic_switcher = as.character(
-      episodic_ui_pane_switcher(scale = "epidemic", lang = "en")
-    ),
-    epidemic_rail = as.character(
-      episodic_ui_epidemic_rail(fixture, selected_id = NULL, lang = "en")
-    ),
-    card = as.character(
-      episodic_ui_instance_card("streams", "Streams", "What it watches.", "12 streams")
-    ),
-    row = as.character(
-      episodic_ui_cluster_row(7L, "pathogen_ward", shiny::tags$td("x"), lang = "en")
-    ),
-    chip = as.character(
-      episodic_ui_chip_link("linked", "#123456", 9L, lang = "en")
-    ),
-    link = as.character(episodic_ui_cluster_link("#9", 9L, lang = "en"))
-  )
-  for (nm in names(parts)) {
-    for (handler in c("onclick", "onkeydown", "onchange")) {
-      expect_false(
-        grepl(handler, parts[[nm]], fixed = TRUE),
-        info = paste(nm, handler)
-      )
-    }
-    # A rail of forty clusters used to carry forty copies of the same
-    # two lines of JavaScript, re-sent and re-parsed on every render.
-    expect_false(
-      grepl("Shiny.setInputValue", parts[[nm]], fixed = TRUE),
-      info = nm
-    )
-  }
-})
-
-test_that("everything that navigates says so with one of five data attributes", {
-  fixture <- data.frame(
-    cluster_id = 3L,
-    pathogen = "Norovirus",
-    level_label = "L1",
-    state = "new",
-    state_label = "New",
-    n_cases = 2L,
-    priority_score = NA_real_,
-    first_day = "2025-01-01",
-    last_day = "2025-01-05",
-    stringsAsFactors = FALSE
-  )
+test_that("everything that navigates says so with a data attribute", {
   # Archive is reached from a card on the Instance screen now, not from
   # the bar - see `episodic_ui_instance_card()`.
   instance <- list(
@@ -264,18 +202,49 @@ test_that("everything that navigates says so with one of five data attributes", 
     as.character(episodic_ui_pane_switcher(lang = "en")),
     fixed = TRUE
   ))
-  rail <- as.character(
-    episodic_ui_rail(fixture, selected_id = NULL, lang = "en")
-  )
-  expect_true(grepl('data-episodic-outbreak="3"', rail, fixed = TRUE))
-  expect_true(grepl('data-episodic-action="rail-open"', rail, fixed = TRUE))
-  # The fifth: an epidemic is selected within its own screen, and a
-  # click on one rail must never be read as a click on the other.
-  epidemic_rail <- as.character(
-    episodic_ui_epidemic_rail(fixture, selected_id = NULL, lang = "en")
-  )
-  expect_true(grepl('data-episodic-epidemic="3"', epidemic_rail, fixed = TRUE))
-  expect_false(grepl("data-episodic-outbreak", epidemic_rail, fixed = TRUE))
+})
+
+test_that("the Pathogens screen's phone switcher names its trends and properties", {
+  html <- as.character(episodic_ui_pane_switcher(scale = "pathogen", lang = "nl"))
+  expect_match(html, ">Trends<", fixed = TRUE)
+  expect_match(html, ">Eigenschappen<", fixed = TRUE)
+  expect_no_match(html, ">Dossier<|>Seizoen<")
+  expect_match(as.character(episodic_ui_pane_switcher(lang = "nl")), ">Dossier<", fixed = TRUE)
+})
+
+test_that("in Dutch the Institutions and Settings screens cannot be read as each other", {
+  expect_identical(episodic_tr("nav.institutions", lang = "nl"), "Zorginstellingen")
+  expect_identical(episodic_tr("nav.settings", lang = "nl"), "App-instellingen")
+})
+
+test_that("on a phone the visible pane scrolls its last row clear of the bottom bar", {
+  css <- episodic_nav_css()
+  rule <- regmatches(css, regexpr('\\.episodic-shell\\[data-pane="rail"\\] \\.episodic-pane-rail,[^}]*\\}', css))
+  expect_length(rule, 1)
+  # On the visible pane's own selector, which outranks a screen's padding of its panes.
+  expect_match(rule, "padding-block-end: calc(88px + env(safe-area-inset-bottom, 0px))", fixed = TRUE)
+})
+
+test_that("on a phone a change of screen opens the new screen on its first pane", {
+  js <- episodic_nav_js()
+  nav <- substr(js, regexpr('var nav = target(ev, "[data-episodic-nav]")', js, fixed = TRUE), nchar(js))
+  nav <- substr(nav, 1, regexpr("return;", nav, fixed = TRUE))
+  expect_match(nav, 'matchMedia("(max-width: 767px)")', fixed = TRUE)
+  expect_match(nav, 'setPane("rail")', fixed = TRUE)
+})
+
+test_that("on a phone a session starts on its first pane unless a cluster is opened", {
+  js <- episodic_nav_js()
+  reg <- substr(js, regexpr("function register() {", js, fixed = TRUE), nchar(js))
+  first <- substr(reg, 1, regexpr("addCustomMessageHandler", reg, fixed = TRUE))
+  expect_match(first, 'matchMedia("(max-width: 767px)")', fixed = TRUE)
+  expect_match(first, 'setPane("rail")', fixed = TRUE)
+  # Only an opened cluster brings its dossier forward, not one the server chose itself.
+  expect_match(js, 'msg.outbreak !== null && msg.open', fixed = TRUE)
+  expect_match(js, 'msg.epidemic !== null && msg.open', fixed = TRUE)
+  server <- paste(deparse(episodic_app_server_factory, width.cutoff = 500L), collapse = "\n")
+  expect_match(server, "list(outbreak = id, open = opened)", fixed = TRUE)
+  expect_match(server, "list(epidemic = id, open = opened)", fixed = TRUE)
 })
 
 test_that("each rail is marked within its own container, not across the document", {
@@ -296,52 +265,6 @@ test_that("each rail is marked within its own container, not across the document
     js,
     fixed = TRUE
   ))
-})
-
-test_that("the rail row opens a cluster from a button beside the checkbox, not around it", {
-  fixture <- data.frame(
-    cluster_id = 3L,
-    pathogen = "Norovirus",
-    level_label = "L1",
-    state = "new",
-    state_label = "New",
-    n_cases = 2L,
-    priority_score = NA_real_,
-    first_day = "2025-01-01",
-    last_day = "2025-01-05",
-    stringsAsFactors = FALSE
-  )
-  user <- data.frame(
-    user_id = 1L,
-    username = "jdoe",
-    full_name = "Jane Doe",
-    role = "epidemiologist",
-    stringsAsFactors = FALSE
-  )
-  html <- as.character(
-    episodic_ui_rail(fixture, selected_id = 3L, lang = "en", current_user = user)
-  )
-  # A form control inside a <button> is invalid, and browsers differ on
-  # whether it can be ticked at all - so the checkbox is a sibling of
-  # the opener, not a descendant of it.
-  expect_true(grepl("episodic-rail-item-open", html, fixed = TRUE))
-  checkbox_at <- regexpr("episodic-rail-select", html, fixed = TRUE)
-  opener_at <- regexpr("episodic-rail-item-open", html, fixed = TRUE)
-  expect_true(checkbox_at > 0)
-  expect_true(opener_at > 0)
-  expect_lt(checkbox_at, opener_at)
-  expect_true(grepl("episodic-rail-item-selectable", html, fixed = TRUE))
-  # The row is marked by aria-current alone.
-  expect_true(grepl('aria-current="true"', html, fixed = TRUE))
-  expect_false(grepl("episodic-rail-item active", html, fixed = TRUE))
-
-  # No checkbox for a reader who cannot record a verdict, and therefore
-  # no indent reserved for one.
-  plain <- as.character(
-    episodic_ui_rail(fixture, selected_id = NULL, lang = "en")
-  )
-  expect_false(grepl("episodic-rail-select", plain, fixed = TRUE))
-  expect_false(grepl("episodic-rail-item-selectable", plain, fixed = TRUE))
 })
 
 # ---------------------------------------------------------------------
@@ -391,8 +314,7 @@ test_that("every navigation control has a 44px target under the touch breakpoint
   for (sel in c(
     ".episodic-btn",
     ".episodic-picker-btn",
-    ".episodic-nav-link",
-    ".episodic-rail-item-open"
+    ".episodic-nav-link"
   )) {
     expect_true(grepl(sel, touch, fixed = TRUE), info = sel)
   }
@@ -484,7 +406,7 @@ test_that("the Instance screen offers the six screens the bar no longer carries"
     user_id = 1L,
     username = "jdoe",
     full_name = "Jane Doe",
-    role = "epidemiologist",
+    role = "assessor",
     is_admin = 1L,
     stringsAsFactors = FALSE
   )
@@ -550,7 +472,6 @@ test_that("every key the new navigation uses exists in every shipped language", 
     "nav.menu_label",
     "pane.dossier",
     "pane.switcher_label",
-    "rail.bulk_select",
     "instance.lead",
     "instance.card.info.version",
     "instance.card.archive",
@@ -602,62 +523,6 @@ test_that("the page loads its navigation from one cached file rather than inline
   expect_true(grepl('rel="preconnect"', html, fixed = TRUE))
 })
 
-test_that("a rendered clusters screen carries exactly one of each assessment input", {
-  env <- app_read_setup()
-  on.exit(DBI::dbDisconnect(env$con))
-  fake_user <- data.frame(
-    user_id = 1L,
-    username = "jdoe",
-    full_name = "Jane Doe",
-    role = "epidemiologist",
-    stringsAsFactors = FALSE
-  )
-  open <- data.frame(
-    cluster_id = env$cluster_id,
-    pathogen = "Norovirus",
-    level_label = "L1",
-    state = "new",
-    state_label = "New",
-    n_cases = 6L,
-    priority_score = 40,
-    first_day = "2025-01-01",
-    last_day = "2025-01-10",
-    stringsAsFactors = FALSE
-  )
-  html <- paste(
-    as.character(episodic_ui_rail(
-      open,
-      selected_id = env$cluster_id,
-      lang = "en",
-      current_user = fake_user
-    )),
-    as.character(episodic_ui_dossier(
-      env$con,
-      env$cluster_id,
-      lang = "en",
-      current_user = fake_user
-    )),
-    as.character(episodic_ui_assessment_rail(
-      env$con,
-      env$cluster_id,
-      lang = "en",
-      current_user = fake_user
-    )),
-    as.character(episodic_ui_pane_switcher(lang = "en")),
-    collapse = "\n"
-  )
-  for (id in c("assess_verdict", "assess_rationale", "assess_snooze")) {
-    expect_equal(
-      lengths(regmatches(
-        html,
-        gregexpr(sprintf('id="%s"', id), html, fixed = TRUE)
-      ))[[1]],
-      1,
-      info = id
-    )
-  }
-})
-
 test_that("the pane label names a cluster the rail does not list", {
   env <- app_read_setup()
   on.exit(DBI::dbDisconnect(env$con))
@@ -669,6 +534,9 @@ test_that("the pane label names a cluster the rail does not list", {
     label,
     fixed = TRUE
   ))
+  # One element, so that its output's `display: contents` keeps the name
+  # and the reference on one row of the bar.
+  expect_s3_class(episodic_ui_pane_label(env$con, env$cluster_id, lang = "en"), "shiny.tag")
   # An id naming no cluster gets no label rather than an empty one
   # presented as "nothing is open".
   expect_null(episodic_ui_pane_label(env$con, 999999L, lang = "en"))

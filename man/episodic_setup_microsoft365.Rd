@@ -23,7 +23,7 @@ Invisible \code{TRUE} on success.
 }
 \description{
 Runs an interactive Azure AD login and caches the refresh token for
-subsequent unattended use by \code{\link[=episodic_run_cron]{episodic_run_cron()}}. You only need to
+subsequent unattended use by \code{\link[=episodic_cron]{episodic_cron()}}. You only need to
 run this once per server, unless the token expires. Requires the
 \code{Microsoft365R} and \code{AzureGraph} packages.
 }

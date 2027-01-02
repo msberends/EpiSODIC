@@ -26,8 +26,8 @@
 #' its own `episodic_assessment_event` row exactly as a one-at-a-time
 #' classification would). Every handler re-resolves the signed-in account
 #' with `episodic_auth_refresh_user()` and re-checks
-#' `episodic_user_is_epidemiologist()` server-side before writing anything -
-#' the UI only renders these controls for a signed-in `"epidemiologist"`
+#' `episodic_user_is_assessor()` server-side before writing anything -
+#' the UI only renders these controls for a signed-in `"assessor"`
 #' account, but a forged client event must not be able to write regardless
 #' (the DOM and `onclick` handlers are not a trust boundary, a signed-in
 #' `"viewer"` must not be able to write by forging one either, and an
@@ -70,7 +70,7 @@ episodic_app_server_assessment_actions <- function(input,
 
   shiny::observeEvent(input$assess_submit, {
     user <- episodic_auth_refresh_user(con, current_user())
-    shiny::req(episodic_user_is_epidemiologist(user))
+    shiny::req(episodic_user_is_assessor(user))
     payload <- input$assess_submit
     rationale <- trimws(payload$rationale %||% "")
     episodic_app_submit_assessment(
@@ -87,7 +87,7 @@ episodic_app_server_assessment_actions <- function(input,
 
   shiny::observeEvent(input$bulk_assess_submit, {
     user <- episodic_auth_refresh_user(con, current_user())
-    shiny::req(episodic_user_is_epidemiologist(user))
+    shiny::req(episodic_user_is_assessor(user))
     payload <- input$bulk_assess_submit
     rationale <- trimws(payload$rationale %||% "")
     cluster_ids <- payload$cluster_ids
@@ -110,7 +110,7 @@ episodic_app_server_assessment_actions <- function(input,
 
   shiny::observeEvent(input$assess_mute_submit, {
     user <- episodic_auth_refresh_user(con, current_user())
-    shiny::req(episodic_user_is_epidemiologist(user))
+    shiny::req(episodic_user_is_assessor(user))
     payload <- input$assess_mute_submit
     if (
       !nzchar(payload$muted_from %||% "") ||

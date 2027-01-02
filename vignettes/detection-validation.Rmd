@@ -26,7 +26,7 @@ result
 
 Four things happen inside that call.
 
-**It generates history.** `episodic_synthetic_cases()` produces years of endemic laboratory data for a fictional region and injects outbreaks into it. By default these are six reference shapes, each written for a different detection channel: a single case of an always-notable pathogen, a three-case ward cluster, a nursing-home outbreak, a tight point source, a propagated outbreak over four generations, and a regional wave deliberately spread so thin that no single place ever sees enough of it for a rule to notice. With `generated_outbreaks` it instead draws outbreaks from a generative model that encodes no detector's trigger condition (see below).
+**It generates history.** `episodic_generator()` produces years of endemic laboratory data for a fictional region with outbreaks among them, six per history by default (`n_outbreaks`). Each is sized, timed and spread as outbreak surveillance reports outbreaks of its pathogen in its setting, and none of it is drawn with a detector's trigger condition in mind (see [below](#what-the-generated-outbreaks-are-based-on)). `vignette("outbreak-simulation")` describes the generator for other uses.
 
 **It replays that history one week at a time.** Each run gets only the cases sampled on or before its own date - what a laboratory extract taken that day would actually have contained. A single run over the whole history would see an outbreak's last case at the same moment as its first, which says nothing at all about timeliness.
 
@@ -37,37 +37,36 @@ Four things happen inside that call.
 ## The ground truth is data
 
 ```{r}
-cases <- episodic_synthetic_cases(
+cases <- episodic_generator(
+  n_rows = NULL, n_outbreaks = 6,
   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-12-31")
 )
-truth <- episodic_synthetic_ground_truth(cases)
+outbreaks <- episodic_generator_outbreaks(cases)
 
-truth$outbreaks[, c("outbreak_id", "pathogen", "n_cases", "first_day")]
-head(truth$cases)
+outbreaks[, c("outbreak_id", "pathogen", "n_cases", "first_day")]
 ```
 
-Every injected case also carries a `PT-OUTBREAK-*` patient key, and it is tempting to recover membership by matching on it. Do not. That couples whatever is doing the matching to a naming convention nobody has undertaken to keep, and it fails quietly - as a smaller set of outbreak cases, not as an error - the first time the convention changes.
+Read the truth with `episodic_generator_outbreaks()` and not from how a row looks: nothing in the row's keys, order or patient tells an outbreak's case from the background, and a detector is given the data without the `outbreak_id` column.
 
 ## Outbreaks that were not written for a detector
 
-Six shapes each built for one detector measure, in part, their own design: a rule that alarms on any single case of an organism will detect the single case of it it was handed. So the generator can also draw outbreaks whose every parameter comes from a distribution that knows nothing of any detector: 2 to 60 cases over 3 to 84 days, in a hospital, a long-term care facility or the community, of a pathogen that causes outbreaks in that setting, spread over wards, institutions and municipalities as published outbreaks spread (see [below](#what-the-generated-outbreaks-are-based-on)), with an epidemic curve of random shape. The ranges run deliberately below and well past every rule's threshold, and the ground truth describes each outbreak along each of those axes, plus its excess over the endemic cases expected over the same days, so sensitivity can be read as a curve rather than a ceiling:
+A shape written for one detector measures, in part, its own design: a rule that alarms on three cases in a week will find the three cases in a week it was handed. Every parameter of an outbreak here comes from a distribution that knows nothing of any detector: a hospital, a long-term care facility or the community, a pathogen that causes outbreaks in that setting, the size and duration surveillance reports for that combination, an onset in the pathogen's own season, and spread over wards, institutions and municipalities as published outbreaks spread, with an epidemic curve of random shape. The sizes run from 2 cases to well past every rule's threshold, and the ground truth describes each outbreak by its size, duration, spread and excess over the endemic cases expected over the same days, so sensitivity can be read as a curve:
 
 ```{r}
-seeded <- episodic_validate_detection(
-  outbreaks = FALSE, generated_outbreaks = 6
-)
-size <- cut(seeded$outbreaks$n_cases, c(2, 3, 5, 10, 20, 61), right = FALSE)
+seeded <- episodic_validate_detection(seeds = 1:3)
+size <- cut(seeded$outbreaks$n_cases, c(2, 3, 5, 10, 20, Inf), right = FALSE)
 tapply(seeded$outbreaks$detected, size, mean)
 ```
 
-The reference shapes remain as reference points, reported shape by shape. The single meningococcal case is a functional check of `rare_trigger`, not a sensitivity estimate, and the summary gives every pooled sensitivity without it as well (`"all outbreaks except functional checks"`).
+An outbreak begins inside the evaluation window, no later than four weeks before the last run. Every outbreak has ended by the last run, so each is measured whole. The weekly runs before that see it grow, as a laboratory would. Outbreaks that last longer than the evaluation window, half a year in the study, are therefore not in it.
 
 ## What the generated outbreaks are based on
 
-The generator is literature-informed: where a generated outbreak happens and how far it spreads follows published outbreak reports, collected for version 0.28.0 from 20 sources: national registries and surveillance systems of hospital, long-term care and food-related outbreaks, a database of 1,430 published hospital outbreaks, genomic surveillance within single hospitals and across regions, and case definitions for community clusters. The table gives each element of the model, what the sources report, and which part is a modelling choice. Every element can be traced to its evidence, and every assumption beyond it is stated, so the generator can serve other validation studies of outbreak detection as well as this one.
+The EpiSODIC Generator is literature-informed. The size and duration of an outbreak follow its setting and pathogen, from the surveillance reports named per figure in `episodic_generator_parameters()`, which also says whether each figure is reported by its source, derived from it or assumed. Where an outbreak happens and how far it spreads follows published outbreak reports from 20 sources: national registries and surveillance systems of hospital, long-term care and food-related outbreaks, a database of 1,430 published hospital outbreaks, genomic surveillance within single hospitals and across regions, and case definitions for community clusters. The table gives each element of the model, what the sources report, and which part is a modelling choice. Every element can be traced to its evidence, and every assumption beyond it is stated, so the generator can serve other validation studies of outbreak detection as well as this one.
 
 | Element | Model | What the sources report | Sources |
 |---|---|---|---|
+| Size and duration | Lognormal per setting and pathogen, at least 2 patients | Quartiles, medians or means of outbreaks notified to surveillance | `episodic_generator_parameters()`, per figure |
 | Healthcare outbreak at one institution | A hospital or care-home outbreak is drawn at one institution, by weight | Registries and surveillance systems report hospital and long-term care outbreaks per institution; spread to another institution is reported as individual transfer events, not as a characteristic of outbreaks | Woudt 2023; Harris 2014; Calderwood 2022; ARHAI Scotland 2025 |
 | Wards within a hospital | One ward first, `1 + Poisson((cases - 1) / 8)` wards in all | Genomic surveillance in single hospitals finds mostly small clusters; clusters that cross wards do so through shared patients, services and devices; norovirus is reported per ward; wards with more inter-ward transfers have larger outbreaks; in a regional study, two clusters of 6 patients stayed in one hospital and one of 26 spanned six wards in three hospitals | Huang 2010; Sundermann 2019; Sundermann 2022; Harris 2014; Merrick 2024; Engelen 2026 |
 | A second institution | By patient transfer, with probability `min(0.5, (cases - 1) / 50)`, receiving 10 to 35% of the cases | Spread between hospitals and care homes goes by patient transfer; in the regional study it was found in 3 of 38 clustered cases | Engelen 2026; Weterings 2015; Snitkin 2017; Wan 2026 |
@@ -77,7 +76,7 @@ The generator is literature-informed: where a generated outbreak happens and how
 
 No source found gives the number of wards or institutions per outbreak, or the share of dispersed community outbreaks, as a distribution, so the rates in the second column are modelling choices that follow what the sources report qualitatively: small outbreaks stay on one ward, spread over wards and institutions comes with larger outbreaks and goes by transfer, and the small outbreaks that are scattered are point-source ones. The equal weights within a setting are a modelling choice too. Influenza A, RSV and *Giardia* are among the region's endemic pathogens, but the sources collected do not report their outbreaks.
 
-Two elements are not taken from these sources. Size (2 to 60 cases) and duration (3 to 84 days) are drawn log-uniformly so that they run below and well past every detector's threshold, not to match a reported distribution, and the sources show where they differ. Outbreaks of 2 cases are 9.3% of the outbreaks in the 0.28.0 study, against 1.6% (23 of 1,430) of published hospital outbreaks (Hurford 2015), which is why the study's main analysis is over outbreaks of 3 or more cases; national registries report smaller outbreaks than published series do, for *S. aureus* a median of 3 patients in Dutch hospitals (Woudt 2023) against 15 in published outbreaks. Published healthcare-associated bacterial outbreaks last months (median 153 days, recorded to the month; Hurford 2015), longer than the generator draws, while norovirus outbreaks last a median 6 days on English hospital wards and 10 in US long-term care (Harris 2014; Calderwood 2022).
+The season an outbreak begins in is that of its pathogen in the synthetic region, which was not fitted to data. How the simulated outbreaks compare with sources the generator does not draw from, and where they differ (hospital norovirus and *Salmonella* outbreaks are smaller than some report, and the norovirus season is too flat), is in `vignette("outbreak-simulation")`. By default every patient has a laboratory result, where a laboratory confirms fewer, so an outbreak is more visible here than it may be in practice.
 
 What was extracted from each source, and what was not, is recorded source by source in [`data-raw/validation/outbreak_realism_literature.md`](https://github.com/msberends/EpiSODIC/blob/main/data-raw/validation/outbreak_realism_literature.md).
 
@@ -165,7 +164,7 @@ The scan's zones are the lattice's own nesting - each place, and each hospital's
 And a negative control - the same endemic history with nothing seeded in it - is the only clean specificity measurement available, because on seeded data every "false" alarm might be a real cluster the generator produced by chance:
 
 ```{r}
-control <- episodic_validate_detection(outbreaks = FALSE)
+control <- episodic_validate_detection(n_outbreaks = 0)
 control$summary[control$summary$metric == "alarms", ]
 ```
 
@@ -198,52 +197,83 @@ headline <- utils::read.csv("validation_headline.csv", stringsAsFactors = FALSE)
 num <- function(x, digits = 0, fixed = TRUE) {
   EpiSODIC:::episodic_format_number(x, digits = digits, fixed = fixed, lang = "en")
 }
-# Shares out of the 185 outbreaks carry one decimal; precision, whose
-# denominators are below 200, whole percentages.
+# Shares of the outbreaks found carry one decimal; precision, which rests
+# on few signals for the strict settings, whole percentages.
 pct1 <- function(x) paste0(num(100 * x, 1), "%")
 pct0 <- function(x) paste0(num(100 * x), "%")
 p_text <- function(p) ifelse(p < 0.001, "p < 0.001", paste("p =", num(p, 3)))
-row <- function(strategy) headline[headline$strategy == strategy, ]
-ep <- row("EpiSODIC")
-fa <- row("Improved Farrington")
-scan <- row("Space-time scan")
+headline$label <- ifelse(
+  headline$strategy == "EpiSODIC", "EpiSODIC",
+  ifelse(
+    headline$strategy == "Same-place",
+    sprintf("the same-place rule of %s", headline$setting),
+    sprintf(
+      "%s at %s%s", ifelse(headline$strategy == "Space-time scan", "the space-time scan", headline$strategy),
+      ifelse(grepl("^significance level", headline$setting), "a ", ""),
+      sub("significance level ", "significance level of ", headline$setting)
+    )
+  )
+)
+ep <- headline[headline$strategy == "EpiSODIC", ]
 others <- headline[headline$strategy != "EpiSODIC", ]
-best_f2 <- headline[which.max(headline$f2), ]
-best_f1 <- headline[which.max(headline$f1), ]
-best_f05 <- headline[which.max(headline$f05), ]
-most_precise <- headline[which.max(headline$precision), ]
-fewest_false <- headline[which.min(headline$false_alarms), ]
-same_km <- others$strategy[others$km_median_delay_days %in% ep$km_median_delay_days]
-slower_km <- others[!is.na(others$km_median_delay_days) & others$km_median_delay_days > ep$km_median_delay_days, ]
+next_f2 <- others[which.max(others$f2), ]
+next_f1 <- others[which.max(others$f1), ]
+most_found <- others[which.max(others$found), ]
+most_precise <- others[which.max(others$precision), ]
+fewest_false <- others[which.min(others$false_alarms), ]
+more_precise <- others[others$precision > ep$precision, ]
 time_not_significant <- others[others$p_time >= 0.05, ]
+as_fast <- others[!is.na(others$km_median_delay_days) & others$km_median_delay_days == ep$km_median_delay_days, ]
+farrington_same_level <- others[others$strategy == "Improved Farrington" & others$setting == "significance level 0.01", ]
 and_list <- function(x) if (length(x) < 2) x else paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
+at_once <- utils::read.csv("validation_headline_all_levels.csv", stringsAsFactors = FALSE)
+at_once$label <- paste0(at_once$strategy, " at ", at_once$setting)
+at_once_most <- at_once[at_once$found >= ep$found | at_once$p_found >= 0.05, ]
+at_once_most <- at_once_most[order(-at_once_most$found), ]
+at_once_f2 <- at_once[which.max(at_once$f2), ]
 # The prose below states that EpiSODIC found the most outbreaks, on the
-# strict rule and on recall alone, and what the strategies that lead
-# elsewhere cost in outbreaks found. A study in which any of that no
+# strict rule and on recall alone, and led on F2 and F1, and what the
+# settings that lead elsewhere cost. A study in which any of that no
 # longer holds stops the build rather than reaching the page untrue.
 stopifnot(
-  ep$found > max(others$found),
+  ep$found > max(others$found), max(others$p_found) < 0.05,
   ep$found_recall_only > max(others$found_recall_only),
   ep$found_within_14_days > max(others$found_within_14_days),
-  most_precise$found < ep$found,
-  fewest_false$found < ep$found
+  ep$f2 > max(others$f2), ep$f1 > max(others$f1),
+  nrow(more_precise) > 1, more_precise$found < ep$found,
+  identical(most_precise$scenario, fewest_false$scenario),
+  nrow(time_not_significant) > 0, nrow(as_fast) > 0,
+  ep$km_median_delay_days <= min(others$km_median_delay_days, na.rm = TRUE),
+  as_fast$false_alarms > ep$false_alarms,
+  nrow(farrington_same_level) == 1,
+  # Over all levels at once, some settings find about as many or more, at
+  # many times the false alarms, and none leads on F2 or F1.
+  identical(at_once$config_hash[1], ep$config_hash), nrow(at_once_most) > 1,
+  at_once_most$false_alarms > 10 * ep$false_alarms,
+  ep$f2 > max(at_once$f2), ep$f1 > max(at_once$f1)
 )
 years <- ep$runs / 52
 ```
 
-The study of version `r ep$package_version` (`config_hash` `r substr(ep$config_hash, 1, 10)`) replays `r ep$n_seeds` generated histories over `r num(ep$runs)` weekly runs, for EpiSODIC and for every comparator alike. Its main analysis is over the `r ep$outbreaks` outbreaks of `r ep$min_cases` or more cases; the outbreaks of 2 cases are reported in the study's supplementary table (`table_results_2plus_<version>`). The strategies below were fixed before its results were read; every method at every lattice level is in the study's `comparators.csv`.
+The study of version `r ep$package_version` (`config_hash` `r substr(ep$config_hash, 1, 10)`) replays `r ep$n_seeds` generated histories over `r num(ep$runs)` weekly runs, for EpiSODIC and for every comparator alike. Its main analysis is over the `r ep$outbreaks` outbreaks of `r ep$min_cases` or more cases; the outbreaks of 2 cases are reported in the study's supplementary table (`table_results_2plus_<version>`).
 
-EpiSODIC found `r ep$found` of the `r ep$outbreaks` outbreaks (`r pct1(ep$found_share)`, 95% CI `r pct1(ep$found_ci_low)` to `r pct1(ep$found_ci_high)`), more than each of the seven comparators (paired exact test on the same outbreaks, Holm-adjusted, `r p_text(max(others$p_found))` against the closest), and the most on recall alone as well (`r ep$found_recall_only`). It did so at a precision of `r pct0(ep$precision)` (`r pct0(ep$precision_ci_low)` to `r pct0(ep$precision_ci_high)`) and `r num(ep$false_alarms_per_100_runs, 1)` false alarms per 100 weekly runs: `r ep$false_alarms` over `r num(ep$runs)` runs, about `r num(ep$false_alarms / years)` a year for the whole region, every pathogen and every place watched included. Improved Farrington at region, the comparator to beat, found `r fa$found` (`r pct1(fa$found_share)`), at a precision of `r pct0(fa$precision)` and `r num(fa$false_alarms_per_100_runs, 1)` false alarms per 100 runs.
+EpiSODIC runs with one setting, the one it ships with. The `r c("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")[length(unique(others$strategy))]` comparators run at `r nrow(others)` settings between them, from lenient to strict, so that no comparison rests on one chosen setting, and every one of them is in the table below. The settings beyond each method's default were added once the results at the defaults were known, and were fixed, with their grounds, before their own results were read (`comparator_settings.R`). The weekly-count methods (Improved Farrington, EARS, Shewhart and CUSUM) watch the region as a whole here; what they find over the other lattice levels, and over all levels at once, follows below the table and is in the study's full supplementary table (`table_results_full_<version>`).
 
-Overall, the highest F2, which weighs finding an outbreak twice as heavily as precision because a missed outbreak costs infection prevention more than a false alarm, is `r best_f2$strategy`'s (`r num(best_f2$f2, 2)`, against `r num(max(others$f2), 2)` for the next). Weighed equally (F1) the highest is `r best_f1$strategy`'s (`r num(best_f1$f1, 2)`), and with precision weighed twice as heavily (F0.5), that of `r best_f05$strategy` (`r num(best_f05$f05, 3)`, against EpiSODIC's `r num(ep$f05, 3)`).
+These numbers belong to that version and its configuration, and to no other. Its outbreaks were newly generated, from seeds no earlier version was measured or developed on. The Improved Farrington among the comparators is a method of its own, run beside EpiSODIC. EpiSODIC's own Farrington detector runs at a significance level of 0.01; at that same level the comparator found `r pct1(farrington_same_level$found_share)` of the outbreaks.
 
-Where a comparator leads on a single measure, that lead has its price in outbreaks found. `r most_precise$strategy` has the highest precision (`r pct0(most_precise$precision)`, against EpiSODIC's `r pct0(ep$precision)`, `r p_text(most_precise$p_precision)`)`r if (identical(fewest_false$strategy, most_precise$strategy)) " and the fewest false alarms" else paste0(", ", fewest_false$strategy, " the fewest false alarms")` (`r num(fewest_false$false_alarms_per_100_runs, 1)` per 100 runs, against EpiSODIC's `r num(ep$false_alarms_per_100_runs, 1)`), so what it raises is nearly always real; but `r most_precise$strategy` misses `r pct0(1 - most_precise$found_share)` of the outbreaks, against EpiSODIC's `r pct0(1 - ep$found_share)`, and finds `r ep$found - most_precise$found` fewer of them. Against every statistical method, EpiSODIC's precision is at least `r num(min(ep$precision / others$precision[!grepl("^Same-place", others$strategy)]), 1)` times as high and its false alarms at most `r pct0(max(ep$false_alarms / others$false_alarms[!grepl("^Same-place", others$strategy)]))` of theirs.
+EpiSODIC found `r ep$found` of the `r ep$outbreaks` outbreaks (`r pct1(ep$found_share)`, 95% CI `r pct1(ep$found_ci_low)` to `r pct1(ep$found_ci_high)`), more than every comparator at every setting in the table (paired exact test on the same outbreaks, Holm-adjusted, `r p_text(max(others$p_found))` against the closest), and the most on recall alone as well (`r ep$found_recall_only`). The most any comparator found is `r most_found$found` (`r pct1(most_found$found_share)`, by `r most_found$label`), at a precision of `r pct0(most_found$precision)`. EpiSODIC's precision was `r pct0(ep$precision)` (`r pct0(ep$precision_ci_low)` to `r pct0(ep$precision_ci_high)`), with `r num(ep$false_alarms_per_100_runs, 1)` false alarms per 100 weekly runs: `r ep$false_alarms` over `r num(ep$runs)` runs, about `r num(ep$false_alarms / years)` a year for the whole region, every pathogen and every place watched included.
 
-On time, the Kaplan-Meier median from the first case to detection is `r num(ep$km_median_delay_days)` days for EpiSODIC, the same as for `r and_list(same_km)`, and shorter than for `r and_list(slower_km$strategy)`. Within 14 days of the first case EpiSODIC had found `r pct0(ep$found_within_14_days)` of the outbreaks, more than any comparator; the difference in time to detection is significant against every comparator (log-rank, Holm-adjusted) except `r and_list(time_not_significant$strategy)` (`r p_text(time_not_significant$p_time)`), whose `r pct0(time_not_significant$found_within_14_days)` within 14 days is the closest.
+Two overall measures combine the share found and precision. F2, the main one, weighs finding an outbreak twice as heavily, because a missed outbreak costs infection prevention more than a false alarm; F1 weighs both equally and is the customary measure for prediction models. EpiSODIC has the highest of both: F2 `r num(ep$f2, 2)`, against `r num(next_f2$f2, 2)` for `r next_f2$label`, the next, and F1 `r num(ep$f1, 2)`, against `r num(next_f1$f1, 2)` for `r next_f1$label`.
+
+EpiSODIC does not lead on precision or on false alarms. Of the `r nrow(others)` settings, `r nrow(more_precise)` strict ones are more precise: `r and_list(more_precise$label)`. What they raise is nearly always real (`r most_precise$label` raised `r if (most_precise$false_alarms == 0) "no false alarm at all" else paste(most_precise$false_alarms, "false alarms")`), and they find `r pct1(min(more_precise$found_share))` to `r pct1(max(more_precise$found_share))` of the outbreaks. Precision does not differ significantly from EpiSODIC's for `r and_list(others$label[others$p_precision >= 0.05])`.
+
+On time, the Kaplan-Meier median from the first case to detection is `r num(ep$km_median_delay_days)` days for EpiSODIC. No setting in the table has a shorter one, and `r nrow(as_fast)` have the same, with `r num(min(as_fast$false_alarms_per_100_runs))` to `r num(max(as_fast$false_alarms_per_100_runs))` false alarms per 100 weekly runs against EpiSODIC's `r num(ep$false_alarms_per_100_runs, 1)`: `r and_list(as_fast$label)`. Within 14 days of the first case EpiSODIC had found `r pct0(ep$found_within_14_days)` of the outbreaks, more than any comparator at any setting in the table (at most `r pct0(max(others$found_within_14_days))`). The time to detection as a whole does not differ significantly from that of `r and_list(sprintf("%s (%s)", time_not_significant$label, p_text(time_not_significant$p_time)))`; from every other it does (log-rank, Holm-adjusted).
 
 ```{r headline-table, echo = FALSE, eval = TRUE}
 shown <- data.frame(
-  Strategy = headline$strategy,
+  Method = ifelse(
+    headline$strategy == "EpiSODIC", "EpiSODIC", paste0(headline$strategy, ", ", headline$setting)
+  ),
   Watches = headline$watches,
   Found = sprintf("%s (%s)", headline$found, pct1(headline$found_share)),
   `Recall only` = as.character(headline$found_recall_only),
@@ -251,7 +281,6 @@ shown <- data.frame(
   `False alarms per 100 runs` = num(headline$false_alarms_per_100_runs, 1),
   F2 = num(headline$f2, 2),
   F1 = num(headline$f1, 2),
-  F0.5 = num(headline$f05, 2),
   `Median days to detection` = ifelse(
     is.na(headline$km_median_delay_days),
     "not reached",
@@ -259,12 +288,14 @@ shown <- data.frame(
   ),
   check.names = FALSE
 )
-knitr::kable(shown[order(-headline$f2), ], row.names = FALSE)
+knitr::kable(shown, row.names = FALSE)
 ```
+
+A method watching the region can miss an outbreak that is confined to one institution. The weekly-count methods were therefore also run on every area, institution and ward, and every alarm they raised at any level was counted. Of their `r nrow(at_once)` settings, `r nrow(at_once_most)` then find as many outbreaks as EpiSODIC or more, or a number that does not differ significantly: `r and_list(sprintf("%s (%s)", at_once_most$label, pct1(at_once_most$found_share)))`. They raise `r num(min(at_once_most$false_alarms / ep$runs))` to `r num(max(at_once_most$false_alarms / ep$runs))` false alarms in every weekly run, where EpiSODIC raises one in about `r num(ep$runs / ep$false_alarms)` runs, and their precision is at most `r pct1(max(at_once_most$precision))`. The best balance of finding outbreaks and precision this way is that of `r at_once_f2$label` (`r pct1(at_once_f2$found_share)` found, precision `r pct0(at_once_f2$precision)`, F2 `r num(at_once_f2$f2, 2)`). No setting exceeds EpiSODIC on F2 or F1 this way either. `r and_list(unique(at_once_most$strategy))` over all levels are also faster: the median from the first case is `r and_list(unique(num(at_once_most$km_median_days)))` days.
 
 Three rules carry these numbers, and each has an alternative reported beside it rather than in its place.
 
-- **Matching.** An outbreak is found when one cluster holds at least half of it and is itself at least half that outbreak. On recall alone (at least half of the outbreak, whatever else the cluster holds) the count is higher for most strategies, and is the column beside it in the table.
+- **Matching.** An outbreak is found when one cluster holds at least half of it and is itself at least half that outbreak. On recall alone (at least half of the outbreak, whatever else the cluster holds) the count is higher for most methods, and is the column beside it in the table.
 - **Timing.** An outbreak is detected at the first run at which any cluster on the board, as it stood that day, met the matching rule. From the first case, that took a median of `r num(ep$median_delay_first_dossier_days, 1, fixed = FALSE)` days for EpiSODIC's detected outbreaks; timed by the matched cluster's own opening instead, `r num(ep$median_delay_matched_cluster_days, 1, fixed = FALSE)` days. The Kaplan-Meier median in the table keeps the outbreaks never found in, as censored.
 - **Precision.** Each outbreak is counted once: the outbreaks reached over those plus the false alarms, so a strategy is not rewarded for raising one outbreak as several dossiers. Counted per cluster, EpiSODIC's precision is `r pct0(ep$precision_per_cluster)`. A cluster raised by MEM alone is a season signal, neither a detection nor a false alarm, and MEM's season does not hold back Farrington or CUSUM in the shipped configuration (`mem.in_season_expectation: none`).
 
@@ -280,6 +311,6 @@ The board's own verdicts (the Performance screen) do not fill this gap. They mea
 
 The defaults above are deliberately small - one seed, a short window, a single year of history - so that this returns in seconds and can be run from an example. They are a demonstration of the machinery and not a study: at one year of history the statistical detectors have no baseline to fit against, and one seed is one realisation.
 
-The study itself is `data-raw/validation/run_study.R`: thirty-four seeds of six generated outbreaks by twenty-six weekly runs, four years of history, the reference shapes, a negative control, a drop-one analysis for each of the five detectors, the reconciliation ablation, every comparator at every lattice level, seeding density at half and double, the alternative baselines, the second region, and an operating-point sweep. It takes hours on one core and minutes over many (it runs every replicate in a pool of forked workers), it writes its results to `data-raw/validation/results/` as CSV with the package version and `config_hash` on every row, and it ships with nothing but the few numbers quoted above (`data-raw/validation/headline.R` writes them to `vignettes/validation_headline.csv`) - `data-raw/` is in `.Rbuildignore`, so none of it is in the built package, none of it runs under `R CMD check`, and none of it is reachable from an installed EpiSODIC.
+The study itself is `data-raw/validation/run_study.R`: many generated histories of six outbreaks by twenty-six weekly runs, four years of history, a negative control, a drop-one analysis for each of the five detectors, the reconciliation ablation, every comparator at several settings and the weekly-count ones at every lattice level, seeding density at half and double, the alternative baselines, the second region, and an operating-point sweep. It takes hours on one core and minutes over many (it runs every replicate in a pool of forked workers), it writes its results to `data-raw/validation/results/` as CSV with the package version and `config_hash` on every row, and it ships with nothing but the few numbers quoted above (`data-raw/validation/headline.R` writes them to `vignettes/validation_headline.csv`) - `data-raw/` is in `.Rbuildignore`, so none of it is in the built package, none of it runs under `R CMD check`, and none of it is reachable from an installed EpiSODIC.
 
 If a number it produces is unflattering, that is a finding. Tuning the shipped defaults until it looks better and then quoting it would be fitting the evaluation to the answer.

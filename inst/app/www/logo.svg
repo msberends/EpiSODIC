@@ -2,14 +2,14 @@
   <polygon
     points="120,28 199.7,74 199.7,166 120,212 40.3,166 40.3,74"
     fill="#FFFFFF"
-    stroke="#005F7A"
+    stroke="#005F7E"
     stroke-width="7"
     stroke-linejoin="round"
   />
 
   <!-- EpiSODIC wordmark, outlined as vector paths (IBM Plex Sans SemiBold glyphs)
        so the logo renders correctly without the font installed -->
-  <g fill="#005F7A">
+  <g fill="#005F7E">
     <path transform="translate(60.81,98) scale(0.026000,-0.026000)" d="M82 0V698H542V581H214V412H504V295H214V117H542V0Z" />
     <path transform="translate(76.41,98) scale(0.026000,-0.026000)" d="M74 522H202V436H206Q220 481 259.0 507.5Q298 534 350 534Q450 534 502.5 463.5Q555 393 555 262Q555 130 502.5 59.0Q450 -12 350 -12Q298 -12 259.5 15.0Q221 42 206 87H202V-200H74ZM309 94Q359 94 390.0 127.0Q421 160 421 216V306Q421 362 390.0 395.5Q359 429 309 429Q263 429 232.5 406.0Q202 383 202 345V179Q202 138 232.5 116.0Q263 94 309 94Z" />
     <path transform="translate(92.01,98) scale(0.026000,-0.026000)" d="M138 598Q98 598 80.5 616.0Q63 634 63 662V682Q63 710 80.5 728.0Q98 746 138 746Q177 746 195.0 728.0Q213 710 213 682V662Q213 634 195.0 616.0Q177 598 138 598ZM74 522H202V0H74Z" />
@@ -21,7 +21,7 @@
   </g>
 
   <!-- baseline -->
-  <line x1="58" y1="168" x2="182" y2="168" stroke="#005F7A" stroke-width="2" stroke-linecap="round" />
+  <line x1="58" y1="168" x2="182" y2="168" stroke="#005F7E" stroke-width="2" stroke-linecap="round" />
   <!-- threshold -->
   <line x1="58" y1="121" x2="182" y2="121" stroke="#ADB5BD" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1,5" />
 

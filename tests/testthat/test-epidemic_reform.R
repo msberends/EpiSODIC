@@ -876,111 +876,6 @@ test_that("epidemic_object has no season for a non-seasonal epidemic", {
   expect_equal(nrow(episodic_db_epidemic_weeks(env$con, epi_id)), 0)
   rail <- episodic_app_open_epidemics(env$con, lang = "en")
   expect_true(is.na(rail$intensity_level[rail$cluster_id == epi_id]))
-  row <- as.character(episodic_ui_epidemic_rail_row(rail[rail$cluster_id == epi_id, ], lang = "en"))
-  expect_false(grepl("episodic-rail-intensity", row, fixed = TRUE))
-})
-
-test_that("epidemic UI renders without error for a seasonal epidemic", {
-  env <- epidemic_setup()
-  on.exit(DBI::dbDisconnect(env$con))
-
-  epi_id <- episodic_db_cluster_insert(
-    env$con,
-    stream_id = env$province_stream_id,
-    first_day = "2026-01-10",
-    last_day = "2026-01-20",
-    n_cases = 20,
-    priority_score = 60,
-    detector_agreement = 1,
-    run_id = env$run_id,
-    scale = "epidemic"
-  )
-  episodic_db_epidemic_season_insert(
-    env$con,
-    cluster_id = epi_id,
-    season_label = "2025/2026",
-    anchor_week = 30L,
-    post_epidemic_threshold = 5.0
-  )
-
-  epidemics <- episodic_app_open_epidemics(env$con, lang = "en")
-  html <- as.character(episodic_ui_epidemic_rail(epidemics, epi_id, lang = "en"))
-  expect_true(grepl("E-", html, fixed = TRUE))
-  expect_false(grepl("\\[\\[", html))
-  # The Outbreaks rail's own markup, so the two screens cannot drift
-  # apart visually, and its own opener attribute, so a click on one is
-  # never read as a click on the other.
-  expect_true(grepl("episodic-rail-item", html, fixed = TRUE))
-  expect_true(grepl("episodic-rail-item-open", html, fixed = TRUE))
-  expect_true(grepl("data-episodic-epidemic", html, fixed = TRUE))
-  expect_false(grepl("data-episodic-outbreak=", html, fixed = TRUE))
-  # The selected row is marked for the first render; every render after
-  # it is marked client-side from the same attribute.
-  expect_true(grepl('aria-current="true"', html, fixed = TRUE))
-})
-
-test_that("the epidemic dossier uses the stat grid the stylesheet draws", {
-  env <- epidemic_setup()
-  on.exit(DBI::dbDisconnect(env$con))
-
-  epi_id <- episodic_db_cluster_insert(
-    env$con,
-    stream_id = env$province_stream_id,
-    first_day = "2026-01-10",
-    last_day = "2026-01-20",
-    n_cases = 20,
-    priority_score = 60,
-    detector_agreement = 1,
-    run_id = env$run_id,
-    scale = "epidemic"
-  )
-
-  obj <- episodic_epidemic_object(env$con, epi_id, lang = "en")
-  html <- as.character(episodic_ui_epidemic_stat_grid(obj, lang = "en"))
-  expect_true(grepl('class="episodic-statgrid"', html, fixed = TRUE))
-})
-
-test_that("the epidemic dossier resolves its object before querying", {
-  # The server hands the dossier `epidemic_object()` unevaluated, and
-  # building that object queries `con`. Forced from inside another
-  # query's parameters, those queries run while RMariaDB holds that
-  # statement prepared, which closes it and kills the R process on
-  # binding. SQLite tolerates the nesting, so what is asserted here is
-  # the ordering itself: nothing forces the object while a DBI call is
-  # on the stack.
-  env <- epidemic_setup()
-  on.exit(DBI::dbDisconnect(env$con))
-
-  epi_id <- episodic_db_cluster_insert(
-    env$con,
-    stream_id = env$province_stream_id,
-    first_day = "2026-01-10",
-    last_day = "2026-01-20",
-    n_cases = 20,
-    priority_score = 60,
-    detector_agreement = 1,
-    run_id = env$run_id,
-    scale = "epidemic"
-  )
-  built <- episodic_epidemic_object(env$con, epi_id, lang = "en")
-
-  forced_inside_query <- NA
-  delayedAssign("lazy_obj", {
-    heads <- vapply(
-      sys.calls(),
-      function(cl) deparse(cl[[1]])[1],
-      character(1)
-    )
-    forced_inside_query <- any(grepl(
-      "^(DBI::)?db(GetQuery|SendQuery|SendStatement|Execute|Bind)$",
-      heads
-    ))
-    built
-  })
-
-  episodic_ui_epidemic_dossier(env$con, obj = lazy_obj, lang = "en")
-  expect_false(is.na(forced_inside_query))
-  expect_false(forced_inside_query)
 })
 
 test_that("an epidemic's weekly curve carries the incomplete flag", {
@@ -1000,21 +895,10 @@ test_that("an epidemic's weekly curve carries the incomplete flag", {
   )
 
   obj <- episodic_epidemic_object(env$con, epi_id, lang = "en")
-  # Without it the curve cannot say which weeks are still filling, and
-  # `episodic_ui_pathogen_curve_chart()` refuses the frame outright.
+  # Without it the curve cannot say which weeks are still filling.
   expect_true("incomplete" %in% names(obj$weekly))
   expect_type(obj$weekly$incomplete, "logical")
   expect_equal(length(obj$weekly$incomplete), nrow(obj$weekly))
-})
-
-test_that("epidemic rail shows empty state when no epidemics exist", {
-  empty <- data.frame(
-    cluster_id = integer(0),
-    priority_score = numeric(0),
-    stringsAsFactors = FALSE
-  )
-  html <- as.character(episodic_ui_epidemic_rail(empty, NULL, lang = "en"))
-  expect_true(grepl("No open epidemics", html, fixed = TRUE))
 })
 
 test_that("epidemic during panel says 'none detected' when no outbreaks are linked", {
@@ -1077,107 +961,6 @@ test_that("the during panel names each linked row by its own scale, not always a
   ))
   expect_true(grepl("E-12", epidemic_html, fixed = TRUE))
   expect_false(grepl("O-12", epidemic_html, fixed = TRUE))
-})
-
-test_that("the epidemic assessment rail offers declarations only where there is a season", {
-  env <- epidemic_setup()
-  on.exit(DBI::dbDisconnect(env$con))
-  user <- data.frame(
-    user_id = 1L,
-    username = "jdoe",
-    full_name = "Jane Doe",
-    role = "epidemiologist",
-    stringsAsFactors = FALSE
-  )
-
-  seasonal_id <- episodic_db_cluster_insert(
-    env$con,
-    stream_id = env$province_stream_id,
-    first_day = "2026-01-10",
-    last_day = "2026-01-20",
-    n_cases = 20,
-    priority_score = 60,
-    detector_agreement = 1,
-    run_id = env$run_id,
-    scale = "epidemic"
-  )
-  episodic_db_epidemic_season_insert(
-    env$con,
-    cluster_id = seasonal_id,
-    season_label = "2025/2026",
-    anchor_week = 30L,
-    post_epidemic_threshold = 5.0
-  )
-  aseasonal_id <- episodic_db_cluster_insert(
-    env$con,
-    stream_id = env$region_stream_id,
-    first_day = "2026-01-10",
-    last_day = "2026-01-20",
-    n_cases = 30,
-    priority_score = 65,
-    detector_agreement = 1,
-    run_id = env$run_id,
-    scale = "epidemic"
-  )
-
-  seasonal <- as.character(episodic_ui_epidemic_assessment_rail(
-    env$con,
-    seasonal_id,
-    lang = "en",
-    current_user = user
-  ))
-  aseasonal <- as.character(episodic_ui_epidemic_assessment_rail(
-    env$con,
-    aseasonal_id,
-    lang = "en",
-    current_user = user
-  ))
-
-  for (verdict in c("season_started", "season_not_yet", "season_ended")) {
-    expect_true(grepl(verdict, seasonal, fixed = TRUE))
-    # A Legionella epidemic has no season to declare started; offering
-    # the act anyway would record a declaration about nothing.
-    expect_false(grepl(verdict, aseasonal, fixed = TRUE))
-  }
-  # The ordinary classification is offered either way: an epidemic can
-  # be an artefact at any scale.
-  for (html in list(seasonal, aseasonal)) {
-    expect_true(grepl("artefact", html, fixed = TRUE))
-    expect_true(grepl("confirmed_epidemic", html, fixed = TRUE))
-    expect_true(grepl(
-      'window.episodicAssessForms["epidemic_assess"] = {',
-      html,
-      fixed = TRUE
-    ))
-    # Never the Outbreaks form's ids: both forms are in the page at once.
-    expect_false(grepl('id="assess_verdict"', html, fixed = TRUE))
-  }
-})
-
-test_that("a viewer sees the epidemic timeline and no form", {
-  env <- epidemic_setup()
-  on.exit(DBI::dbDisconnect(env$con))
-
-  epi_id <- episodic_db_cluster_insert(
-    env$con,
-    stream_id = env$province_stream_id,
-    first_day = "2026-01-10",
-    last_day = "2026-01-20",
-    n_cases = 20,
-    priority_score = 60,
-    detector_agreement = 1,
-    run_id = env$run_id,
-    scale = "epidemic"
-  )
-
-  html <- as.character(episodic_ui_epidemic_assessment_rail(
-    env$con,
-    epi_id,
-    lang = "en",
-    current_user = NULL
-  ))
-  expect_true(grepl("episodic-timeline", html, fixed = TRUE))
-  expect_false(grepl("episodicSubmitAssessment", html, fixed = TRUE))
 })
 
 test_that("epidemic verdict colours include declaration verdicts", {
@@ -1427,29 +1210,6 @@ test_that("an outbreak knows the epidemics it ran during", {
   expect_equal(nrow(episodic_db_cluster_links(env$con, ob_id)), 2)
 
   during <- episodic_db_epidemics_during_for_outbreak(env$con, ob_id)
-
-  # And the chip that carries it, which opens the Epidemics screen
-  # rather than the Outbreaks one.
-  html <- as.character(episodic_ui_during_chips(during, lang = "en"))
-  expect_true(grepl(
-    episodic_tr(
-      "dossier.during_badge",
-      ref = episodic_tr("dossier.epidemic_ref", id = epi_id, lang = "en"),
-      lang = "en"
-    ),
-    html,
-    fixed = TRUE
-  ))
-  expect_true(grepl("data-episodic-epidemic", html, fixed = TRUE))
-  expect_false(grepl("data-episodic-outbreak", html, fixed = TRUE))
-})
-
-test_that("during chips are empty when the outbreak ran during nothing", {
-  expect_null(episodic_ui_during_chips(NULL, lang = "en"))
-  expect_null(episodic_ui_during_chips(
-    data.frame(cluster_id = integer(0), level = character(0)),
-    lang = "en"
-  ))
 })
 
 test_that("the case-sharing relation stops at the scale boundary", {

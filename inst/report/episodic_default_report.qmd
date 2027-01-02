@@ -1,5 +1,6 @@
 ---
-title: "EpiSODIC outbreak report"
+# The title, the language and the texts Quarto writes itself are set
+# in the report language by episodic_report_render().
 format:
   html:
     embed-resources: true
@@ -27,6 +28,14 @@ EpiSODIC:::episodic_palette_use(d$palette)
 # of its own.
 lang <- if (is.null(d$lang)) Sys.getenv("EPISODIC_LANGUAGE") else d$lang
 tr <- function(key, ...) EpiSODIC:::episodic_tr(key, lang = lang, ...)
+# An epidemic is reported on too, from the Epidemics screen: its words and
+# its E- reference then, for it and for every epidemic it lists.
+epidemic_levels <- d$epidemic_levels
+scale_of <- function(level) if (level %in% epidemic_levels) "epidemic" else "outbreak"
+ref <- function(id, level) {
+  tr(if (scale_of(level) == "epidemic") "dossier.epidemic_ref" else "dossier.outbreak_ref", id = id)
+}
+epidemic <- scale_of(obj$level) == "epidemic"
 na_dash <- function(x) if (is.na(x)) "-" else x
 # Every number in this report is written the way `lang` writes one (see
 # episodic_format_number()); a value already suppressed to "<5" by
@@ -41,9 +50,11 @@ num <- function(x, digits = NULL) {
 }
 ```
 
-# `r episodic_ui_italicise_taxon(obj$pathogen)` — `r tr(paste0("level.", obj$level))`
+# `r episodic_ui_italicise_taxon(obj$pathogen, lang = lang)` — `r tr(paste0("level.", obj$level))`
 
-**`r obj$place`** &middot; `r tr("report.cluster")` `r tr("dossier.outbreak_ref", id = obj$id)` &middot; `r EpiSODIC:::episodic_format_date_range(obj$first_day, obj$last_day, lang = lang)`
+**`r obj$place`** &middot; `r tr(if (epidemic) "report.epidemic" else "report.cluster")` `r ref(obj$id, obj$level)` &middot; `r EpiSODIC:::episodic_format_date_range(obj$first_day, obj$last_day, lang = lang)`
+
+`r if (length(obj$also_counted) > 0) tr("pathogen.also_counted", names = paste(episodic_ui_italicise_taxon(obj$also_counted, lang = lang), collapse = ", "))`
 
 `r tr("report.rendered_label")`: `r EpiSODIC:::episodic_ui_format_stamp(d$rendered_at, lang = lang)` &middot; EpiSODIC `r d$package_version`
 
@@ -57,9 +68,13 @@ num <- function(x, digits = NULL) {
 # way, nothing to compare against, so the section is simply omitted.
 if (!is.null(d$diff)) {
   diff <- d$diff
+  # Compared at the precision they are shown in: a difference that
+  # rounds away would read as "from 56 to 56 (0)".
+  priority_delta <- round(diff$priority_score_delta, 0)
+  ratio_delta <- round(diff$ratio_delta, 1)
   callout_type <- if (
     diff$n_new_cases > 0 ||
-      (!is.na(diff$priority_score_delta) && diff$priority_score_delta > 0)
+      (!is.na(priority_delta) && priority_delta > 0)
   ) {
     "callout-important"
   } else {
@@ -89,7 +104,7 @@ if (!is.null(d$diff)) {
   } else {
     cat("- ", tr("report.diff_no_new_cases"), "\n", sep = "")
   }
-  if (!is.na(diff$priority_score_delta) && diff$priority_score_delta != 0) {
+  if (!is.na(priority_delta) && priority_delta != 0) {
     cat(
       "- ",
       tr(
@@ -105,7 +120,7 @@ if (!is.null(d$diff)) {
       sep = ""
     )
   }
-  if (!is.na(diff$ratio_delta) && diff$ratio_delta != 0) {
+  if (!is.na(ratio_delta) && ratio_delta != 0) {
     cat(
       "- ",
       tr(
@@ -118,7 +133,7 @@ if (!is.null(d$diff)) {
     )
   }
   if (isTRUE(diff$period_extended)) {
-    cat("- ", tr("report.diff_period_extended", date = obj$last_day), "\n", sep = "")
+    cat("- ", tr("report.diff_period_extended", date = EpiSODIC:::episodic_format_date(obj$last_day, lang = lang)), "\n", sep = "")
   }
   cat("\n:::\n\n")
 }
@@ -128,12 +143,12 @@ if (!is.null(d$diff)) {
 
 | `r tr("report.col_metric")` | `r tr("report.col_value")` |
 |---|---|
-| `r tr("dossier.stat.observed")` | `r num(obj$n_cases)` |
+| `r tr("ov.kpi.cases")` | `r num(obj$n_cases)` |
 | `r tr("panel.trend.legend_expected")` | `r if (is.na(obj$expected)) tr("report.na") else num(obj$expected, 1)` |
 | `r tr("dossier.stat.ratio")` | `r if (is.na(obj$ratio)) tr("report.na") else num(obj$ratio, 1)` |
 | `r tr("dossier.stat.unique_patients")` | `r num(obj$unique_patients)` (`r tr("report.positives_suffix", n = num(obj$n_positives))`) |
 | `r tr("report.priority_score")` | `r num(obj$priority_score, 0)` |
-| `r tr("report.detected_by")` | `r episodic_ui_code_join(obj$detectors)` |
+| `r tr("report.detected_by")` | `r episodic_ui_detector_names(obj$detectors, lang = lang)` |
 
 ```{r curve-shape, results='asis'}
 if (!is.null(obj$curve_shape) && !is.na(obj$curve_shape)) {
@@ -205,7 +220,7 @@ if (!is.null(d$timeline) && nrow(d$timeline) > 0) {
       row$actor
     )
     if (!is.na(row$verdict_label)) cat(" &middot; **", row$verdict_label, "**", sep = "")
-    if (row$kind == "closure") cat(" &middot;", tr("report.closed_note"))
+    if (row$kind == "closure") cat(" &middot;", tr(if (epidemic) "report.closed_note_epidemic" else "report.closed_note"))
     cat("\n")
     if (!is.na(row$rationale) && nzchar(row$rationale)) cat("  >", row$rationale, "\n")
   }
@@ -237,7 +252,7 @@ if (!is.null(d$similar) && nrow(d$similar) > 0) {
     similar$first_day,
     similar$last_day
   )
-  cat("## ", tr("panel.similar.title"), "\n\n", sep = "")
+  cat("## ", tr(if (epidemic) "panel.similar.title_epidemic" else "panel.similar.title"), "\n\n", sep = "")
   cat(
     "|", tr("column.id"), "|", tr("column.place"), "|",
     tr("column.period"), "|", tr("column.cases"), "|",
@@ -248,7 +263,7 @@ if (!is.null(d$similar) && nrow(d$similar) > 0) {
   for (i in seq_len(nrow(similar))) {
     row <- similar[i, ]
     cat(
-      "|", tr("dossier.outbreak_ref", id = row$cluster_id), "|", row$place, "|",
+      "|", ref(row$cluster_id, row$level), "|", row$place, "|",
       EpiSODIC:::episodic_format_date_range(row$first_day, row$last_day, lang = lang), "|",
       num(row$n_cases), "|", num(row$case_days), "|",
       na_dash(row$verdict_label), "|",
@@ -261,16 +276,29 @@ if (!is.null(d$similar) && nrow(d$similar) > 0) {
 ```{r linelist-section, results='asis'}
 if (!is.null(d$linelist) && nrow(d$linelist) > 0) {
   cat("## ", tr("panel.linelist.title"), "\n\n", sep = "")
+  # What each case is on file as, and its marker, where they say more
+  # than the title does.
+  named <- intersect(
+    EpiSODIC:::episodic_app_linelist_columns(d$linelist, obj$pathogen),
+    c("pathogen", "marker")
+  )
   cat(
-    "|", tr("panel.linelist.col.patient"), "|", tr("panel.linelist.col.lab_number"), "|", tr("panel.linelist.col.date"), "|", tr("panel.linelist.col.sex"), "|",
+    "|", tr("panel.linelist.col.patient"), "|", tr("panel.linelist.col.lab_number"), "|", tr("panel.linelist.col.date"), "|",
+    vapply(named, function(column) paste0(tr(paste0("panel.linelist.col.", column)), "|"), character(1)),
+    tr("panel.linelist.col.sex"), "|",
     tr("panel.linelist.col.age"), "|", tr("panel.linelist.col.pc"), "|", tr("panel.linelist.col.ward"), "|",
     tr("panel.linelist.col.specialism"), "|\n"
   )
-  cat("|---|---|---|---|---|---|---|---|\n")
+  cat("|---|---|---|---|---|---|---|---|", strrep("---|", length(named)), "\n", sep = "")
   for (i in seq_len(nrow(d$linelist))) {
     row <- d$linelist[i, ]
     cat(
-      "|", row$patient_key, "|", row$lab_number, "|", row$sample_date, "|", na_dash(EpiSODIC:::episodic_sex_label(row$sex, lang = lang)), "|", na_dash(num(row$age)), "|",
+      "|", row$patient_key, "|", row$lab_number, "|", row$sample_date, "|",
+      vapply(named, function(column) {
+        value <- na_dash(row[[column]])
+        paste0(if (column == "pathogen") episodic_ui_italicise_taxon(value, lang = lang) else value, "|")
+      }, character(1)),
+      na_dash(EpiSODIC:::episodic_sex_label(row$sex, lang = lang)), "|", na_dash(num(row$age)), "|",
       na_dash(row$pc), "|", na_dash(row$ward), "|", na_dash(row$specialism), "|\n"
     )
   }

@@ -5,14 +5,20 @@
 \alias{episodic_ui_code_join}
 \title{Format Text for Outbreak Reports and the Dashboard}
 \usage{
-episodic_ui_italicise_taxon(pathogen)
+episodic_ui_italicise_taxon(pathogen, lang = Sys.getenv("EPISODIC_LANGUAGE"))
 
-episodic_ui_code_join(detectors, sep = ", ")
+episodic_ui_code_join(identifiers, sep = ", ")
 }
 \arguments{
-\item{pathogen}{A character vector of pathogen display names.}
+\item{pathogen}{A character vector of pathogen names, as stored or
+as already shown: a stored name is shown in the reader's language
+first, a name already translated is left as it is.}
 
-\item{detectors}{A character vector of detector names.}
+\item{lang}{Language in which pathogen names are shown: \code{"en"},
+\code{"ar"}, \code{"nl"}, \code{"fr"}, \code{"de"}, \code{"hi"}, \code{"zh"}, or \code{"es"}. Defaults
+to the \code{EPISODIC_LANGUAGE} environment variable.}
+
+\item{identifiers}{A character vector of technical identifiers.}
 
 \item{sep}{Separator between entries.}
 }
@@ -28,17 +34,27 @@ the same formatting as the shipped one. Input text is always HTML-escaped
 first, so the result is safe to pass on to \code{\link[shiny:HTML]{shiny::HTML()}}.
 }
 \details{
-\code{episodic_ui_italicise_taxon()} italicises pathogen names that are a
-formal taxon name: a name in \code{AMR::microorganisms} (e.g. \emph{Escherichia
-coli}), or a virus genus in EpiSODIC's catalogue (e.g. \emph{Norovirus}),
-following microbiological and ICTV convention. A virus name (e.g.
-"Influenza A virus") is not a taxon name and is left as it is.
+\code{episodic_ui_italicise_taxon()} italicises every formal taxon name in a
+pathogen name, by \code{\link[AMR:italicise_taxonomy]{AMR::italicise_taxonomy()}}: a family, genus, species
+or subspecies, abbreviated or inside a longer name
+("Methicillin-resistant \emph{Staphylococcus aureus}", \emph{C. difficile}).
+A \emph{Salmonella} serovar keeps its serovar upright (\emph{Salmonella}
+Typhimurium), as AMR has it. Ranks above family stay upright
+(Enterobacterales). Resistance markers in front stay upright
+(NDM-\emph{Klebsiella pneumoniae}). Virus names stay upright and are shown
+in sentence case as ICTV writes them, a proper noun keeping its capital
+(Ebola virus), and without "Human" (Norovirus, Influenza A virus,
+Respiratory syncytial virus, Adenovirus), except where the field keeps
+it (Human metapneumovirus, Human herpesvirus 6, Human immunodeficiency
+virus).
 
-\code{episodic_ui_code_join()} renders a vector of detector names (e.g.
-\code{"farrington"}, \code{"same_place"}) as inline \verb{<code>}, joined into one
-string - useful when listing which detectors flagged a cluster.
+\code{episodic_ui_code_join()} renders technical identifiers (environment
+variables, package names) as inline \verb{<code>}, joined into one string.
+For the detectors that flagged a cluster, use
+\code{\link[=episodic_ui_detector_names]{episodic_ui_detector_names()}}, which names them in the reader's
+language.
 }
 \examples{
 episodic_ui_italicise_taxon(c("Escherichia coli", "Norovirus", "Influenza A virus"))
-episodic_ui_code_join(c("farrington", "same_place"))
+episodic_ui_code_join(c("EPISODIC_CONFIG", "EPISODIC_LANGUAGE"))
 }

@@ -19,7 +19,7 @@
 
 #' How notifications work
 #'
-#' When [episodic_run_cron()] detects new clusters or fails, it can
+#' When [episodic_cron()] detects new clusters or fails, it can
 #' notify your team through one or more channels: ntfy, SMTP, sendmail,
 #' Microsoft 365, Teams (Power Automate Workflow webhook), or Slack.
 #' Notifications are configured in the instance YAML configuration file
@@ -38,7 +38,7 @@ NULL
 
 #' Dispatch notifications after a cron run
 #'
-#' Called by [episodic_run_cron()] after the transaction commits. Checks
+#' Called by [episodic_cron()] after the transaction commits. Checks
 #' which triggers fired (new clusters, run failure, stale data), builds
 #' the message, and sends it through every enabled channel.
 #'
@@ -66,6 +66,17 @@ episodic_notify <- function(con, config, result, run_id, run_date, host) {
   status <- result$status %||% "success"
   n_new <- result$n_signals_new %||% 0L
   new_cluster_ids <- result$new_cluster_ids %||% integer(0)
+  if (length(new_cluster_ids) > 0 && episodic_single_institution(config)) {
+    new_cluster_ids <- episodic_shown_clusters(
+      episodic_db_get_query_in(
+        con,
+        "SELECT cluster_id, scale FROM episodic_cluster WHERE cluster_id IN (%s)",
+        new_cluster_ids
+      ),
+      config
+    )$cluster_id
+    n_new <- length(new_cluster_ids)
+  }
 
   trigger_new <- isTRUE(triggers$new_clusters) &&
     !identical(status, "failed") &&
@@ -87,18 +98,23 @@ episodic_notify <- function(con, config, result, run_id, run_date, host) {
     return(invisible(NULL))
   }
 
-  dashboard_url <- notif$dashboard_url
+  settings <- episodic_notify_settings(notif)
+  dashboard_url <- settings$dashboard_url
+  min_patients <- settings$min_patients
   lang <- episodic_lang()
 
   if (trigger_new) {
-    cluster_details <- episodic_notify_cluster_details(con, new_cluster_ids)
-    message <- episodic_notify_build_new_clusters(
-      cluster_details,
-      n_new,
+    model <- episodic_notify_signals(
+      con,
+      new_cluster_ids,
+      result,
       run_date,
-      dashboard_url,
+      dashboard_url = dashboard_url,
+      min_patients = min_patients,
+      config = config,
       lang = lang
     )
+    message <- episodic_notify_build_new_clusters(model)
     # Rendered only when a template is configured and an email channel
     # will carry it: an instance alerting through ntfy alone never starts
     # Quarto for a body nobody receives.
@@ -108,16 +124,7 @@ episodic_notify <- function(con, config, result, run_id, run_date, host) {
     ) {
       message$email_html <- episodic_mail_body(
         "new_clusters",
-        episodic_mail_data_new_clusters(
-          cluster_details,
-          n_new = n_new,
-          run_date = run_date,
-          dashboard_url = dashboard_url,
-          title = message$title,
-          default_html = message$html,
-          default_content = message$html_content,
-          lang = lang
-        )
+        episodic_mail_data_new_clusters(model, message)
       )
     }
     episodic_notify_dispatch(channels, message)
@@ -201,13 +208,14 @@ episodic_notify_cluster_details <- function(con, cluster_ids) {
     ")",
     # A deterministic order to hand back; the message's own ordering is
     # applied where the message is built
-    # (`episodic_notify_build_new_clusters()`), the same way every
+    # (`episodic_notify_signals()`), the same way every
     # cluster table applies it where it renders.
     " ORDER BY c.cluster_id"
   )
   params <- as.list(as.integer(cluster_ids))
   details <- episodic_db_get_query(con, sql, params = params)
-  episodic_db_attach_case_days(con, details)
+  details <- episodic_db_attach_case_days(con, details)
+  episodic_app_filed_cases(con, details)
 }
 
 #' A cluster's deep link into the dashboard's Outbreaks screen
@@ -229,6 +237,30 @@ episodic_notify_cluster_url <- function(dashboard_url, cluster_id) {
   }
   sep <- if (grepl("?", dashboard_url, fixed = TRUE)) "&" else "?"
   paste0(dashboard_url, sep, "cluster=", as.integer(cluster_id))
+}
+
+#' Why a configured dashboard URL cannot be linked to, or `NA`
+#'
+#' Every link in a notification is this address with `?cluster=<id>`
+#' after it. A mail client, ntfy, Teams and Slack follow only an address
+#' with its scheme, so a bare host (`episodic.example.org`,
+#' `10.0.0.5:3838`) would arrive as text that looks like a link and is
+#' not one. No scheme is guessed for it: whether the instance answers on
+#' `http` or `https` is the operator's to say.
+#'
+#' @param url `notifications.dashboard_url`, or `NULL`.
+#' @param lang Language of the explanation.
+#' @return `NA`, or a sentence saying what is wrong.
+#' @keywords internal
+#' @noRd
+episodic_notify_dashboard_url_problem <- function(url, lang = episodic_language_fallback) {
+  if (is.null(url) || (is.character(url) && length(url) == 1 && !is.na(url) && !nzchar(url))) {
+    return(NA_character_)
+  }
+  if (!is.character(url) || length(url) != 1 || is.na(url) || !grepl("^https?://[^/?#[:space:]]+[^[:space:]]*$", url)) {
+    return(episodic_tr("notif.problem.dashboard_url", lang = lang))
+  }
+  NA_character_
 }
 
 #' Describe where a cluster is, from stream fields
@@ -254,298 +286,6 @@ episodic_notify_location <- function(row, lang = episodic_lang()) {
     return(level_label)
   }
   paste0(paste(parts, collapse = ", "), " (", level_label, ")")
-}
-
-#' Build a notification message for new clusters
-#'
-#' @param details Data frame from `episodic_notify_cluster_details()`.
-#' @param n_new Total number of new signals.
-#' @param run_date The run date.
-#' @param dashboard_url Optional dashboard URL. When set, every cluster's
-#'   id becomes a deep link into its dossier
-#'   (`episodic_notify_cluster_url()`); when not, the id is still shown,
-#'   as plain text.
-#' @param lang Language to render the message in. Defaults to
-#'   `EPISODIC_LANGUAGE`, falling back to `"en"`, the same as the
-#'   dashboard.
-#' @param style Inline styles for the email body, from
-#'   `episodic_mail_style()`.
-#' @return A list with `title`, `plain`, `html`, `html_content` (the
-#'   inside of `html`'s `<body>`), `teams_card`, `slack_text`.
-#' @keywords internal
-#' @noRd
-episodic_notify_build_new_clusters <- function(details,
-                                               n_new,
-                                               run_date,
-                                               dashboard_url = NULL,
-                                               lang = episodic_lang(),
-                                               style = episodic_mail_style()) {
-  count_phrase <- episodic_count_phrase(
-    n_new,
-    episodic_tr("notif.new_cluster.singular", lang = lang),
-    episodic_tr("notif.new_cluster.plural", lang = lang),
-    lang = lang
-  )
-  title <- episodic_tr(
-    "notif.title_new_clusters",
-    count_phrase = count_phrase,
-    date = run_date,
-    lang = lang
-  )
-
-  # Ordered here, where the message is rendered, for the same reason
-  # `episodic_ui_cluster_table()` orders at render time: a cluster table
-  # reads the same way wherever it appears, and no caller has to
-  # remember to sort before handing rows over. Truncation follows the
-  # order, so the ten that make it into the message are the ten most
-  # recently active, priority breaking a tie on the same last day.
-  details <- details[episodic_cluster_table_order(details), , drop = FALSE]
-  max_detail <- 10L
-  show <- details[seq_len(min(nrow(details), max_detail)), , drop = FALSE]
-  remainder <- max(0L, nrow(details) - max_detail)
-  durations <- episodic_cluster_duration_days(show$first_day, show$last_day)
-
-  plain_lines <- character(0)
-  html_rows <- character(0)
-  teams_facts <- list()
-  slack_lines <- character(0)
-
-  for (i in seq_len(nrow(show))) {
-    row <- show[i, ]
-    ref <- episodic_object_ref(row$cluster_id, row$level, lang = lang)
-    url <- episodic_notify_cluster_url(dashboard_url, row$cluster_id)
-    location <- episodic_notify_location(row, lang = lang)
-    expected_str <- if (is.na(row$expected)) {
-      "n/a"
-    } else {
-      episodic_format_number(row$expected, digits = 1, lang = lang)
-    }
-    ratio_str <- if (is.na(row$ratio)) {
-      "n/a"
-    } else {
-      episodic_format_number(row$ratio, digits = 1, lang = lang)
-    }
-    priority_str <- episodic_format_number(
-      row$priority_score,
-      digits = 0,
-      lang = lang
-    )
-    cases_str <- episodic_format_number(row$n_cases, lang = lang)
-    period_str <- episodic_format_date_range(
-      row$first_day,
-      row$last_day,
-      lang = lang
-    )
-    duration_str <- if (is.na(durations[i])) {
-      episodic_tr("misc.dash", lang = lang)
-    } else {
-      episodic_count_phrase(
-        durations[i],
-        episodic_tr("unit.day", lang = lang),
-        episodic_tr("unit.days", lang = lang),
-        lang = lang
-      )
-    }
-    line <- episodic_tr(
-      "notif.cluster_line",
-      ref = ref,
-      pathogen = row$pathogen,
-      location = location,
-      cases = cases_str,
-      expected = expected_str,
-      ratio = ratio_str,
-      priority = priority_str,
-      period = period_str,
-      lang = lang
-    )
-    summary_str <- episodic_tr(
-      "notif.cluster_summary",
-      cases = cases_str,
-      expected = expected_str,
-      priority = priority_str,
-      lang = lang
-    )
-    plain_lines <- c(plain_lines, paste0("  - ", line))
-    if (!is.null(url)) {
-      plain_lines <- c(plain_lines, paste0("    ", url))
-    }
-    # The id leads the row here exactly as it does on screen, and it is
-    # the link: an alert that names a cluster the reader then has to hunt
-    # for in the queue is an alert that costs time at the worst moment.
-    id_cell <- if (is.null(url)) {
-      episodic_html_escape(ref)
-    } else {
-      paste0(
-        "<a href='",
-        episodic_html_escape(url),
-        "'",
-        episodic_mail_style_attr(style$link),
-        ">",
-        episodic_html_escape(ref),
-        "</a>"
-      )
-    }
-    td_text <- paste0("<td", episodic_mail_style_attr(style$td), ">")
-    td_centre <- paste0(
-      "<td",
-      episodic_mail_style_attr(paste0("text-align:center;", style$td)),
-      ">"
-    )
-    html_rows <- c(
-      html_rows,
-      paste0(
-        "<tr>",
-        td_text,
-        id_cell,
-        "</td>",
-        td_text,
-        episodic_html_escape(row$pathogen),
-        "</td>",
-        td_text,
-        episodic_html_escape(location),
-        "</td>",
-        td_centre,
-        episodic_html_escape(period_str),
-        "</td>",
-        td_centre,
-        cases_str,
-        "</td>",
-        td_centre,
-        episodic_format_number(row$case_days, lang = lang),
-        "</td>",
-        td_centre,
-        episodic_html_escape(duration_str),
-        "</td>",
-        td_centre,
-        priority_str,
-        "</td>",
-        td_centre,
-        expected_str,
-        "</td>",
-        td_centre,
-        ratio_str,
-        "</td>",
-        "</tr>"
-      )
-    )
-    teams_facts <- c(
-      teams_facts,
-      list(list(
-        title = paste0(ref, " \u00b7 ", row$pathogen, " \u00b7 ", location),
-        value = summary_str
-      ))
-    )
-    slack_lines <- c(
-      slack_lines,
-      paste0(
-        if (is.null(url)) ref else paste0("<", url, "|", ref, ">"),
-        " *",
-        row$pathogen,
-        "* \u00b7 ",
-        location,
-        ": ",
-        summary_str
-      )
-    )
-  }
-
-  if (remainder > 0) {
-    more <- episodic_tr(
-      "notif.and_more",
-      n = episodic_format_number(remainder, lang = lang),
-      lang = lang
-    )
-    plain_lines <- c(plain_lines, paste0("  ", more))
-    html_rows <- c(
-      html_rows,
-      paste0(
-        "<tr><td colspan='10'",
-        episodic_mail_style_attr(paste0("font-style:italic;", style$muted)),
-        ">",
-        episodic_html_escape(more),
-        "</td></tr>"
-      )
-    )
-    slack_lines <- c(slack_lines, paste0("_", more, "_"))
-  }
-
-  plain <- paste(c(title, "", plain_lines), collapse = "\n")
-  if (!is.null(dashboard_url) && nzchar(dashboard_url)) {
-    plain <- paste0(plain, "\n\nDashboard: ", dashboard_url)
-  }
-
-  # The same spine of columns, in the same order, as every cluster table
-  # on screen (see `R/app_cluster_table.R`): id, then what and where,
-  # then case period, cases, case days, duration and priority. Expected
-  # and ratio close the row - the detection evidence an alert carries and
-  # a screen does not.
-  header <- function(key, align) {
-    paste0(
-      "<th",
-      episodic_mail_style_attr(paste0("text-align:", align, ";", style$th)),
-      ">",
-      episodic_html_escape(episodic_tr(key, lang = lang)),
-      "</th>"
-    )
-  }
-  html_content <- episodic_notify_html_content(
-    title,
-    paste0(
-      "<table",
-      episodic_mail_style_attr(style$table),
-      ">",
-      "<tr",
-      episodic_mail_style_attr(style$head_row),
-      ">",
-      header("column.id", "left"),
-      header("column.pathogen", "left"),
-      header("column.place", "left"),
-      header("column.period", "center"),
-      header("column.cases", "center"),
-      header("column.case_days", "center"),
-      header("column.duration", "center"),
-      header("column.priority", "center"),
-      header("notif.table.expected", "center"),
-      header("notif.table.ratio", "center"),
-      "</tr>",
-      paste(html_rows, collapse = "\n"),
-      "</table>"
-    ),
-    dashboard_url,
-    lang = lang,
-    style = style
-  )
-  html <- episodic_notify_html_document(html_content, style = style)
-
-  teams_card <- episodic_notify_teams_card(
-    title,
-    teams_facts,
-    dashboard_url,
-    lang = lang
-  )
-  slack_text <- paste(
-    c(paste0("*", title, "*"), "", slack_lines),
-    collapse = "\n"
-  )
-  if (!is.null(dashboard_url) && nzchar(dashboard_url)) {
-    slack_text <- paste0(
-      slack_text,
-      "\n\n<",
-      dashboard_url,
-      "|",
-      episodic_tr("notif.open_dashboard", lang = lang),
-      ">"
-    )
-  }
-
-  list(
-    title = title,
-    plain = plain,
-    html = html,
-    html_content = html_content,
-    teams_card = teams_card,
-    slack_text = slack_text
-  )
 }
 
 #' Build a notification message for a run failure
@@ -810,7 +550,11 @@ episodic_notify_build_pathogen_names <- function(names,
           if (!is.na(suggestion[i])) {
             paste0(
               "; ",
-              episodic_tr("notif.pathogen_names.suggestion", pathogen = suggestion[i], lang = lang)
+              episodic_tr(
+                "notif.pathogen_names.suggestion",
+                pathogen = episodic_pathogen_display_name(suggestion[i], lang = lang),
+                lang = lang
+              )
             )
           } else {
             ""
@@ -854,6 +598,37 @@ episodic_notify_build_pathogen_names <- function(names,
       }
     )
   )
+}
+
+#' The links and the demography rule every notification is built with
+#'
+#' Both fail safe, and both say so in the run log: a dashboard URL a mail
+#' client cannot follow is dropped (a link that goes nowhere is worse than
+#' none), and a demography setting that cannot be read withholds age, sex
+#' and postcode from every signal. The notification still goes out.
+#'
+#' @param notif The `notifications` section of the configuration.
+#' @return A list of `dashboard_url` (or `NULL`) and `min_patients`.
+#' @keywords internal
+#' @noRd
+episodic_notify_settings <- function(notif) {
+  dashboard_url <- notif$dashboard_url
+  url_problem <- episodic_notify_dashboard_url_problem(dashboard_url)
+  if (!is.na(url_problem)) {
+    episodic_trace(url_problem, "; notifications sent without links", severity = "danger")
+    dashboard_url <- NULL
+  }
+  if (!is.null(dashboard_url) && !nzchar(dashboard_url)) {
+    dashboard_url <- NULL
+  }
+  min_patients <- tryCatch(
+    episodic_notify_demography_min(notif),
+    error = function(e) {
+      episodic_trace(conditionMessage(e), "; demography withheld from this notification", severity = "danger")
+      .Machine$integer.max
+    }
+  )
+  list(dashboard_url = dashboard_url, min_patients = min_patients)
 }
 
 #' Escape HTML special characters
@@ -1207,6 +982,15 @@ episodic_notify_validate_config <- function(config) {
     }
   }
 
+  url_problem <- episodic_notify_dashboard_url_problem(notif$dashboard_url)
+  if (!is.na(url_problem)) {
+    problems <- c(problems, paste0("dashboard_url: ", url_problem))
+  }
+  demography <- tryCatch(episodic_notify_demography_min(notif), error = function(e) conditionMessage(e))
+  if (is.character(demography)) {
+    problems <- c(problems, demography)
+  }
+
   # Reported here as well as at send time, so an operator running
   # episodic_notify_test() hears about a template that cannot be used
   # before an alert goes out with the built-in body instead.
@@ -1350,7 +1134,7 @@ episodic_notify_test <- function(episodic_config_path = Sys.getenv("EPISODIC_CON
 #' Set Up Microsoft 365 Authentication for Notifications
 #'
 #' Runs an interactive Azure AD login and caches the refresh token for
-#' subsequent unattended use by [episodic_run_cron()]. You only need to
+#' subsequent unattended use by [episodic_cron()]. You only need to
 #' run this once per server, unless the token expires. Requires the
 #' `Microsoft365R` and `AzureGraph` packages.
 #'

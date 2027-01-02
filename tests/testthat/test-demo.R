@@ -23,11 +23,14 @@
 # account added, credentials work) - not exercise a representative
 # dataset, which is already covered by test-run_cron.R.
 small_cases <- function() {
-  episodic_synthetic_cases(
+  cases <- episodic_generator(
+    n_rows = 300, n_outbreaks = 2,
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 21
   )
+  cases$outbreak_id <- NULL
+  cases
 }
 small_denominator <- function() {
   episodic_synthetic_denominators(
@@ -37,61 +40,78 @@ small_denominator <- function() {
   )
 }
 
-test_that("the demo's Influenza A always has a MEM season with intensity bands, whatever day it is built", {
+test_that("the demo's bundled Influenza A has a MEM season with intensity bands, and an epidemic open on its run date", {
   skip_if_not_installed("mem")
-  # The demo's own data, built as `episodic_demo()` builds it: the
-  # default five-year window ending on the last complete week. Which week
-  # that is depends on the day the demo is run, so the data are checked at
-  # run dates spread over a whole year rather than on one. At each, the
-  # Pathogen screen's MEM panel (`episodic_app_pathogen_screen()`) needs
-  # exactly this: the pathogen judged seasonal, and thresholds for the
-  # current season fitted on the seasons before it, all three intensity
-  # bands included.
+  # The demo's own data, as `episodic_demo()` loads them. The Pathogen
+  # screen's MEM panel (`episodic_app_pathogen_screen()`) needs exactly
+  # this: the pathogen judged seasonal, and thresholds for the current
+  # season fitted on the seasons before it, all three intensity bands
+  # included. The run date falls in the season, so the region's Influenza
+  # A epidemic is open with a band for its current week: the Epidemics
+  # screen's intensity chip has something to show.
   config <- episodic_config_resolve(NA)
-  run_dates <- episodic_synthetic_week_end(
-    as.Date("2026-01-05") + seq(0, 364, by = 28)
+  bundled <- episodic_demo_data()
+  run_date <- bundled$run_date
+  expect_s3_class(run_date, "Date")
+  expect_equal(max(as.Date(bundled$cases$sample_date)), run_date)
+  expect_null(bundled$cases$outbreak_id)
+  flu <- bundled$cases[bundled$cases$pathogen == "Influenza A", , drop = FALSE]
+  anchor <- episodic_mem_season_anchor(flu, config)
+  expect_false(is.null(anchor))
+  expect_true(isTRUE(episodic_mem_seasonality(flu, config)$seasonal))
+  thresholds <- episodic_mem_thresholds_for_season(
+    flu,
+    episodic_season_containing(run_date, anchor$anchor_week),
+    config,
+    anchor$anchor_week
   )
-  for (i in seq_along(run_dates)) {
-    run_date <- run_dates[i]
-    cases <- episodic_synthetic_cases(end_date = run_date)
-    flu <- cases[cases$pathogen == "Influenza A", , drop = FALSE]
-    anchor <- episodic_mem_season_anchor(flu, config)
-    expect_false(is.null(anchor), info = format(run_date))
-    expect_true(isTRUE(episodic_mem_seasonality(flu, config)$seasonal), info = format(run_date))
-    thresholds <- episodic_mem_thresholds_for_season(
-      flu,
-      episodic_season_containing(run_date, anchor$anchor_week),
-      config,
-      anchor$anchor_week
-    )
-    expect_length(thresholds$intensity, 3)
-    expect_false(is.unsorted(thresholds$intensity), info = format(run_date))
-    expect_true(thresholds$intensity[["medium"]] > thresholds$pre_epidemic, info = format(run_date))
-
-    # The regional wave rises into the run date, so the region's
-    # Influenza A epidemic is open with a band for its current week: the
-    # Epidemics screen's intensity chip has something to show.
-    status <- episodic_mem_status(flu, run_date, config, anchor)
-    expect_true(isTRUE(status$epidemic_started), info = format(run_date))
-    expect_false(is.na(status$intensity_level), info = format(run_date))
-  }
+  expect_length(thresholds$intensity, 3)
+  expect_false(is.unsorted(thresholds$intensity))
+  expect_true(thresholds$intensity[["medium"]] > thresholds$pre_epidemic)
+  status <- episodic_mem_status(flu, run_date, config, anchor)
+  expect_true(isTRUE(status$epidemic_started))
+  expect_false(is.na(status$intensity_level))
 })
 
 test_that("episodic_demo(launch = FALSE) sets up a working demo database in one call", {
   skip_if_not_installed("sodium")
   db_path <- tempfile(fileext = ".sqlite")
+  withr::local_envvar(EPISODIC_DB = "elsewhere.sqlite", EPISODIC_CONFIG = NA)
+  set.seed(42)
+  seed_before <- .Random.seed
 
-  expect_message(
+  shown <- testthat::capture_messages(
     result <- episodic_demo(
       db_path = db_path,
       launch = FALSE,
       cases = small_cases,
       denominators = small_denominator
-    ),
-    "demo account"
+    )
   )
-  expect_equal(result, db_path)
+  # Own cases are not the Generator's; the Detector and the App are
+  # named, in that order, with the account to sign in with.
+  at <- function(pattern) which(grepl(pattern, shown, fixed = TRUE))[1]
+  expect_false(any(grepl("EpiSODIC Generator", shown, fixed = TRUE)))
+  expect_lt(at("Your case data"), at("EpiSODIC Detector"))
+  expect_lt(at("EpiSODIC Detector"), at("EpiSODIC App"))
+  expect_true(any(grepl("Cases retrieved: ", shown, fixed = TRUE)))
+  expect_true(any(grepl("The App is ready", shown, fixed = TRUE)))
+  expect_true(any(grepl("Sign in as demo, password demo (admin)", shown, fixed = TRUE)))
+  expect_true(any(grepl("To re-open this demo later (ONLY in this session), with its geography:", shown, fixed = TRUE)))
+  # The instructions to re-open it name the map as well, or a demo
+  # re-opened by them has none.
+  expect_true(any(grepl("EPISODIC_GEO_DATA", shown, fixed = TRUE)))
+  expect_equal(as.character(result), db_path)
   expect_true(file.exists(db_path))
+  # The session as it was: a variable set back, one not set left unset,
+  # and the random number generator where it was.
+  expect_equal(Sys.getenv("EPISODIC_DB"), "elsewhere.sqlite")
+  expect_true(is.na(Sys.getenv("EPISODIC_CONFIG", unset = NA)))
+  expect_identical(.Random.seed, seed_before)
+  # Every file the demo left is named, so that one unlink() removes it.
+  left <- list.files(dirname(db_path), pattern = paste0("^", tools::file_path_sans_ext(basename(db_path))), full.names = TRUE)
+  expect_true(all(normalizePath(left) %in% normalizePath(c(db_path, attr(result, "files")), mustWork = FALSE)))
+  on.exit(unlink(c(db_path, attr(result, "files"))), add = TRUE)
 
   con <- episodic_db_connect(db_path)
   on.exit(DBI::dbDisconnect(con))
@@ -133,7 +153,7 @@ test_that("the demo dates its run from the extract it was given, not from today"
   # on the Pathogen screen, the weeks Farrington aggregates to. Dated
   # from today against last year's export, all of them sit months past
   # the last case and show a flat run of empty weeks. The demo therefore
-  # dates itself from the data it was given. `episodic_run_cron()`
+  # dates itself from the data it was given. `episodic_cron()`
   # deliberately does not: a real surveillance run is always as of today,
   # and reaches a historical extract through `backfill` instead, which
   # reports the archive without pretending the archive is the present.
@@ -267,7 +287,7 @@ test_that("the demo shows an end-of-outbreak probability for at least one outbre
   db_path <- tempfile(fileext = ".sqlite")
   files <- episodic_demo_files(db_path)
   on.exit(unlink(c(db_path, unlist(files))))
-  suppressMessages(episodic_demo(db_path = db_path, launch = FALSE, run_date = as.Date("2026-09-27")))
+  suppressMessages(episodic_demo(db_path = db_path, launch = FALSE))
   withr::local_envvar(
     EPISODIC_CONFIG = files$config,
     EPISODIC_PC_PROVINCE_MAP = files$pc_province_map,
@@ -282,12 +302,6 @@ test_that("the demo shows an end-of-outbreak probability for at least one outbre
         AND run_id = (SELECT MAX(run_id) FROM episodic_detection_run)"
   )
   expect_gt(nrow(computed), 0)
-  html <- as.character(episodic_ui_stat_grid(
-    episodic_cluster_object(con, computed$cluster_id[1], lang = "en"),
-    lang = "en"
-  ))
-  expect_match(html, "End of outbreak", fixed = TRUE)
-  expect_match(html, "[0-9]+%")
 })
 
 test_that("episodic_demo_check_db_path() rejects a db_path that is not a single path", {
@@ -327,9 +341,9 @@ test_that("the epidemic rail shows each seasonal epidemic's band as its dossier 
   # Influenza A alone, so the demo's geography and a real detection run
   # produce a seasonal region epidemic in a third of the whole demo's
   # time.
-  run_date <- as.Date("2026-09-27")
-  cases <- episodic_synthetic_cases(end_date = run_date)
-  cases <- cases[cases$pathogen == "Influenza A", , drop = FALSE]
+  bundled <- episodic_demo_data()
+  run_date <- bundled$run_date
+  cases <- bundled$cases[bundled$cases$pathogen == "Influenza A", , drop = FALSE]
   db_path <- tempfile(fileext = ".sqlite")
   files <- episodic_demo_files(db_path)
   on.exit(unlink(c(db_path, files$config, files$pc_province_map, files$pathogen_config)))
@@ -354,9 +368,6 @@ test_that("the epidemic rail shows each seasonal epidemic's band as its dossier 
     obj <- episodic_epidemic_object(con, epidemics$cluster_id[i], lang = "en")
     expect_identical(epidemics$intensity_level[i], obj$course$latest_level)
   }
-  row <- as.character(episodic_ui_epidemic_rail_row(seasonal[1, ], lang = "en"))
-  expect_match(row, "episodic-rail-intensity", fixed = TRUE)
-  expect_match(row, "Intensity:", fixed = TRUE)
 
   # The run stored the weeks from onset to the one it evaluated, and the
   # band read back is that week's.
@@ -367,4 +378,21 @@ test_that("the epidemic rail shows each seasonal epidemic's band as its dossier 
   expect_equal(weeks$week_start[1], as.Date(season$onset_week_start))
   expect_equal(max(weeks$week_start), evaluated)
   expect_identical(seasonal$intensity_level[1], weeks$intensity_level[nrow(weeks)])
+})
+
+test_that("the demo's own cases are announced as the EpiSODIC Generator's", {
+  cases <- episodic_demo_data()$cases
+  shown <- testthat::capture_messages(episodic_demo_say_cases(cases, generated = TRUE))
+  expect_true(any(grepl("EpiSODIC Generator", shown, fixed = TRUE)))
+  expect_true(any(grepl(
+    paste0("Cases retrieved: ", format(nrow(cases), big.mark = ","), " synthetic cases of "),
+    shown,
+    fixed = TRUE
+  )))
+})
+
+test_that("the demo says its re-open lines last only as long as a temporary directory", {
+  expect_true(episodic_demo_in_tempdir(tempfile(fileext = ".sqlite")))
+  expect_true(episodic_demo_in_tempdir(file.path(tempdir(), "sub", "demo.sqlite")))
+  expect_false(episodic_demo_in_tempdir(file.path(dirname(tempdir()), "elsewhere", "demo.sqlite")))
 })

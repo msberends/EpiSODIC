@@ -109,6 +109,27 @@ episodic_ui_settings_notif_panel <- function(notif,
       )
     ),
     shiny::tags$div(
+      class = "episodic-form-group",
+      shiny::tags$label(
+        class = "episodic-form-label",
+        `for` = "stg_notif_min_patients",
+        episodic_tr("settings.notif.min_patients", lang = lang)
+      ),
+      shiny::tags$input(
+        type = "number",
+        id = "stg_notif_min_patients",
+        class = "episodic-settings-input",
+        min = 1,
+        step = 1,
+        placeholder = episodic_notify_demography_default,
+        value = notif$min_patients_for_demography %||% ""
+      ),
+      shiny::tags$div(
+        class = "episodic-form-hint",
+        episodic_tr("settings.notif.min_patients_hint", n = episodic_notify_demography_default, lang = lang)
+      )
+    ),
+    shiny::tags$div(
       class = "episodic-form-group episodic-settings-notif-triggers",
       shiny::tags$label(
         class = "episodic-form-checkbox-label",
@@ -472,12 +493,12 @@ episodic_ui_settings_user_row <- function(user,
     shiny::tags$td(user$full_name),
     shiny::tags$td(user$email),
     shiny::tags$td(shiny::tags$select(
-      class = "episodic-settings-user-role",
+      class = "episodic-select episodic-settings-user-role",
       `data-user-id` = user$user_id,
       shiny::tags$option(
-        value = "epidemiologist",
-        selected = if (identical(user$role, "epidemiologist")) NA else NULL,
-        episodic_tr("settings.users.role.epidemiologist", lang = lang)
+        value = "assessor",
+        selected = if (identical(user$role, "assessor")) NA else NULL,
+        episodic_tr("settings.users.role.assessor", lang = lang)
       ),
       shiny::tags$option(
         value = "viewer",
@@ -567,8 +588,8 @@ episodic_ui_settings_user_create_form <- function(lang = Sys.getenv("EPISODIC_LA
           id = "stg_user_new_role",
           class = "episodic-settings-input",
           shiny::tags$option(
-            value = "epidemiologist",
-            episodic_tr("settings.users.role.epidemiologist", lang = lang)
+            value = "assessor",
+            episodic_tr("settings.users.role.assessor", lang = lang)
           ),
           shiny::tags$option(
             value = "viewer",

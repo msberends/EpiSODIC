@@ -333,3 +333,27 @@ test_that("a warning from the nowcast method is announced in the run log", {
     db$log
   )))
 })
+
+test_that("the wait for the next run is not counted as reporting delay", {
+  truth <- nowcast_line_list("2026-03-01", "2026-06-30")
+  weekly <- seq(as.Date("2026-03-01"), as.Date("2026-07-26"), by = 7)
+  asof <- as.Date("2026-06-28")
+  truth$report_date <- weekly[findInterval(as.numeric(truth$report_date) - 0.5, as.numeric(weekly)) + 1L]
+  seen <- truth[truth$report_date <= asof, ]
+  result <- episodic_nowcast_stream(
+    seen,
+    asof = asof,
+    observation_start = min(weekly),
+    settings = nowcast_settings(max_delay_days = 14L),
+    seed = 1,
+    run_dates = weekly[weekly <= asof]
+  )
+  days <- result$values[result$values$resolution == "day", ]
+  final <- vapply(days$target_date, function(d) sum(truth$sample_date == as.Date(d)), integer(1))
+  expect_gte(mean(final >= days$q05 & final <= days$q95), 0.8)
+
+  # Under daily runs the range is one day, and nothing is drawn.
+  d <- as.Date("2026-06-10")
+  expect_identical(episodic_nowcast_delay_from(d, d + 3L, d + -5:3), 3L)
+  expect_identical(episodic_nowcast_delay_from(d, d + 4L, d + c(-3L, 4L)), 0L)
+})

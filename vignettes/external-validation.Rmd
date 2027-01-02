@@ -1,0 +1,201 @@
+---
+title: "Validating EpiSODIC at a site"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Validating EpiSODIC at a site}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+This is the guideline for a laboratory that validates EpiSODIC on its own data. It says what to extract, how to replay a past year week by week, how to assess what EpiSODIC would have shown, and how to file the results so that several sites can be analysed together. Everything runs within the site; two small files without any personal data leave it.
+
+## What is measured
+
+**Precision**: of the outbreaks and epidemics EpiSODIC puts on the board, how many are outbreaks or epidemics in the judgement of an epidemiologist.
+
+**Not sensitivity.** An outbreak that EpiSODIC misses is never put before anyone, and few laboratories keep a complete record of their outbreaks to compare with. Sensitivity is measured on generated outbreaks, where every outbreak is known, against other detection methods; see `vignette("detection-validation")`.
+
+## Who does what
+
+| Role | Does | Must not |
+| --- | --- | --- |
+| Data manager | Extracts the data, runs the replay, files the results | Assess |
+| First assessor (A) | Assesses every entry; these verdicts are the main result | Have worked on EpiSODIC or be an author of the study |
+| Second assessor (B), where there is one | Assesses independently, for agreement between assessors | The same, and must not discuss entries with A until both are done |
+
+Anyone with an interest in the outcome, the makers of EpiSODIC included, stays out of the verdicts. If an assessor works under such a person, the report of the study says so.
+
+Arrange what your organisation requires for the use of its data in research before you start.
+
+## 1. Install
+
+Every site uses the same release, with the settings it ships with. Do not write a configuration file: the results of sites with other settings cannot be combined, and the analysis refuses them.
+
+```{r}
+remotes::install_github("msberends/EpiSODIC@v0.30.0")
+
+library(EpiSODIC)
+source(system.file("validation", "site.R", package = "EpiSODIC"))
+```
+
+The functions that start with `ev_` come from that script. They are not part of the package's own code, so that a site runs exactly the detection that was measured on generated outbreaks.
+
+## 2. Extract
+
+All positive results with a sample date from **Monday 1 November 2021 to Sunday 1 November 2026**, in the case data format of `vignette("data-format")`. The last 52 weeks, from Monday 3 November 2025, are replayed and assessed. The four years before them are what EpiSODIC compares with, as in the study on generated outbreaks.
+
+Two additions to the case data format:
+
+- **`result_date`**, an extra column: the day the result was reported. Each weekly run is then given only what was known that week. Without it, a result counts from the day of sampling, and detection looks earlier than it would have been.
+- **A province map**: a CSV with the columns `pc` and `province_code`, one row for every postcode as it is written in the data. Without it there is no detection at province level.
+
+Only these pathogens are used, the same at every site:
+
+```{r, eval = TRUE, echo = FALSE}
+listed <- utils::read.csv(system.file("validation", "pathogens.csv", package = "EpiSODIC"))
+groups <- unique(listed$group)
+knitr::kable(data.frame(
+  Group = paste0(toupper(substr(groups, 1, 1)), substring(groups, 2)),
+  Pathogens = vapply(groups, function(g) paste(listed$pathogen[listed$group == g], collapse = ", "), character(1))
+), row.names = FALSE)
+```
+
+What you may leave out of the extract to keep it small:
+
+- pathogens that are not in the table; leaving one out changes nothing for another;
+- repeat positives of the same patient and pathogen on the same day; EpiSODIC counts one case per episode.
+
+Do not leave out anything else. A selection on care line, institution, region, age or material, or a rule that differs between years, changes the counts EpiSODIC compares.
+
+**Resistant bacteria.** Deliver the species with its marker (`Klebsiella pneumoniae` with `NDM` in the column `marker`), or the name of the group (`MRSA`, `VRE`, `CPE`). Susceptible isolates of those species are not used.
+
+**Names.** A species or serovar that belongs to a listed genus is counted under the listed name: *Legionella pneumophila* under *Legionella*, *Salmonella* Enteritidis under *Salmonella*. This way a listed pathogen is one pathogen at every site, however its laboratory reports it.
+
+## 3. Prepare
+
+```{r}
+data <- ev_prepare(cases, province_map = "provinces.csv")
+data
+```
+
+The first call usually stops, with the names in your data that EpiSODIC does not recognise. Most will not matter (`No growth`). A listed pathogen under a name of your own does: rename it in your extract. Then confirm that you have looked:
+
+```{r}
+data <- ev_prepare(cases, province_map = "provinces.csv", names_reviewed = TRUE)
+data
+```
+
+Printing `data` shows how many rows are used, how many of each listed pathogen, and which listed pathogens are not in the data at all. Check those against what your laboratory tests for before you go on.
+
+## 4. Replay
+
+```{r}
+ev_replay(data, dir = "validation")
+```
+
+This runs EpiSODIC 65 times, once for every Sunday: 13 weeks to bring the board up to date, then the 52 that count. It reports its progress. If it is interrupted, the same call continues where it stopped, with the same result.
+
+How long it takes depends on the rows that are used, so on what is left after the selection of step 3 and not on all positives of the laboratory. On a laptop that was also doing other work, 400,000 used rows took 9 minutes for the first run and 2 minutes for each next one, about two and a half hours in all, and 2 GB of memory. Try it on a small part of the data first, in another folder.
+
+The folder then holds the replayed database and `worklist.csv`: every outbreak and epidemic to assess, in random order. It holds patient data, so keep it where your organisation keeps such data.
+
+The list leaves out what the study on generated outbreaks leaves out: anything already on the board before the 52 weeks, anything EpiSODIC shows as part of another outbreak, and signals of the seasonal method alone, which say that a season has started and not that there is an outbreak. None of these is part of the precision, neither as right nor as wrong; only how many there were is filed.
+
+## 5. Assess
+
+Each assessor gets a copy of the board, so that neither sees what the other wrote:
+
+```{r}
+ev_add_assessor("validation", "A",
+  username = "...", full_name = "...", email = "...", password = "..."
+)
+ev_dashboard("validation", "A", lang = "nl")
+```
+
+The password is temporary; the assessor replaces it when signing in for the first time. Do the same with `"B"` for a second assessor.
+
+**For the assessor.** Work through `worklist.csv` from the top, in the order of the list. Open an entry by adding what stands in `open_with` to the address of the dashboard, for example `http://127.0.0.1:4321/?cluster=123`. Most entries are closed by now: choose to re-open one, and the form appears. Give each entry one classification and a short reason:
+
+| Classification | Choose it when | Counts as an outbreak |
+| --- | --- | --- |
+| Confirmed outbreak or epidemic | Spread between the cases, or a common source, is established | Yes |
+| Possible outbreak or epidemic | There are indications of spread or of a common source, not established | Yes |
+| Not yet an outbreak or epidemic | The cases cluster, without any indication of spread or a common source | No |
+| Expected variation | The rise is real, but within what is normal for the season or the setting | No |
+| Artefact | The signal comes from testing, registration or screening, not from more infections | No |
+
+- Judge with everything you know now, not with what was known that week: this is about whether it was an outbreak, not about whether you could have seen it.
+- The board stops at 1 November 2026. If the last case of an entry is shortly before that day, look also at the cases that came in since: what was *not yet* an outbreak then may have become one.
+- Use whatever you would use in your work, such as patient records, typing and what infection prevention knows.
+- The summary at the top of the page is written by EpiSODIC. It may help you to find your way, but the judgement is yours.
+- Judge each entry by itself. If one event appears twice, give both the same classification; the analysis recognises them.
+- An epidemic may also offer classifications about its season. For this study, choose one of the five above.
+- You can change your mind: the last classification counts.
+- Do not mute anything, and do not assess several entries at once.
+
+An entry without a classification is filed as not assessed. It is reported, and never counted as either right or wrong. Because the order is random, whoever stops early has assessed a random sample.
+
+```{r}
+ev_progress("validation")
+#> Assessor A: 41 of 96 assessed; next: number 42, ?cluster=317
+#> Assessor B: no board
+```
+
+## 6. File the results
+
+```{r}
+ev_file_results("validation", site = "site_one")
+```
+
+Agree on the label of the site with the study first. This writes two plain text files to `validation/results_site_one`, the only ones that leave the site:
+
+- `outbreaks.csv`: one row per entry, with the columns below;
+- `about.csv`: the version, the settings, the study period, and totals such as the number of rows used and of streams watched.
+
+| Column | What it holds |
+| --- | --- |
+| `site`, `id` | The label of the site, and the number on the worklist, which is random |
+| `event` | The same number for entries that share at least half of their cases |
+| `pathogen_group`, `pathogen` | One of the groups and pathogens above. A pathogen with fewer than five entries is not named, only its group |
+| `kind`, `level` | Outbreak or epidemic; ward, institution, area, province or region |
+| `farrington`, `same_place`, `cusum`, `mem`, `rare_trigger` | Which detectors raised it |
+| `n_cases_first_shown`, `n_cases` | Its size when first shown, and in the end |
+| `duration_days`, `days_to_detection`, `weeks_open` | From first to last case; from first case to the first run that showed it; weekly runs in which it was open on the board |
+| `priority_score` | The score it was first shown with, 0 to 100 |
+| `verdict_a`, `verdict_b` | The classification by each assessor |
+
+There are no dates, places, patients, or texts of an assessor in either file. Every column is checked against a fixed list of what it may hold, and nothing is written if one holds anything else. Let your privacy officer open both files before you send them: they are readable in any text editor.
+
+Keep the folder `validation` until the study is published: it is the only link between a filed row and the outbreak it describes.
+
+## 7. Analyse
+
+The researchers put the folders of all sites together:
+
+```{r}
+source(system.file("validation", "site.R", package = "EpiSODIC"))
+source(system.file("validation", "analysis.R", package = "EpiSODIC"))
+
+results <- ev_read_results(c("results_site_one", "results_site_two"))
+analysis <- ev_analyse(results)
+```
+
+Sites that differ in version, settings or period are refused. For every site, and for all together, `analysis` holds, with exact 95% confidence intervals:
+
+- **precision, the main result**: the share of assessed entries that the first assessor classified as a possible or confirmed outbreak or epidemic. *Not yet an outbreak* counts against EpiSODIC;
+- precision with each event counted once, and without the entries classified as *not yet an outbreak*, as the Performance screen reports it;
+- precision by kind, level, pathogen and detector;
+- the share of entries assessed, and the distribution of the classifications;
+- false alarms per 100 weekly runs, only if every entry was assessed;
+- days to detection, size and duration of the true outbreaks, and how well the priority score separates true from false;
+- for entries with two assessors: agreement, Cohen's kappa, and precision by each of them.
+
+These measures were fixed before any site had results.
+
+## Deviations
+
+Anything done differently from this guideline, such as a shorter history, a missing province map or a second attempt at the replay, is written down by the site and reported with the results. A replay is not repeated because of what it showed.

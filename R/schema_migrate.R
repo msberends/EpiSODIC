@@ -78,14 +78,14 @@ episodic_db_dialect <- function(path) {
 #' For SQLite this is just `file.exists()`; a `mysql://` DSN always
 #' "exists" as a server + schema, so this connects and checks whether the
 #' EpiSODIC tables have already been created in it. Used by entry points
-#' such as [episodic_run_cron()] that connect to an already-initialised
+#' such as [episodic_cron()] that connect to an already-initialised
 #' database or create a fresh one, whichever applies.
 #'
 #' "EpiSODIC's tables", not "any tables". A schema shared with another
 #' application - a perfectly ordinary way to deploy - holds that other
 #' application's tables before EpiSODIC has created anything at all.
 #' Answering "are there any tables here" instead routes the first
-#' `episodic_run_cron()` to "open an existing database", which refuses
+#' `episodic_cron()` to "open an existing database", which refuses
 #' it for having no schema version and sends the operator to
 #' `episodic_db_migrate()`; following that instruction stamps the schema
 #' as current with two of the twenty-four tables in it.
@@ -352,13 +352,14 @@ episodic_db_apply_schema <- function(con, dialect) {
 
 #' The schema version this build of EpiSODIC expects
 #'
-#' Bumped by one whenever `inst/sql/schema.sql` changes shape in a way an
-#' existing database has to be brought along for, with a matching entry
-#' added to `episodic_db_migrations()`. Never bumped for a comment, and
-#' never reused.
+#' Bumped by one whenever `inst/sql/schema.sql` changes shape, or what a
+#' stored key is computed from changes, in a way an existing database has
+#' to be brought along for, with a matching entry added to
+#' `episodic_db_migrations()`. Never bumped for a comment, and never
+#' reused.
 #' @keywords internal
 #' @noRd
-episodic_schema_version <- 19L
+episodic_schema_version <- 26L
 
 #' The lowest schema version a database can be brought forward from
 #'
@@ -369,7 +370,7 @@ episodic_schema_version <- 19L
 #' `episodic_schema_version` is reached through `episodic_db_migrations()`.
 #' @keywords internal
 #' @noRd
-episodic_schema_baseline <- 19L
+episodic_schema_baseline <- 26L
 
 #' Record that a schema version has been applied
 #' @keywords internal
@@ -761,7 +762,7 @@ episodic_db_schema_statements_for <- function(dialect, table) {
 #' brings your existing database along - in one transaction per step, so
 #' a failed migration leaves the database exactly as it was.
 #'
-#' You rarely need to call this yourself: [episodic_run_cron()] does it
+#' You rarely need to call this yourself: [episodic_cron()] does it
 #' at the start of every run that finds the database behind the installed
 #' package, unless `database.auto_migrate` is set to `false` in your
 #' configuration. Call it directly where schema changes go through change
@@ -788,11 +789,11 @@ episodic_db_schema_statements_for <- function(dialect, table) {
 #' minutes on MariaDB/MySQL, five seconds per step on SQLite), finds the
 #' work done, and carries on.
 #'
-#' A database from before schema version 19 was written by a pre-release
+#' A database from before schema version 26 was written by a pre-release
 #' EpiSODIC and cannot be brought forward: it is refused, with an error
 #' saying so, whether it carries an older version or none at all.
 #' Recreate it with [episodic_db_create()] (`overwrite = TRUE`) and run
-#' [episodic_run_cron()], whose first run backfills the case history.
+#' [episodic_cron()], whose first run backfills the case history.
 #' Assessments, declarations and dashboard accounts in the old database
 #' are not carried over.
 #'
@@ -828,7 +829,7 @@ episodic_db_migrate <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
 #' Bring an open connection's database up to the current schema
 #'
 #' The work behind `episodic_db_migrate()`, on a connection the caller
-#' owns, so that `episodic_run_cron()` can migrate on the connection it
+#' owns, so that `episodic_cron()` can migrate on the connection it
 #' goes on to run with and write its progress to the run's own log.
 #'
 #' @param con A [DBI::DBIConnection-class], opened without the version
@@ -1129,7 +1130,7 @@ episodic_db_migration_backup <- function(con, db_path, from, to, say) {
 #' What a database from a pre-release schema is refused with
 #'
 #' One text for every place that meets such a database (connecting,
-#' `episodic_db_migrate()`, `episodic_run_cron()`), so the operator reads
+#' `episodic_db_migrate()`, `episodic_cron()`), so the operator reads
 #' the same remedy whichever of them they ran first.
 #'
 #' @param version The database's schema version, or `NA` for a database
@@ -1150,7 +1151,7 @@ episodic_db_schema_prerelease_message <- function(version) {
     episodic_schema_baseline,
     ". Such a database cannot be brought forward. Recreate it with ",
     "episodic_db_create(path, overwrite = TRUE) and run ",
-    "episodic_run_cron(); its first run backfills the case history. ",
+    "episodic_cron(); its first run backfills the case history. ",
     "Assessments, declarations and dashboard accounts in the old ",
     "database are not carried over."
   )
@@ -1208,7 +1209,7 @@ episodic_db_schema_newer_message <- function(version) {
 #' A hard reset back to "freshly created, no data" - every row in every
 #' EpiSODIC table is deleted, but the tables, indexes and constraints
 #' stay exactly as [episodic_db_create()] built them, so the database is
-#' immediately ready for a new [episodic_run_cron()] without a schema
+#' immediately ready for a new [episodic_cron()] without a schema
 #' migration. This includes `episodic_app_user`: dashboard accounts are
 #' data too, and are deleted along with everything else - there is
 #' nothing this function leaves behind to sign in with afterwards. The
@@ -1401,7 +1402,7 @@ episodic_db_truncate <- function(path) {
 #'   version is not the one this build of EpiSODIC expects, with an
 #'   error naming the fix: [episodic_db_migrate()] for a database behind
 #'   it, [episodic_db_create()] for one from a pre-release schema (before
-#'   schema version 19). `TRUE` (the
+#'   schema version 26). `TRUE` (the
 #'   default) everywhere except inside `episodic_db_migrate()` itself,
 #'   which by definition has to open a database that is out of date.
 #' @return An open [DBI::DBIConnection-class].
@@ -1470,7 +1471,7 @@ episodic_db_check_schema_version <- function(con) {
       version,
       ", and this EpiSODIC expects ",
       episodic_schema_version,
-      ". The next episodic_run_cron() brings it up to date on its own ",
+      ". The next episodic_cron() brings it up to date on its own ",
       "unless `database.auto_migrate` is set to false; ",
       "episodic_db_migrate() does it now (nothing is dropped or ",
       "rewritten)."

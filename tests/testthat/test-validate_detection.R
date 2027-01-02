@@ -109,14 +109,8 @@ test_that("what the replay found is matched to what was injected", {
   skip_on_cran()
   result <- tiny()
 
-  # With no statistical baseline to fit against, this window can only
-  # find what the rule-based detectors find - which is the shapes those
-  # were built for, and not the diffuse regional wave.
-  detected <- result$outbreaks$outbreak_id[result$outbreaks$detected]
-  expect_true(all(c("RARE", "WARD", "LTC", "PS") %in% detected))
-  expect_false("WAVE" %in% detected)
-
   matched <- result$outbreaks[result$outbreaks$detected, ]
+  expect_gt(nrow(matched), 0)
   expect_true(all(matched$recall_full >= result$meta$min_recall))
   expect_true(all(!is.na(matched$cluster_id)))
   # Each outbreak counted once on the board: its numerator is the
@@ -139,7 +133,7 @@ test_that("what the replay found is matched to what was injected", {
 
 test_that("a negative control has no outbreaks and still has an alarm rate", {
   skip_on_cran()
-  result <- tiny(outbreaks = FALSE)
+  result <- tiny(n_outbreaks = 0)
 
   expect_equal(nrow(result$outbreaks), 0)
   sensitivity <- result$summary[result$summary$metric == "sensitivity", ]
@@ -163,9 +157,25 @@ test_that("a dropped detector raises nothing in the replay", {
     fixed = TRUE
   )))
   expect_equal(raised, "same_place")
-  # The single case of an always-notable pathogen is exactly what
-  # rare_trigger exists for, so dropping it has to lose that outbreak.
-  expect_false(result$outbreaks$detected[result$outbreaks$outbreak_id == "RARE"])
+})
+
+test_that("every method is measured on the same history, which gives nothing away", {
+  history <- function(...) {
+    episodic_validation_history(
+      seed = 1, start_date = as.Date("2025-09-01"), end_date = as.Date("2026-06-28"),
+      onset_window = as.Date(c("2026-01-04", "2026-05-31")), ...
+    )
+  }
+  cases <- history(n_outbreaks = 6)
+  expect_silent(episodic_check_cases(cases, stop_on_problem = TRUE))
+  expect_equal(nrow(episodic_synthetic_ground_truth(cases)$outbreaks), 6)
+
+  skip_on_cran()
+  comparator <- episodic_validate_comparator(
+    "same_place",
+    end_date = as.Date("2026-06-28"), history_years = 0.6, evaluation_weeks = 2, warmup_weeks = 0
+  )
+  expect_identical(comparator$truth, tiny()$truth)
 })
 
 test_that("the harness leaves nothing behind", {
@@ -285,8 +295,8 @@ test_that("the censored time-to-detection curve travels with the result", {
 
 test_that("a nightly replay counts its streams as days of a week, not as weeks", {
   skip_on_cran()
-  weekly <- tiny(outbreaks = FALSE)
-  nightly <- tiny(outbreaks = FALSE, run_interval_days = 1L)
+  weekly <- tiny(n_outbreaks = 0)
+  nightly <- tiny(n_outbreaks = 0, run_interval_days = 1L)
 
   expect_equal(nrow(nightly$runs), 8)
   expect_equal(nightly$runs$weeks, rep(1 / 7, 8))
@@ -308,7 +318,7 @@ test_that("Farrington's tests are carried from each run, and missing ones stay m
     history_years = 4,
     evaluation_weeks = 1,
     warmup_weeks = 0,
-    outbreaks = FALSE
+    n_outbreaks = 0
   )
   expect_true(all(result$runs$n_farrington_tests > 0))
   expect_equal(
@@ -317,16 +327,16 @@ test_that("Farrington's tests are carried from each run, and missing ones stay m
   )
   expect_true("farrington_nominal_false_alarms" %in% result$summary$metric)
 
-  off <- tiny(outbreaks = FALSE, detectors = c("same_place", "rare_trigger"))
+  off <- tiny(n_outbreaks = 0, detectors = c("same_place", "rare_trigger"))
   expect_true(all(is.na(off$runs$n_farrington_tests)))
   expect_false("farrington_nominal_false_alarms" %in% off$summary$metric)
 })
 
 test_that("pathogen copies are watched with their originals' settings", {
   skip_on_cran()
-  result <- tiny(outbreaks = FALSE, pathogen_copies = 2L)
+  result <- tiny(n_outbreaks = 0, pathogen_copies = 2L)
   expect_equal(result$meta$pathogen_copies, 2L)
-  single <- tiny(outbreaks = FALSE)
+  single <- tiny(n_outbreaks = 0)
   expect_gt(min(result$runs$n_streams - single$runs$n_streams), 0)
 })
 
@@ -365,8 +375,8 @@ test_that("reporting delays come from their own stream and leave the caller's al
 
 test_that("a replay with a reporting delay hands each run only the results that are in", {
   skip_on_cran()
-  prompt <- tiny(outbreaks = FALSE)
-  late <- tiny(outbreaks = FALSE, reporting_delay_days = 3)
+  prompt <- tiny(n_outbreaks = 0)
+  late <- tiny(n_outbreaks = 0, reporting_delay_days = 3)
   expect_equal(late$meta$reporting_delay_days, 3)
   expect_true(all(late$runs$n_streams <= prompt$runs$n_streams))
 })
@@ -383,13 +393,13 @@ test_that("a pathogen configuration passed as a path is left where it was", {
   path <- tempfile(fileext = ".csv")
   on.exit(unlink(path))
   utils::write.csv(data.frame(pathogen = "RSV", case_free_days = 30), path, row.names = FALSE)
-  tiny(outbreaks = FALSE, pathogen_config = path)
+  tiny(n_outbreaks = 0, pathogen_config = path)
   expect_true(file.exists(path))
 })
 
 test_that("warm-up runs bring the state up to date and are not scored", {
   skip_on_cran()
-  result <- tiny(warmup_weeks = 3, outbreaks = FALSE)
+  result <- tiny(warmup_weeks = 3, n_outbreaks = 0)
   evaluation <- result$meta$run_dates
 
   # Only the evaluation window is measured: its runs, its streams, its
@@ -415,4 +425,29 @@ test_that("the warm-up runs are weekly and end a week before the window", {
     as.Date(c("2026-05-31", "2026-06-07", "2026-06-14"))
   )
   expect_length(episodic_validation_warmup_dates(evaluation, 0), 0)
+})
+
+test_that("registering pathogen copies leaves no database connection open", {
+  path <- tempfile(fileext = ".sqlite")
+  on.exit(unlink(path))
+  create <- episodic_db_create
+  created <- NULL
+  local_mocked_bindings(episodic_db_create = function(...) {
+    created <<- create(...)
+    invisible(created)
+  })
+  ids <- episodic_validation_register_copies(path, 2)
+  expect_length(ids, nrow(episodic_synthetic_pathogen_profiles()))
+  expect_false(DBI::dbIsValid(created))
+})
+
+test_that("a pathogen copy does not count towards its original", {
+  path <- tempfile(fileext = ".sqlite")
+  on.exit(unlink(path))
+  ids <- episodic_validation_register_copies(path, 3)
+  con <- episodic_db_connect(path)
+  on.exit(DBI::dbDisconnect(con), add = TRUE, after = FALSE)
+  added <- DBI::dbGetQuery(con, "SELECT name, parent_id FROM episodic_pathogen_custom")
+  expect_equal(nrow(added), length(ids))
+  expect_true(all(is.na(added$parent_id)))
 })

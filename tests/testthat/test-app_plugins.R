@@ -18,7 +18,7 @@
 # ===================================================================== #
 
 # The Plugins screen (admin only, in the card, the render and every
-# handler) and the plugin buttons on the dossiers (epidemiologists only),
+# handler) and the plugin buttons on the dossiers (assessors only),
 # through the real server with shiny::testServer(). Helpers in
 # helper-plugins.R.
 
@@ -136,7 +136,7 @@ test_that("an install that is refused says why on the screen", {
   })
 })
 
-test_that("an epidemiologist runs a plugin from the outbreak dossier, and the run is recorded", {
+test_that("an assessor runs a plugin from the outbreak dossier, and the run is recorded", {
   skip_if_not_installed("sodium")
   skip_if_not_installed("processx")
   setup <- app_plugins_setup()

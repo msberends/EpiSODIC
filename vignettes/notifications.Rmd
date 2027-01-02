@@ -11,7 +11,7 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-EpiSODIC can notify your team whenever `episodic_run_cron()` detects new clusters or when a detection run fails. Notifications are entirely optional: if you do not configure them, the system continues to work exactly as before, and you review clusters through the dashboard alone.
+EpiSODIC can notify your team whenever `episodic_cron()` detects new clusters or when a detection run fails. Notifications are entirely optional: if you do not configure them, the system continues to work exactly as before, and you review clusters through the dashboard alone.
 
 Supported channels:
 
@@ -286,7 +286,7 @@ The check runs inside the run, so it cannot notice a run that never starts. A sc
 
 ## Dashboard link
 
-If your EpiSODIC dashboard is reachable at a URL, set `dashboard_url` and every notification will include a direct link:
+If your EpiSODIC dashboard is reachable at a URL, set `dashboard_url` and every notification will include a direct link to each signal's dossier. Give the full address with its scheme, as a browser would open it: `https://episodic.example.org`, `https://sub.domain.org/episodic` or `http://10.0.0.5:3838`. An address without `http://` or `https://` is reported by `episodic_notify_test()` and refused by the Settings screen, and a run sends its notifications without links rather than with links no mail client follows:
 
 ```yaml
 notifications:
@@ -295,7 +295,7 @@ notifications:
   # ...channels...
 ```
 
-This produces a clickable link in email bodies, a button in the Teams Adaptive Card, and a hyperlink in Slack messages.
+This produces a button per signal and one to the App in email bodies and in the Teams Adaptive Card, and links in ntfy and Slack messages.
 
 ## Full reference example
 
@@ -364,18 +364,33 @@ This validates the configuration (checking for missing required fields and unins
 
 ## What a notification looks like
 
-### New clusters
+### New outbreaks and epidemics
 
-The notification includes, for each new cluster (up to 10, with a "+N more" summary for the rest):
+A run that finds new outbreaks or epidemics sends one message about all of them. Each signal is described as its dossier describes it, in the same words and in the reader's language:
 
-- **Pathogen** name
-- **Location**: institution, ward, and/or region, depending on the
-  stream level
-- **Cases**: observed count, expected count, and their ratio
-- **Priority score**: the composite score that ranks the cluster
-- **Period**: first and last day of the detection window
+- its pathogen, reference (`O-12`, `E-4`), level and state, its place, first and last case, and the detectors that found it;
+- the dossier's headline, the sentence at the top of the Outbreaks or Epidemics screen;
+- an outbreak's cases per day since its first case, one box per case, then its case-free days (per week for an outbreak longer than six weeks), and an epidemic's cases per week coloured by MEM intensity band; days and weeks whose results are still coming in are drawn open;
+- the five key figures of the dossier: for an outbreak cases, age, running, case-free and priority; for an epidemic latest week, intensity, epidemic week, Rt and priority;
+- the dossier's Context rows: a concurrent epidemic, signals that share cases, and earlier outbreaks of the same pathogen at the same place;
+- a button to its dossier, when `dashboard_url` is set.
 
-The subject line reads: `EpiSODIC: 3 new cluster(s) detected on 2025-09-01`
+Signals are listed epidemics first, then outbreaks, highest priority first and grouped by pathogen. The message closes with what the run took in: how many cases were supplied, whether all were taken in, which import sources failed and how many cases wait for a pathogen name.
+
+The subject line names the signal of highest priority: `EpiSODIC: Norovirus, Example Hospital (O-102) and 2 more`.
+
+The email is laid out in tables and styled inline from the instance palette: the App's navigation bar and brand stripe, then a card per signal. Its plain-text part is the same message in Markdown. ntfy receives a shorter Markdown version (ntfy turns a message over 4,096 bytes into an attachment), Slack the full one in its own markup, and Teams an Adaptive Card with the figures as facts and a button per dossier. A message that would exceed what a channel accepts lists as many signals as fit and says how many more there are.
+
+**Demography.** Age, sex and postcode are shown only for an outbreak of at least `min_patients_for_demography` patients, 5 unless set otherwise, since a notification passes through mail servers, ntfy, Teams and Slack, and for a smaller outbreak these come close to describing a person. Below it the age figure says from how many patients it is shown. A single case found by the Rare detector therefore never carries demography at the default.
+
+```yaml
+notifications:
+  min_patients_for_demography: 5
+```
+
+A value that is not a whole number of at least 1 is reported by `episodic_notify_test()` and refused by the Settings screen; at send time it withholds demography from every outbreak and the run log says why.
+
+**The first run.** The first run against a database searches the whole case history, so its message lists the signals it found by pathogen, without describing each, for assessment in the App.
 
 ### Run failure
 
@@ -383,7 +398,7 @@ The notification includes the date, the hostname of the server that ran the dete
 
 ### Colours and font
 
-Every email is styled from the instance palette, the same colours and font the dashboard uses (`episodic_palette()`, overridden per instance with `EPISODIC_STYLE`). The styles are written inline on each element, since Outlook drops a `<style>` block and Gmail restricts one. A mail client does not load web fonts, so the email shows the first font in the `font` stack that the reader has installed, which makes the stack's fallbacks what most readers see.
+Every email is styled from the instance palette, the same colours and font the dashboard uses (`episodic_palette()`, overridden per instance with `EPISODIC_STYLE`). The styles are written inline on each element, since Outlook drops a `<style>` block and Gmail restricts one. A mail client does not load web fonts, so the email shows the first font in the `font` stack that the reader has installed, which makes the stack's fallbacks what most readers see. The one `<style>` block holds a media query that lets an outbreak's key figures wrap on a phone; a client that drops it, such as Outlook on the desktop, shows the wide layout.
 
 ## Your own email layout
 
@@ -394,7 +409,7 @@ Two emails can be given a layout of your own, each with its own environment vari
 | `EPISODIC_MAIL_TEMPLATE_NEW_CLUSTERS` | The alert sent when a run detects new clusters          |
 | `EPISODIC_MAIL_TEMPLATE_REPORT`       | The email a scheduled outbreak report is attached to    |
 
-A template changes only the HTML body sent through the email channels (`smtp`, `sendmail`, `microsoft365`). The subject line, the ntfy, Teams and Slack messages, and the run-failure email are unchanged: a message saying a run failed should not itself depend on a render succeeding. Rendering needs the Quarto CLI, the same as outbreak reports do.
+A template changes only the HTML body sent through the email channels (`smtp`, `sendmail`, `microsoft365`). What it renders is the inside of the email's `<body>`: EpiSODIC puts it in the document every one of its emails has, with the language and its direction (right to left for Arabic), the subject as the title, and the layout for phones, and leaves out whatever Quarto writes in its own `<head>`. The subject line, the plain-text part, the ntfy, Teams and Slack messages, and the run-failure email are unchanged: a message saying a run failed should not itself depend on a render succeeding. Rendering needs the Quarto CLI, the same as outbreak reports do.
 
 Only `.qmd` is accepted. Quarto would render an `.Rmd` as well, but it reads `format:` where an R Markdown author wrote `output:` and drops those options without a word; renaming the file and rewriting `output:` as `format:` is all it takes.
 
@@ -411,20 +426,25 @@ Then check it against example data before pointing the variable at it:
 episodic_mail_template_preview("new_clusters", template_path = "~/templates/new_clusters.qmd")
 ```
 
-A template reads its data with `readRDS(params$data_path)`. Both kinds receive:
+A template reads its data with `readRDS(params$data_path)`. It needs no function of EpiSODIC's own: the message EpiSODIC would send comes in blocks ready to paste, and the pieces to build blocks of its own come ready too. Both kinds receive:
 
-- `kind` (`"new_clusters"` or `"report"`), `title` (the subject line), `lang` and `package_version`;
-- `palette`, the instance palette, and `mail_style`, the inline styles built from it (`body`, `heading`, `paragraph`, `table`, `head_row`, `th`, `td`, `link`, `muted`), each a CSS declaration string to put in a `style` attribute;
-- `default_html`, the built-in body as a whole HTML document, and `default_content`, the inside of its `<body>`, so a template can place EpiSODIC's own message inside a letterhead and signature without rebuilding it.
+- `kind` (`"new_clusters"` or `"report"`), `title` (the subject line), `lang`, `run_date`, `dashboard_url` (`NULL` when none is configured), `min_patients` and `package_version`;
+- `blocks`, the built-in message as a list of table rows for the message column, in the order EpiSODIC sends them; a template places them, leaves some out, and puts rows of its own between them;
+- `frame_open` and `frame_close`, around the message column; `card_open` and `card_close`, around a row of the template's own, to look like EpiSODIC's cards; `attr`, `style` attributes for the template's own text (`text`, `muted`, `small`, `heading`, `caption`, `link`), to paste into a tag as `paste0("<p", d$attr$text, ">")`;
+- `preheader` and `preheader_html`, the preview line a mail client shows beside the subject;
+- `default_content`, the whole built-in message, and `markdown`, the same in Markdown as the plain-text part carries it;
+- `palette`, the instance palette, and `mail_style`, inline styles built from it, for a template that builds everything itself.
 
-The new-clusters template also receives `n_new`, `run_date`, `dashboard_url` (`NULL` when none is configured) and `clusters`, a data frame with one row per new cluster, ordered as every cluster table on screen is: `cluster_id`, `ref` (`O-12`), `url` (the cluster's dossier, `NA` without a `dashboard_url`), `pathogen`, `level`, `location`, `first_day`, `last_day`, `period`, `duration_days`, `n_cases`, `case_days`, `expected`, `ratio` and `priority_score`. A value that was not measured is `NA`, never `0`.
+A template's own text is escaped with `htmltools::htmlEscape()`, which comes with the Shiny dashboard.
 
-The report template also receives `cluster_id`, `ref`, `pathogen`, `level`, `location`, `first_day`, `last_day`, `period`, `n_cases`, `final` (whether this send ends the schedule), `interval_days`, `attachment_name`, and `diff`: what changed since the previous report, in the shape described in [**Scheduled reports**](https://msberends.github.io/EpiSODIC/articles/scheduled-reports.html), or `NULL` when there is nothing to compare against.
+The new-clusters template's `blocks` are `header`, `heading`, `epidemics`, `outbreaks`, `run` and `footer`. It also receives `backfill`, `run` (`status`, `n_cases_supplied`, `n_cases_held`, `imports_failed`), `n_open_outbreaks`, `n_open_epidemics` (`NA` on an instance of one institution), and `outbreaks` and `epidemics`: lists of the new signals, highest priority first, each as the built-in body shows it. Every item has `kind`, `id`, `ref` (`O-12`), `url` (its dossier, `NULL` without a `dashboard_url`), `pathogen`, `short`, `title_html` (the pathogen as the dossier titles it, taxa in italics), `place`, `first_day`, `last_day`, `level`, `state`, `meta_html`, `headline`, `sub` (age range and postcode, only from `min_patients` patients), `figures` (each with `cap`, `value`, and where it applies `unit`, `sub`, `chip`, `meter` from 0 to 1, `reached`, `band`), `context` (each a `chip` and an `html` sentence), `priority`, and `card_html`, its card as the built-in body draws it; an outbreak also has `curve`, an epidemic `weekly`, `season` and `band`. On the first run against a database the items carry only `kind`, `id`, `ref`, `url`, `pathogen`, `short`, `title_html`, `place`, `first_day`, `last_day` and `priority`. A value that was not measured is `NA` or `NULL`, never `0`.
+
+The report template's `blocks` are `header`, `heading`, `changes` (what changed since the previous report), `signal` (the signal's card), `attachment` and `footer`. It also receives `signal` (the signal, as a new-clusters item), `final` (whether this send ends the schedule), `interval_days`, `attachment_name`, and `diff`: what changed since the previous report, in the shape described in [**Scheduled reports**](https://msberends.github.io/EpiSODIC/articles/scheduled-reports.html), or `NULL` when there is nothing to compare against.
 
 An email is not a web page, and a template has to be written for an inbox:
 
-- Keep `minimal: true` and `embed-resources: true` in its `format: html` options, as the shipped ones do, so Quarto adds no Bootstrap or JavaScript that no inbox would run.
-- Style inline, from `mail_style`, since a `<style>` block does not survive Outlook.
+- Keep `minimal: true`, `embed-resources: true` and `html-table-processing: none` in its `format: html` options, as the shipped ones do: the first two keep out Bootstrap and JavaScript that no inbox would run, the last keeps Quarto from rewriting the tables the layout is built from.
+- Style inline, since Outlook drops most of what a `<style>` block says.
 - Use text and tables only. Gmail and Outlook block images embedded in the HTML, so a chart would reach most readers as a broken image.
 
 A template that cannot be used never costs an email. When the file is missing, is not a `.qmd`, Quarto is not installed, or the render fails, the email goes out with the built-in body and the run log carries a line saying why. The same problems are shown beside each variable on the dashboard's Info screen and reported by `episodic_notify_test()`, so they can be fixed before the next alert.

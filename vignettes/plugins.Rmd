@@ -41,7 +41,7 @@ Everything happens on the **Plugins** screen, which an administrator reaches fro
 2. **Read what it asks for.** The screen lists what each plugin receives, which settings it reads and where it sends data.
 3. **Enable** it. EpiSODIC shows once more what you are about to allow, and the plugin is ready.
 
-From then on, a button plugin appears on the dossiers it belongs to, for every epidemiologist. A plugin that runs after each detection run simply starts doing its work.
+From then on, a button plugin appears on the dossiers it belongs to, for every assessor. A plugin that runs after each detection run simply starts doing its work.
 
 Disabling, updating and uninstalling are one click each on the same screen. An update that asks for more than you allowed before waits for your approval rather than quietly taking it.
 
@@ -61,7 +61,7 @@ The same screen keeps a record of every time a plugin ran: who started it, on wh
 
 On a dossier, a plugin's button does what its label says. If the plugin sends the outbreak's case list out of EpiSODIC, it first asks you to confirm and names where the data goes. Afterwards you see the plugin's message, often with a link to the result, such as the new ticket or the shared outbreak.
 
-Only epidemiologists see plugin buttons; viewers and visitors who have not signed in do not.
+Only assessors see plugin buttons; viewers and visitors who have not signed in do not.
 
 ### Keeping it safe
 

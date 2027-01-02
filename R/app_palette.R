@@ -25,46 +25,35 @@
 #'
 #' The palette ships with an organisation-neutral default
 #' (`r doc_system_file("inst/config/episodic_default_style.yaml")`). To use
-#' your own institute's colours or fonts instead, point the `EPISODIC_STYLE`
-#' environment variable at a YAML file that overrides only what you want to
-#' change; anything you do not set keeps its shipped default.
-#' `r doc_system_file("inst/config/episodic_style_template.yaml")` is a
-#' complete file to start from.
+#' your own institute's colours or font, copy that file, change what you
+#' like, and point the `EPISODIC_STYLE` environment variable at the copy.
+#' What you leave out keeps its shipped default.
 #'
-#' The file is layered, from what a colour is to what it is used for:
+#' The file holds nine colours, in two groups, and the font:
 #'
-#' * `typography`: `font`, a CSS font-family stack, and `font_size_base`,
-#'   the size every other size in the app scales from (all of them are
-#'   in `rem`), to compensate for a font that reads smaller or larger than
-#'   the default at the same pixel size. Changing `font` only changes the
-#'   CSS declaration; a webfont named there still needs delivering (a
+#' * `primary`, `secondary`, `tertiary`, `quaternary` and `quinary` are the
+#'   house style, those in the bar under the header. They can be anything.
+#'   The navigation bar and every filled button are in `primary`, exactly
+#'   as set, so that one colour already restyles the app, the reports and
+#'   the emails.
+#' * `success`, `warning`, `danger` and `critical` carry a meaning and form
+#'   one scale, from an ordinary outcome to the most serious, for
+#'   classifications and epidemic intensity alike. A possible outbreak is
+#'   an equal mix of `warning` and `danger`. The scale never takes a colour
+#'   from the house style.
+#' * `font`, a CSS font-family stack, and `font_size_base`, the size every
+#'   other size scales from. Changing `font` only changes the CSS
+#'   declaration; a webfont named there still needs delivering (a
 #'   self-hosted `@font-face` or a link to its provider).
-#' * `swatches`: your organisation's own colours, under names of your
-#'   choosing.
-#' * `neutral`: text, lines and backgrounds (`ink`, `muted`, `faint`,
-#'   `border`, `bg_subtle`, `bg`, `surface`).
-#' * `brand`: `primary`, `primary_strong` (the navigation bar, headings),
-#'   `primary_soft`, `primary_tint`, `secondary` and `tertiary`.
-#' * `status`: `success`, `warning` and `danger`.
-#' * `severity`: one ordinal scale, `baseline` to `very_high`, shared by an
-#'   epidemiologist's verdicts and the Moving Epidemic Method's intensity
-#'   bands, so a step has one colour on every screen.
-#' * `components`: every place where a colour carries a meaning (a
-#'   cluster's state, a care line, the chips in a dossier header, a trend,
-#'   each series of a chart, the header), each naming the colour it is
-#'   drawn in.
 #'
-#' Any colour may be a quoted hex value or the name of a colour defined
-#' above it: a swatch, a neutral, brand or status role (`"primary"`), or a
-#' severity step (`"severity.high"`). A house palette is so entered once,
-#' as swatches, and every role and component follows it.
-#'
-#' Text is always readable, whatever the colours: nothing in the file sets
-#' a text colour. Where a colour is written as text, it is darkened just
-#' enough to reach a contrast of 4.5:1 (WCAG AA) against its background,
-#' keeping its hue; text on a filled colour is ink, white or black,
-#' whichever reads; chart lines and marks are lifted to 3:1 against the
-#' chart's background.
+#' Everything else is derived. `primary_bright`, for charts and lines, is
+#' `primary` made brighter in the same hue; `<colour>_strong` is darkened until white
+#' reads on it at 7:1, `<colour>_soft` has 40% white (less for a colour
+#' already pale) and `<colour>_tint` 85%. Text is always readable, whatever
+#' the colours: a colour written as text is darkened just enough to reach a
+#' contrast of 4:1 against its background, keeping its hue; text on a
+#' filled colour is ink, white or black, whichever reads; chart lines and
+#' marks are lifted to 3:1 against the chart's background.
 #'
 #' The same palette governs everything EpiSODIC draws: the dashboard, the
 #' outbreak reports rendered by [episodic_report_render()] (their charts,
@@ -74,13 +63,11 @@
 #' produced it.
 #'
 #' Each value in the `EPISODIC_STYLE` file is checked. A value that cannot
-#' be used (not a hex colour, a name that names nothing, a key that is not
-#' part of the palette) keeps the shipped value for that key only, and a
+#' be used (not a hex colour, a key that is not part of the palette) keeps the shipped value for that key only, and a
 #' file that does not exist or cannot be read keeps the whole shipped
 #' palette. Neither stops the dashboard, a report or an email: the problem
 #' is shown on the Info screen's reference-data panel, written to every
-#' detection run's log, and raised once as a warning. So is an `ink` or
-#' `muted` too light to read against `surface` or `bg`.
+#' detection run's log, and raised once as a warning.
 #'
 #' This is independent of `episodic_config_resolve()` on purpose: colours
 #' and typography never affect the `config_hash` recorded with a detection
@@ -91,15 +78,14 @@
 #'
 #' `r doc_palette()`
 #'
-#' @return A named list, one flat entry per key: `font` and
-#'   `font_size_base`; the neutrals, brand and status roles by their own
-#'   names (`ink`, `primary`, `danger`, ...); the severity steps as
-#'   `severity_baseline` to `severity_very_high`; and each component as
-#'   `<group>_<key>` (`state_new`, `care_line_first`, `chart_bars`,
-#'   `header_brand_bar`, ...), all resolved to hex colours. Derived from
-#'   them, and not settable: `<role>_text`, the role darkened to read as
-#'   text on `surface` and `bg`, and `<role>_on`, the text colour to write
-#'   on a fill of the role.
+#' @return A named list: the nine colours, `font` and `font_size_base` by
+#'   their names in the file, and what is derived from them, all as hex
+#'   colours: the shades; the neutrals (`ink`, `muted`, `faint`, `border`,
+#'   `bg_subtle`, `bg`, `surface`); the intensity steps, `severity_baseline`
+#'   to `severity_very_high`; what each thing in the app is drawn in
+#'   (`state_new`, `care_line_first`, `chart_bars`, `header_brand_bar`,
+#'   ...); `<colour>_text`, the colour darkened to read as text; and
+#'   `<colour>_on`, the text colour to write on a fill of it.
 #' @examples
 #' pal <- episodic_palette()
 #' pal$primary
@@ -123,8 +109,8 @@ episodic_palette_cache <- new.env(parent = emptyenv())
 #' Resolve the palette, validated key by key
 #'
 #' The shipped `episodic_default_style.yaml` with the instance's
-#' `EPISODIC_STYLE` file merged over it, key by key, then every name
-#' resolved to a hex colour and the readable variants derived. A value
+#' `EPISODIC_STYLE` file merged over it, key by key, and everything else
+#' derived from the result. A value
 #' that cannot be used keeps the shipped value for that one key; a file
 #' that is missing or cannot be read keeps the whole shipped palette.
 #'
@@ -134,7 +120,7 @@ episodic_palette_cache <- new.env(parent = emptyenv())
 #' a problem with it is announced (`episodic_palette_problems()`, the
 #' Info screen's `EPISODIC_STYLE` row, one `warning()` per process and
 #' one `warn` line per cron run) rather than refused: refusing would stop
-#' the dashboard for every epidemiologist and every alert and scheduled
+#' the dashboard for every assessor and every alert and scheduled
 #' report with it, over a colour. The shipped value that stands in is the
 #' defined default for that key, not a guess.
 #'
@@ -150,10 +136,9 @@ episodic_palette_config_resolve <- function(palette_config_path = Sys.getenv("EP
 #'
 #' @param palette_config_path As for `episodic_palette_config_resolve()`.
 #' @return A list of problems, each a list with `reason` (one of
-#'   `episodic_palette_problem_reasons`), `key` (the dotted path of the
-#'   key, such as `"brand.primary"`), `value`, and for some reasons
-#'   `target` or `ratio`/`against`. `key` and `value` are `NA` where the
-#'   problem is with the file rather than one key. Empty when there is
+#'   `episodic_palette_problem_reasons`), `key` and `value`. `key` and
+#'   `value` are `NA` where the problem is with the file rather than one
+#'   key. Empty when there is
 #'   nothing wrong, including when no instance palette is configured.
 #' @keywords internal
 #' @noRd
@@ -168,17 +153,10 @@ episodic_palette_problem_reasons <- c(
   "missing_file",
   "unreadable",
   "not_a_mapping",
-  "invalid_section",
   "unknown_key",
-  "moved_key",
-  "retired_key",
-  "invalid_swatch_name",
   "invalid_colour",
   "invalid_font",
-  "invalid_size",
-  "unresolved_reference",
-  "circular_reference",
-  "low_contrast"
+  "invalid_size"
 )
 
 #' The cached palette and its problems for one configured path
@@ -199,11 +177,10 @@ episodic_palette_state <- function(palette_config_path) {
 
   state <- if (configured) {
     merged <- episodic_palette_merge_validated(
-      episodic_palette_shipped_tree(),
+      episodic_palette_shipped_file(),
       palette_config_path
     )
-    built <- episodic_palette_build(merged$tree)
-    list(palette = built$palette, problems = c(merged$problems, built$problems))
+    list(palette = episodic_palette_build(merged$style), problems = merged$problems)
   } else {
     list(palette = episodic_palette_shipped(), problems = list())
   }
@@ -219,10 +196,10 @@ episodic_palette_state <- function(palette_config_path) {
   state
 }
 
-#' The shipped palette file, as written: nested, names unresolved
+#' The shipped palette file, as written
 #' @keywords internal
 #' @noRd
-episodic_palette_shipped_tree <- function() {
+episodic_palette_shipped_file <- function() {
   defaults_path <- system.file("config", "episodic_default_style.yaml", package = "EpiSODIC")
   if (identical(defaults_path, "")) {
     defaults_path <- file.path("inst", "config", "episodic_default_style.yaml")
@@ -230,93 +207,169 @@ episodic_palette_shipped_tree <- function() {
   yaml::read_yaml(defaults_path)
 }
 
-#' The shipped palette, resolved
-#'
-#' The shipped file must resolve without a single problem: it is what
-#' every key falls back to, so a problem in it has nothing left to fall
-#' back to and is a fault in the package, raised as an error.
-#' @return The flat palette, as `episodic_palette()` returns it.
+#' The shipped palette, with everything derived
+#' @return The palette, as `episodic_palette()` returns it.
 #' @keywords internal
 #' @noRd
 episodic_palette_shipped <- function() {
-  cached <- episodic_palette_cache[["._shipped"]]
-  if (!is.null(cached)) {
-    return(cached)
+  if (is.null(episodic_palette_cache[["._shipped"]])) {
+    episodic_palette_cache[["._shipped"]] <- episodic_palette_build(episodic_palette_shipped_file())
   }
-  built <- episodic_palette_build(episodic_palette_shipped_tree(), shipped = NULL)
-  if (length(built$problems) > 0) {
-    stop(
-      "The shipped episodic_default_style.yaml does not resolve: ",
-      paste(vapply(built$problems, function(p) {
-        paste0(p$reason, " at ", p$key)
-      }, character(1)), collapse = "; "),
-      call. = FALSE
-    )
-  }
-  episodic_palette_cache[["._shipped"]] <- built$palette
-  built$palette
+  episodic_palette_cache[["._shipped"]]
 }
 
-#' The sections whose keys are colour roles other colours can name
-#'
-#' A role in `neutral`, `brand` or `status` is named bare (`"primary"`)
-#' or with its section (`"brand.primary"`); a severity step only with
-#' its section (`"severity.high"`), since `"high"` alone reads as an
-#' adjective, not a colour. Components are where colours are used, so
-#' nothing names them.
+#' The nine colours an operator sets: the house style, and the scale of
+#' colours that carry a meaning
 #' @keywords internal
 #' @noRd
-episodic_palette_role_sections <- c("neutral", "brand", "status")
+episodic_palette_house <- c("primary", "secondary", "tertiary", "quaternary", "quinary")
+episodic_palette_meaning <- c("success", "warning", "danger", "critical")
+episodic_palette_nine <- c(episodic_palette_house, episodic_palette_meaning)
 
-#' The keys that hold a sequence of colours rather than one
+#' Text, lines and backgrounds: a true grey scale, never tinted by the
+#' house style
 #' @keywords internal
 #' @noRd
-episodic_palette_sequence_keys <- "components.header.brand_bar"
-
-#' Keys of the flat format the palette had before it was layered
-#'
-#' Reported, with where each now lives, rather than read: a file written
-#' for the flat format would otherwise be ignored key by key as unknown,
-#' with no word on what to write instead. `NA` marks a key that is now
-#' derived, and so has no place in the file at all.
-#' @keywords internal
-#' @noRd
-episodic_palette_flat_keys <- c(
-  font = "typography.font",
-  font_size_base = "typography.font_size_base",
-  ink = "neutral.ink",
-  muted = "neutral.muted",
-  faint = "neutral.faint",
-  border = "neutral.border",
-  bg_subtle = "neutral.bg_subtle",
-  bg = "neutral.bg",
-  surface = "neutral.surface",
-  primary = "brand.primary",
-  primary_dark = "brand.primary_strong",
-  primary_light = "brand.primary_soft",
-  primary_tint = "brand.primary_tint",
-  secondary = "brand.secondary",
-  tertiary = "brand.tertiary",
-  success = "status.success",
-  warning = "status.warning",
-  danger = "status.danger",
-  severity_baseline = "severity.baseline",
-  severity_low = "severity.low",
-  severity_medium = "severity.medium",
-  severity_high = "severity.high",
-  severity_very_high = "severity.very_high",
-  secondary_dark = NA,
-  tertiary_dark = NA,
-  success_dark = NA,
-  warning_dark = NA,
-  danger_dark = NA
+episodic_palette_neutrals <- list(
+  ink = "#222222", # body text
+  muted = "#495057", # secondary text, axis labels, anything not yet judged
+  faint = "#ADB5BD", # hairlines, placeholders and reference lines; never text to be read
+  border = "#DEE2E6", # panel and table borders
+  bg_subtle = "#EBEBEB", # table headers, empty map areas
+  bg = "#F8F9FA", # the page behind the panels
+  surface = "#FFFFFF" # panels, cards, charts
 )
+
+#' A brighter version of a dark colour, in the same hue
+#'
+#' Charts, dots and lines are in this version of `primary`, beside the
+#' navigation bar and buttons in `primary` itself. A colour that is bright
+#' already hardly changes.
+#' @keywords internal
+#' @noRd
+episodic_colour_bright <- function(colour) {
+  rgb <- episodic_colour_rgb(colour)
+  rgb <- round(rgb * min(1.476, 255 / max(rgb, 1)))
+  sprintf("#%02X%02X%02X", rgb[1], rgb[2], rgb[3])
+}
+
+#' What each thing that carries a meaning is drawn in, by the name of a
+#' colour, a shade or a neutral
+#'
+#' Whatever says how serious something is names a colour of
+#' `episodic_palette_meaning`, and nothing else does.
+#' @keywords internal
+#' @noRd
+episodic_palette_components <- list(
+  # MEM's intensity bands. Each step reads as more severe than the last.
+  severity_baseline = "faint",
+  severity_low = "success",
+  severity_medium = "warning",
+  severity_high = "danger",
+  severity_very_high = "critical",
+  # An assessor's classification, closing to escalating.
+  verdict_artefact = "quinary_soft",
+  verdict_expected_variation = "primary_soft",
+  verdict_cluster_not_yet = "warning",
+  verdict_possible_epidemic = "warning_danger",
+  verdict_confirmed_epidemic = "danger",
+  # The navigation bar is the house colour as set.
+  header_navbar = "primary",
+  header_brand_accent = "quinary", # the accented part of the name in it
+  header_brand_bar = c("tertiary", "secondary", "quaternary", "primary_bright", "quinary"), # the stripe under it, left to right
+  # The state of an outbreak or epidemic, on its chip and its dot.
+  state_new = "primary_soft",
+  state_assessing = "primary_bright",
+  state_monitoring = "danger",
+  state_closed = "success",
+  state_reassess = "warning",
+  # The care line a stream belongs to, on the rail's chip. Each line also
+  # differs in form (filled, tinted, outlined, dashed), so two close
+  # colours still tell apart.
+  care_line_first = "primary_bright",
+  care_line_second = "secondary",
+  care_line_third = "quinary",
+  care_line_other = "muted",
+  # The outlined chips in the header of an outbreak or epidemic.
+  chip_level = "primary_bright", # its care line, level and place
+  chip_season = "quinary", # the season an epidemic belongs to
+  chip_during_epidemic = "quinary", # an epidemic an outbreak ran during
+  chip_linked_cluster = "quaternary", # another outbreak or epidemic sharing these cases
+  chip_concurrent_cluster = "tertiary", # another outbreak of the same pathogen elsewhere in the same weeks
+  chip_flag = "primary_bright", # added by hand, or changed since assessed
+  chip_mute_reason = "quinary", # the reasons for muting a stream
+  # The direction of a count compared with the period before.
+  trend_rising = "danger",
+  trend_falling = "success",
+  trend_steady = "muted",
+  # Something an admin has to act on before the data is complete, on the
+  # bar under the header (pathogen names not yet decided).
+  notice_action_needed = "warning",
+  notice_action_urgent = "danger",
+  chart_bars = "primary_bright", # case counts
+  chart_observed = "ink", # an observed line against an expected one
+  chart_nowcast = "ink", # the expected final count of weeks still being reported
+  chart_outlook = "quinary", # the forecast weeks ahead
+  chart_mem_start = "quinary", # MEM's epidemic start threshold
+  chart_mem_end = "secondary", # MEM's epidemic end threshold
+  chart_positivity = "quaternary", # test positivity
+  chart_current_period = "primary_bright", # the period being read, among earlier ones
+  chart_earlier_periods = "muted", # earlier periods, fading with age
+  chart_male = "primary_bright", # the age pyramid, and cases by sex
+  chart_female = "tertiary",
+  chart_detection = "quinary", # a detector firing, on the epicurve and the detections track
+  chart_this_lane = "primary", # this outbreak's own row among the outbreaks around it
+  chart_other_outbreak = "tertiary", # cases of another outbreak, on this one's epicurve
+  chart_no_outbreak = "faint", # cases in no outbreak, on an epicurve
+  # cases also in a signal at a coarser level: a hue apart from the house
+  # colour, and from those of the other outbreaks on the same epicurve
+  chart_wider_signal = "quinary",
+  chart_this_only = "primary_bright", # cases in this outbreak only, as in one colour
+  # fills that stay behind the marks, so not lifted to 3:1
+  backdrop_other_pathogens = "faint", # the other pathogens of a place, behind its history
+  backdrop_window = "tertiary_tint" # the outbreak's own period, behind a longer history
+)
+
+#' The contrast every text reaches, on the page and on a fill
+#'
+#' Slightly under WCAG AA's 4.5:1 for small text and above its 3:1 for
+#' large text. The one place where the limit is set.
+#' @keywords internal
+#' @noRd
+episodic_contrast_text <- 4
+
+#' The contrast at which white text is chosen on a fill, before `ink`
+#'
+#' Just under `episodic_contrast_text`, on purpose. WCAG 2's contrast
+#' formula rates dark text on a mid-tone blue a little above white, while
+#' readers find white clearer there (as perceptual measures such as APCA
+#' agree); white is therefore taken on any fill where it reaches this,
+#' even when `ink` would reach a little more.
+#' @keywords internal
+#' @noRd
+episodic_contrast_white <- 3.8
+
+#' One shade of a colour, made with black or white alone
+#'
+#' @param colour A hex colour.
+#' @param shade `"strong"`, `"soft"` or `"tint"`.
+#' @return A hex colour.
+#' @keywords internal
+#' @noRd
+episodic_colour_shade <- function(colour, shade) {
+  white <- "#FFFFFF"
+  switch(shade,
+    strong = episodic_colour_readable(colour, white, min_ratio = 7),
+    soft = episodic_colour_readable(episodic_colour_mix(colour, white, 0.4), white, min_ratio = 1.3),
+    tint = episodic_colour_mix(colour, white, 0.85)
+  )
+}
 
 #' One palette problem
 #' @keywords internal
 #' @noRd
-episodic_palette_problem <- function(reason, key = NA_character_, value = NA_character_, ...) {
-  c(list(reason = reason, key = key, value = value), list(...))
+episodic_palette_problem <- function(reason, key = NA_character_, value = NA_character_) {
+  list(reason = reason, key = key, value = value)
 }
 
 #' Whether a value is a single non-missing string
@@ -334,227 +387,82 @@ episodic_palette_is_hex <- function(value) {
     grepl("^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$", value)
 }
 
-#' Whether a string is shaped like the name of a colour
-#' @keywords internal
-#' @noRd
-episodic_palette_is_name <- function(value) {
-  episodic_palette_is_string(value) &&
-    grepl("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$", value)
-}
-
 #' Merge an instance palette file over the shipped one, key by key
 #'
-#' A colour is a hex colour or the name of another colour (checked for
-#' shape here, and for whether it names anything in
-#' `episodic_palette_build()`): a hex colour is the one spelling every
-#' consumer accepts alike - the dashboard's CSS, ggplot2, Bootstrap's Sass
-#' in a report and an email client's inline style - where a CSS colour
-#' name or `rgb()` is understood by some of them and not others. A font
-#' stack may not carry `;`, `{`, `}`, `<`, `>`, a backslash or a control
-#' character, since it is written into a stylesheet, a Sass file and an
-#' inline `style` attribute, and any of those would end the declaration it
-#' sits in.
+#' A colour is a hex colour, the one spelling every consumer accepts
+#' alike - the dashboard's CSS, ggplot2, Bootstrap's Sass in a report and
+#' an email client's inline style - where a CSS colour name or `rgb()` is
+#' understood by some of them and not others. A font stack may not carry
+#' `;`, `{`, `}`, `<`, `>`, a backslash or a control character, since it is
+#' written into a stylesheet, a Sass file and an inline `style` attribute,
+#' and any of those would end the declaration it sits in.
 #'
-#' @param tree The shipped palette tree.
+#' @param style The shipped file, as a list.
 #' @param palette_config_path A configured, non-empty path.
-#' @return A list with `tree` (the merged tree, names unresolved) and
-#'   `problems`.
+#' @return A list with `style` (the merged file) and `problems`.
 #' @keywords internal
 #' @noRd
-episodic_palette_merge_validated <- function(tree, palette_config_path) {
-  file_problem <- function(reason, value = NA_character_) {
-    list(tree = tree, problems = list(episodic_palette_problem(reason, value = value)))
-  }
-  if (!file.exists(palette_config_path)) {
-    return(file_problem("missing_file"))
-  }
-  instance <- tryCatch(
-    yaml::read_yaml(palette_config_path),
-    error = function(e) e
-  )
-  if (inherits(instance, "condition")) {
-    return(file_problem("unreadable", conditionMessage(instance)))
-  }
-  if (is.null(instance)) {
-    # An empty file overrides nothing, which is a valid thing to ask for.
-    return(list(tree = tree, problems = list()))
-  }
-  if (!episodic_palette_is_mapping(instance)) {
-    return(file_problem("not_a_mapping"))
-  }
-
+episodic_palette_merge_validated <- function(style, palette_config_path) {
   problems <- list()
   add <- function(...) problems[[length(problems) + 1]] <<- episodic_palette_problem(...)
 
-  for (section in names(instance)) {
-    value <- instance[[section]]
-    if (!section %in% names(tree)) {
-      if (section %in% names(episodic_palette_flat_keys)) {
-        target <- episodic_palette_flat_keys[[section]]
-        if (is.na(target)) {
-          add("retired_key", section, episodic_palette_value_label(value))
-        } else {
-          add("moved_key", section, episodic_palette_value_label(value), target = target)
-        }
-      } else {
-        add("unknown_key", section, episodic_palette_value_label(value))
-      }
-      next
-    }
-    if (is.null(value) || (is.list(value) && length(value) == 0)) {
-      next
-    }
-    if (!episodic_palette_is_mapping(value)) {
-      add("invalid_section", section, episodic_palette_value_label(value))
-      next
-    }
-    if (identical(section, "swatches")) {
-      merged <- episodic_palette_merge_swatches(tree$swatches, value)
-    } else if (identical(section, "components")) {
-      merged <- episodic_palette_merge_components(tree$components, value)
-    } else {
-      merged <- episodic_palette_merge_section(section, tree[[section]], value)
-    }
-    tree[[section]] <- merged$values
-    problems <- c(problems, merged$problems)
+  if (!file.exists(palette_config_path)) {
+    add("missing_file")
+    return(list(style = style, problems = problems))
   }
-  list(tree = tree, problems = problems)
-}
+  instance <- tryCatch(yaml::read_yaml(palette_config_path), error = function(e) e)
+  if (inherits(instance, "condition")) {
+    add("unreadable", value = conditionMessage(instance))
+    return(list(style = style, problems = problems))
+  }
+  # An empty file overrides nothing, which is a valid thing to ask for.
+  if (!is.null(instance) && (!is.list(instance) || is.null(names(instance)) || !all(nzchar(names(instance))))) {
+    add("not_a_mapping")
+    return(list(style = style, problems = problems))
+  }
 
-#' Whether a value read from YAML is a mapping with usable names
-#' @keywords internal
-#' @noRd
-episodic_palette_is_mapping <- function(value) {
-  is.list(value) && !is.null(names(value)) && all(nzchar(names(value)))
-}
-
-#' Merge one section of `role: value` lines
-#' @keywords internal
-#' @noRd
-episodic_palette_merge_section <- function(section, shipped, instance) {
-  problems <- list()
   for (key in names(instance)) {
-    path <- paste0(section, ".", key)
     value <- instance[[key]]
-    if (!key %in% names(shipped)) {
-      problems[[length(problems) + 1]] <- episodic_palette_problem(
-        "unknown_key", path, episodic_palette_value_label(value)
-      )
-      next
-    }
-    reason <- episodic_palette_value_problem(path, value)
+    reason <- if (key %in% names(style)) episodic_palette_value_problem(key, value) else "unknown_key"
     if (is.na(reason)) {
-      shipped[[key]] <- episodic_palette_normalise(value)
+      style[[key]] <- episodic_palette_normalise(value)
     } else {
-      problems[[length(problems) + 1]] <- episodic_palette_problem(
-        reason, path, episodic_palette_value_label(value)
-      )
+      add(reason, key, episodic_palette_value_label(value))
     }
   }
-  list(values = shipped, problems = problems)
-}
-
-#' Merge the swatches: names of the operator's choosing, hex colours only
-#'
-#' A swatch may not take the name of a role: `primary: "#123456"` among
-#' the swatches would make `"primary"` mean two colours, and which one a
-#' component then followed would be an accident of lookup order.
-#' @keywords internal
-#' @noRd
-episodic_palette_merge_swatches <- function(shipped, instance) {
-  shipped <- if (is.list(shipped)) shipped else list()
-  taken <- episodic_palette_role_names(episodic_palette_shipped_tree())
-  problems <- list()
-  for (name in names(instance)) {
-    path <- paste0("swatches.", name)
-    value <- instance[[name]]
-    if (!grepl("^[a-z][a-z0-9_]*$", name) || name %in% taken) {
-      problems[[length(problems) + 1]] <- episodic_palette_problem(
-        "invalid_swatch_name", path, episodic_palette_value_label(value)
-      )
-      next
-    }
-    if (!episodic_palette_is_hex(value)) {
-      problems[[length(problems) + 1]] <- episodic_palette_problem(
-        "invalid_colour", path, episodic_palette_value_label(value)
-      )
-      next
-    }
-    shipped[[name]] <- episodic_palette_normalise(value)
-  }
-  list(values = shipped, problems = problems)
-}
-
-#' Merge the components, group by group
-#' @keywords internal
-#' @noRd
-episodic_palette_merge_components <- function(shipped, instance) {
-  problems <- list()
-  for (group in names(instance)) {
-    value <- instance[[group]]
-    path <- paste0("components.", group)
-    if (!group %in% names(shipped)) {
-      problems[[length(problems) + 1]] <- episodic_palette_problem(
-        "unknown_key", path, episodic_palette_value_label(value)
-      )
-      next
-    }
-    if (is.null(value) || (is.list(value) && length(value) == 0)) {
-      next
-    }
-    if (!episodic_palette_is_mapping(value)) {
-      problems[[length(problems) + 1]] <- episodic_palette_problem(
-        "invalid_section", path, episodic_palette_value_label(value)
-      )
-      next
-    }
-    merged <- episodic_palette_merge_section(path, shipped[[group]], value)
-    shipped[[group]] <- merged$values
-    problems <- c(problems, merged$problems)
-  }
-  list(values = shipped, problems = problems)
+  list(style = style, problems = problems)
 }
 
 #' Why one instance palette value cannot be used, or `NA` when it can
 #'
-#' @param path The key's dotted path, such as `"brand.primary"`.
+#' @param key The key, such as `"primary"`.
 #' @param value The instance's value for it.
 #' @return A single reason string, or `NA_character_`.
 #' @keywords internal
 #' @noRd
-episodic_palette_value_problem <- function(path, value) {
-  if (identical(path, "typography.font")) {
+episodic_palette_value_problem <- function(key, value) {
+  if (identical(key, "font")) {
     ok <- episodic_palette_is_string(value) &&
       nzchar(trimws(value)) &&
       !grepl("[;{}<>\\\\[:cntrl:]]", value, perl = TRUE)
     return(if (ok) NA_character_ else "invalid_font")
   }
-  if (identical(path, "typography.font_size_base")) {
+  if (identical(key, "font_size_base")) {
     ok <- episodic_palette_is_string(value) &&
       grepl("^[0-9]*\\.?[0-9]+(px|pt|rem|em)$", value)
     return(if (ok) NA_character_ else "invalid_size")
   }
-  colour_ok <- function(v) episodic_palette_is_hex(v) || episodic_palette_is_name(v)
-  if (path %in% episodic_palette_sequence_keys) {
-    ok <- (is.character(value) || is.list(value)) &&
-      length(value) > 0 &&
-      all(vapply(value, colour_ok, logical(1)))
-    return(if (ok) NA_character_ else "invalid_colour")
-  }
-  if (colour_ok(value)) NA_character_ else "invalid_colour"
+  if (episodic_palette_is_hex(value)) NA_character_ else "invalid_colour"
 }
 
 #' Write a valid palette value the way every consumer reads it
 #'
 #' `#RGB` is expanded to `#RRGGBB`, so a colour holds one of the two
 #' lengths R's own colour parser and Bootstrap's Sass both take without
-#' question. A sequence (the brand bar) is made a character vector.
+#' question.
 #' @keywords internal
 #' @noRd
 episodic_palette_normalise <- function(value) {
-  if (is.list(value) || length(value) > 1) {
-    return(vapply(value, episodic_palette_normalise, character(1), USE.NAMES = FALSE))
-  }
   if (episodic_palette_is_hex(value) && nchar(value) == 4) {
     chars <- strsplit(substring(value, 2), "")[[1]]
     value <- paste0("#", paste(rep(chars, each = 2), collapse = ""))
@@ -575,212 +483,40 @@ episodic_palette_value_label <- function(value) {
   paste(as.character(unlist(value)), collapse = ", ")
 }
 
-#' Every name another colour can refer to a role by
-#' @keywords internal
-#' @noRd
-episodic_palette_role_names <- function(tree) {
-  bare <- unlist(lapply(episodic_palette_role_sections, function(s) names(tree[[s]])))
-  dotted <- unlist(lapply(
-    c(episodic_palette_role_sections, "severity"),
-    function(s) paste0(s, ".", names(tree[[s]]))
-  ))
-  c(bare, dotted, "severity")
-}
-
-#' The colour a name refers to, as written in the tree
+#' The whole palette, from the nine colours and the font
 #'
-#' @return The spec (a hex colour or another name) and the path it was
-#'   found at, or `NULL` when the name names nothing.
+#' @param style The nine colours, `font` and `font_size_base`, as a list.
+#' @return The palette, as `episodic_palette()` returns it.
 #' @keywords internal
 #' @noRd
-episodic_palette_lookup <- function(tree, name) {
-  if (name %in% names(tree$swatches)) {
-    return(list(spec = tree$swatches[[name]], path = paste0("swatches.", name)))
+episodic_palette_build <- function(style) {
+  palette <- c(style, episodic_palette_neutrals)
+  palette$primary_bright <- episodic_colour_bright(palette$primary)
+  for (name in episodic_palette_nine) {
+    # The lighter shades of `primary` are those of its bright version, so
+    # that a dark house colour does not turn grey in them.
+    base <- if (identical(name, "primary")) palette$primary_bright else palette[[name]]
+    palette[[paste0(name, "_strong")]] <- episodic_colour_shade(palette[[name]], "strong")
+    palette[[paste0(name, "_soft")]] <- episodic_colour_shade(base, "soft")
+    palette[[paste0(name, "_tint")]] <- episodic_colour_shade(base, "tint")
   }
-  parts <- strsplit(name, ".", fixed = TRUE)[[1]]
-  if (length(parts) == 2) {
-    section <- parts[1]
-    key <- parts[2]
-    if (section %in% c(episodic_palette_role_sections, "severity") &&
-      key %in% names(tree[[section]])) {
-      return(list(spec = tree[[section]][[key]], path = name))
-    }
-    return(NULL)
+  palette$warning_danger <- episodic_colour_mix(palette$warning, palette$danger, 0.5)
+  for (component in names(episodic_palette_components)) {
+    palette[[component]] <- unlist(palette[episodic_palette_components[[component]]], use.names = FALSE)
   }
-  for (section in episodic_palette_role_sections) {
-    if (name %in% names(tree[[section]])) {
-      return(list(spec = tree[[section]][[name]], path = paste0(section, ".", name)))
-    }
-  }
-  NULL
-}
-
-#' Resolve a merged palette tree into the flat palette
-#'
-#' Every name is followed to a hex colour. A name that names nothing, or
-#' a chain of names that comes back round to itself, is a problem for
-#' the key that holds it, which then takes its shipped value: first as
-#' the shipped file writes it, followed through this palette (so a
-#' shipped `state.new: primary_soft` still follows the instance's own
-#' `primary_soft`), and failing that the shipped colour itself. Each
-#' role is resolved once and remembered, so a role that falls back is
-#' reported once rather than again by every key that names it.
-#'
-#' @param tree A palette tree: the shipped one, or one merged over it.
-#' @param shipped The resolved shipped palette to fall back to, or `NULL`
-#'   when `tree` is the shipped tree itself.
-#' @return A list with `palette` and `problems`.
-#' @keywords internal
-#' @noRd
-episodic_palette_build <- function(tree, shipped = episodic_palette_shipped()) {
-  shipped_tree <- if (is.null(shipped)) tree else episodic_palette_shipped_tree()
-  problems <- list()
-  add <- function(...) problems[[length(problems) + 1]] <<- episodic_palette_problem(...)
-  memo <- new.env(parent = emptyenv())
-
-  # Follows `spec` to a hex colour. `trail` holds the paths already being
-  # followed, so a cycle is caught where it closes. Returns a list with
-  # `colour`, or with `reason` and `name` when it cannot be followed.
-  follow <- function(spec, trail) {
-    if (episodic_palette_is_hex(spec)) {
-      return(list(colour = episodic_palette_normalise(spec)))
-    }
-    found <- episodic_palette_lookup(tree, spec)
-    if (is.null(found)) {
-      return(list(reason = "unresolved_reference", name = spec))
-    }
-    if (found$path %in% trail) {
-      return(list(reason = "circular_reference", name = spec))
-    }
-    if (!startsWith(found$path, "swatches.")) {
-      return(list(colour = role(found$path, trail)))
-    }
-    follow(found$spec, c(trail, found$path))
-  }
-
-  fallback <- function(path, trail) {
-    shipped_spec <- episodic_palette_path_get(shipped_tree, path)
-    if (!is.null(shipped) && !is.null(shipped_spec)) {
-      again <- follow(shipped_spec, trail)
-      if (!is.null(again$colour)) {
-        return(again$colour)
-      }
-    }
-    if (is.null(shipped)) {
-      return("#000000")
-    }
-    shipped[[episodic_palette_flat_name(path)]]
-  }
-
-  # A role's colour, resolved once: a failure is reported for the role
-  # itself and every later reference gets its fallback.
-  role <- function(path, trail = character(0)) {
-    if (!is.null(memo[[path]])) {
-      return(memo[[path]])
-    }
-    spec <- episodic_palette_path_get(tree, path)
-    out <- follow(spec, c(trail, path))
-    colour <- if (!is.null(out$colour)) {
-      out$colour
-    } else {
-      add(out$reason, path, spec)
-      fallback(path, c(trail, path))
-    }
-    memo[[path]] <- colour
-    colour
-  }
-
-  colour_of <- function(path) {
-    spec <- episodic_palette_path_get(tree, path)
-    resolve_one <- function(s) {
-      out <- follow(s, path)
-      if (!is.null(out$colour)) {
-        return(out$colour)
-      }
-      add(out$reason, path, s)
-      NULL
-    }
-    # The brand bar is the one sequence: resolved stripe by stripe, and
-    # taken whole from the shipped palette when any stripe fails, since a
-    # bar with a stripe missing is not the bar the operator wrote either.
-    if (path %in% episodic_palette_sequence_keys) {
-      colours <- lapply(spec, resolve_one)
-      if (any(vapply(colours, is.null, logical(1)))) {
-        return(if (is.null(shipped)) "#000000" else shipped[[episodic_palette_flat_name(path)]])
-      }
-      return(unlist(colours))
-    }
-    resolve_one(spec) %||% fallback(path, path)
-  }
-
-  palette <- list(
-    font = tree$typography$font,
-    font_size_base = tree$typography$font_size_base
-  )
-  for (section in c(episodic_palette_role_sections, "severity")) {
-    for (key in names(tree[[section]])) {
-      path <- paste0(section, ".", key)
-      palette[[episodic_palette_flat_name(path)]] <- role(path)
-    }
-  }
-  for (group in names(tree$components)) {
-    for (key in names(tree$components[[group]])) {
-      path <- paste0("components.", group, ".", key)
-      palette[[episodic_palette_flat_name(path)]] <- colour_of(path)
-    }
-  }
-
-  palette <- episodic_palette_derive(palette)
-  problems <- c(problems, episodic_palette_contrast_problems(palette))
-  list(palette = palette, problems = problems)
-}
-
-#' A key's value in the tree, by dotted path
-#' @keywords internal
-#' @noRd
-episodic_palette_path_get <- function(tree, path) {
-  value <- tree
-  for (part in strsplit(path, ".", fixed = TRUE)[[1]]) {
-    if (!is.list(value) || is.null(value[[part]])) {
-      return(NULL)
-    }
-    value <- value[[part]]
-  }
-  value
-}
-
-#' A key's name in the flat palette, from its dotted path
-#'
-#' Roles keep their own names (`brand.primary` is `primary`), severity
-#' steps and components are prefixed with what they belong to
-#' (`severity.high` is `severity_high`, `components.state.new` is
-#' `state_new`).
-#' @keywords internal
-#' @noRd
-episodic_palette_flat_name <- function(path) {
-  parts <- strsplit(path, ".", fixed = TRUE)[[1]]
-  if (parts[1] %in% episodic_palette_role_sections) {
-    return(parts[2])
-  }
-  if (identical(parts[1], "components")) {
-    return(paste(parts[-1], collapse = "_"))
-  }
-  paste(parts, collapse = "_")
+  episodic_palette_derive(palette)
 }
 
 #' The roles whose readable-text and text-on-fill variants are derived
 #' @keywords internal
 #' @noRd
-episodic_palette_text_roles <- c(
-  "primary", "primary_strong", "secondary", "tertiary",
-  "success", "warning", "danger"
-)
+episodic_palette_text_roles <- c(episodic_palette_nine, paste0(episodic_palette_nine, "_strong"))
 
 #' Add the variants every consumer needs to stay readable
 #'
-#' `<role>_text` is the role as text on `surface` and `bg`, darkened to
-#' 4.5:1 where it falls short; `<role>_on` is the colour to write on a
-#' fill of the role. The header's accent is lifted to 3:1 against the
+#' `<role>_text` is the role as text on `surface`, `bg` and its own tint,
+#' darkened to 4:1 where it falls short; `<role>_on` is the colour to
+#' write on a fill of the role, a shade or a state. The header's accent is lifted to 3:1 against the
 #' bar it sits on (it is large, bold text), and every chart colour to
 #' 3:1 against `surface`, WCAG's minimum for a line or mark that carries
 #' information.
@@ -789,11 +525,15 @@ episodic_palette_text_roles <- c(
 episodic_palette_derive <- function(palette) {
   backgrounds <- c(palette$surface, palette$bg)
   for (role in episodic_palette_text_roles) {
-    palette[[paste0(role, "_text")]] <- episodic_colour_readable(palette[[role]], backgrounds)
-    palette[[paste0(role, "_on")]] <- episodic_colour_on(palette[[role]], palette$ink)
+    tint <- palette[[paste0(sub("_strong$", "", role), "_tint")]]
+    palette[[paste0(role, "_text")]] <- episodic_colour_readable(palette[[role]], c(backgrounds, tint))
   }
-  palette$header_navbar_on <- episodic_colour_on(palette$header_navbar, palette$ink)
-  for (name in c("notice_action_needed", "notice_action_urgent")) {
+  fills <- c(
+    episodic_palette_text_roles, "primary_soft", "header_navbar",
+    "notice_action_needed", "notice_action_urgent",
+    grep("^state_", names(palette), value = TRUE)
+  )
+  for (name in fills) {
     palette[[paste0(name, "_on")]] <- episodic_colour_on(palette[[name]], palette$ink)
   }
   palette$header_brand_accent <- episodic_colour_readable(
@@ -801,36 +541,53 @@ episodic_palette_derive <- function(palette) {
     palette$header_navbar,
     min_ratio = 3
   )
+  # Lines and marks are lifted to 3:1. Cases drawn in the house colour are
+  # filled areas, and stay that colour unless it is nearly white.
+  filled <- c("chart_bars", "chart_male", "chart_female", "chart_this_lane", "chart_wider_signal", "chart_this_only", "chart_other_outbreak")
   for (name in grep("^chart_", names(palette), value = TRUE)) {
-    palette[[name]] <- episodic_colour_readable(palette[[name]], palette$surface, min_ratio = 3)
+    palette[[name]] <- episodic_colour_readable(
+      palette[[name]],
+      palette$surface,
+      min_ratio = if (name %in% filled) 1.3 else 3
+    )
   }
-  palette
-}
-
-#' Text neutrals too light to read, reported but used as set
-#'
-#' `ink` and `muted` are the operator's own text colours, written as they
-#' are: darkening them would override a choice made on purpose, so a
-#' shortfall is said rather than corrected.
-#' @keywords internal
-#' @noRd
-episodic_palette_contrast_problems <- function(palette) {
-  problems <- list()
-  for (role in c("ink", "muted")) {
-    for (against in c("surface", "bg")) {
-      ratio <- episodic_colour_contrast(palette[[role]], palette[[against]])
-      if (ratio < 4.5) {
-        problems[[length(problems) + 1]] <- episodic_palette_problem(
-          "low_contrast",
-          paste0("neutral.", role),
-          palette[[role]],
-          against = paste0("neutral.", against),
-          ratio = ratio
-        )
-      }
+  # The house colour as a line, and the outline of an area in its soft
+  # shade: only where that shade is too pale to stand on its own.
+  palette$primary_line <- episodic_colour_readable(palette$primary, palette$surface, min_ratio = 3)
+  palette$primary_soft_line <- if (episodic_colour_contrast(palette$primary_soft, palette$surface) >= 1.8) {
+    palette$primary_soft
+  } else {
+    palette$primary_line
+  }
+  palette$chart_detection_on <- episodic_colour_on(palette$chart_detection, palette$ink)
+  # A stripe that would disappear against the navigation bar above it, as
+  # with a light house colour, takes the soft shade.
+  vanishes <- vapply(palette$header_brand_bar, function(colour) {
+    episodic_colour_contrast(colour, palette$header_navbar) < 1.15
+  }, logical(1))
+  palette$header_brand_bar[vanishes] <- palette$primary_soft
+  # The open link and the status strip are lit with a little of the text
+  # colour; where the text would not read on that, the other way.
+  away <- if (identical(palette$header_navbar_on, "#FFFFFF")) "#000000" else "#FFFFFF"
+  for (lit in list(c("header_navbar_lit", 0.16), c("header_navbar_strip", 0.10))) {
+    part <- as.numeric(lit[2])
+    colour <- episodic_colour_mix(palette$header_navbar, palette$header_navbar_on, part)
+    if (episodic_colour_contrast(colour, palette$header_navbar_on) < episodic_contrast_text) {
+      colour <- episodic_colour_mix(palette$header_navbar, away, part)
+    }
+    palette[[lit[1]]] <- colour
+  }
+  # The navigation bar's quieter text, the links not open and the counts:
+  # a little of the bar mixed in, as far as that still reads.
+  palette$header_navbar_muted <- palette$header_navbar_on
+  for (part in seq(0.28, 0.04, by = -0.04)) {
+    quieter <- episodic_colour_mix(palette$header_navbar_on, palette$header_navbar, part)
+    if (episodic_colour_contrast(quieter, palette$header_navbar) >= episodic_contrast_text) {
+      palette$header_navbar_muted <- quieter
+      break
     }
   }
-  problems
+  palette
 }
 
 #' A hex colour's red, green and blue channels, 0 to 255
@@ -853,11 +610,11 @@ episodic_colour_mix <- function(a, b, t) {
 
 #' The text colour to write on a filled background
 #'
-#' `ink` or white, whichever contrasts more with `background`, as long as
-#' that reaches WCAG's 4.5:1 for small text; where neither does - a
-#' mid-tone such as Bootswatch Yeti's own red sits between them - black,
-#' which reaches further than `ink` on any fill light enough to defeat
-#' white. The same rule as Bootstrap's `color-contrast()`.
+#' White wherever it reaches `episodic_contrast_white`; otherwise `ink`
+#' or white, whichever contrasts more with `background`, as long as that
+#' reaches `episodic_contrast_text`; where neither does - a mid-tone red
+#' sits between them - black, which reaches further than `ink` on any
+#' fill light enough to defeat white.
 #'
 #' @param background A hex colour.
 #' @param ink The palette's `ink`.
@@ -865,13 +622,16 @@ episodic_colour_mix <- function(a, b, t) {
 #' @keywords internal
 #' @noRd
 episodic_colour_on <- function(background, ink) {
+  if (episodic_colour_contrast(background, "#FFFFFF") >= episodic_contrast_white) {
+    return("#FFFFFF")
+  }
   candidates <- c(ink, "#FFFFFF")
   contrast <- vapply(
     candidates,
     function(fg) episodic_colour_contrast(background, fg),
     numeric(1)
   )
-  if (max(contrast) >= 4.5) {
+  if (max(contrast) >= episodic_contrast_text) {
     return(unname(candidates[which.max(contrast)]))
   }
   if (episodic_colour_contrast(background, "#000000") > max(contrast)) {
@@ -889,12 +649,12 @@ episodic_colour_on <- function(background, ink) {
 #'
 #' @param colour A hex colour.
 #' @param backgrounds One or more hex colours it is read against.
-#' @param min_ratio The contrast to reach: 4.5 for text, 3 for large
+#' @param min_ratio The contrast to reach: 4 for text, 3 for large
 #'   text and for lines and marks.
 #' @return A hex colour.
 #' @keywords internal
 #' @noRd
-episodic_colour_readable <- function(colour, backgrounds, min_ratio = 4.5) {
+episodic_colour_readable <- function(colour, backgrounds, min_ratio = episodic_contrast_text) {
   worst <- function(c) {
     min(vapply(backgrounds, function(b) episodic_colour_contrast(c, b), numeric(1)))
   }
@@ -919,19 +679,15 @@ episodic_colour_readable <- function(colour, backgrounds, min_ratio = 4.5) {
 #' @keywords internal
 #' @noRd
 episodic_palette_problem_texts <- function(problems, lang = episodic_lang()) {
-  shipped_tree <- episodic_palette_shipped_tree()
+  shipped <- episodic_palette_shipped_file()
   vapply(problems, function(p) {
-    default <- if (!is.na(p$key)) episodic_palette_path_get(shipped_tree, p$key)
     # `role`, not `key`: `key` is episodic_tr()'s own first argument, the
     # translation key, and a placeholder of that name would replace it.
     episodic_tr(
       paste0("info.reference.style.", p$reason),
       role = p$key,
       value = p$value,
-      default = if (is.null(default)) "" else paste(unlist(default), collapse = ", "),
-      target = p$target %||% "",
-      against = p$against %||% "",
-      ratio = if (is.null(p$ratio)) "" else episodic_format_number(p$ratio, digits = 1, lang = lang),
+      default = if (is.na(p$key)) "" else shipped[[p$key]] %||% "",
       lang = lang
     )
   }, character(1))

@@ -216,7 +216,7 @@ test_that("the synthetic activity feed carries the same keys the synthetic case 
     start_date = as.Date("2025-01-06"),
     end_date = as.Date("2025-02-03")
   )
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = as.Date("2025-01-06"),
     end_date = as.Date("2025-02-03")
   )

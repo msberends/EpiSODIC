@@ -269,7 +269,7 @@ test_that("the dossier shows what a cluster suppressed", {
 test_that("a cluster sharing cases with one that stands separately says so, and links to it", {
   # Suppression only collapses within a containment chain. A ward
   # outbreak and a regional rise built partly out of it are two dossiers
-  # by design, and an epidemiologist reading either without the other is
+  # by design, and an assessor reading either without the other is
   # reading it wrong.
   env <- suppress_setup(child_share = 0.6)
   on.exit(DBI::dbDisconnect(env$con))
@@ -279,17 +279,10 @@ test_that("a cluster sharing cases with one that stands separately says so, and 
   expect_equal(linked$cluster_id, env$children[1])
   expect_equal(linked$shared_cases, 6)
 
-  # the header names it and can be operated from the keyboard
-  chips <- as.character(episodic_ui_linked_chips(linked, lang = "en"))
-  expect_true(grepl("Linked to", chips, fixed = TRUE))
   # The shared opener attribute (see inst/app/www/episodic-nav.js) sets the `open_cluster`
   # Shiny input and moves the rail's own highlight, so a chip calls it
   # instead of Shiny.setInputValue('open_cluster', ...) directly.
   opens <- paste0('data-episodic-outbreak="', env$children[1], '"')
-  expect_true(grepl(opens, chips, fixed = TRUE))
-  # Keyboard access comes from episodic-nav.js's delegated keydown
-  # listener, not an inline handler on every chip.
-  expect_false(grepl("onkeydown", chips, fixed = TRUE))
 
   # and the panel carries it, marked as standing separately
   panel <- as.character(episodic_ui_related_panel(
@@ -309,23 +302,6 @@ test_that("a suppressed cluster is not also advertised as a link", {
 
   linked <- episodic_db_clusters_linked_to(env$con, env$children[1])
   expect_equal(nrow(linked), 0)
-  expect_null(episodic_ui_linked_chips(linked, lang = "en"))
-})
-
-test_that("the header names at most three links and counts the rest", {
-  linked <- data.frame(
-    cluster_id = 101:105,
-    level = "pathogen_institution",
-    n_cases = 5,
-    shared_cases = 5,
-    stringsAsFactors = FALSE
-  )
-  chips <- as.character(episodic_ui_linked_chips(linked, lang = "en"))
-  expect_true(grepl("O-101", chips, fixed = TRUE))
-  expect_true(grepl("O-103", chips, fixed = TRUE))
-  expect_false(grepl("O-104", chips, fixed = TRUE))
-  expect_true(grepl("+2 more", chips, fixed = TRUE))
-  expect_null(episodic_ui_linked_chips(linked[0, ], lang = "en"))
 })
 
 # ---------------------------------------------------------------------
@@ -484,9 +460,12 @@ test_that("the pass says what it weighed and what it suppressed", {
       invokeRestart("muffleMessage")
     }
   )
-  expect_true(any(grepl("weighing 2 cluster(s) across 1 pathogen(s)", lines, fixed = TRUE)))
-  expect_true(any(grepl("19 case link(s) read for 2 cluster(s)", lines, fixed = TRUE)))
-  expect_true(any(grepl("1 cluster(s) suppressed (1 parent(s) behind a dominant child", lines, fixed = TRUE)))
+  expect_true(any(grepl("weighing 2 clusters of 1 pathogen (19 case links)", lines, fixed = TRUE)))
+  expect_true(any(grepl(
+    "1 of 2 clusters filed as the same event as another (1 behind a finer level that holds most of their cases)",
+    lines,
+    fixed = TRUE
+  )))
 })
 
 test_that("a long pass writes progress lines while it runs", {
@@ -695,28 +674,6 @@ test_that("a cluster already suppressed this pass is not suppressed again by a l
   expect_identical(n, length(env$children))
 })
 
-test_that("an assessed cluster's pane says what it would have been filed under, with a link to it", {
-  env <- suppress_setup(child_share = 0.9)
-  on.exit(DBI::dbDisconnect(env$con))
-  expect_null(episodic_ui_part_of_note(env$con, env$parent, lang = "en"))
-
-  user_id <- episodic_db_app_user_insert(env$con, "jdoe", "Jane Doe", "j@x.nl", "hash")
-  episodic_app_submit_assessment(
-    env$con,
-    env$parent,
-    user_id,
-    verdict = "possible_epidemic",
-    rationale = "looked at this one"
-  )
-  episodic_suppress_lattice(env$con, episodic_config_resolve())
-
-  note <- as.character(episodic_ui_part_of_note(env$con, env$parent, lang = "en"))
-  expect_match(note, "Part of the same rise as", fixed = TRUE)
-  expect_match(note, "episodic-chip-link", fixed = TRUE)
-  expect_match(note, sprintf("O-%d", env$children[1]), fixed = TRUE)
-  expect_null(episodic_ui_part_of_note(env$con, env$children[1], lang = "en"))
-})
-
 # ---------------------------------------------------------------------
 # A parent's rise, measured against its expectation
 # ---------------------------------------------------------------------
@@ -792,7 +749,7 @@ test_that("levels no fixed pair connects are weighed by the cases they share", {
   con <- env$con
   area_stream <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_area", "Human bocavirus", NA, "AREA-97", NA, NA),
+    stream_key = episodic_stream_key("pathogen_area", "Human bocavirus", "AREA-97", NA, NA),
     level = "pathogen_area",
     pathogen = "Human bocavirus",
     care_line = NA,
@@ -864,7 +821,7 @@ test_that("a diffuse regional rise leaves an institution outbreak it holds stand
   con <- env$con
   region_stream <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_region", "Human bocavirus", NA, "REGION", NA, NA),
+    stream_key = episodic_stream_key("pathogen_region", "Human bocavirus", "REGION", NA, NA),
     level = "pathogen_region",
     pathogen = "Human bocavirus",
     care_line = NA,
@@ -1113,13 +1070,6 @@ test_that("two homes with the same pathogen in the same weeks name each other", 
   # so it is linked, not concurrent; the wards are filed behind home A.
   expect_equal(episodic_db_clusters_concurrent_with(env$con, env$b)$cluster_id, env$a)
   expect_equal(episodic_db_clusters_concurrent_with(env$con, env$a)$cluster_id, env$b)
-
-  html <- as.character(episodic_ui_concurrent_chips(
-    episodic_db_clusters_concurrent_with(env$con, env$b),
-    lang = "en"
-  ))
-  expect_match(html, paste0("At the same time as O-", env$a))
-  expect_null(episodic_ui_concurrent_chips(NULL))
 
   panel <- as.character(episodic_ui_related_panel(env$con, env$b, lang = "en"))
   expect_match(panel, "concurrent")

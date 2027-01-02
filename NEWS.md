@@ -1,3 +1,141 @@
+# EpiSODIC 0.30.0
+
+## New
+
+- EpiSODIC consists of three parts, each with a logo: the EpiSODIC Generator (`episodic_generator()`), the EpiSODIC Detector (`episodic_detector()`) and the EpiSODIC App (`episodic_app()`)
+- `episodic_detector()` finds outbreaks and epidemics in a data frame of cases without a database, dashboard or configuration, week by week or for one day; `case_rows` names the rows of each
+- `episodic_line_list()` makes the line list of an outbreak, with empty columns for onset, symptoms and exposures; the app downloads it for Excel, with drop-down lists and date validation (needs openxlsx2), or as CSV
+- `episodic_generator()` returns laboratory cases with a known set of outbreaks; `episodic_generator_outbreaks()` lists them and `episodic_generator_parameters()` gives outbreak size and duration by setting and pathogen, with sources
+- Redesigned Outbreaks screen: a rail grouped by pathogen with filters, search and sparklines, and per outbreak a one-sentence headline, five key figures, an epicurve of one box per case at ward, institution or area level, and the patients, place and context of its cases
+- The In context tab shows five years of positives at the outbreak's place and every outbreak of the same pathogen there, one dot per case
+- The Context card names earlier closed outbreaks of the same pathogen at the same place, with when they ended and how they were classified
+- Every reference to another outbreak or epidemic in a dossier links to it on its own screen
+- The assessment pane shows each detector's detections over time, offers the five classifications under keys 1 to 5 with suggested phrases, says what a choice will do, and records with Ctrl or Cmd and Enter
+- Bulk assessment, behind a switch in the rail, assesses several outbreaks at once, each with its own entry in the audit trail
+- Plugins with a button appear as cards in the assessment pane, with what they send and their last run
+- Redesigned Epidemics screen: a rail with MEM intensity, a headline with the latest week, band and onset against the usual one, weekly cases against the MEM thresholds, and this season against earlier ones with the typical season
+- An epidemic's assessment offers its five classifications and, separately, a season declaration with the MEM onset as evidence
+- New Institutions screen: each institution's outbreaks with classification and rationale, against institutions of the same kind and against its positives per pathogen
+- Rebuilt Pathogens screen: the pathogens active in the last eight weeks, each with its weekly course against the MEM thresholds, earlier seasons, signals and who it reaches; its headline never says a season started unless one was declared
+- Both weekly charts and both season comparisons mark the start threshold MEM set for the season and give its start and end thresholds under the plot, also where MEM gives no intensity bands
+- Estimates stand where they are read: the end-of-outbreak probability in the Case-free card, the chances of growth and of being past the peak in the Growth card, and expected recent counts as a dashed outline in the chart
+- An epidemic's Rt card gives the doubling or halving time when Rt is clearly above or below 1, and its latest week says how many cases to expect once all results are in
+- Every chart has an immediate tooltip: ISO week, the days an Rt covers, positives beside tests, the signal threshold, incomplete weeks, and a case's sex and age
+- A detector's name opens an explanation of all detectors with this instance's settings, which replaces the Info screen's table of detectors; `episodic_ui_detector_names()` names them in a report template
+- Pathogen names are shown in the reader's language: EpiSODIC's catalogue in all eight languages, the AMR package's taxa by `AMR::mo_fullname()` and `AMR::mo_shortname()`, while cases are matched on the stored name as before
+- The navigation bar counts open outbreaks and epidemics and shows the last run and the signed-in user
+- On a phone the five links of the navigation bar share one row, the dossier's title, headline and figures are set smaller, and each lane of In context puts its name above its track
+- The Info screen shows the three parts in one figure, who can read what, what each role may do, and both developers
+- The Pathogen names screen can apply every waiting name's box at once, so a long list can be checked, a few suggestions changed and the rest accepted in one go
+- The Import and export screen opens with how an exchange between two instances works, linked to its guide, and the Pathogen names screen links to the AMR package's website
+- `scale: single_institution: true` configures an instance for one institution: no Epidemics screen or epidemic notifications, and Institutions becomes Institution; detection is unchanged
+- An optional `marker` column (`NDM`, `ESBL`, `mecA`) adds a case to CPE, ESBL, MRSA, VRE, STEC and other groups; a marker written before the species (`NDM-Klebsiella pneumoniae`) is read the same way
+- Any OXA except OXA-1 and OXA-51-like is read as a carbapenemase and CTX-M as an ESBL; *A. baumannii* complex with a carbapenemase counts as carbapenemase-producing *A. baumannii*
+- `episodic_pathogen_marker_table()` lists the markers read, with their groups, spellings and sources; an unrecognised marker is named by `episodic_check_cases()`, the run log and the Pathogen names screen
+- A species with its marker can be followed as a pathogen of its own, and put on the rare-trigger list, by naming it in the configuration
+- A dossier names what else its cases count as, and its line list shows pathogen and marker where they differ from the dossier's own
+- Short names for viruses and resistance groups (RSV, MRSA) where space is short
+- An outbreak added by hand says so, without a patient count or a detection it never had
+- `notifications.min_patients_for_demography` (default 5, also on the Settings screen) shows age, sex and postcode in a notification only for outbreaks of at least that many patients
+- An email notification carries its message in Markdown as a plain-text part beside the HTML, and ntfy receives Markdown
+- Pointing at or touching a chart in the App shows a share button that opens the device's share sheet with the chart as a PNG, drawn at desktop width also on a phone, or downloads it where the browser cannot share files
+- A generated outbreak report has a Share report button that opens the device's share sheet with the report file, for instance to attach it to an email in Outlook, or downloads it where the browser cannot share files
+- Vignettes `detecting-without-the-app`, `outbreak-simulation` and `external-validation`, the last with scripts in `inst/validation` for a laboratory validating EpiSODIC on its own data
+
+## Changed
+
+- Without an email notification channel, the report tab's Scheduled reports says so in a plain note with a link to the Notifications guide, instead of an error
+- Without Quarto, the report tab shows a translated note with a link to the setup guide instead of a generate button that can only fail
+- The Farrington detector uses the improved method by default (Noufaily and colleagues, 2013) with `farrington.alpha` 0.01 instead of 0.05; the original method stays configurable
+- MEM opens an epidemic as soon as its threshold is crossed, without the minimum of 3 cases above it
+- One season is one epidemic: a second crossing in the same season is recorded in the existing epidemic, which returns for reassessment
+- The nowcast holds for any run schedule: the wait for the next run no longer counts as reporting delay
+- One event is one dossier, under its most specific name (MRSA, not *S. aureus*); a pathogen with a marker or on the rare-trigger list is never filed behind a broader one
+- Validation on 68 generated histories with 355 outbreaks of 3 or more cases: 83.1% found at 78% precision, F2 0.82 and F1 0.80, the highest against eight other methods at 30 settings
+- Rt is not shown for a 7-day window with fewer than 11 cases, EpiEstim's minimum for a posterior coefficient of variation of 0.3, as there the estimate is mostly its prior
+- `episodic_simulate_cases()`, `episodic_detect()`, `episodic_run_app()` and `episodic_run_cron()` are now `episodic_generator()`, `episodic_detector()`, `episodic_app()` and `episodic_cron()`
+- The role `epidemiologist` is now `assessor`
+- `EPISODIC_STYLE` holds nine colours and the font, and everything else is derived from them; the article "Styling" shows what each does
+- Buttons, fields and cards look the same on every screen, and classifications and intensity share one five-colour scale that the house colours never affect
+- Rt, tests and positivity, and the multi-year trend are drawn in the browser; the map and reports keep ggplot2
+- The automatic interpretation text is replaced by the summary at the top of each dossier
+- Each run stores summaries for the dashboard, so opening an outbreak, epidemic, institution or pathogen reads no case table: on 500,000 cases on MariaDB, switching outbreak takes about 110 ms instead of 650 ms, and 160 ms instead of 2,000 ms for three users at once
+- Reports and plugin runs render in background workers (needs mirai), so other users are not held up: 0.1 s instead of 4.2 s to switch outbreak during a render; where the workers cannot start, the dashboard runs them itself
+- Dossier tabs and panels are built only when opened
+- A detection run takes about a quarter less processing when the laboratory resends its history every run
+- The database schema restarts at version 26
+- An export carries the `marker` column and is of payload version 2; version 1 is still read
+- Detectors are named Farrington, CUSUM, Same Place, Rare and MEM; the default configuration holds commented examples of both Farrington methods
+- Virus names are in sentence case as ICTV writes them (Measles virus, Ebola virus), without "Human" where the field drops it, and a dossier's title puts the abbreviation first (RSV · Respiratory syncytial virus)
+- Consecutive runs of one detector with the same cases are one line and one bar in an outbreak's detections
+- The Streams screen names each stream's place and lists the streams by pathogen, level and place
+- Weekly y axes end on a round number at most about a quarter above the highest week, with breaks from scales, now imported
+- `episodic_demo()` runs on bundled synthetic data (about 8,000 positives over four years, with an Influenza A epidemic and running outbreaks), builds in under a minute, replays 3 days, and logs its runs beside the database
+- `episodic_demo()` names the EpiSODIC Generator, Detector and App in turn on the console, with the cases retrieved, the outbreaks and epidemics left open, and the account to sign in with
+- `episodic_cron()` logs its version and run date first, one line per phase, the case check's advisory findings in full, MEM and gate outcomes once per run instead of per stream, and ends with the run's status, its reasons and what it found
+- `episodic_check_cases()` prints its verdict first, then what was read (date range, pathogens with most cases, institutions by type, how much of each optional column is filled), each problem and piece of advice with values, rows and fix, and the next step; a missing column names a stray one that looks like it
+- `episodic_check_denominators()` and `episodic_check_institution_activity()` print the same report, reading back their own feed (dates or periods, pathogens with most tests, care lines, total tests or patient-days) and pointing to their own reference and next step; zero and negative `n_tests` and `patient_days` are separate pieces of advice that say what a run does with them
+- The bundled postcode geometry covers 7000-9999 only, keeping the package under 5 MB
+- `episodic_generator()` is the only outbreak generator, with options for background volume, baselines, pathogen copies, onset window, outbreak rate and paired seeds; the scripted `episodic_synthetic_cases()` is removed
+- `episodic_validate_detection()` and `episodic_validate_comparator()` measure on `episodic_generator()`, with `n_outbreaks = 0` as the negative control
+- The notification of new outbreaks and epidemics describes each as its dossier does: headline, key figures, a curve of its cases, context and a button to it, in the App's colours, highest priority first and grouped by pathogen, with what the run took in
+- Its subject names the signal of highest priority, Teams receives an Adaptive Card with a container per signal, and each channel's message stays within the size the channel accepts
+- `notifications.dashboard_url` must start with `http://` or `https://`; `episodic_notify_test()` and the Settings screen report one that does not, and a run then sends its notifications without links
+- An email template for new signals receives the signals as the built-in body shows them (`outbreaks`, `epidemics`, `run`, `markdown`) instead of a table of clusters
+- The email a scheduled report is attached to shows what changed since the previous report and the signal as its dossier describes it, with a plain-text part in Markdown
+- An email template renders the inside of the email's body, which EpiSODIC places in the document all its emails have (language and direction, subject, phone layout); it receives the built-in message in blocks, with the pieces to add cards of its own, and needs no internal EpiSODIC function
+- The shipped email templates keep Quarto from rewriting their tables (`html-table-processing: none`)
+- In Dutch the line list is the inventarisatielijst
+- In Dutch the Institutions screen is Zorginstellingen and the Settings screen App-instellingen, so that neither reads as the other
+- The assessment pane's suggested phrases are sentences ("7,5 keer het verwachte aantal", "betreft 1 instelling", cases among patients), with reasons such as no epidemiological link, sporadic infections, repeat samples or typing, each offered for the classifications it suits
+- A mute's end date reads as inclusive ("Gedempt t/m")
+- Text on a fill is white wherever white reaches a contrast of 3.8:1, so mid-tone blues and reds carry white instead of black
+- On the Pathogens screen a date or week outside the year of the data names its year ("30 dec. 2024", "week 43 (2024)"), and a run of weeks or seasons includes its last ("2022/2023 t/m 2024/2025")
+- A season tooltip lists the earlier seasons newest first
+- The Pathogens screen's side pane ends with the pathogen's taxonomy from domain to subspecies, family and lower in italics (a virus's every rank, as ICTV writes them), species with the genus abbreviated (*E. coli*) and a Salmonella serovar as such (*Salmonella* Kentucky), with Gram stain and morphology, oxygen tolerance or yeast, from the AMR package; a virus's realm to species and genome come from ICTV; each source is named and linked
+- EpiSODIC's pathogen catalogue holds each virus's ICTV realm, kingdom, phylum, subphylum, class, order, suborder, family, subfamily, subgenus and genome
+- The package's screenshots are of the four main screens, and `vignette("overview")` describes the dashboard as it is
+- Dutch texts no longer refer to things with a personal pronoun such as "haar", "hij" or "hem"; they name the thing, or use "die" or "het", and a thing's possessive is "zijn"
+- The Positives table of an institution states that it counts one positive per patient, per pathogen, per episode
+- MRSA and VRE have an episode of 365 days instead of 180, like the carbapenemase producers, after how long carriage lasts; the sources are in the pathogen configuration
+
+## Fixed
+
+- A report on an epidemic, and its panel on the Epidemics screen, speak of an epidemic with its E- reference, instead of an outbreak
+- Outbreak reports are entirely in the instance language, including their title, the texts Quarto adds and the right-to-left direction for Arabic; the number of cases and new cases no longer show as untranslated keys, and changes that round away are no longer listed as changes
+- Outbreak reports render where Quarto is not on the `PATH` but came with RStudio Desktop, RStudio Server or Positron, on Linux, macOS and Windows, as when the App runs under `Rscript` or as a service
+- On a phone a screen chosen in the navigation bar opens on its list, not on the pane the previous screen was left on
+- On a phone the app starts on the list too; only a `?cluster=` link opens on that cluster's dossier
+- On a phone the bars of a narrow card, such as an epidemic's care lines, were hidden behind their labels
+- The Regional signal colouring of the epicurve draws cases also in a wider signal in a colour of their own, not a second blue
+- The Chinese note on a pathogen's parameters called an episode 每集, an episode of a series; it is now 每个病程
+- On a phone every pane scrolls its last row clear of the bottom bar; the dossier and assessment panes stopped short of it
+- On a phone the Pathogens screen's switcher names its panes Trends and Properties instead of Dossier and Season
+- The rail's Bulk assessment switch stands on a row of its own, aligned with the filters, instead of wrapping to the right among them
+- Choosing a season MEM did not use in the season table draws its line, dashed
+- The label of the very high band writes its threshold with the language's decimal mark
+- Weeks of a confirmed epidemic are left out of the Farrington and CUSUM baseline instead of counted as weeks without cases
+- A season declared after an epidemic was confirmed no longer returns that epidemic's weeks to the baseline, nor hides a classification from the cool-down period
+- Weeks under test, and a stream's recorded weekly counts, keep their real number of cases inside a confirmed epidemic
+- A run says how many weeks Farrington could not judge for lack of baseline
+- An MRSA outbreak no longer appears twice, as MRSA and as *S. aureus*, nor under *S. aureus* alone when spread over several wards or because of a rise elsewhere
+- A patient delivered under both a species and its resistant name gives one dossier
+- A patient positive again after the shorter episode of a broader pathogen (*S. aureus* after MRSA) counts as a new case of it, while the narrower one keeps its episode
+- A pathogen can belong to more than one other, so a single CPE case raises the rare-pathogen alarm and counts towards its species
+- A rare-pathogen case is filed on the same institution stream as other alarms
+- An institution reporting under several care lines is one stream
+- A genus or complex's settings apply to its species and a virus's to its types, unless listed themselves
+- A concentration or growth that was not measured drops out of the priority score instead of counting as zero
+- A case count is the same on every screen and in reports, emails and plugins
+- Taxon names are italic everywhere, also abbreviated or inside a longer name; a *Salmonella* serovar stays upright and virus names are never italic
+- The confirmation question names the classification as the screen does
+- The box that closes an outbreak, ticked by a classification such as "Artefact", is unticked when another is chosen
+- US English uses "artifact" and no longer falls back to British spelling
+- The instructions `episodic_demo()` prints for re-opening the demo include `EPISODIC_GEO_DATA`, so a demo re-opened by them has its map
+- `episodic_demo()` leaves the session as it found it, unsetting variables that were not set and restoring the random state, and returns the paths of every file it left
+- `episodic_validate_detection()` closes its connections and watches each pathogen copy as a pathogen of its own when `pathogen_copies` is above 1
+- The maintainer's email address is corrected
+
 # EpiSODIC 0.29.0
 
 ## New
@@ -26,7 +164,7 @@
 
 ## Changed
 
-- EpiSODIC requires `AMR` 3.1.0.9057 or later, which translates the Gram stain and morphology the Pathogen names screen shows
+- EpiSODIC requires `AMR` 3.1.1 or later, which translates the Gram stain and morphology the Pathogen names screen shows
 - Streams are keyed on the pathogen's id (`episodic_stream.pathogen_id`), no longer on its name
 - `episodic_add_manual_cluster()` resolves its pathogen like a case's name, files the cluster under the formal name, and refuses a name that does not resolve
 - Cases are stored and counted under their pathogen's formal name (`Influenza A virus`, `Methicillin-resistant Staphylococcus aureus`), with its id in `pathogen_id` and the delivered name in `pathogen_reported`
@@ -38,7 +176,7 @@
 - A suggestion's score on the Pathogen names screen is a "Match score" linked to `AMR::as.mo()`, and the screen names the AMR package as a package wherever it is meant
 
 - The database schema starts again at version 19, the baseline from which every later schema change is migrated
-- A database from before schema version 19, or with no schema version, is refused as pre-release by `episodic_db_connect()`, `episodic_db_migrate()` and `episodic_run_cron()`, and must be recreated with `episodic_db_create()`
+- A database from before schema version 19, or with no schema version, is refused as pre-release by `episodic_db_connect()`, `episodic_db_migrate()` and `episodic_cron()`, and must be recreated with `episodic_db_create()`
 - Schema migrations 2 to 18 are removed, with the adoption of databases that carry no schema version
 - The retired table of notification settings once saved from the Settings screen, `episodic_app_config_event`, is removed, with the dashboard's move of its last row into the configuration file
 
@@ -142,7 +280,7 @@
 - `episodic_cases_export()` writes this instance's own cases for a sample-date range to an encrypted, signed export file, to recipients' public keys or with a passphrase
 - An export carries the optional case columns in `export.fields` and cuts postcodes to `export.pc_characters`; a column left out is absent from the file and recorded in it
 - `episodic_cases_import()` verifies an export file in full and returns its cases with `source_key`, `patient_key` and `lab_number` prefixed by the sender's instance identifier
-- `episodic_run_cron()` takes imported cases through its new `imports` argument and records each import against the run in `episodic_import_event`
+- `episodic_cron()` takes imported cases through its new `imports` argument and records each import against the run in `episodic_import_event`
 - An import warns, per lattice level, about cases whose postcode this instance's reference data cannot place, and keeps them
 - Export files go to and come from a file path or HTTP(S) `PUT` and `GET`, with credentials named by environment variable only
 - The admin-only Import and export screen, reached from the Instance screen, downloads an export, registers export schedules and import sources, tests their connections and shows the audit trail of every export and import
@@ -294,7 +432,7 @@
 
 - A detection run logs the time its stream loop spent per stage
 - MEM fits are cached per stream in `episodic_detector_cache` and reused only when their exact input is unchanged (schema version 8)
-- `episodic_run_cron()` migrates a database behind the installed package before running, unless `database.auto_migrate` is `false`
+- `episodic_cron()` migrates a database behind the installed package before running, unless `database.auto_migrate` is `false`
 - `episodic_db_migrate()` copies a SQLite database beside itself before the first step (`backup = TRUE`)
 - A run that refuses a database records the refusal as a failed run
 - A run that stops before it begins (database refused, case data failing its checks) sends the `run_failure` notification
@@ -525,7 +663,7 @@
 
 - The first run against a database reports the whole case history it is given, so importing years of history fills the Archive instead of leaving an empty dashboard
 - Clusters a backfill opens whose last case is past `reconciliation.stale_open_days` close in that same run, and go straight to the Archive
-- `episodic_run_cron(backfill =)` overrides that decision; `episodic_validate_detection()` passes `FALSE`, so a replay still measures detection delay rather than an import
+- `episodic_cron(backfill =)` overrides that decision; `episodic_validate_detection()` passes `FALSE`, so a replay still measures detection delay rather than an import
 - Schema version 4: `episodic_cluster.opened_in_backfill` and `episodic_detection_run.is_backfill`
 
 ## Changed
@@ -549,7 +687,7 @@
 
 ## Fixed
 
-- `episodic_run_cron()` failed on any case data at all, reading the case data itself where the check report was expected
+- `episodic_cron()` failed on any case data at all, reading the case data itself where the check report was expected
 
 # EpiSODIC 0.17.1
 
@@ -639,16 +777,16 @@
 - The dashboard sets `lang` and `dir` on the document, and the stylesheet uses logical properties, so Arabic renders right to left
 - Mail headers are RFC 2047 encoded and message bodies base64 encoded, so non-ASCII subjects and reports survive every relay
 - `episodic_demo()` configures its geography through the documented environment variables rather than relying on built-in defaults
-- `episodic_demo()` dates its run from the last day a supplied `cases` extract covers, and says so; `episodic_run_cron()` still dates every run from the system date
+- `episodic_demo()` dates its run from the last day a supplied `cases` extract covers, and says so; `episodic_cron()` still dates every run from the system date
 - An explicit YAML `null` now keeps its key during the configuration merge instead of removing it
 - Sign-in rows on the Activity screen are withheld from a reader who has not signed in
-- `episodic_run_cron(debug = TRUE)` no longer prints per-query SQL and encoding dumps; it reports phase and per-stream progress
+- `episodic_cron(debug = TRUE)` no longer prints per-query SQL and encoding dumps; it reports phase and per-stream progress
 
 ## Fixed
 
 - `same_place` and `rare_trigger` re-emitted every hit in the entire case history on every run, which reset `runs_since_detected` so `close_after_runs` could never fire and grew `episodic_detection` without bound
 - Farrington aggregated to the week containing `run_date`, testing a partial week against full-week baselines, so it was near-blind on every day except Sunday
-- `episodic_run_cron(run_date = ...)` was ignored by reconciliation, which judged staleness against the wall clock
+- `episodic_cron(run_date = ...)` was ignored by reconciliation, which judged staleness against the wall clock
 - An already-closed cluster was closed again on every subsequent run, filling `episodic_cluster_state` with duplicate closures
 - A closed cluster that was re-detected went on absorbing cases silently instead of returning to the board for reassessment
 - A merge into an already-assessed cluster did not flag it as changed since assessment
@@ -720,7 +858,7 @@
 
 ## Changed
 
-- `episodic_demo()` now takes any additional argument that `episodic_run_app()` provides
+- `episodic_demo()` now takes any additional argument that `episodic_app()` provides
 
 
 # EpiSODIC 0.13.1
@@ -735,7 +873,7 @@
 ## New
 
 - Clusters can now carry a scheduled-report subscription: an epidemiologist sets an every-N-days cadence and a list of recipient email addresses from the Reports panel, for colleagues without an EpiSODIC account (or only a viewer one) who need updates without opening the dashboard
-- `episodic_run_cron()` sends every due scheduled report after each run, as a self-contained HTML attachment through an already-configured, email-capable notification channel (SMTP, sendmail or Microsoft 365); every attempt, sent or failed, is logged
+- `episodic_cron()` sends every due scheduled report after each run, as a self-contained HTML attachment through an already-configured, email-capable notification channel (SMTP, sendmail or Microsoft 365); every attempt, sent or failed, is logged
 - A schedule sends its first report on the very next cron run, then every N days after the last successful send; it stops automatically, after one final report, once its cluster closes, merges, or is suppressed
 - Every outbreak report now shows what changed since the previous version - new cases, and the priority score, ratio and case period deltas - in Quarto callout boxes
 - New `vignette("scheduled-reports")` documenting the cadence, closure and delivery rules
@@ -941,7 +1079,7 @@
 
 ## Changed
 
-- `episodic_run_cron()` now batches writes instead of row-by-row, cutting MariaDB round trips from 12,549 to 1,868 on a synthetic run
+- `episodic_cron()` now batches writes instead of row-by-row, cutting MariaDB round trips from 12,549 to 1,868 on a synthetic run
 - Note: chunked `dbBind()` is not a true batch; single multi-row statements via new `episodic_db_write_many()` are what collapse round trips
 
 
@@ -976,7 +1114,7 @@
 
 ## Changed
 
-- `episodic_run_cron(debug = TRUE)` now logs SQL and bound parameters before each call, aiding the ongoing MariaDB crash investigation
+- `episodic_cron(debug = TRUE)` now logs SQL and bound parameters before each call, aiding the ongoing MariaDB crash investigation
 
 
 # EpiSODIC 0.8.7
@@ -1004,7 +1142,7 @@
 
 ## Changed
 
-- Reverted 0.8.5's `gc(full = TRUE)` forcing in `episodic_run_cron(debug = TRUE)`: a second lab reproduction, with that forcing in place, showed a
+- Reverted 0.8.5's `gc(full = TRUE)` forcing in `episodic_cron(debug = TRUE)`: a second lab reproduction, with that forcing in place, showed a
   `gc()` completing cleanly immediately after `episodic_growth_slope()` and then the crash landing on the very next call,
   `episodic_spatial_concentration()` - ruling out delayed-onset corruption from an earlier call and pointing at that one call on that specific data
   instead, which the extra `gc()` calls were never able to help with and were only slowing every run down (~600-1000ms added per stream, a ~5 minute
@@ -1013,7 +1151,7 @@
   locale-aware string collation - not guaranteed safe against a string whose declared encoding does not match its actual bytes, which is exactly what
   a client/server character-set mismatch can hand back from a MariaDB connection. Counts via `tabulate(match(pc, unique(pc)))` instead, which only
   ever hashes and byte-compares the strings themselves and sorts nothing but the resulting integer codes
-- `episodic_run_cron(debug = TRUE)` now dumps each reconciliation candidate's `pc` values (encoding, validity, raw bytes) immediately before
+- `episodic_cron(debug = TRUE)` now dumps each reconciliation candidate's `pc` values (encoding, validity, raw bytes) immediately before
   `episodic_spatial_concentration()` runs, in place of the removed `gc()` forcing - cheap (a handful of values at most) and aimed squarely at
   confirming or ruling out the character-encoding hypothesis above
 
@@ -1022,7 +1160,7 @@
 
 ## Changed
 
-- `episodic_run_cron(debug = TRUE)` now forces a full garbage collection (`gc(full = TRUE)`) immediately after every database round trip inside the
+- `episodic_cron(debug = TRUE)` now forces a full garbage collection (`gc(full = TRUE)`) immediately after every database round trip inside the
   per-stream reconciliation loop. A fatal crash from corrupted memory typically surfaces later than its actual cause - whenever R's own, otherwise
   lazily scheduled, garbage collector happens to stumble on the damage - so forcing one right after each call is what lets the trace log land on the
   actual culprit instead of a downstream symptom several calls away. Confirmed necessary: a lab reproduction of the ongoing MariaDB crash showed the
@@ -1066,7 +1204,7 @@
 
 ## Changed
 
-- `episodic_run_cron(debug = TRUE)` traces every sub-step inside a stream's own reconciliation (triangle update, MEM/Farrington detection, baseline
+- `episodic_cron(debug = TRUE)` traces every sub-step inside a stream's own reconciliation (triangle update, MEM/Farrington detection, baseline
   exclusion, population vector, trend caching, detection insert, and each reconciliation candidate's priority-score components) instead of only the
   stream as a whole - narrows a crash or a stall down to the exact call inside a single stream's processing, not just which stream
 
@@ -1077,9 +1215,9 @@
 
 - `episodic_check_denominators()` and `episodic_check_institution_activity()`: the same non-throwing pre-flight report `episodic_check_cases()` gives
   the case feed, now available for the optional positivity and hospital-activity feeds too
-- `episodic_run_cron()` now refuses on a malformed `institution_activity` feed before writing anything (when handed as a plain data frame), instead
+- `episodic_cron()` now refuses on a malformed `institution_activity` feed before writing anything (when handed as a plain data frame), instead
   of only mid-transaction
-- `episodic_run_cron()` writes a timestamped `message()` at every phase of a run (config resolution, DB connect, each feed load, lattice enumeration,
+- `episodic_cron()` writes a timestamped `message()` at every phase of a run (config resolution, DB connect, each feed load, lattice enumeration,
   each detector, and each stream's reconciliation), always on - useful in any interactive load-through and in a real cron job's own log. A new `debug
   = TRUE` argument adds `sessionInfo()`, package/driver versions, memory snapshots, and per-stream detail on top, for chasing a failure (including a
   crashed session) that leaves no R-level error behind
@@ -1161,7 +1299,7 @@ recreated or migrated before running against this version.
 
 - Accounts now have exactly two roles: `"epidemiologist"` (read/write) and `"viewer"` (read-only)
 - `episodic_validate_cases()` reports all problems in one error, not just the first
-- `episodic_run_cron()` checks feeds before writing and stops cleanly on failure
+- `episodic_cron()` checks feeds before writing and stops cleanly on failure
 - Status strip and Activity screen show why a run failed
 - Farrington now retests every week since the last completed run, capped at 8 weeks
 - `config$effect_size_floor` now gates new-cluster candidates against borderline signals
@@ -1181,7 +1319,7 @@ recreated or migrated before running against this version.
 - Reconciliation no longer opens duplicate dossiers for an ageing cluster
 - Translation placeholders no longer break on backslashes
 - Epidemic curve thousands separator now follows the language by default
-- `episodic_run_cron()` no longer corrupts `sample_date`/`receipt_date`/`period_start`/`period_end` when the operator supplies them as `Date` columns
+- `episodic_cron()` no longer corrupts `sample_date`/`receipt_date`/`period_start`/`period_end` when the operator supplies them as `Date` columns
   (as `episodic_case_data` explicitly allows) - RSQLite was binding them by their raw numeric epoch value instead of `YYYY-MM-DD` text, so a later
   read failed with "character string is not in a standard unambiguous format"
 - `episodic_check_cases()`'s allowed-value messages (`care_line`, `institution_type`, `sex`) now quote each value, and its `?episodic_case_data`

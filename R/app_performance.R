@@ -122,9 +122,12 @@ episodic_ui_performance_screen <- function(performance,
         shiny::tags$tbody(lapply(seq_len(nrow(by_dp)), function(i) {
           row <- by_dp[i, ]
           shiny::tags$tr(
-            shiny::tags$td(shiny::HTML(episodic_ui_code_join(row$detector))),
+            shiny::tags$td(shiny::HTML(
+              episodic_ui_detector_links(row$detector, lang = lang)
+            )),
             shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(
-              row$pathogen
+              row$pathogen,
+              lang = lang
             ))),
             shiny::tags$td(episodic_format_number(
               row$n_detections,
@@ -204,7 +207,7 @@ episodic_ui_performance_outlook <- function(outlook,
         shiny::tags$tbody(lapply(seq_len(nrow(outlook)), function(i) {
           row <- outlook[i, ]
           shiny::tags$tr(
-            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen))),
+            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen, lang = lang))),
             shiny::tags$td(episodic_format_number(row$horizon, lang = lang)),
             shiny::tags$td(episodic_tr(
               "performance.scored_value",
@@ -268,7 +271,7 @@ episodic_ui_performance_direction <- function(direction,
         shiny::tags$tbody(lapply(seq_len(nrow(direction)), function(i) {
           row <- direction[i, ]
           shiny::tags$tr(
-            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen))),
+            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen, lang = lang))),
             shiny::tags$td(episodic_tr(
               paste0("performance.quantity.", row$quantity),
               lang = lang
@@ -339,7 +342,7 @@ episodic_ui_performance_outbreak_end <- function(outbreak_end,
         shiny::tags$tbody(lapply(seq_len(nrow(outbreak_end)), function(i) {
           row <- outbreak_end[i, ]
           shiny::tags$tr(
-            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen))),
+            shiny::tags$td(shiny::HTML(episodic_ui_italicise_taxon(row$pathogen, lang = lang))),
             shiny::tags$td(episodic_tr(
               "performance.scored_value",
               n = episodic_format_number(row$n_scored, lang = lang),
@@ -539,7 +542,7 @@ episodic_performance_false_verdicts <- c("artefact", "expected_variation")
 #' The instance's overall positive predictive value, one per outbreak
 #'
 #' The figure the Instance screen's Performance card carries: of the
-#' outbreaks a detector fired on that an epidemiologist has since judged,
+#' outbreaks a detector fired on that an assessor has since judged,
 #' the share judged real. It counts each outbreak once, on its latest
 #' verdict, where the per-detector table counts every detector that
 #' flagged it, and it restricts to the same population that table does
@@ -715,7 +718,7 @@ episodic_performance_timeliness <- function(clusters, events, verdicts) {
   # median taken over the two mixed together is a number about neither.
   #
   # Only from this one measure. The two below run from `opened_at`
-  # forwards and time an epidemiologist rather than a detector, which is
+  # forwards and time an assessor rather than a detector, which is
   # as honest for a backfilled cluster as for any other. And PPV needs no
   # exclusion at all - it already counts only clusters carrying a
   # verdict, and a backfilled cluster that a person did assess is

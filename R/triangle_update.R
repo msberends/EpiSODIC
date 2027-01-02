@@ -58,14 +58,19 @@ episodic_triangle_max_lag_days <- 21L
 #' @noRd
 episodic_triangle_completeness <- function(con,
                                            stream_id,
-                                           max_lag_days = episodic_triangle_max_lag_days) {
+                                           max_lag_days = episodic_triangle_max_lag_days,
+                                           cases = NULL) {
   empty <- data.frame(lag_days = integer(0), completeness = numeric(0))
 
-  cases <- episodic_db_cases_for_stream_id(
-    con,
-    stream_id,
-    columns = c("sample_date", "first_seen_run")
-  )
+  # `cases` lets the dashboard pass the stream's cases it already holds
+  # (its sample dates and first runs); read here otherwise.
+  if (is.null(cases)) {
+    cases <- episodic_db_cases_for_stream_id(
+      con,
+      stream_id,
+      columns = c("sample_date", "first_seen_run")
+    )
+  }
   if (nrow(cases) == 0) {
     return(empty)
   }

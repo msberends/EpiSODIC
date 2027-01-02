@@ -76,7 +76,11 @@ episodic_pathogen_decisions <- function(con) {
 #' 2. A literal match (`episodic_pathogen_key()`) on one of this
 #'    instance's own pathogens, a name or alias in the catalogue, or a
 #'    name in `AMR::microorganisms`, a former name included.
-#' 3. Otherwise the name is held, with what the matcher would suggest.
+#' 3. One or more markers of the marker table followed by a species
+#'    (`"NDM-K. pneumoniae"`, `episodic_combined_read_names()`), read as
+#'    the `marker` column is: every word of the name has to be accounted
+#'    for.
+#' 4. Otherwise the name is held, with what the matcher would suggest.
 #'    A fuzzy match is never applied: no list of the words that turn a
 #'    species into a resistance group ("MRSA", "ESBL") can be complete,
 #'    so `"S. aureus MRSA"` resolved to *S. aureus* would be a quiet,
@@ -135,6 +139,18 @@ episodic_pathogen_resolve <- function(names, con = NULL, rare = character(0)) {
   out$matched_id[found] <- literal$pathogen_id[at[!is.na(at)]]
   out$method[found] <- literal$method[at[!is.na(at)]]
 
+  open <- which(!decided & is.na(out$matched_id))
+  if (length(open) > 0) {
+    combined <- episodic_combined_read_names(
+      out$reported[open],
+      con = con,
+      decisions = decisions
+    )
+    read <- !is.na(combined)
+    out$matched_id[open[read]] <- combined[read]
+    out$method[open[read]] <- "marker"
+  }
+
   matched <- !is.na(out$matched_id)
   canonical <- episodic_pathogen_canonical(out$matched_id[matched], con = con)
   out$pathogen_id[matched] <- canonical$pathogen_id
@@ -155,8 +171,18 @@ episodic_pathogen_resolve <- function(names, con = NULL, rare = character(0)) {
     if (length(rare) > 0) {
       named <- held & !is.na(out$suggestion_id)
       suggestion <- episodic_pathogen_canonical(out$suggestion_id[named], con = con)
-      out$urgent[named] <- episodic_pathogen_key(suggestion$pathogen) %in%
-        episodic_pathogen_key(rare)
+      # A case of a combined pathogen is a case of the groups its markers
+      # put it in, and one of those may be the pathogen on the list.
+      out$urgent[named] <- vapply(seq_len(nrow(suggestion)), function(i) {
+        counted <- suggestion$pathogen[i]
+        if (episodic_is_combined(suggestion$pathogen_id[i])) {
+          counted <- c(counted, episodic_pathogen_canonical(
+            episodic_combined_parents(suggestion$pathogen_id[i], con = con),
+            con = con
+          )$pathogen)
+        }
+        any(episodic_pathogen_key(counted) %in% episodic_pathogen_key(rare))
+      }, logical(1))
     }
   }
   out

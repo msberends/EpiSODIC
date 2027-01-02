@@ -57,6 +57,28 @@ test_that("episodic_app_open_clusters() lists the cluster with derived state new
   expect_equal(open$pathogen[1], "Norovirus")
 })
 
+test_that("an outbreak shows the cases filed under it, not the stored count", {
+  env <- app_read_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  # Reconciliation stores the count of its latest candidate episode, which can
+  # be lower than the cases filed over the outbreak's life.
+  DBI::dbExecute(env$con, "UPDATE episodic_cluster SET n_cases = 4")
+  # Nothing filed: the number stored is the only one there is.
+  bare_id <- episodic_db_cluster_insert(
+    env$con,
+    stream_id = env$stream_id,
+    first_day = "2025-01-01",
+    last_day = "2025-01-02",
+    n_cases = 2,
+    priority_score = 9,
+    detector_agreement = 1,
+    run_id = env$run_id
+  )
+  open <- episodic_app_open_clusters(env$con)
+  expect_equal(open$n_cases[match(c(env$cluster_id, bare_id), open$cluster_id)], c(6, 2))
+  expect_equal(episodic_cluster_object(env$con, env$cluster_id)$n_cases, 6)
+})
+
 test_that("episodic_app_open_clusters() sorts by last_day descending, not priority_score", {
   env <- app_read_setup()
   on.exit(DBI::dbDisconnect(env$con))
@@ -310,25 +332,34 @@ test_that("case-free days count from the latest run's date, not from today", {
   expect_identical(obj$case_free$since, 7L)
 })
 
-test_that("episodic_cluster_object() feeds directly into episodic_interpretation_generate() without error", {
-  env <- app_read_setup()
-  on.exit(DBI::dbDisconnect(env$con))
-  obj <- episodic_cluster_object(env$con, env$cluster_id)
-  result <- episodic_interpretation_generate(obj)
-  expect_true(length(result$text) >= 2) # at least magnitude + recommendation
-  expect_true(
-    "concentration.high" %in%
-      result$fired ||
-      "concentration.moderate" %in% result$fired
-  )
-})
-
 test_that("episodic_app_epi_curve() returns one row per day with case counts", {
   env <- app_read_setup()
   on.exit(DBI::dbDisconnect(env$con))
   curve <- episodic_app_epi_curve(env$con, env$cluster_id)
   expect_equal(sum(curve$n_cases), 6)
   expect_equal(nrow(curve), 4) # 10th through 13th
+})
+
+test_that("the line list can be filled in as an Excel file", {
+  skip_if_not_installed("openxlsx2")
+  env <- app_read_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  lines <- episodic_app_line_list_table(env$con, env$cluster_id)
+  expect_equal(lines$case_number, 1:6)
+  path <- withr::local_tempfile(fileext = ".xlsx")
+  for (lang in episodic_languages) episodic_line_list_xlsx(lines, path, lang = lang)
+  episodic_line_list_xlsx(lines, path, lang = "en")
+  read <- openxlsx2::read_xlsx(path)
+  expect_equal(names(read)[1:2], c("Case", "Lab number"))
+  expect_equal(as.Date(read[["Sample date"]]), lines$sample_date)
+  expect_true(all(is.na(read[["Date of onset"]])))
+})
+
+test_that("without openxlsx2 the line list offers CSV alone", {
+  local_mocked_bindings(episodic_excel_available = function() FALSE)
+  html <- as.character(episodic_ui_linelist_downloads(lang = "en"))
+  expect_false(grepl("linelist_xlsx", html, fixed = TRUE))
+  expect_true(grepl("linelist_csv", html, fixed = TRUE) && grepl("needs the R package openxlsx2", html, fixed = TRUE))
 })
 
 test_that("episodic_app_linelist() returns only the architecture-allowed fields", {
@@ -342,6 +373,8 @@ test_that("episodic_app_linelist() returns only the architecture-allowed fields"
       "patient_key",
       "lab_number",
       "sample_date",
+      "pathogen",
+      "marker",
       "sex",
       "age",
       "pc",
@@ -350,6 +383,10 @@ test_that("episodic_app_linelist() returns only the architecture-allowed fields"
     )
   )
   expect_equal(names(ll)[1], "patient_key")
+  # The dossier's own pathogen in every row, and no marker: nothing to show.
+  expect_false(any(
+    c("pathogen", "marker") %in% episodic_app_linelist_columns(ll, unique(ll$pathogen))
+  ))
 })
 
 test_that("episodic_app_detection_settings() reflects the cluster's detectors and pathogen config", {
@@ -976,4 +1013,18 @@ test_that("episodic_rt_unavailable_reason() names an unmeasured reporting delay 
     "panel.rt.unavailable.completeness_unknown",
     lang = "en"
   )))
+})
+
+test_that("the Streams screen names each stream's place, in order of pathogen, level and place", {
+  env <- app_read_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  screen <- episodic_app_streams_screen(env$con, lang = "en")
+  s <- screen$streams
+  expect_true("place" %in% names(s))
+  expect_false(anyNA(s$place))
+  levels <- c("pathogen_ward", "pathogen_institution", "pathogen_area", "pathogen_province", "pathogen_region")
+  key <- order(tolower(s$pathogen), match(s$level, levels), tolower(s$place))
+  expect_equal(key, seq_len(nrow(s)))
+  html <- as.character(episodic_ui_streams_screen(screen, lang = "en"))
+  expect_match(html, ">Place<", fixed = TRUE)
 })

@@ -1,0 +1,89 @@
+---
+title: "Detecting without the app"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Detecting without the app}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+<p><img src="../man/figures/episodic_detector.svg" alt="The EpiSODIC Detector" style="height: 130px;"></p>
+
+`episodic_detector()` is the EpiSODIC Detector as one function: a data frame of cases in, a data frame of outbreaks and epidemics out. It needs no database or dashboard, works with the shipped settings or your own, and sends nothing anywhere.
+
+## In short
+
+```{r}
+library(EpiSODIC)
+
+outbreaks <- episodic_detector(cases)
+```
+
+`cases` has one row per laboratory-confirmed result. Three things are required:
+
+| Column | What it holds |
+|---|---|
+| `sample_date` | the date the sample was taken |
+| `pathogen` | its name, as the laboratory writes it |
+| a place | any of `institution_display_name`, `ward` and `pc` (postcode area) |
+
+Add `patient_key` if you can: without it, a patient who is tested twice counts twice. All other columns of the [case data](https://msberends.github.io/EpiSODIC/articles/data-format.html) are used when they are there. Columns of your own are left alone.
+
+## An example
+
+Four years of simulated cases, with 40 outbreaks among them:
+
+```{r}
+cases <- episodic_generator(
+  n_rows = 4000, n_outbreaks = 40, seed = 1,
+  start_date = as.Date("2022-01-01"), end_date = as.Date("2025-12-31")
+)
+outbreaks <- episodic_detector(cases)
+
+outbreaks[15:20, c("type", "pathogen", "place", "first_day", "n_cases", "detected_on")]
+#>        type                 pathogen        place  first_day n_cases detected_on
+#> 15 outbreak Clostridioides difficile Care Home 11 2025-07-05      11  2025-07-06
+#> 16 epidemic Clostridioides difficile whole region 2025-07-03      32  2025-07-06
+#> 17 outbreak Clostridioides difficile   Hospital B 2025-07-03      21  2025-07-06
+#> 18 epidemic                Norovirus whole region 2025-08-05      46  2025-08-10
+#> 19 outbreak                Norovirus  Care Home 9 2025-08-05      29  2025-08-10
+#> 20 outbreak               Salmonella     Tynaarlo 2025-08-05       3  2025-08-10
+```
+
+By default this is the last year, week by week, as a surveillance system would have seen it: each week is judged on the cases known by then, and `detected_on` is the week an outbreak was first shown. Earlier cases serve as history. It takes a few minutes; choose another period with `from` and `to`.
+
+For the investigation of an outbreak, make its line list:
+
+```{r}
+line_list <- episodic_line_list(outbreaks[1, ], cases)
+```
+
+It has a row per case, by person, place and time, with all your own columns. What a laboratory does not know, such as the day of onset, symptoms, admission and exposures, is there as empty columns; `to_complete` sets which.
+
+`case_rows` says which rows of your data an outbreak consists of. Simulated cases say which outbreak they belong to, so the result can be compared with the truth, here for the first:
+
+```{r}
+table(cases$outbreak_id[outbreaks$case_rows[[1]]], useNA = "ifany")
+```
+
+## Only the situation today
+
+```{r}
+now <- episodic_detector(cases, weekly = FALSE)
+now[now$open, ]
+```
+
+This detects once, on the last day, and takes seconds. It looks back up to 90 days, and gives no `detected_on`.
+
+## Good to know
+
+- **History.** Improved Farrington and the Moving Epidemic Method need three years of cases. With fewer, the other detectors do the work, and a message says so.
+- **Pathogen names.** Names that are not recognised give a warning, as their cases are in no outbreak.
+- **Settings.** `config = list(farrington = list(b = 4))` changes a setting, here the years of history Improved Farrington compares with. `config` also takes the path of a configuration file, and `pathogen_config` holds settings per pathogen. The configuration of the App is only used when you give its path. [Tuning detection](https://msberends.github.io/EpiSODIC/articles/tuning-detection.html) lists them all. The validation results belong to the settings EpiSODIC ships with.
+- **To the EpiSODIC App.** With `db_path = "outbreaks.sqlite"` the database is kept, and `episodic_app("outbreaks.sqlite")` opens it in the dashboard.
+
+How the detectors work is in [Detection and reconciliation](https://msberends.github.io/EpiSODIC/articles/detection-reconciliation.html), and how well in [Measuring detection against known truth](https://msberends.github.io/EpiSODIC/articles/detection-validation.html).

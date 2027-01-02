@@ -32,7 +32,7 @@ test_that("episodic_scheduled_report_terminal() is TRUE for closed, merged and s
   ))
 })
 
-#' Test fixture: a fresh database with one epidemiologist and one
+#' Test fixture: a fresh database with one assessor and one
 #' 'manual' cluster (so no detection pipeline needs to run), with a
 #' scheduled-report subscription already set on it.
 #' @keywords internal
@@ -46,7 +46,7 @@ episodic_test_scheduled_report_fixture <- function(interval_days = 7L, channel =
     full_name = "Jane Doe",
     email = "jdoe@example.com",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
   cluster_ids <- episodic_add_manual_cluster(
     db_path = db_path,
@@ -140,6 +140,22 @@ test_that("episodic_scheduled_reports_dispatch() sends a due report and logs it 
   expect_equal(sends$status[1], "sent")
   expect_false(is.na(sends$report_id[1]))
   expect_equal(sends$final[1], 0L)
+})
+
+test_that("a report scheduled on an epidemic waits in an instance of one institution", {
+  fx <- episodic_test_scheduled_report_fixture()
+  on.exit({
+    DBI::dbDisconnect(fx$con)
+    unlink(fx$db_path)
+  })
+  DBI::dbExecute(fx$con, "UPDATE episodic_cluster SET scale = 'epidemic'")
+  run_id <- episodic_db_run_start(fx$con, host = "test", account = "test", run_date = Sys.Date())
+  fx$config$scale$single_institution <- TRUE
+  episodic_scheduled_reports_dispatch(
+    fx$con, fx$config,
+    run_id = run_id, run_date = Sys.Date(), db_path = fx$db_path, episodic_config_path = NA
+  )
+  expect_equal(nrow(episodic_db_report_subscription_sends(fx$con, fx$cluster_id)), 0L)
 })
 
 test_that("episodic_scheduled_reports_dispatch() does nothing when no subscription is due", {

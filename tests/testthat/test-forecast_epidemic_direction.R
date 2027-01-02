@@ -16,7 +16,6 @@
 #  research and it was publicly released in the hope that it will be    #
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 
-
 # A stream's case dates with `weekly` cases in each week from `from`,
 # spread over the days of the week.
 direction_case_dates <- function(from, weekly) {
@@ -313,9 +312,6 @@ test_that("a run estimates the direction of each open epidemic, keeps it per run
   expect_setequal(latest$estimates$quantity, c("growth_rate_week", "p_growing"))
   obj <- episodic_epidemic_object(con, open$cluster_id[1], lang = "en")
   expect_identical(obj$direction$run_id, last_run$run_id)
-  html <- as.character(episodic_ui_epidemic_stat_grid(obj, lang = "en"))
-  expect_match(html, "Weekly growth", fixed = TRUE)
-  expect_match(html, "chance it is growing", fixed = TRUE)
   expect_true(any(grepl("Epidemic direction: 1 of 1 open epidemic", db$log, fixed = TRUE)))
 
   scores <- episodic_epidemic_direction_scores(con)
@@ -396,61 +392,6 @@ test_that("switched off, no run estimates a direction", {
   expect_true(any(grepl("Epidemic direction switched off", db$log, fixed = TRUE)))
 })
 
-test_that("the dossier shows the direction as growth and chance past the peak, or why there is none", {
-  direction <- list(
-    status = "computed",
-    detail = NA,
-    params = list(window_start = "2025-02-10", window_end = "2025-03-03"),
-    estimates = data.frame(
-      quantity = c("growth_rate_week", "p_growing", "p_past_peak"),
-      estimate = c(log(2), 0.999, 0.004),
-      lower = c(0.5, NA, NA),
-      upper = c(0.9, NA, NA),
-      interval_level = c(0.9, NA, NA)
-    )
-  )
-  html <- paste(vapply(
-    episodic_ui_epidemic_direction_stats(direction, lang = "en"),
-    as.character,
-    character(1)
-  ), collapse = "")
-  expect_match(html, "Weekly growth", fixed = TRUE)
-  expect_match(html, "trend over 10 Feb - 9 Mar 2025", fixed = TRUE)
-  expect_match(html, "+100%", fixed = TRUE)
-  expect_match(html, "doubling about every 7 days; &gt; 99% chance it is growing", fixed = TRUE)
-  expect_match(html, "Past its peak", fixed = TRUE)
-  expect_match(html, "&lt; 1%", fixed = TRUE)
-
-  unclear <- direction
-  unclear$estimates$estimate[1] <- 0.05
-  unclear$estimates$lower[1] <- -0.1
-  unclear$estimates$upper[1] <- 0.2
-  unclear$estimates$estimate[2] <- 0.7
-  unclear$estimates <- unclear$estimates[1:2, ]
-  tiles <- episodic_ui_epidemic_direction_stats(unclear, lang = "en")
-  expect_length(tiles, 1)
-  expect_match(
-    as.character(tiles[[1]]),
-    "no clear direction (-10% to +22%); 70% chance it is growing",
-    fixed = TRUE
-  )
-
-  withheld <- list(status = "insufficient_data", detail = "weeks", params = list(), estimates = NULL)
-  tiles <- episodic_ui_epidemic_direction_stats(withheld, lang = "en")
-  expect_length(tiles, 1)
-  expect_match(as.character(tiles[[1]]), "Too few weeks reported yet", fixed = TRUE)
-  expect_length(episodic_ui_epidemic_direction_stats(NULL, lang = "en"), 0)
-
-  # Every reason and every language has its text.
-  for (lang in c("en", "nl", "de", "fr", "es", "ar", "hi", "zh")) {
-    for (detail in c("weeks", "cases", "model")) {
-      withheld$detail <- detail
-      expect_no_error(episodic_ui_epidemic_direction_stats(withheld, lang = lang))
-    }
-    expect_no_error(episodic_ui_epidemic_direction_stats(direction, lang = lang))
-  }
-})
-
 test_that("the typical past season is placed on the epidemic's own weeks, and says it is not a forecast", {
   season <- data.frame(
     onset_week_start = "2025-01-06",
@@ -474,66 +415,13 @@ test_that("the typical past season is placed on the epidemic's own weeks, and sa
   expect_identical(typical$curve$lower[1], 0)
   expect_identical(typical$n_seasons, 3L)
   expect_identical(typical$statistic, "median")
-  # The chart note names the statistic, in every language.
-  for (lang in c("en", "nl", "de", "fr", "es", "ar", "hi", "zh")) {
-    for (statistic in names(episodic_mem_typical_curves)) {
-      note <- episodic_tr(
-        "epidemics.panel.curve.typical_note",
-        seasons = "3",
-        statistic = episodic_tr(paste0("epidemics.typical_statistic.", statistic), lang = lang),
-        lang = lang
-      )
-      expect_false(grepl("{", note, fixed = TRUE), info = paste(lang, statistic))
-    }
-  }
-  expect_match(
-    episodic_tr(
-      "epidemics.panel.curve.typical_note",
-      seasons = "3",
-      statistic = episodic_tr("epidemics.typical_statistic.median", lang = "en"),
-      lang = "en"
-    ),
-    "3 past seasons (median)",
-    fixed = TRUE
-  )
-
-  html <- as.character(episodic_ui_epidemic_typical_stat(typical, lang = "en"))
-  expect_match(html, "Typical epidemic", fixed = TRUE)
-  expect_match(html, "in 3 past seasons, not a forecast", fixed = TRUE)
-  expect_match(html, "10 weeks", fixed = TRUE)
-  expect_match(html, "usually 8 to 12 weeks; this one started 2 weeks later", fixed = TRUE)
   typical$onset_shift_weeks <- -1L
-  expect_match(
-    as.character(episodic_ui_epidemic_typical_stat(typical, lang = "en")),
-    "this one started 1 week earlier",
-    fixed = TRUE
-  )
 
   # No typical season stored: nothing, never a curve of zeros.
   expect_null(episodic_epidemic_typical(season, weeks[0, ]))
   season$typical_length_weeks <- NA
   expect_null(episodic_epidemic_typical(season, weeks))
   expect_null(episodic_epidemic_typical(NULL, weeks))
-  expect_null(episodic_ui_epidemic_typical_stat(NULL, lang = "en"))
-})
-
-test_that("the weekly curve draws the typical season behind its bars only when it has one", {
-  weekly <- data.frame(
-    week_start = as.Date("2025-01-06") + 7 * 0:3,
-    n_cases = c(3, 8, 12, 9),
-    incomplete = FALSE
-  )
-  plain <- episodic_ui_pathogen_curve_chart(weekly, lang = "en")
-  weekly$typical_low <- c(NA, 1, 3, 2)
-  weekly$typical_mid <- c(NA, 4, 8, 6)
-  weekly$typical_high <- c(NA, 7, 14, 10)
-  with <- episodic_ui_pathogen_curve_chart(weekly, lang = "en")
-  geoms <- function(p) vapply(p$layers, function(l) class(l$geom)[1], character(1))
-  expect_false("GeomLine" %in% geoms(plain))
-  # Behind the bars, each line with its key.
-  expect_identical(unname(head(geoms(with), 4)), c("GeomLine", "GeomLine", "GeomLine", "GeomCol"))
-  keys <- as.character(ggplot2::get_guide_data(with, "linetype")$.label)
-  expect_identical(keys, c("Typical season", "95% interval"))
 })
 
 test_that("the Performance screen lists the direction's scores, or says there are none", {

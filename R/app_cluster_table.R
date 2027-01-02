@@ -21,7 +21,7 @@
 # appears on nearly every screen: the Archive, the Pathogen screen, two
 # panels of the dossier, the outbreak report and the notification email.
 # Written out per screen, those tables drifted - different columns,
-# different orders, an id in some and not others - so an epidemiologist
+# different orders, an id in some and not others - so an assessor
 # had to re-learn the table at every stop. Everything below exists so
 # there is one cluster table, defined once: the same spine of columns in
 # the same order, sorted the same way, with the same row behaviour.
@@ -93,7 +93,7 @@ episodic_cluster_duration_days <- function(first_day, last_day) {
 
 #' The order every cluster table is read in
 #'
-#' Most recent last case day first - the one ordering an epidemiologist
+#' Most recent last case day first - the one ordering an assessor
 #' scanning a registry actually wants, since a cluster's last case day is
 #' what says whether it is still running. Priority breaks a tie (two
 #' clusters last seen the same day: the more urgent one leads), and the
@@ -186,7 +186,7 @@ episodic_ui_cluster_col <- function(label, render) {
 
 #' A cluster table row: the id, then its cells
 #'
-#' The id leads every row on every screen - it is what an epidemiologist
+#' The id leads every row on every screen - it is what an assessor
 #' quotes in an email, reads out on the phone and searches the archive by
 #' - and the whole row is the click target that opens the dossier. A
 #' `<tr>` has no focus or activation behaviour of its own, hence
@@ -286,7 +286,7 @@ episodic_ui_cluster_table <- function(clusters,
                                       outcome = list(),
                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   # A cluster table that quietly rendered a blank column would be a table
-  # an epidemiologist reads as "no cases" or "no priority" rather than as
+  # an assessor reads as "no cases" or "no priority" rather than as
   # "this screen forgot to fetch it", so a missing column stops here.
   absent <- setdiff(episodic_cluster_table_required, names(clusters))
   if (length(absent) > 0) {
@@ -446,7 +446,7 @@ episodic_ui_cluster_table <- function(clusters,
 episodic_ui_cluster_col_pathogen <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   episodic_ui_cluster_col(
     episodic_tr("column.pathogen", lang = lang),
-    function(row) shiny::HTML(episodic_ui_italicise_taxon(row$pathogen))
+    function(row) shiny::HTML(episodic_ui_italicise_taxon(row$pathogen, lang = lang))
   )
 }
 

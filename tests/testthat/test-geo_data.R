@@ -447,7 +447,7 @@ test_that("a detection run refuses to start on a PC-to-province mapping it canno
 
   db <- tempfile(fileext = ".sqlite")
   on.exit(unlink(db), add = TRUE)
-  cases <- episodic_synthetic_cases(
+  cases <- episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 3
@@ -456,7 +456,7 @@ test_that("a detection run refuses to start on a PC-to-province mapping it canno
   # nothing is written and the run row carries the reason for the
   # Activity screen to show.
   expect_error(
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       db_path = db,
       cases = cases,
       run_date = as.Date("2024-06-30")

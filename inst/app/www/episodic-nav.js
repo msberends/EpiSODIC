@@ -241,76 +241,6 @@
     }
   }
 
-  /* The bulk-assessment bar counts the rail's own checked boxes rather
-     than holding a selection of its own, so that checking a box never
-     costs a round trip and never re-renders the rail underneath the
-     reader's scroll position. */
-  function bulkUpdate() {
-    var bar = document.getElementById("episodic-bulk-bar");
-    if (!bar) {
-      return;
-    }
-    var checked = document.querySelectorAll(".episodic-rail-select:checked");
-    bar.hidden = checked.length === 0;
-    var count = document.getElementById("episodic-bulk-count");
-    if (count) {
-      count.textContent = String(checked.length);
-    }
-  }
-
-  function checkedClusterIds() {
-    var checked = document.querySelectorAll(".episodic-rail-select:checked");
-    var ids = [];
-    for (var i = 0; i < checked.length; i++) {
-      var id = parseInt(checked[i].value, 10);
-      if (!isNaN(id)) {
-        ids.push(id);
-      }
-    }
-    return ids;
-  }
-
-  /* --------------------------------------------------------------- *
-   * The named actions                                               *
-   * --------------------------------------------------------------- */
-
-  var ACTIONS = {
-    "rail-open": function () {
-      var box = document.querySelector(".episodic-rail-open-input");
-      if (!box) {
-        return;
-      }
-      var id = parseInt(box.value, 10);
-      if (isNaN(id)) {
-        return;
-      }
-      /* An event, not a value: the same number typed twice is two
-         requests, and the second one is owed the same answer as the
-         first. The server decides whether it resolves. */
-      tellShinyEvent("rail_open_cluster", id);
-    },
-    "bulk-apply": function () {
-      var ids = checkedClusterIds();
-      if (ids.length === 0) {
-        return;
-      }
-      var verdict = document.getElementById("bulk_assess_verdict");
-      var rationale = document.getElementById("bulk_assess_rationale");
-      tellShinyEvent("bulk_assess_submit", {
-        cluster_ids: ids,
-        verdict: verdict ? verdict.value : "",
-        rationale: rationale ? rationale.value : ""
-      });
-    },
-    "bulk-clear": function () {
-      var boxes = document.querySelectorAll(".episodic-rail-select");
-      for (var i = 0; i < boxes.length; i++) {
-        boxes[i].checked = false;
-      }
-      bulkUpdate();
-    }
-  };
-
   /* --------------------------------------------------------------- *
    * One delegated listener                                          *
    * --------------------------------------------------------------- */
@@ -332,6 +262,13 @@
       ev.preventDefault();
       var view = nav.getAttribute("data-episodic-nav");
       setView(view, nav.getAttribute("data-nav") || view);
+      /* On a phone a screen opens on its first pane, the list, whatever
+         pane the previous screen was left on. Only there: between 768
+         and 1199px the rail pane is an overlay, which a change of screen
+         should not open. */
+      if (window.matchMedia && window.matchMedia("(max-width: 767px)").matches) {
+        setPane("rail");
+      }
       tellShinyView(view);
       return;
     }
@@ -343,13 +280,19 @@
       return;
     }
 
-    var action = target(ev, "[data-episodic-action]");
-    if (action) {
+    /* A detector's name: explained in a modal the server builds. Checked
+       before the cluster openers, so a name inside a row that opens
+       something is about the detector. Shiny shows one modal at a time,
+       so a name clicked in a run's modal says which run, for the way
+       back. */
+    var detector = target(ev, "[data-episodic-detector]");
+    if (detector) {
       ev.preventDefault();
-      var fn = ACTIONS[action.getAttribute("data-episodic-action")];
-      if (fn) {
-        fn();
-      }
+      var run = detector.closest("[data-episodic-run]");
+      tellShinyEvent("detector_info", {
+        detector: detector.getAttribute("data-episodic-detector"),
+        run: run ? parseInt(run.getAttribute("data-episodic-run"), 10) : null
+      });
       return;
     }
 
@@ -358,7 +301,6 @@
        row itself, rather than by stopping propagation at the checkbox,
        so the rule lives with the row that needs it. */
     if (target(ev, ".episodic-rail-select")) {
-      bulkUpdate();
       return;
     }
 
@@ -415,7 +357,7 @@
     }
     if (
       el.closest(
-        "[data-episodic-nav],[data-episodic-pane],[data-episodic-action]," +
+        "[data-episodic-nav],[data-episodic-pane]," +
           "[data-episodic-outbreak],[data-episodic-epidemic]"
       )
     ) {
@@ -439,34 +381,34 @@
     }
   }
 
+  /* The detectors modal explains all of them; the one that was clicked is
+     brought into view, and no further than that, so that one already in
+     view leaves the modal's title where it is. Once the modal is shown,
+     not before: an element that is not laid out yet has nowhere to
+     scroll to. */
+  document.addEventListener("shown.bs.modal", function (ev) {
+    var entry = ev.target && ev.target.querySelector &&
+      ev.target.querySelector('.episodic-detector-entry[aria-current="true"]');
+    if (entry) {
+      entry.scrollIntoView({ block: "nearest" });
+    }
+  });
+
   document.addEventListener("click", handle);
   document.addEventListener("keydown", handleKey);
   document.addEventListener("keydown", handleEscape);
-  document.addEventListener("change", function (ev) {
-    if (ev.target && ev.target.classList &&
-        ev.target.classList.contains("episodic-rail-select")) {
-      bulkUpdate();
-    }
-  });
-
-  /* Enter in the rail's open-by-number box. The box carries no id, so
-     Shiny does not bind it as an input and does not round-trip a number
-     nothing reads until Open is pressed. */
-  document.addEventListener("keydown", function (ev) {
-    if (ev.key !== "Enter" || !ev.target || !ev.target.classList) {
-      return;
-    }
-    if (ev.target.classList.contains("episodic-rail-open-input")) {
-      ev.preventDefault();
-      ACTIONS["rail-open"]();
-    }
-  });
-
   /* --------------------------------------------------------------- *
    * The server's side of each of the three                          *
    * --------------------------------------------------------------- */
 
   function register() {
+    /* On a phone a session starts on its first pane, the list, as a
+       screen chosen in the navigation bar does; a `?cluster=` link then
+       brings that cluster's dossier forward. Only there, for the reason
+       given at the navigation click above. */
+    if (window.matchMedia && window.matchMedia("(max-width: 767px)").matches) {
+      setPane("rail");
+    }
     if (!window.Shiny || !window.Shiny.addCustomMessageHandler) {
       return;
     }
@@ -478,19 +420,19 @@
     });
     window.Shiny.addCustomMessageHandler("episodic_epidemic", function (msg) {
       setEpidemic(msg.epidemic);
-      if (msg.epidemic !== null) {
+      if (msg.epidemic !== null && msg.open) {
         setPane("dossier");
       }
     });
     window.Shiny.addCustomMessageHandler("episodic_outbreak", function (msg) {
       setOutbreak(msg.outbreak);
       /* The same default the click-driven opener gives itself
-         (setOutbreak + setPane("dossier") together, above): a session
-         that starts, or lands on a `?cluster=` link or the Pathogen
-         screen's own opener, with a cluster already selected but no
-         pane chosen yet is one the phone tier would otherwise show
-         blank until the reader found the segmented control themselves. */
-      if (msg.outbreak !== null) {
+         (setOutbreak + setPane("dossier") together, above), for a
+         cluster opened by a `?cluster=` link or the Pathogen screen's
+         own opener. A cluster the server selected only because nothing
+         was selected (msg.open false) leaves the pane alone, so a
+         session starts on the list. */
+      if (msg.outbreak !== null && msg.open) {
         setPane("dossier");
       }
     });
@@ -528,7 +470,6 @@
       window.jQuery(document).on("shiny:value", function (ev) {
         if (ev.name === "rail_pane") {
           remarkRail();
-          bulkUpdate();
         }
       });
     }

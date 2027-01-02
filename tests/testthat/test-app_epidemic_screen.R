@@ -153,40 +153,6 @@ epidemic_obj <- function(...) {
   utils::modifyList(obj, list(...))
 }
 
-test_that("the stat grid says where the epidemic stands", {
-  html <- as.character(episodic_ui_epidemic_stat_grid(epidemic_obj(), lang = "en"))
-  expect_true(grepl("Latest complete week", html, fixed = TRUE))
-  expect_true(grepl("+20% on the week before", html, fixed = TRUE))
-  expect_true(grepl("Peak so far", html, fixed = TRUE))
-  expect_true(grepl("Latest Rt", html, fixed = TRUE))
-  expect_true(grepl("1.25", html, fixed = TRUE))
-  expect_true(grepl("95% CrI 1.05 to 1.45", html, fixed = TRUE))
-  expect_false(grepl("[[", html, fixed = TRUE))
-  # No thresholds, no intensity tile.
-  expect_false(grepl("Intensity now", html, fixed = TRUE))
-})
-
-test_that("the stat grid leaves out what it cannot compute", {
-  obj <- epidemic_obj(
-    course = episodic_epidemic_course(
-      course_weekly(c(3, 5), incomplete = c(TRUE, TRUE)),
-      "2025-12-01"
-    ),
-    rt = NULL
-  )
-  html <- as.character(episodic_ui_epidemic_stat_grid(obj, lang = "en"))
-  expect_false(grepl("Latest complete week", html, fixed = TRUE))
-  expect_false(grepl("Latest Rt", html, fixed = TRUE))
-
-  no_base <- epidemic_obj(
-    course = episodic_epidemic_course(course_weekly(c(0, 4)), "2025-12-01")
-  )
-  html <- as.character(episodic_ui_epidemic_stat_grid(no_base, lang = "en"))
-  expect_true(grepl("none the week before", html, fixed = TRUE))
-  expect_false(grepl("NaN", html, fixed = TRUE))
-  expect_false(grepl("Inf", html, fixed = TRUE))
-})
-
 test_that("the outbreaks during an epidemic are rows that open, hover and carry their state", {
   html <- as.character(episodic_ui_epidemic_during_panel(epidemic_obj(), lang = "en"))
   expect_true(grepl("episodic-row-link", html, fixed = TRUE))
@@ -268,49 +234,6 @@ test_that("an epidemic's institutions are counted from its own cases", {
   expect_equal(nrow(none), 0)
 })
 
-test_that("an epidemic's length is its own course, not the time since it began", {
-  html <- as.character(episodic_ui_epidemic_stat_grid(epidemic_obj(), lang = "en"))
-  # 15 December 2025 to 12 January 2026: five ISO weeks.
-  expect_true(grepl("5 weeks", html, fixed = TRUE))
-})
-
-test_that("a closed epidemic has no 'now': its intensity is read at the peak", {
-  thresholds <- list(
-    pre_epidemic = 5,
-    post_epidemic = 4,
-    intensity = c(medium = 10, high = 20, very_high = 30)
-  )
-  weekly <- course_weekly(c(8, 22, 12))
-  obj <- epidemic_obj(
-    closed = TRUE,
-    course = episodic_epidemic_course(weekly, "2025-12-01", thresholds)
-  )
-  html <- as.character(episodic_ui_epidemic_stat_grid(obj, lang = "en"))
-  expect_false(grepl("Latest complete week", html, fixed = TRUE))
-  expect_false(grepl("Intensity now", html, fixed = TRUE))
-  expect_true(grepl(episodic_tr("pathogen.stat.intensity", lang = "en"), html, fixed = TRUE))
-  expect_true(grepl("High", html, fixed = TRUE))
-
-  header <- as.character(episodic_ui_epidemic_header(obj, "closed", lang = "en"))
-  expect_false(grepl(">High<", header, fixed = TRUE))
-})
-
-test_that("the intensity tile names the peak only when its band differs from this week's", {
-  thresholds <- list(
-    pre_epidemic = 5,
-    post_epidemic = 4,
-    intensity = c(medium = 10, high = 20, very_high = 30)
-  )
-  at_peak <- epidemic_obj(course = episodic_epidemic_course(course_weekly(c(8, 22, 25)), "2025-12-01", thresholds))
-  html <- as.character(episodic_ui_epidemic_stat_grid(at_peak, lang = "en"))
-  expect_true(grepl("latest complete week (MEM)<", html, fixed = TRUE))
-  expect_false(grepl("peak so far", html, fixed = TRUE))
-
-  past_peak <- epidemic_obj(course = episodic_epidemic_course(course_weekly(c(8, 22, 12)), "2025-12-01", thresholds))
-  html <- as.character(episodic_ui_epidemic_stat_grid(past_peak, lang = "en"))
-  expect_true(grepl("latest complete week (MEM); peak so far: High", html, fixed = TRUE))
-})
-
 test_that("a history missing linked cases is stated, with both codes where they differ", {
   expect_null(episodic_ui_epidemic_history_problem(epidemic_obj(), lang = "en"))
 
@@ -350,55 +273,6 @@ test_that("the epidemic dossier carries its detection settings, titled for an ep
   expect_false(grepl("[[", html, fixed = TRUE))
 })
 
-test_that("the rails give 'other' a care-line chip and leave 'unknown' without one", {
-  expect_false(is.null(episodic_ui_care_line_style("other")))
-  expect_null(episodic_ui_care_line_style("unknown"))
-  expect_null(episodic_ui_care_line_style(NA_character_))
-  expect_null(episodic_ui_care_line_chip("unknown", lang = "nl"))
-})
-
-test_that("each care-line chip differs from the others in form, whatever the palette's colours", {
-  lines <- c("first", "second", "third", "other")
-  forms <- vapply(
-    lines,
-    function(l) episodic_ui_care_line_style(l)$form,
-    character(1)
-  )
-  expect_equal(length(unique(forms)), length(lines))
-  html <- vapply(
-    lines,
-    function(l) as.character(episodic_ui_care_line_chip(l, lang = "nl")),
-    character(1)
-  )
-  expect_match(html[["first"]], "episodic-chip-care-filled", fixed = TRUE)
-  expect_match(html[["other"]], "dashed", fixed = TRUE)
-  expect_match(html[["other"]], "overig", fixed = TRUE)
-})
-
-test_that("each care-line chip's text reads on the background it sits on, however pale the colour", {
-  path <- tempfile(fileext = ".yaml")
-  on.exit(unlink(path))
-  yaml::write_yaml(
-    list(components = list(care_line = list(
-      first = "#CEB9D6",
-      second = "#93984C",
-      third = "#D4C230",
-      other = "#E0E0E0"
-    ))),
-    path
-  )
-  withr::local_envvar(EPISODIC_STYLE = path)
-  pal <- episodic_palette()
-  for (line in c("first", "second", "third", "other")) {
-    style <- episodic_ui_care_line_style(line)
-    background <- style$background %||% pal$surface
-    expect_gte(episodic_colour_contrast(style$text_colour, background), 4.5)
-  }
-  # The tint is the colour itself over the panel, not a second colour.
-  tinted <- episodic_ui_care_line_style("second")
-  expect_equal(tinted$background, episodic_colour_mix(pal$surface, "#93984C", 0.2))
-})
-
 test_that("breakdown bars take the app's accent unless a caller names one", {
   rows <- data.frame(label = c("9711", "9712"), n = c(3L, 1L))
   plain <- as.character(episodic_ui_bars(rows, lang = "en"))
@@ -416,14 +290,14 @@ test_that("one accent colours every screen, and no screen is tinted", {
     collapse = "\n"
   )
   # The accent is defined once, as primary, and never per screen.
-  expect_true(grepl("--episodic-accent: var(--episodic-primary);", css, fixed = TRUE))
+  expect_true(grepl("--episodic-accent: var(--episodic-primary-bright);", css, fixed = TRUE))
   expect_false(grepl("\\[data-nav=\"[a-z]+\"\\] \\{ --episodic-accent", css))
   expect_false(grepl("--episodic-tint-", css, fixed = TRUE))
   expect_false(grepl(".episodic-screens { background", css, fixed = TRUE))
   # Nor does any section colour its navigation link.
   expect_false(grepl("nav-link[data-view=\"outbreaks\"] { box-shadow", css, fixed = TRUE))
   expect_true(grepl(
-    "background: var(--episodic-accent, var(--episodic-primary));",
+    "background: var(--episodic-accent, var(--episodic-primary-bright));",
     css,
     fixed = TRUE
   ))

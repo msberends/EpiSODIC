@@ -39,9 +39,38 @@
 #
 #   EPISODIC_VALIDATION_QUICK=true Rscript data-raw/validation/run_study.R
 #
-# It writes nothing outside data-raw/validation/results/ and touches no
-# database but the throwaway SQLite files each replicate creates and
-# removes for itself.
+# It writes nothing outside data-raw/validation/ and touches no database
+# but the throwaway SQLite files each replicate creates and removes for
+# itself. An interrupted run continues where it stopped when the same
+# command is given again. What it says is also in results/run_study.log.
+
+if (!file.exists(file.path("data-raw", "validation", "run_study.R"))) {
+  stop("Run run_study.R from the package root.", call. = FALSE)
+}
+
+# Every package that is missing or too old, named at once, before
+# anything runs. The packages only the tables and figures need can be
+# installed after the study, and are named without stopping it.
+local({
+  imports <- strsplit(gsub("\\s+", " ", read.dcf("DESCRIPTION", "Imports")[1]), ", ?")[[1]]
+  minimum <- ifelse(grepl("(", imports, fixed = TRUE), gsub("^.*>= ?|\\).*$", "", imports), "0")
+  names(minimum) <- trimws(sub(" ?\\(.*$", "", imports))
+  extra <- c("pkgload", "future", "future.apply", "parallelly", "scanstatistics")
+  minimum <- c(minimum, stats::setNames(rep("0", length(extra)), extra))
+  absent <- function(package, at_least = "0") {
+    !requireNamespace(package, quietly = TRUE) || utils::packageVersion(package) < at_least
+  }
+  wanted <- names(minimum)[mapply(absent, names(minimum), minimum)]
+  if (length(wanted) > 0) {
+    versions <- ifelse(minimum[wanted] == "0", "", paste0(" (>= ", minimum[wanted], ")"))
+    message("The study cannot run without: ", paste0(wanted, versions, collapse = ", "), ".")
+  }
+  later <- Filter(absent, c("gt", "webshot2", "survival", "patchwork", "ggrepel", "ragg"))
+  if (length(later) > 0) {
+    message("The tables and figures made after the study need: ", paste(later, collapse = ", "), ".")
+  }
+  if (length(wanted) > 0) quit(save = "no", status = 1)
+})
 
 suppressMessages(pkgload::load_all(quiet = TRUE))
 
@@ -55,40 +84,64 @@ options(warn = 2)
 
 quick <- tolower(Sys.getenv("EPISODIC_VALIDATION_QUICK")) %in% c("true", "1", "yes")
 
+# The rehearsal: every scenario at the size of the study, on one or two
+# development histories. A fault in the last scenario then costs minutes
+# instead of a study, and seeds. It measures nothing. Both it and the
+# quick run write to the same results folder as the study: run them in a
+# checkout of their own.
+rehearsal <- tolower(Sys.getenv("EPISODIC_VALIDATION_REHEARSAL")) %in% c("true", "1", "yes")
+if (quick && rehearsal) stop("Set EPISODIC_VALIDATION_QUICK or EPISODIC_VALIDATION_REHEARSAL, not both.", call. = FALSE)
+trial <- quick || rehearsal
+
 # A three-hour script that cannot resume loses three hours to any
 # interruption, and to any mistake found in the last scenario. Each
 # scenario's full result is saved under results/raw/ and reused if it is
 # already there.
 #
-# The cache is keyed on the file name alone, and knows nothing about the
-# package code that produced it. So it is only safe while the code has not
-# moved: change anything under R/ and the scenarios that exercise it must
-# be re-run. Delete results/raw/, or set EPISODIC_VALIDATION_FRESH=true,
-# which ignores the cache entirely. The committed CSVs must always be
-# reproducible by a fresh run, so a fresh run is what settles any
-# disagreement.
+# results/raw/cache.txt names the code and the kind of run the cache came
+# from. A cache of other code, or of a rehearsal, is refused rather than
+# read: delete results/raw/, or set EPISODIC_VALIDATION_FRESH=true, which
+# empties it. The committed CSVs must always be reproducible by a fresh
+# run, so a fresh run is what settles any disagreement.
 fresh <- tolower(Sys.getenv("EPISODIC_VALIDATION_FRESH")) %in% c("true", "1", "yes")
+
+# The study's histories are new to the version it measures. After any
+# change to detection, move `first_seed` past every seed in
+# study_seeds.csv: the study then runs on newly generated outbreaks, for
+# EpiSODIC and every comparator. The check below the study's settings
+# refuses anything else.
+first_seed <- 103L
+
+# The histories of the main design, and so of every comparator and of the
+# drop-one scenarios. Set by the maintainer on 28 December 2026, before
+# the study. At six outbreaks each, 68 histories hold 408 outbreaks, of which about
+# 64% have 5 or more cases; the exact 95% interval of the share found is
+# then about 6 percentage points wide in that group (HANDOVER.md, 0.9.1a).
+n_histories <- 68L
+
+# The other scenarios explain the main one and use its first histories:
+# n_secondary for the robustness and density scenarios, n_curve for the
+# operating points and the alarm burden.
+n_secondary <- 10L
+n_curve <- 5L
 
 study <- list(
   # Pinned, not Sys.Date(): the generator anchors its seasons and its
   # outbreaks to the end of the window, so a study run on a different day
   # is a different study. Move it deliberately, and re-run everything.
   end_date = as.Date("2026-06-28"),
-  # Seeds are the replicates. One realisation of a stochastic generator
-  # is an anecdote. Thirty-four seeds of six generated outbreaks each is
-  # 204 seeded outbreaks, so a pooled proportion moves in steps of 0.49
-  # percentage points and can carry one decimal; 33 seeds (198) cannot.
-  seeds = if (quick) 1:2 else 1:34,
+  # Seeds are the replicates: one realisation of a stochastic generator is
+  # an anecdote.
+  seeds = if (trial) 1001:1002 else first_seed + seq_len(n_histories) - 1L,
   # The robustness scenarios (other baselines, the second region, the
   # seeding densities) are compared with the main scenario on these same
-  # seeds, paired: one seed gives the same generated outbreaks whatever
-  # the baseline. Their purpose is a contrast, not a headline.
-  secondary_seeds = if (quick) 1 else 1:10,
-  # Outbreaks drawn per history from the generative model. Predictive
-  # value depends on this and is reported beside it; sensitivity and
-  # false alarms per stream-week do not.
-  # The smoke test's onset window is two weeks, too short to place twelve
-  # outbreaks without two of one pathogen overlapping.
+  # seeds, paired: one seed gives the same outbreaks, of the same size and
+  # on the same days, whatever the baseline or the region. Their purpose is
+  # a contrast, not a headline.
+  secondary_seeds = if (trial) 1001 else first_seed + seq_len(n_secondary) - 1L,
+  # Outbreaks per history. Predictive value depends on this and is reported
+  # beside it; sensitivity and false alarms per stream-week do not. Fewer
+  # in the smoke test, whose outbreaks all begin within a week.
   density = if (quick) c(half = 1, single = 2, double = 4) else c(half = 3, single = 6, double = 12),
   # Farrington needs (b + 1) * 52 weeks and MEM two seasons, so an
   # evaluation window starting before that measures the warm-up rather
@@ -98,11 +151,11 @@ study <- list(
   # Fewer seeds for the sweeps: they multiply the number of replays by
   # the number of operating points, and their purpose is the shape of a
   # curve rather than a precise point on it.
-  sweep_seeds = if (quick) 1 else 1:5,
+  sweep_seeds = if (trial) 1001 else first_seed + seq_len(n_curve) - 1L,
   # The alarm-burden scenarios: how false alarms grow with the number of
   # pathogens watched, and with a nightly schedule retesting a week as
   # its late results arrive. Both on histories with nothing seeded.
-  burden_seeds = if (quick) 1 else 1:5,
+  burden_seeds = if (trial) 1001 else first_seed + seq_len(n_curve) - 1L,
   pathogen_copies = if (quick) c(1, 2) else c(1, 2, 4, 8),
   # Mean days from sampling to a result in the extract. An assumption,
   # not a measurement: two to three days is typical of culture, less of
@@ -117,80 +170,102 @@ raw_dir <- file.path(results_dir, "raw")
 dir.create(raw_dir, recursive = TRUE, showWarnings = FALSE)
 
 started <- Sys.time()
+log_file <- file.path(results_dir, "run_study.log")
 # To stderr, which is unbuffered and which forked workers share with
-# this session: a replicate's line appears in the log the moment it
+# this session, and to the log: a replicate's line appears the moment it
 # finishes, not when its worker's captured output is relayed.
 say <- function(...) {
-  cat(
-    file = stderr(),
-    format(Sys.time(), "%H:%M:%S"),
-    sprintf("[%6.1f min] ", as.numeric(Sys.time() - started, units = "mins")),
-    ..., "\n",
-    sep = ""
+  line <- paste0(
+    format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
+    sprintf(" [%6.1f min] ", as.numeric(Sys.time() - started, units = "mins")),
+    ...
   )
+  cat(line, "\n", file = stderr(), sep = "")
+  cat(line, "\n", file = log_file, sep = "", append = TRUE)
 }
-
-# --------------------------------------------------------------------
-# Dispersing the outbreaks across the evaluation window
-#
-# All six are anchored to the end of the generated window by default, so
-# they sit in its last few months. A prospective evaluation of a 26-week
-# window in which every outbreak starts in the last eight of them is
-# measuring those eight weeks. `outbreak_offsets` moves each one back,
-# and the offsets are computed rather than written down: each outbreak's
-# first case falls a different number of days before its own anchor, and
-# that number is a property of the generator, not something a script
-# should be carrying a copy of.
-# --------------------------------------------------------------------
-window_days <- 7 * (study$evaluation_weeks - 1)
-probe <- episodic_synthetic_cases(
-  start_date = study$end_date - 6 * 365,
-  end_date = study$end_date,
-  seed = min(study$seeds)
+# An error ends the run, and is the last line of the log.
+options(error = quote({
+  say("STOPPED: ", trimws(geterrmessage()))
+  quit(save = "no", status = 1)
+}))
+say(
+  "started", if (quick) " (smoke test)" else if (rehearsal) " (rehearsal)" else "",
+  ", EpiSODIC ", utils::packageVersion("EpiSODIC"), ", ", R.version.string
 )
-spans <- episodic_synthetic_ground_truth(probe)$outbreaks
-spans$lead <- as.numeric(study$end_date - spans$first_day)
-spans <- spans[order(-spans$lead), ]
 
-# Evenly spaced nominal start days, longest-leading outbreak first, with
-# a margin at each end so a seed whose draws run a little longer than the
-# probe's still lands inside the window, and never earlier than the
-# outbreak's own span allows.
-margin <- 7
-fits <- window_days - margin >= max(spans$lead) + margin
-if (fits) {
-  starts <- pmax(
-    seq(window_days - margin, margin, length.out = nrow(spans)),
-    spans$lead + margin
-  )
-  offsets <- round(starts - spans$lead)
-  names(offsets) <- spans$outbreak_id
-  say("outbreak offsets (days back from end_date): ", paste(
-    names(offsets), offsets,
-    sep = "=", collapse = ", "
+# --------------------------------------------------------------------
+# Never the same histories for two versions
+#
+# study_seeds.csv holds every range of seeds a study was started on, with
+# a digest of the code and shipped configuration it measured. Seeds are
+# spent when a study starts on them, not when it ends: a run that was
+# stopped has been seen. A range spent on other code is refused; the same
+# code may resume or repeat its own. Rows are only ever added. For the
+# versions up to 0.28.0 `started` is the day the results were committed.
+# --------------------------------------------------------------------
+study_code <- local({
+  # The digest develop.R names its cache by, so a study can be traced to
+  # the development round that settled its configuration.
+  files <- sort(c(
+    list.files("R", pattern = "[.]R$", full.names = TRUE),
+    list.files(file.path("inst", c("config", "pathogens", "sql")), full.names = TRUE),
+    # What the generator draws outbreaks from.
+    file.path("inst", "extdata", "outbreak_parameters.csv")
   ))
-} else if (quick) {
-  # The smoke test's window is far too short to disperse anything: the
-  # propagated outbreak alone spans about 110 days by construction. It
-  # runs anchored, which exercises every scenario and measures nothing.
-  offsets <- NULL
-  say(
-    "NOTE: quick mode - the ", window_days, "-day window cannot hold the ",
-    max(spans$lead), "-day span of '", spans$outbreak_id[1], "', so every ",
-    "outbreak stays anchored to end_date. The timeliness figures this ",
-    "produces are meaningless; it is a smoke test."
-  )
-} else {
-  stop(
-    "The evaluation window is ", window_days, " days, and '",
-    spans$outbreak_id[1], "' alone spans ", max(spans$lead),
-    " days, so the outbreaks cannot be dispersed inside it. Raise ",
-    "evaluation_weeks to at least ",
-    ceiling((max(spans$lead) + 2 * margin) / 7) + 1,
-    ".",
-    call. = FALSE
-  )
+  listing <- tempfile()
+  on.exit(unlink(listing))
+  writeLines(unname(tools::md5sum(files)), listing)
+  substr(unname(tools::md5sum(listing)), 1, 10)
+})
+if (!trial) {
+  seeds_file <- file.path("data-raw", "validation", "study_seeds.csv")
+  spent <- utils::read.csv(seeds_file, stringsAsFactors = FALSE)
+  range_now <- range(study$seeds)
+  if (range_now[2] > 1000) {
+    stop("Study seeds end at 1000: seeds from 1001 upwards are for development.", call. = FALSE)
+  }
+  overlap <- spent$first_seed <= range_now[2] & spent$last_seed >= range_now[1]
+  other <- overlap & spent$code != study_code
+  if (any(other)) {
+    stop(
+      "Seeds ", range_now[1], " to ", range_now[2], " were used for ",
+      paste(unique(spent$version[other]), collapse = ", "), ", and the code has changed since. ",
+      "A changed version is studied on new histories: set `first_seed` to ",
+      max(spent$last_seed) + 1L, " or higher.",
+      call. = FALSE
+    )
+  }
+  if (!any(overlap)) {
+    utils::write.table(
+      data.frame(
+        first_seed = range_now[1], last_seed = range_now[2],
+        version = as.character(utils::packageVersion("EpiSODIC")),
+        code = study_code, started = format(Sys.Date())
+      ),
+      seeds_file,
+      sep = ",", row.names = FALSE, col.names = FALSE, append = TRUE
+    )
+    say("seeds ", range_now[1], " to ", range_now[2], " recorded in ", seeds_file, " for code ", study_code)
+  }
 }
+
+# The cache, tied to the code and the kind of run that filled it.
+cache_file <- file.path(raw_dir, "cache.txt")
+cache_key <- paste(study_code, if (quick) "smoke test" else if (rehearsal) "rehearsal" else "study")
+if (fresh) {
+  unlink(c(file.path(raw_dir, "units"), list.files(raw_dir, "[.]rds$", full.names = TRUE), cache_file), recursive = TRUE)
+}
+if (length(list.files(raw_dir, "[.]rds$", recursive = TRUE)) > 0) {
+  found <- if (file.exists(cache_file)) readLines(cache_file, 1) else "code not recorded"
+  if (!identical(found, cache_key)) {
+    stop(
+      raw_dir, " holds results of other code or another kind of run (", found, "; this is ",
+      cache_key, "). Delete that folder, or set EPISODIC_VALIDATION_FRESH=true to have it emptied.",
+      call. = FALSE
+    )
+  }
+}
+writeLines(cache_key, cache_file)
 
 # --------------------------------------------------------------------
 # The scenarios
@@ -204,39 +279,31 @@ if (fits) {
 # replicates back together into exactly the result one call over all
 # its seeds returns.
 #
-# The headline is measured on outbreaks drawn from a generative model
-# that encodes no detector's trigger condition (generated_outbreaks).
-# The six reference shapes, each written for one detector, are a
-# scenario of their own, reported shape by shape, and are not the basis
-# of any pooled figure.
+# Every history comes from episodic_generator(), whose outbreaks are
+# sized, timed and spread after published surveillance and encode no
+# detector's trigger condition.
 # --------------------------------------------------------------------
 specs <- list()
 declare <- function(name, fun, seeds, ...) {
   specs[[name]] <<- list(name = name, fun = fun, seeds = seeds, args = list(...))
 }
-generated <- list(outbreaks = FALSE, generated_outbreaks = study$density[["single"]])
-declare_generated <- function(name, fun, seeds, ...) {
-  do.call(declare, c(list(name, fun, seeds), generated, list(...)))
+declare_seeded <- function(name, fun, seeds, ...) {
+  declare(name, fun, seeds, n_outbreaks = study$density[["single"]], ...)
 }
 
-declare_generated("main", "detection", study$seeds)
-
-# The six reference shapes, dispersed across the window. RARE is in here
-# as the functional check of rare_trigger it is, and the summary gives
-# the pooled proportion with and without it.
-declare("reference_shapes", "detection", study$seeds, outbreak_offsets = offsets)
+declare_seeded("main", "detection", study$seeds)
 
 # The negative control: the same endemic history with nothing seeded in
 # it. On seeded data every "false" alarm might be a real cluster the
 # generator produced by chance, so this is the only clean specificity
 # measurement available.
-declare("negative_control", "detection", study$seeds, outbreaks = FALSE)
+declare("negative_control", "detection", study$seeds, n_outbreaks = 0)
 
 # Drop-one. Which detector fired first answers "who got there first",
 # not "what does each channel add": two detectors may both find an
 # outbreak, and the loser looks worthless until you remove the winner.
 for (dropped in episodic_validation_detectors()) {
-  declare_generated(
+  declare_seeded(
     paste0("drop_", dropped), "detection", study$seeds,
     detectors = setdiff(episodic_validation_detectors(), dropped)
   )
@@ -245,17 +312,17 @@ for (dropped in episodic_validation_detectors()) {
 # Seeding density. Predictive value depends on how many true outbreaks a
 # history holds, so it is shown at half and double the single density
 # (whose own figure, for the same seeds, is read off `main`). The
-# generated outbreaks nest: a double-density history holds the
+# outbreaks nest: a double-density history holds the
 # single-density one's outbreaks and as many again.
 for (density in c("half", "double")) {
   declare(
     paste0("density_", density), "detection", study$secondary_seeds,
-    outbreaks = FALSE, generated_outbreaks = study$density[[density]]
+    n_outbreaks = study$density[[density]]
   )
 }
 
 # Baselines that break what the statistical detectors assume, one at a
-# time, on the same generated outbreaks as `main`: overdispersed counts,
+# time, on the same outbreaks as `main`: overdispersed counts,
 # a trend, holiday dips, a second winter wave, and results arriving days
 # after sampling.
 robustness <- list(
@@ -267,33 +334,25 @@ robustness <- list(
   geography_metropolitan = list(geography = "metropolitan")
 )
 for (name in names(robustness)) {
-  do.call(declare_generated, c(list(name, "detection", study$secondary_seeds), robustness[[name]]))
+  do.call(declare_seeded, c(list(name, "detection", study$secondary_seeds), robustness[[name]]))
 }
 # The second region's own negative control: its alarm rate on nothing.
 declare(
   "geography_metropolitan_control", "detection", study$secondary_seeds,
-  outbreaks = FALSE, geography = "metropolitan"
+  n_outbreaks = 0, geography = "metropolitan"
 )
 
-# The comparators, on the same generated histories. Two settings of the
-# naive same-place rule, not one: three cases within seven days is the
-# obvious trivial rule, three within fourteen what `same_place` itself is
-# configured to do. The weekly-count methods are run at every lattice
-# level as well as catchment-wide, so none loses merely by watching one
-# series per pathogen, and the space-time scan statistic is the
-# established method for a geographic lattice.
-comparators <- list(
-  comparator_same_place_7 = list(method = "same_place", n_cases = 3, k_days = 7),
-  comparator_same_place_14 = list(method = "same_place", n_cases = 3, k_days = 14),
-  comparator_scan = list(method = "scan")
+# The comparators, on the same generated histories: every setting in
+# comparator_settings.R, the weekly-count methods at every other lattice
+# level as well, so none loses merely by watching one series per
+# pathogen, or by the setting chosen for it.
+source(file.path("data-raw", "validation", "comparator_settings.R"))
+comparators <- c(
+  lapply(comparator_settings, function(x) c(list(method = x$method), x$args)),
+  lapply(comparator_level_settings, function(x) c(list(method = x$method, level = x$level), x$args))
 )
-for (method in episodic_validation_series_methods()) {
-  for (level in c("region", "area", "institution", "ward")) {
-    comparators[[paste("comparator", method, level, sep = "_")]] <- list(method = method, level = level)
-  }
-}
 for (name in names(comparators)) {
-  do.call(declare_generated, c(list(name, "comparator", study$seeds), comparators[[name]]))
+  do.call(declare_seeded, c(list(name, "comparator", study$seeds), comparators[[name]]))
 }
 
 # And some of them on a history with nothing seeded in it, so their
@@ -304,7 +363,7 @@ for (name in c("comparator_same_place_14", "comparator_shewhart_region", "compar
     c(
       list(paste0(name, "_control"), "comparator", study$seeds),
       comparators[[name]],
-      list(outbreaks = FALSE)
+      list(n_outbreaks = 0)
     )
   )
 }
@@ -319,7 +378,7 @@ for (name in c("comparator_same_place_14", "comparator_shewhart_region", "compar
 for (copies in study$pathogen_copies) {
   declare(
     paste0("burden_pathogens_x", copies), "detection", study$burden_seeds,
-    outbreaks = FALSE, pathogen_copies = copies
+    n_outbreaks = 0, pathogen_copies = copies
   )
 }
 
@@ -329,11 +388,11 @@ for (copies in study$pathogen_copies) {
 # delayed histories: the difference is what the retesting costs.
 declare(
   "burden_delay_weekly", "detection", study$burden_seeds,
-  outbreaks = FALSE, reporting_delay_days = study$reporting_delay_days
+  n_outbreaks = 0, reporting_delay_days = study$reporting_delay_days
 )
 declare(
   "burden_delay_nightly", "detection", study$burden_seeds,
-  outbreaks = FALSE, reporting_delay_days = study$reporting_delay_days,
+  n_outbreaks = 0, reporting_delay_days = study$reporting_delay_days,
   run_interval_days = 1L
 )
 
@@ -343,27 +402,27 @@ declare(
 # outbreaks. It is not a licence to move the shipped defaults.
 #
 # The shipped configuration is one point, run once, and belongs to both
-# curves: it is farrington alpha 0.05 and same_place 3-in-14 at the same
+# curves: it is farrington alpha 0.01 and same_place 3-in-14 at the same
 # time. Listing it under each heading would run the identical
 # configuration twice and put two identical points on the plot.
 operating_points <- list(
   list(
     key = "shipped",
     dimension = "shipped",
-    label = "shipped defaults (alpha 0.05, same_place 3 in 14)",
+    label = "shipped defaults (alpha 0.01, same_place 3 in 14)",
     config = NULL
   ),
   list(
-    key = "farrington_alpha_001",
+    key = "farrington_alpha_0001",
     dimension = "farrington.alpha",
-    label = "farrington alpha 0.01",
-    config = list(farrington = list(alpha = 0.01))
+    label = "farrington alpha 0.001",
+    config = list(farrington = list(alpha = 0.001))
   ),
   list(
-    key = "farrington_alpha_010",
+    key = "farrington_alpha_005",
     dimension = "farrington.alpha",
-    label = "farrington alpha 0.10",
-    config = list(farrington = list(alpha = 0.10))
+    label = "farrington alpha 0.05",
+    config = list(farrington = list(alpha = 0.05))
   ),
   list(
     key = "same_place_2_in_14",
@@ -385,7 +444,7 @@ operating_points <- list(
   )
 )
 for (point in operating_points) {
-  declare_generated(
+  declare_seeded(
     paste0("sweep_", point$key), "detection", study$sweep_seeds,
     config = point$config
   )
@@ -465,7 +524,7 @@ units <- Filter(
   units
 )
 
-# Longest first, so the slowest replicates do not start last and hold
+# Longest first within each part, so the slowest replicates do not start last and hold
 # the study open with every other worker idle. Relative cost only, from
 # a timed run: a replicate costs about its number of pathogen copies
 # times its number of runs, and a comparator, which replays no detection
@@ -474,15 +533,30 @@ unit_cost <- function(u) {
   spec <- specs[[u$name]]
   if (spec$fun == "comparator") {
     # A comparator replays no detection run: a few seconds, except the
-    # scan, whose 999 Monte Carlo replicates per pathogen per run make it
-    # dearer than a detection replay.
-    return(if (identical(spec$args$method, "scan")) 0.25 else 0.05)
+    # scan, with its 999 Monte Carlo replicates per pathogen per run, and
+    # Farrington, which fits a model per stream per run and so costs more
+    # than a detection replay where there are many streams.
+    return(switch(spec$args$method,
+      scan = 0.6,
+      farrington = if (grepl("_(institution|ward)", u$name)) 3 else 0.6,
+      0.05
+    ))
   }
   copies <- if (is.null(spec$args$pathogen_copies)) 1 else spec$args$pathogen_copies
   interval <- if (is.null(spec$args$run_interval_days)) 7 else spec$args$run_interval_days
   copies * 7 / interval
 }
-units <- units[order(-vapply(units, unit_cost, numeric(1)))]
+# The headline first: EpiSODIC's main scenario and the comparators on the
+# same outbreaks are what a version is judged on, and everything else
+# explains them. Their replicates can be read from the cache while the
+# rest still runs.
+is_headline <- function(u) {
+  u$name == "main" || (startsWith(u$name, "comparator_") && !endsWith(u$name, "_control"))
+}
+units <- units[order(
+  !vapply(units, is_headline, logical(1)),
+  -vapply(units, unit_cost, numeric(1))
+)]
 unit_paths <- vapply(units, function(u) unit_path(u$name, u$seed), character(1))
 say(length(units), " replicate(s) to run, over ", length(pending), " scenario(s)")
 
@@ -568,13 +642,18 @@ collect <- function(named_results, part) {
 
 all_results <- c(scenarios, sweep)
 write_csv <- function(df, file) {
-  utils::write.csv(df, file.path(results_dir, file), row.names = FALSE)
+  path <- file.path(results_dir, file)
+  # Compressed when the name says so; read.csv() reads it as it is.
+  target <- if (endsWith(file, ".gz")) gzfile(path, "w") else file(path, "w")
+  on.exit(close(target))
+  utils::write.csv(df, target, row.names = FALSE)
   say("wrote ", file, " (", nrow(df), " rows)")
 }
 
 write_csv(collect(all_results, "summary"), "summary.csv")
 write_csv(collect(all_results, "outbreaks"), "outbreaks.csv")
-write_csv(collect(all_results, "clusters"), "clusters.csv")
+# Compressed: at 68 histories it is above the 100 MB GitHub accepts.
+write_csv(collect(all_results, "clusters"), "clusters.csv.gz")
 write_csv(collect(all_results, "runs"), "runs.csv")
 
 headline <- function(result, metric, group, column = "estimate") {
@@ -679,7 +758,7 @@ threshold_rows <- do.call(rbind, lapply(seq_len(nrow(threshold_grid)), function(
     min_precision = threshold_grid$min_precision[i]
   )
   kept <- rematched$summary[
-    rematched$summary$group_type %in% c("overall", "outbreak_shape", "reconciliation"),
+    rematched$summary$group_type %in% c("overall", "reconciliation"),
   ]
   cbind(
     min_recall = threshold_grid$min_recall[i],
@@ -691,23 +770,22 @@ threshold_rows <- do.call(rbind, lapply(seq_len(nrow(threshold_grid)), function(
 write_csv(threshold_rows, "threshold_sensitivity.csv")
 
 # Sensitivity as curves along each axis of the outbreak design, for
-# EpiSODIC and every method measured on the same generated outbreaks.
-# Bins run below and well past every rule's threshold.
+# EpiSODIC and every method measured on the same outbreaks. Bins run
+# below and well past every rule's threshold, and the last has no end.
 axes <- list(
-  n_cases = c(2, 3, 5, 10, 20, 61),
-  duration_days = c(1, 8, 15, 29, 57, 86),
-  n_places = c(1, 2, 4, 8, 21),
-  n_institutions = c(1, 2, 4, 8, 21),
+  n_cases = c(2, 3, 5, 10, 20, Inf),
+  duration_days = c(1, 8, 15, 29, 57, Inf),
+  n_places = c(1, 2, 4, 8, Inf),
+  n_institutions = c(1, 2, 4, 8, Inf),
   excess_catchment = c(0, 0.5, 1, 2, 4, Inf),
-  excess_local = c(0, 10, 30, 100, 300, Inf),
-  setting = NULL
+  excess_local = c(0, 10, 30, 100, 300, Inf)
 )
-generated_design <- names(scenarios)[vapply(
+seeded <- names(scenarios)[vapply(
   scenarios,
-  function(r) isTRUE(r$meta$generated_outbreaks > 0),
+  function(r) isTRUE(r$meta$outbreaks_per_history > 0),
   logical(1)
 )]
-curves <- do.call(rbind, lapply(generated_design, function(name) {
+curves <- do.call(rbind, lapply(seeded, function(name) {
   result <- scenarios[[name]]
   do.call(rbind, lapply(names(axes), function(axis) {
     curve <- episodic_validation_sensitivity_curve(result$outbreaks, axis, axes[[axis]])
@@ -770,7 +848,7 @@ density <- do.call(rbind, list(
 write_csv(density, "density.csv")
 
 # Robustness: each baseline variant and the second region against `main`
-# on the same seeds, which carry the same generated outbreaks.
+# on the same seeds, which carry the same outbreaks.
 robust <- do.call(rbind, c(
   list(headline_row("main (same seeds)", main_secondary)),
   lapply(c(names(robustness), "geography_metropolitan_control"), function(name) {
@@ -788,16 +866,6 @@ drop_one <- do.call(rbind, lapply(episodic_validation_detectors(), function(drop
   scenario <- scenarios[[paste0("drop_", dropped)]]
   base_sensitivity <- headline(scenarios$main, "sensitivity", "all outbreaks")
   without_sensitivity <- headline(scenario, "sensitivity", "all outbreaks")
-  by_setting <- vapply(
-    sort(unique(scenarios$main$outbreaks$setting)),
-    function(setting) {
-      with_it <- scenarios$main$outbreaks
-      without <- scenario$outbreaks
-      sum(with_it$detected[with_it$setting == setting]) -
-        sum(without$detected[without$setting == setting])
-    },
-    numeric(1)
-  )
   data.frame(
     detector_removed = dropped,
     config_hash = scenario$meta$config_hash,
@@ -818,13 +886,6 @@ drop_one <- do.call(rbind, lapply(episodic_validation_detectors(), function(drop
     false_alarm_count_without = headline(scenario, "false_alarms", "all clusters raised", "numerator"),
     stream_weeks_with = scenarios$main$meta$n_stream_weeks,
     stream_weeks_without = scenario$meta$n_stream_weeks,
-    # Outbreaks no longer found, by setting, in seed-detections.
-    detections_lost_by_setting = paste(
-      names(by_setting)[by_setting != 0],
-      by_setting[by_setting != 0],
-      sep = "=",
-      collapse = " "
-    ),
     stringsAsFactors = FALSE
   )
 }))
@@ -891,27 +952,28 @@ write_csv(
   data.frame(
     key = c(
       "package_version",
+      "code",
       "end_date",
       "seeds",
       "secondary_seeds",
-      "generated_outbreaks_per_history",
+      "outbreaks_per_history",
       "density_half_single_double",
       "history_years",
       "evaluation_weeks",
       "sweep_seeds",
       "min_recall",
       "min_precision",
-      "reference_outbreak_offsets",
-      "generated_window",
+      "onset_window",
       "run_dates",
       "stream_weeks_main",
       "workers",
-      "quick_mode",
+      "quick_mode", "rehearsal",
       "generated_at",
       "elapsed_minutes"
     ),
     value = c(
       scenarios$main$meta$package_version,
+      study_code,
       format(study$end_date),
       paste(study$seeds, collapse = " "),
       paste(study$secondary_seeds, collapse = " "),
@@ -922,12 +984,11 @@ write_csv(
       paste(study$sweep_seeds, collapse = " "),
       study$min_recall,
       study$min_precision,
-      paste(names(offsets), offsets, sep = "=", collapse = " "),
-      paste(format(scenarios$main$meta$generated_window), collapse = " to "),
+      paste(format(scenarios$main$meta$onset_window), collapse = " to "),
       paste(range(format(scenarios$main$meta$run_dates)), collapse = " to "),
       scenarios$main$meta$n_stream_weeks,
       workers,
-      quick,
+      quick, rehearsal,
       format(Sys.time()),
       round(as.numeric(Sys.time() - started, units = "mins"), 1)
     ),
@@ -941,19 +1002,12 @@ write_csv(
 # in the sensitivity figures and excluded from the timeliness ones; if
 # any turn up, say so here rather than leaving it to be noticed in the
 # CSV.
-for (name in c("main", "reference_shapes")) {
-  retrospective <- scenarios[[name]]$outbreaks[
-    !scenarios[[name]]$outbreaks$fully_prospective,
-  ]
-  if (nrow(retrospective) > 0) {
-    say(
-      "NOTE: ", nrow(retrospective), " of ",
-      nrow(scenarios[[name]]$outbreaks),
-      " seeded outbreaks of '", name, "' began before the first run and are ",
-      "excluded from the timeliness figures: ",
-      paste(sort(unique(retrospective$outbreak_id)), collapse = ", ")
-    )
-  }
+retrospective <- scenarios$main$outbreaks[!scenarios$main$outbreaks$fully_prospective, ]
+if (nrow(retrospective) > 0) {
+  say(
+    "NOTE: ", nrow(retrospective), " of ", nrow(scenarios$main$outbreaks),
+    " outbreaks of 'main' began before the first run and are excluded from the timeliness figures."
+  )
 }
 
 say("done. Results in ", results_dir)

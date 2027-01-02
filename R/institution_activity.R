@@ -38,13 +38,13 @@
 #'   they are counted, warned about, and recorded against the run, which
 #'   finishes `partial` rather than `success`.
 #'
-#' Not exported: an operator supplies a source to [episodic_run_cron()] via
+#' Not exported: an operator supplies a source to [episodic_cron()] via
 #' `institution_activity`; this is the internal write step run
 #' against it.
 #' @keywords internal
 #' @noRd
 episodic_institution_activity_load <- function(con, activity) {
-  # Checked by episodic_run_cron() before the run starts as well, so a
+  # Checked by episodic_cron() before the run starts as well, so a
   # problem with this feed reaches the operator the same way a problem
   # with the case and denominator feeds does.
   episodic_validate_institution_activity(activity)
@@ -129,7 +129,7 @@ episodic_institution_activity_load <- function(con, activity) {
 
 #' Check the optional institution activity feed against its own requirements
 #'
-#' Split out of the load step so [episodic_run_cron()] can run it before
+#' Split out of the load step so [episodic_cron()] can run it before
 #' the run writes anything, mirroring `episodic_validate_denominators()`.
 #'
 #' @param activity A data frame (or tibble) with `institution_key`,
@@ -181,7 +181,7 @@ episodic_validate_institution_activity <- function(activity) {
 #'
 #' The same purpose as [episodic_check_cases()], for the optional
 #' `institution_activity` feed: every check
-#' [episodic_run_cron()] would refuse a run over, reported instead of
+#' [episodic_cron()] would refuse a run over, reported instead of
 #' thrown, plus a couple of things worth a look. Nothing is written, no
 #' database is needed.
 #'
@@ -269,10 +269,55 @@ episodic_check_institution_activity <- function(institution_activity) {
   )
   episodic_check_report(
     found,
-    info = list(n_rows = nrow(resolved), n_cols = ncol(resolved)),
+    info = episodic_check_institution_activity_summary(resolved),
     title = title,
-    what = what
+    what = what,
+    feed = "institution_activity"
   )
+}
+
+#' What was read from an activity feed, shown above the findings
+#' @keywords internal
+#' @noRd
+episodic_check_institution_activity_summary <- function(activity) {
+  info <- list(n_rows = nrow(activity), n_cols = ncol(activity))
+  if (nrow(activity) == 0) {
+    return(info)
+  }
+  starts <- if ("period_start" %in% names(activity)) episodic_check_as_date(activity$period_start)
+  ends <- if ("period_end" %in% names(activity)) episodic_check_as_date(activity$period_end)
+  dates <- c(starts, ends)
+  if (length(dates) > 0) {
+    info$date_label <- "Periods"
+    if (any(!is.na(dates))) {
+      info$date_min <- min(dates, na.rm = TRUE)
+      info$date_max <- max(dates, na.rm = TRUE)
+    }
+    given <- c(
+      if (!is.null(starts)) !is.na(activity$period_start),
+      if (!is.null(ends)) !is.na(activity$period_end)
+    )
+    info$n_dates_unread <- sum(is.na(dates) & given)
+  }
+  if ("institution_key" %in% names(activity)) {
+    keys <- episodic_check_chr(activity$institution_key)
+    info$n_institutions <- length(unique(keys[!is.na(keys) & nzchar(keys)]))
+  }
+  if ("patient_days" %in% names(activity) && is.numeric(activity$patient_days)) {
+    info$patient_days_total <- sum(activity$patient_days, na.rm = TRUE)
+  }
+  optional <- intersect(c("patient_days", "admissions", "n_beds", "source"), names(activity))
+  if (length(optional) > 0) {
+    info$filled <- vapply(
+      optional,
+      function(column) {
+        values <- episodic_check_chr(activity[[column]])
+        mean(!is.na(values) & nzchar(trimws(values)))
+      },
+      numeric(1)
+    )
+  }
+  info
 }
 
 #' @keywords internal
@@ -299,14 +344,16 @@ episodic_check_institution_activity_structure <- function(activity) {
       column = paste(missing_cols, collapse = ", "),
       values = missing_cols,
       message = paste0(
-        "Institution activity data is missing required column(s): ",
-        paste(missing_cols, collapse = ", "),
+        "Institution activity data is missing the required ",
+        if (length(missing_cols) == 1) "column " else "columns ",
+        episodic_check_and(paste0("`", missing_cols, "`")),
         "."
       ),
       fix = paste0(
-        "Add the column(s): `institution_key`, `period_start`, ",
-        "`period_end` and `patient_days` (nullable `admissions`, ",
-        "`n_beds`, `source`)."
+        if (length(missing_cols) == 1) "Add the column. " else "Add the columns. ",
+        "The feed takes ",
+        episodic_check_and(paste0("`", episodic_check_institution_activity_columns, "`")),
+        ", and optionally `admissions`, `n_beds` and `source`."
       )
     )
   }
@@ -337,7 +384,8 @@ episodic_check_institution_activity_values <- function(activity) {
           length(idx),
           " of ",
           nrow(activity),
-          " rows, and must always be filled."
+          if (nrow(activity) == 1) " row" else " rows",
+          ", and must always be filled."
         ),
         fix = "Every activity row must identify the institution and the period it covers."
       )
@@ -365,7 +413,8 @@ episodic_check_institution_activity_values <- function(activity) {
           length(idx),
           " of ",
           nrow(activity),
-          " rows that are not a Date and do not read as YYYY-MM-DD."
+          if (nrow(activity) == 1) " row that is not a Date and does not" else " rows that are not a Date and do not",
+          " read as YYYY-MM-DD."
         ),
         fix = episodic_check_date_fix(activity[[column]], idx)
       )
@@ -427,9 +476,14 @@ episodic_check_institution_activity_advice <- function(activity) {
           length(idx),
           " of ",
           n,
-          " rows."
+          if (n == 1) " row." else " rows."
         ),
-        fix = "A period cannot end before it starts - usually the two columns are swapped."
+        fix = paste0(
+          "A period cannot end before it starts; usually the two columns ",
+          "are swapped. Such a row covers no week and is never used; a ",
+          "week that no row covers falls back to the institution's median ",
+          "patient-days."
+        )
       )
     }
   }
@@ -437,7 +491,15 @@ episodic_check_institution_activity_advice <- function(activity) {
   if (
     "patient_days" %in% names(activity) && is.numeric(activity$patient_days)
   ) {
-    idx <- which(!is.na(activity$patient_days) & activity$patient_days < 0)
+    days <- activity$patient_days
+    # Farrington takes patient-days as its population offset, on the log
+    # scale: zero or below cannot be fitted.
+    consequence <- paste0(
+      "It is stored as given. Farrington cannot fit a stream of that ",
+      "institution whose baseline or tested weeks include it, so the ",
+      "stream goes untested by Farrington in that run."
+    )
+    idx <- which(!is.na(days) & days < 0)
     if (length(idx) > 0) {
       found[[length(found) + 1]] <- episodic_check_finding(
         severity = "advice",
@@ -445,15 +507,44 @@ episodic_check_institution_activity_advice <- function(activity) {
         column = "patient_days",
         n_rows = length(idx),
         rows = idx,
-        values = as.character(activity$patient_days[idx]),
+        values = as.character(days[idx]),
         message = paste0(
           "`patient_days` is negative in ",
           length(idx),
           " of ",
           n,
-          " rows."
+          if (n == 1) " row." else " rows."
         ),
-        fix = "A negative patient-day count is always a mistake upstream."
+        fix = paste0(
+          "A negative patient-day count is always a mistake upstream. ",
+          consequence,
+          " Correct the figure, or leave it empty: an empty value falls ",
+          "back to the institution's median."
+        )
+      )
+    }
+    idx <- which(!is.na(days) & days == 0)
+    if (length(idx) > 0) {
+      found[[length(found) + 1]] <- episodic_check_finding(
+        severity = "advice",
+        issue = "patient_days_zero",
+        column = "patient_days",
+        n_rows = length(idx),
+        rows = idx,
+        message = paste0(
+          "`patient_days` is 0 in ",
+          length(idx),
+          " of ",
+          n,
+          if (n == 1) " row." else " rows."
+        ),
+        fix = paste0(
+          "Possible for a closed institution, but usually a missing figure ",
+          "filled in as 0. ",
+          consequence,
+          " Leave the figure empty or the period out: either falls back to ",
+          "the institution's median."
+        )
       )
     }
   }
@@ -473,13 +564,13 @@ episodic_check_institution_activity_advice <- function(activity) {
 #' This function is a synthetic example showing the expected shape: weekly
 #' patient-days per hospital, modelled as bed count times occupancy, with a
 #' realistic winter peak. Use it as a template for your own data, which you
-#' pass to [episodic_run_cron()] as `institution_activity` -
+#' pass to [episodic_cron()] as `institution_activity` -
 #' normally a data frame or `tibble`.
 #'
 #' @param institutions A data frame (or tibble) of institutions from
 #'   **your own** registry, with `institution_key`, `institution_type`
 #'   and `n_beds`; filtered internally to hospitals only. Defaults to the
-#'   synthetic registry `episodic_synthetic_cases()` draws on, so the two
+#'   synthetic registry `episodic_generator()` draws on, so the two
 #'   feeds line up with no arguments at all.
 #'
 #'   `institution_key` must be the same identifier your case feed uses,
@@ -489,8 +580,7 @@ episodic_check_institution_activity_advice <- function(activity) {
 #'   produces a feed whose keys are already hashed, and none of it will
 #'   match.
 #' @param start_date,end_date The period to generate weekly rows for.
-#'   Defaults to the five years up to today, matching
-#'   [episodic_synthetic_cases()].
+#'   Defaults to the five years up to today.
 #' @param seed RNG seed, for reproducible demo data.
 #' @return A data frame with `institution_key`, `period_start`,
 #'   `period_end`, `patient_days`, `n_beds`, `source`.

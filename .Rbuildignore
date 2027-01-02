@@ -8,3 +8,7 @@
 ^CLAUDE\.md$
 ^\.claude$
 ^index\.md$
+^vignettes/styling.*$
+^cran-comments\.md$
+^logs$
+^man/figures/.*\.png$

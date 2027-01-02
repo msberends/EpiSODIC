@@ -20,8 +20,10 @@ A data frame of findings with class \code{episodic_case_check} and
 one row per finding, with columns \code{severity} (\code{"problem"} or
 \code{"advice"}), \code{issue}, \code{column}, \code{n_rows}, \code{rows}, \code{values},
 \code{message} and \code{fix}. Zero rows means the data set passed every check.
-A summary of what was read (rows, columns, date range, counts) is
-attached as the \code{"summary"} attribute and shown when printing.
+A summary of what was read (rows, columns, date range, the
+pathogens with most cases, institutions by type, patients, and how
+much of each column that may be empty is filled) is attached as the
+\code{"summary"} attribute and shown when printing.
 }
 \description{
 Runs every check the \link{episodic_case_data} requirements imply over your
@@ -35,7 +37,7 @@ make when a run did not produce what you expected.
 \details{
 Use \code{episodic_check_cases()} plainly when you want to \emph{look}, or
 \code{episodic_check_cases(..., stop_on_problem = TRUE)} when you want a script
-to stop. The latter is what \code{\link[=episodic_run_cron]{episodic_run_cron()}} itself calls before a run.
+to stop. The latter is what \code{\link[=episodic_cron]{episodic_cron()}} itself calls before a run.
 
 None of this applies to a cluster added with \code{\link[=episodic_add_manual_cluster]{episodic_add_manual_cluster()}}:
 it is never connected to your own case data, so it never goes through these
@@ -55,22 +57,27 @@ stand.}
 \item{Advice}{Things that are \emph{allowed} but rarely intended, and that
 quietly cost you signal: no \code{ward} on any hospital row (so
 ward-level detection has nothing to group on), one pathogen spelled
-two ways (so its cases are split over two streams), a
-\code{patient_key} that is unique per row (so deduplication and episode
+two ways (so its cases are split over two streams), a \code{marker} that
+is not recognised or means nothing for its species (so the case
+counts towards the species alone), a \code{patient_key} that is unique per row (so deduplication and episode
 grouping cannot do anything), postcodes that the geography panel
 cannot place, sample dates in the future. A run proceeds
 regardless; these are for you to judge.}
 }
 
-The value prints as a report; it is also a plain data frame, one row
+The value prints as a report: the verdict first, then what was read,
+then each problem and each piece of advice with its values, rows and
+fix, then what to do next. It is also a plain data frame, one row
 per finding, so you can work with it programmatically (see the
 examples).
 }
 
 \examples{
-cases <- episodic_synthetic_cases(
+cases <- episodic_generator(
+  n_rows = 100, n_outbreaks = 2,
   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-01-31")
 )
+cases$outbreak_id <- NULL # the answer, which no detector may see
 episodic_check_cases(cases)
 
 # a typical extract mistake: dates written day-first, sex as words

@@ -38,7 +38,7 @@
 #'
 #' @param con A [DBI::DBIConnection-class].
 #' @param cases A data frame (or tibble) satisfying the case data
-#'   requirements, e.g. from [episodic_synthetic_cases()].
+#'   requirements, e.g. from [episodic_generator()].
 #' @param pathogen_config A data frame from `episodic_db_pathogen_config()`.
 #' @param run_id The `run_id` of the current detection run
 #'   (`episodic_case.first_seen_run`).
@@ -50,14 +50,15 @@
 #'   it again would match no institution anywhere.
 #' @param resolved One row per row of `cases`: `pathogen_id` and
 #'   `pathogen` (the formal name), as `episodic_pathogen_cases_prepare()`
-#'   resolves them; `cases$pathogen` is kept as `pathogen_reported`. `NULL`
+#'   resolves them from the name and the `marker` column;
+#'   `cases$pathogen` is kept as `pathogen_reported`. `NULL`
 #'   resolves the names here, and stops on any that does not resolve:
 #'   only a run holds cases (`episodic_case_held`), so only a run may
 #'   take in a name nobody has decided on.
 #' @return Invisibly, a list with `n_supplied`, `n_deduplicated` and `n_inserted`.
 #'
 #' Not exported: an operator's own transform step supplies the case data
-#' to [episodic_run_cron()] via `cases`, which calls this internally
+#' to [episodic_cron()] via `cases`, which calls this internally
 #' with the pieces (`pathogen_config`, `run_id`) only a run in progress has
 #' - never something a caller assembles by hand.
 #' @keywords internal
@@ -68,7 +69,7 @@ episodic_cases_load <- function(con,
                                 run_id,
                                 origin_instance_id = NA_character_,
                                 resolved = NULL) {
-  # Validated by episodic_run_cron() before the run starts, so that a
+  # Validated by episodic_cron() before the run starts, so that a
   # data problem reaches the operator who can fix it rather than only the
   # run row - kept here as the last guard for any other caller.
   episodic_validate_cases(cases)
@@ -114,11 +115,16 @@ episodic_cases_load <- function(con,
       stop(
         "Pathogen name(s) that do not resolve to a known pathogen: ",
         paste0("\"", open, "\"", collapse = ", "),
-        ". Only episodic_run_cron() holds such cases until an admin decides.",
+        ". Only episodic_cron() holds such cases until an admin decides.",
         call. = FALSE
       )
     }
-    resolved <- names[at, c("pathogen_id", "pathogen")]
+    read <- episodic_marker_apply(
+      names$pathogen_id[at], names$pathogen[at], cases[["marker"]],
+      con = con
+    )
+    episodic_marker_trace(read$unread)
+    resolved <- read$resolved
   }
   if (nrow(resolved) != nrow(cases) ||
     anyNA(resolved$pathogen_id) || anyNA(resolved$pathogen)) {
@@ -131,16 +137,35 @@ episodic_cases_load <- function(con,
   cases$pathogen_reported <- cases$pathogen
   cases$pathogen <- as.character(resolved$pathogen)
   cases$pathogen_id <- as.character(resolved$pathogen_id)
+  if (!"marker" %in% names(cases)) {
+    cases$marker <- rep(NA_character_, nrow(cases))
+  }
 
   existing <- episodic_db_last_case_dates(
     con,
     unique(cases$patient_key),
     unique(cases$pathogen)
   )
+  # A case that counts towards other pathogens too opens an episode of
+  # any of them, each with a length of its own.
+  episodes <- episodic_pathogen_episodes(
+    cases,
+    episodic_pathogen_ancestry(con, combined = unique(cases$pathogen_id)),
+    pathogen_config
+  )
+  episodes <- episodes[lengths(episodes) > 1 | episodic_is_combined(names(episodes))]
+  several <- cases$pathogen_id %in% names(episodes)
+  names(episodes) <- cases$pathogen[match(names(episodes), cases$pathogen_id)]
   deduped <- episodic_cases_deduplicate(
     cases,
     pathogen_config,
-    existing = existing
+    existing = existing,
+    episodes = episodes,
+    stored = episodic_db_case_dates(
+      con,
+      unique(cases$patient_key[several]),
+      unique(cases$pathogen[several])
+    )
   )
 
   institution_lookup <- episodic_institutions_resolve(con, deduped)
@@ -158,6 +183,7 @@ episodic_cases_load <- function(con,
     "pathogen",
     "pathogen_id",
     "pathogen_reported",
+    "marker",
     "care_line",
     "institution_id",
     "ward",

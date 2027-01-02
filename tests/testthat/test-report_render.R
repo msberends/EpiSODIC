@@ -43,17 +43,71 @@ test_that("episodic_report_suppress_small_counts() handles a zero-row data frame
   )
 })
 
-test_that("episodic_quarto_available() is FALSE without the CLI, and episodic_report_render() gives a clear error", {
-  skip_if(
-    episodic_quarto_available(),
-    "quarto CLI is actually available in this environment"
-  )
+test_that("episodic_report_render() stops with a classed error when Quarto cannot be found", {
+  local_mocked_bindings(episodic_quarto_available = function() FALSE)
   env <- app_read_setup()
   on.exit(DBI::dbDisconnect(env$con))
   expect_error(
     episodic_report_render(env$con, env$cluster_id, output_dir = tempfile()),
-    "Quarto CLI"
+    class = "episodic_error_no_quarto"
   )
+})
+
+test_that("episodic_quarto_find() takes QUARTO_PATH, then the PATH, then a known install place, which it puts in QUARTO_PATH", {
+  dir <- withr::local_tempdir()
+  cli <- file.path(dir, "quarto")
+  writeLines("#!/bin/sh", cli)
+  Sys.chmod(cli, "755")
+
+  withr::local_envvar(QUARTO_PATH = cli)
+  expect_identical(episodic_quarto_find(), cli)
+
+  # Set to somewhere that does not exist: not found, and not replaced by
+  # a guess, since an operator who set it meant that one.
+  withr::local_envvar(QUARTO_PATH = file.path(dir, "nothing-here"))
+  expect_identical(episodic_quarto_find(), NA_character_)
+
+  withr::local_envvar(QUARTO_PATH = NA, PATH = dir)
+  expect_identical(normalizePath(episodic_quarto_find()), normalizePath(cli))
+
+  empty <- withr::local_tempdir()
+  withr::local_envvar(QUARTO_PATH = NA, PATH = empty)
+  local_mocked_bindings(episodic_quarto_candidates = function(...) c(file.path(dir, "missing"), dir, cli))
+  found <- episodic_quarto_find()
+  # A directory of the same name is passed over, not taken for the program.
+  expect_identical(found, normalizePath(cli, winslash = "/"))
+  expect_identical(Sys.getenv("QUARTO_PATH"), found)
+
+  withr::local_envvar(QUARTO_PATH = NA, PATH = empty)
+  local_mocked_bindings(episodic_quarto_candidates = function(...) file.path(dir, "missing"))
+  expect_identical(episodic_quarto_find(), NA_character_)
+})
+
+test_that("episodic_quarto_candidates() covers RStudio Desktop, RStudio Server and Positron on each system", {
+  withr::local_envvar(
+    RSTUDIO_PANDOC = NA,
+    ProgramFiles = "C:/Program Files",
+    LOCALAPPDATA = "C:/Users/jdoe/AppData/Local"
+  )
+  win <- episodic_quarto_candidates("Windows")
+  expect_true(all(grepl("quarto\\.exe$", win)))
+  expect_true(any(grepl("Program Files/Quarto/", win, fixed = TRUE)))
+  expect_true(any(grepl("Program Files/RStudio/", win, fixed = TRUE)))
+  expect_true(any(grepl("Programs/Positron/", win, fixed = TRUE)))
+
+  mac <- episodic_quarto_candidates("Darwin")
+  expect_true(any(grepl("/Applications/RStudio.app/", mac, fixed = TRUE)))
+  expect_true(any(grepl("/Applications/Positron.app/", mac, fixed = TRUE)))
+  expect_true(any(grepl("/Applications/quarto/", mac, fixed = TRUE)))
+
+  linux <- episodic_quarto_candidates("Linux")
+  expect_true("/usr/lib/rstudio/resources/app/bin/quarto/bin/quarto" %in% linux)
+  expect_true("/usr/lib/rstudio-server/bin/quarto/bin/quarto" %in% linux)
+  expect_true("/usr/share/positron/resources/app/quarto/bin/quarto" %in% linux)
+
+  # RStudio's own pandoc, wherever RStudio is, points at its Quarto; tried first.
+  withr::local_envvar(RSTUDIO_PANDOC = "/somewhere/rstudio/bin/quarto/bin/tools/x86_64/pandoc")
+  expect_identical(episodic_quarto_candidates("Linux")[2], "/somewhere/rstudio/bin/quarto/bin/quarto")
 })
 
 test_that("episodic_report_qmd_path() uses the shipped template when nothing is configured", {
@@ -82,8 +136,7 @@ test_that("episodic_report_qmd_path() honours an operator-supplied path that act
 test_that("the report theme is built from the palette, as Bootstrap's own variables", {
   pal <- episodic_palette_shipped()
   pal$primary <- "#123456"
-  pal$primary_text <- "#123457"
-  pal$primary_strong_text <- "#0A0B0C"
+  pal$primary_text <- "#0A0B0C"
   pal$ink <- "#010203"
   pal$font <- "\"Noto Sans\", Arial, sans-serif"
   pal$font_size_base <- "15px"
@@ -96,7 +149,7 @@ test_that("the report theme is built from the palette, as Bootstrap's own variab
   expect_match(scss, "$body-color: #010203;", fixed = TRUE)
   expect_match(scss, "$primary: #123456;", fixed = TRUE)
   # Links and headings are text, so they take the readable variants.
-  expect_match(scss, "$link-color: #123457;", fixed = TRUE)
+  expect_match(scss, "$link-color: #0A0B0C;", fixed = TRUE)
   expect_match(scss, "$headings-color: #0A0B0C;", fixed = TRUE)
   # no role left unfilled, which Sass would read as the end of the file
   expect_false(grepl(": ;", scss, fixed = TRUE))
@@ -444,7 +497,7 @@ test_that("a rendered report carries the instance palette's colours and font", {
   override_path <- tempfile(fileext = ".yaml")
   on.exit(unlink(override_path), add = TRUE)
   yaml::write_yaml(
-    list(brand = list(primary = "#123456"), typography = list(font = "Georgia, serif")),
+    list(primary = "#123456", font = "Georgia, serif"),
     override_path
   )
   withr::local_envvar(EPISODIC_STYLE = override_path)
@@ -460,4 +513,31 @@ test_that("a rendered report carries the instance palette's colours and font", {
   # written `%23`.
   expect_match(tolower(html), "(#|%23)123456")
   expect_match(html, "Georgia", fixed = TRUE)
+})
+
+test_that("every translation key the shipped report template names exists", {
+  # A missing key prints as [[key]] in a report that has already left the
+  # building, and no other test renders the template.
+  src <- readLines(episodic_report_qmd_path(NA), warn = FALSE)
+  keys <- unique(unlist(regmatches(src, gregexpr('tr\\("[^"]+"', src))))
+  keys <- sub('^tr\\("', "", sub('"$', "", keys))
+  expect_gt(length(keys), 10)
+  expect_equal(setdiff(keys, names(episodic_i18n_load("en"))), character(0))
+})
+
+test_that("episodic_report_quarto_metadata() gives Quarto the report language, its texts and, for Arabic, the direction", {
+  nl <- episodic_report_quarto_metadata("nl")
+  expect_identical(nl$lang, "nl")
+  expect_identical(nl$title, episodic_tr("report.document_title", lang = "nl"))
+  expect_identical(nl$language[["skip-to-content"]], episodic_tr("report.quarto.skip_to_content", lang = "nl"))
+  expect_null(nl$dir)
+
+  expect_identical(episodic_report_quarto_metadata("ar")$dir, "rtl")
+  expect_identical(episodic_report_quarto_metadata("")$lang, "en")
+  expect_identical(
+    episodic_report_quarto_metadata("fr", scale = "epidemic")$title,
+    episodic_tr("report.document_title_epidemic", lang = "fr")
+  )
+  # An operator's own template keeps its own title.
+  expect_null(episodic_report_quarto_metadata("nl", shipped = FALSE)$title)
 })

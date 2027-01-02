@@ -20,7 +20,7 @@ EpiSODIC never connects to a laboratory information system, data warehouse, or a
 ```r
 cases <- my_extract_and_transform_function()   # a data frame or tibble
 
-episodic_run_cron(
+episodic_cron(
   db_path = "/path/to/episodic.sqlite",
   cases = cases,
   denominators = NULL  # optional
@@ -39,15 +39,15 @@ episodic_check_denominators(denominators)                  # if you supply posit
 episodic_check_institution_activity(institution_activity)  # if you supply activity data
 ```
 
-All three need no database and change nothing, and report everything wrong with the data at once - the column, the number of rows affected, which rows those are, the offending values, and what to do about each - along with what is merely worth a look (one pathogen spelled two ways, no `ward` on any hospital row, a `patient_key` that never repeats). Setting `episodic_check_cases(cases, stop_on_problem = TRUE)` makes the checks return an error if there is at least one problem, for use in a script. `episodic_run_cron()` runs that before every run.
+All three need no database and change nothing, and report everything wrong with the data at once - the column, the number of rows affected, which rows those are, the offending values, and what to do about each - along with what is merely worth a look (one pathogen spelled two ways, no `ward` on any hospital row, a `patient_key` that never repeats). Setting `episodic_check_cases(cases, stop_on_problem = TRUE)` makes the checks return an error if there is at least one problem, for use in a script. `episodic_cron()` runs that before every run.
 
-Schedule `episodic_run_cron()` however your environment normally schedules R jobs (cron, a Windows scheduled task, a CI pipeline) - there is nothing EpiSODIC-specific about the scheduling itself. It validates the case data itself before writing anything: a run on data that does not satisfy the requirements stops with that same message, records it on the run row, and leaves the database untouched, so a scheduled job fails visibly (a non-zero exit, an error in the job's log) rather than completing over data it could not read. The recorded message is what the dashboard's status strip and activity screen show, so whoever notices the empty dashboard first learns why without going near a log file.
+Schedule `episodic_cron()` however your environment normally schedules R jobs (cron, a Windows scheduled task, a CI pipeline) - there is nothing EpiSODIC-specific about the scheduling itself. It validates the case data itself before writing anything: a run on data that does not satisfy the requirements stops with that same message, records it on the run row, and leaves the database untouched, so a scheduled job fails visibly (a non-zero exit, an error in the job's log) rather than completing over data it could not read. The recorded message is what the dashboard's status strip and activity screen show, so whoever notices the empty dashboard first learns why without going near a log file.
 
 ## Configuration lives outside the repository
 
 Detection thresholds, baseline lengths, `same_place` rules and MEM seasons are *operational data*, not software, and are never committed to this repository. `r EpiSODIC:::doc_system_file("inst/config/episodic_default_config.yaml")` ships the documented defaults; point `EPISODIC_CONFIG` at a YAML file with only the keys you want to override, and it is merged key-by-key on top of the shipped defaults. Every run records the resolved configuration's hash and full snapshot on `episodic_detection_run`, so the exact parameters behind any past result stay recoverable from the database alone, regardless of what has since changed on disk.
 
-The UI's colour palette and typography work the same way, deliberately through a *separate* environment variable (`EPISODIC_STYLE`): colour and font choice are display concerns, never part of the detection-reproducibility guarantee `EPISODIC_CONFIG`'s hash provides.
+The app's colours and font work the same way, through a *separate* environment variable (`EPISODIC_STYLE`): they are display concerns, never part of the reproducibility that `EPISODIC_CONFIG`'s hash guarantees. The file holds nine colours and the font, and one line, `primary` with your organisation's colour, is enough for a house style. See [**Styling**](https://msberends.github.io/EpiSODIC/articles/styling.html).
 
 ## Accounts
 
@@ -74,11 +74,13 @@ It is excluded from `config_hash` alongside `notifications`: it governs how the 
 
 There are exactly two roles:
 
-- `"epidemiologist"` - by definition, assesses clusters and classifies
-  them. Can do everything a viewer can, plus classify, close, and mute
-  clusters, and re-render reports on demand.
-- `"viewer"` - read-only. Sees exactly what a signed-in epidemiologist sees,
+- `"assessor"` - assesses outbreaks and epidemics. Can do everything a
+  viewer can, plus classify, close and mute them, and re-render reports
+  on demand.
+- `"viewer"` - read-only. Sees exactly what a signed-in assessor sees,
   including patient-level detail, but cannot record an assessment.
+
+The assessor is typically a (post)graduate-trained epidemiologist specialising in infectious diseases, and we advise giving the role to one where possible. Where no epidemiologist is available, the role can be given to another professional who is able to judge whether a number of cases constitutes an outbreak, such as a clinical microbiologist with a special interest in epidemiology or a senior infection prevention nurse.
 
 Independent of role, an account can additionally be flagged `is_admin`, which unlocks the Settings screen: managing notification channels and recipients, creating accounts and changing their role/admin/active state, and exporting the resolved configuration. Notification settings saved there are written into the `EPISODIC_CONFIG` file itself, by replacing only the `notifications` section and leaving every other line and comment as it was, so that file stays the only record of an instance's settings; it must therefore be writable by the account the dashboard runs as. Detection parameters themselves stay read-only there deliberately - changing them is still a `EPISODIC_CONFIG` YAML change, so every past result stays traceable to the exact configuration that produced it (see "Configuration" above).
 
@@ -87,7 +89,7 @@ Sys.setenv(EPISODIC_DB = "/path/to/episodic.sqlite")  # or pass db_path explicit
 
 episodic_add_user(
   username = "jdoe",
-  role = "epidemiologist",  # or "viewer"
+  role = "assessor",  # or "viewer"
   full_name = "Dr Jane Doe",
   email = "j.doe@example.org",
   password = "a-temporary-password"
@@ -115,7 +117,7 @@ Both appear on the **Activity** screen, where the filter chips at the top narrow
 
 Sign-in rows are the one part of the Activity screen withheld from a reader who has not signed in - on an instance running with `require_login: false`, "who has an account here, and which usernames somebody has been trying" is precisely what not to hand a visitor.
 
-This is a record, not a defence: EpiSODIC has no account lockout and no rate limiting, and deliberately so - a surveillance dashboard that locks an epidemiologist out mid-outbreak because somebody else mistyped their username is worse than the attack it prevents. Keeping attackers off the port is your network's job (see the top of this vignette); noticing that one got as far as the login form is this log's.
+This is a record, not a defence: EpiSODIC has no account lockout and no rate limiting, and deliberately so - a surveillance dashboard that locks an assessor out mid-outbreak because somebody else mistyped their username is worse than the attack it prevents. Keeping attackers off the port is your network's job (see the top of this vignette); noticing that one got as far as the login form is this log's.
 
 ## Where the database lives
 
@@ -168,28 +170,28 @@ Anything other than `r EpiSODIC:::doc_foreign_key_count()` means the schema and 
 
 ## Upgrading EpiSODIC
 
-The database records which version of EpiSODIC's schema it was built with. When an upgraded package meets a database whose schema is behind it, the next `episodic_run_cron()` brings the database forward itself, before it does anything else, and says so in its log:
+The database records which version of EpiSODIC's schema it was built with. When an upgraded package meets a database whose schema is behind it, the next `episodic_cron()` brings the database forward itself, before it does anything else, and says so in its log:
 
 ```
-Database migrated from schema version 19 to schema version 20
+Database migrated from schema version 26 to schema version 27
 ```
 
 So upgrading an instance is upgrading the package: `update.packages()`, a rebuilt container image, or a colleague's `install.packages()`, and the next scheduled run does the rest. Nothing has to be remembered on the day, which matters most for the instance nobody looks after closely.
 
-### Databases from before schema version 19
+### Databases from before schema version 26
 
-Schema version 19 is where the migration path begins. A database from before it was written by a pre-release EpiSODIC, whether it carries an older schema version or none at all, and is not brought forward: connecting to it, `episodic_db_migrate()` and `episodic_run_cron()` all refuse it, say why, and change nothing. Recreate it, and let the first run rebuild the surveillance history:
+Schema version 26 is where the migration path begins. A database from before it was written by a pre-release EpiSODIC, whether it carries an older schema version or none at all, and is not brought forward: connecting to it, `episodic_db_migrate()` and `episodic_cron()` all refuse it, say why, and change nothing. Recreate it, and let the first run rebuild the surveillance history:
 
 ```r
 episodic_db_create(db_path, overwrite = TRUE)
-episodic_run_cron(cases = your_cases, db_path = db_path)
+episodic_cron(cases = your_cases, db_path = db_path)
 ```
 
 The first run against a new database backfills the whole case history it is given. Assessments, declarations and dashboard accounts held in the old database are not carried over.
 
 ### What a migration does, and does not do
 
-From schema version 19 onwards, every change to the schema comes with a migration that brings an existing database to it.
+From schema version 26 onwards, every change to the schema comes with a migration that brings an existing database to it.
 
 - **It never deletes data.** Migrations add tables, add columns and backfill values, and never rewrite anything. Your surveillance history, your assessments and your audit trail are carried forward untouched.
 - **It runs before the run.** Each step is a transaction of its own, applied before the run writes anything, never inside the detection run's own transaction.
@@ -233,14 +235,22 @@ To really go back, restore the SQLite copy taken before the migration, or your o
 
 ```r
 Sys.setenv(EPISODIC_DB = "/path/to/episodic.sqlite")
-episodic_run_app()
+episodic_app()
 ```
 
-`episodic_run_app()`'s `db_path` argument defaults to `EPISODIC_DB` exactly like `episodic_add_user()`'s does, so a systemd unit or Docker container can configure everything through environment variables alone, with no R code to edit between instances.
+`episodic_app()`'s `db_path` argument defaults to `EPISODIC_DB` exactly like `episodic_add_user()`'s does, so a systemd unit or Docker container can configure everything through environment variables alone, with no R code to edit between instances.
 
 ### Behind a reverse proxy
 
-The dashboard holds its connection open as a WebSocket, not a sequence of ordinary HTTP requests, so a proxy in front of it needs the `Upgrade` handshake forwarded, not only `/`. Give that connection a generous idle timeout too: an epidemiologist reading one dossier for minutes sends almost nothing over the socket in the meantime, and a timeout sized for ordinary HTTP traffic can drop a quiet session and grey out the page while the R process behind it is still running.
+The dashboard holds its connection open as a WebSocket, not a sequence of ordinary HTTP requests, so a proxy in front of it needs the `Upgrade` handshake forwarded, not only `/`. Give that connection a generous idle timeout too: an assessor reading one dossier for minutes sends almost nothing over the socket in the meantime, and a timeout sized for ordinary HTTP traffic can drop a quiet session and grey out the page while the R process behind it is still running.
+
+## Outbreak reports and Quarto
+
+An outbreak report is rendered with [Quarto](https://quarto.org), which needs two things: the `quarto` R package and the Quarto program itself. Install Quarto from its website, or use the copy that RStudio (Desktop or Server) and Positron already include: EpiSODIC looks for Quarto on the `PATH` first, and otherwise in the places Quarto, RStudio and Positron install it, on Linux, macOS and Windows alike. That matters when the dashboard runs outside RStudio, under `Rscript`, a service or Shiny Server, where RStudio's own copy is not on the `PATH`. Installed anywhere else, set `QUARTO_PATH` to the full path of the `quarto` (or `quarto.exe`) program.
+
+Without Quarto, an assessor sees a short note in the dossier's report tab instead of the button to generate a report.
+
+Once a report has been generated, the report tab offers a **Share report** button that hands the report file to the device's share sheet, to attach it to an email or a chat message; where the browser has no share sheet for files, the file is downloaded instead. This needs no notification channel. To send a report by email on a schedule, see "Scheduled reports" below.
 
 ## Custom report templates
 
@@ -262,13 +272,13 @@ Every optional integration point degrades to a documented fallback rather than f
 | ----------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
 | Rt estimation           | `EpiEstim`                                                                           | Panel omitted                                               |
 | MEM seasonal thresholds | `mem`                                                                                | Detector skipped for pathogens where MEM cannot fit         |
-| Outbreak reports        | `quarto` R package + the separate Quarto CLI                                         | Render errors clearly instead of silently producing nothing |
+| Outbreak reports        | `quarto` R package + the Quarto CLI (its own, or RStudio's or Positron's)           | A note in the report tab instead of the generate button     |
 | Choropleth map          | `sf` + geographic reference data                                                     | Plain bar breakdown by PC value                             |
 | Notifications           | `httr2`, `curl`, `Microsoft365R` + `AzureGraph` + `AzureAuth` (depending on channel) | No alerts; review clusters through the dashboard only       |
 
 `AMR` is a hard dependency, not an optional integration: episode deduplication (`episodic_cases_deduplicate()`) calls `AMR::get_episode()` directly, and pathogen-name italicisation (`episodic_ui_italicise_taxon()`) reads `AMR::microorganisms`. There is no fallback for either, by design - see the DESCRIPTION for the published methods this package is built on.
 
-House-style colours and typography are not an optional-dependency concern at all: the app always ships an organisation-neutral default palette (`r EpiSODIC:::doc_system_file("inst/config/episodic_default_style.yaml")`), overridable per instance by pointing `EPISODIC_STYLE` at an organisation's own YAML file with its real colours and font - no package dependency involved either way. A webfont named there still needs delivering (self-hosted, or linked from its own provider), typically via a custom `www/episodic.css`; a system font needs no such link at all.
+House-style colours and typography need no package either: see [**Styling**](https://msberends.github.io/EpiSODIC/articles/styling.html).
 
 None of these are required to run the demo, the detection engine, or the interface - each is additive.
 
@@ -278,7 +288,7 @@ EpiSODIC can notify your team, through ntfy, email, Teams, or Slack, whenever ne
 
 ## See also
 
-- [**Getting your data in**](https://msberends.github.io/EpiSODIC/articles/data-format.html) for the case data requirements this vignette's `episodic_run_cron()` calls expect.
+- [**Getting your data in**](https://msberends.github.io/EpiSODIC/articles/data-format.html) for the case data requirements this vignette's `episodic_cron()` calls expect.
 - [**Environment variables**](https://msberends.github.io/EpiSODIC/articles/environment-variables.html) for the full `EPISODIC_*` reference table, including every variable named above.
 - [**Notifications**](https://msberends.github.io/EpiSODIC/articles/notifications.html) for setting up alerts on new clusters and run failures.
 - [**Scheduled reports**](https://msberends.github.io/EpiSODIC/articles/scheduled-reports.html) for emailing a recurring outbreak report to colleagues without a dashboard account.

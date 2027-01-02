@@ -20,7 +20,7 @@
 #' Wire the dossier's scheduled-report form (set and cancel)
 #'
 #' Same shape as `episodic_app_server_report()`: re-resolves
-#' `current_user()` and requires `episodic_user_is_epidemiologist()`
+#' `current_user()` and requires `episodic_user_is_assessor()`
 #' server-side (the onclick is not a trust boundary), then a plain
 #' `episodic_db_report_subscription_event_insert()` - never an update,
 #' matching every other app write. `channel` is re-validated against the
@@ -64,7 +64,7 @@ episodic_app_server_report_subscription <- function(input,
 
   shiny::observeEvent(input$report_schedule_save, {
     user <- episodic_auth_refresh_user(con, current_user())
-    shiny::req(episodic_user_is_epidemiologist(user))
+    shiny::req(episodic_user_is_assessor(user))
     schedule_error(NULL)
 
     payload <- input$report_schedule_save
@@ -112,7 +112,7 @@ episodic_app_server_report_subscription <- function(input,
 
   shiny::observeEvent(input$report_schedule_cancel, {
     user <- episodic_auth_refresh_user(con, current_user())
-    shiny::req(episodic_user_is_epidemiologist(user))
+    shiny::req(episodic_user_is_assessor(user))
     schedule_error(NULL)
 
     episodic_db_report_subscription_event_insert(

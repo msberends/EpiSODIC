@@ -1058,6 +1058,40 @@ for (i in seq_len(nrow(catalogue))) {
   }
 }
 
+# The ranks above the species, and the genome, as ICTV gives them: those all
+# of an entry's species, or its genus, share; a rank on which they differ,
+# or that ICTV leaves empty, stays empty.
+ictv_ranks <- c(
+  ictv_realm = "Realm", ictv_kingdom = "Kingdom", ictv_phylum = "Phylum", ictv_subphylum = "Subphylum",
+  ictv_class = "Class", ictv_order = "Order", ictv_suborder = "Suborder", ictv_family = "Family",
+  ictv_subfamily = "Subfamily", ictv_subgenus = "Subgenus", ictv_genome = "Genome"
+)
+ictv_lineage <- function(catalogue, vmr) {
+  for (column in names(ictv_ranks)) catalogue[[column]] <- NA_character_
+  for (i in seq_len(nrow(catalogue))) {
+    species <- split_pipe(catalogue$ictv_species[i])
+    genera <- split_pipe(catalogue$ictv_genus[i])
+    rows <- vmr[vmr$Species %in% species | vmr$Genus %in% genera, , drop = FALSE]
+    if (nrow(rows) == 0) next
+    for (column in names(ictv_ranks)) {
+      values <- unique(rows[[ictv_ranks[[column]]]])
+      if (length(values) == 1 && !is.na(values) && nzchar(values)) catalogue[[column]][i] <- values
+    }
+  }
+  # A group without a taxon of its own (parainfluenza viruses) takes the
+  # ranks its members share.
+  for (i in which(is.na(catalogue$ictv_genus) & is.na(catalogue$ictv_species))) {
+    members <- catalogue[catalogue$parent %in% catalogue$id[i], , drop = FALSE]
+    if (nrow(members) == 0) next
+    for (column in names(ictv_ranks)) {
+      values <- unique(members[[column]])
+      if (length(values) == 1 && !is.na(values)) catalogue[[column]][i] <- values
+    }
+  }
+  catalogue
+}
+catalogue <- ictv_lineage(catalogue, vmr)
+
 # ---- NCBI Taxonomy -------------------------------------------------------
 ncbi_lookup <- function(term) {
   url <- paste0(
@@ -1119,12 +1153,29 @@ if (length(lost)) {
   message("No single NCBI Taxonomy match for: ", paste(lost, collapse = ", "))
 }
 
+# ---- Short names -----------------------------------------------------------
+# The name the dashboard shows where space is short (the Outbreaks rail),
+# as clinicians write it. Bacteria are left empty: their short name comes
+# from the AMR package. An entry without one is shown by its full name.
+short_names <- c(
+  V_FLUAV = "Influenza A", V_FLUBV = "Influenza B",
+  V_HRSV = "RSV", V_HMPV = "hMPV",
+  V_HPIV = "PIV", V_HPIV1 = "PIV-1", V_HPIV2 = "PIV-2", V_HPIV3 = "PIV-3", V_HPIV4 = "PIV-4",
+  V_HCOV229E = "HCoV-229E", V_HCOVNL63 = "HCoV-NL63", V_HCOVOC43 = "HCoV-OC43", V_HCOVHKU1 = "HCoV-HKU1",
+  V_HPEV = "HPeV", V_HADVF = "Adenovirus F", V_HASTV = "Astrovirus",
+  V_HBV = "HBV", V_HCV = "HCV", V_DENV = "Dengue",
+  G_MRSA = "MRSA", G_VRE = "VRE", G_CPE = "CPE", G_CPAB = "CPAB", G_CPPA = "CPPA",
+  G_ESBL = "ESBL", G_STEC = "STEC", G_ETEC = "ETEC"
+)
+catalogue$short_name <- unname(short_names[catalogue$id])
+
 # ---- Write ---------------------------------------------------------------
 dir.create("inst/pathogens", showWarnings = FALSE)
 catalogue <- catalogue[, c(
   "id", "name", "kind", "rank", "parent", "definition",
-  "ictv_genus", "ictv_species", "ictv_id", "ictv_virus_name", "ictv_abbreviation", "taxonomy_source",
-  "ncbi_taxid", "ncbi_query", "source"
+  "ictv_realm", "ictv_kingdom", "ictv_phylum", "ictv_subphylum", "ictv_class", "ictv_order", "ictv_suborder",
+  "ictv_family", "ictv_subfamily", "ictv_genus", "ictv_subgenus", "ictv_species", "ictv_genome", "ictv_id", "ictv_virus_name", "ictv_abbreviation", "taxonomy_source",
+  "ncbi_taxid", "ncbi_query", "source", "short_name"
 )]
 aliases <- aliases[order(aliases$id, aliases$language, aliases$alias, method = "radix"), ]
 utils::write.csv(catalogue, "inst/pathogens/episodic_pathogens.csv", row.names = FALSE, na = "", fileEncoding = "UTF-8")

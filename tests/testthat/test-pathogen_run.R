@@ -48,7 +48,7 @@ pathogen_run_case <- function(source_key,
 }
 
 pathogen_run <- function(path, cases, run_date, ...) {
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     cases = cases,
     db_path = path,
     run_date = as.Date(run_date),
@@ -211,7 +211,7 @@ test_that("cases on file under a former name are carried over, streams and all, 
     expect_equal(
       streams$stream_key[i],
       episodic_stream_key(
-        streams$level[i], "F_CNDDZ_AURS", streams$care_line[i],
+        streams$level[i], "F_CNDDZ_AURS",
         streams$region_code[i], streams$institution_id[i], streams$ward[i]
       )
     )
@@ -405,7 +405,7 @@ test_that("every stream a run creates is keyed on its pathogen's id, never on it
     expect_equal(
       streams$stream_key[i],
       episodic_stream_key(
-        streams$level[i], streams$pathogen_id[i], streams$care_line[i],
+        streams$level[i], streams$pathogen_id[i],
         streams$region_code[i], streams$institution_id[i], streams$ward[i]
       )
     )

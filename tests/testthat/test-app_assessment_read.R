@@ -551,7 +551,7 @@ activity_login_env <- function() {
 
 test_that("a refused sign-in is recorded with which of the three reasons it was", {
   # The visitor is told nothing about why; the audit trail is told
-  # everything. An epidemiologist locked out by a deactivated account and
+  # everything. An assessor locked out by a deactivated account and
   # somebody working through a colleague's likely passwords look
   # identical from the login screen and must not look identical here.
   env <- activity_login_env()
@@ -805,6 +805,21 @@ test_that("the Archive is drawn a page at a time", {
   expect_false(grepl("archive_page_select", short, fixed = TRUE))
 })
 
+test_that("the Archive finds a pathogen by its stored name and by the name the reader sees", {
+  archive <- data.frame(
+    cluster_id = 1:2,
+    pathogen = c("Measles virus", "Human respiratory syncytial virus"),
+    place = c("Ward B4", "Region"),
+    level = "pathogen_ward",
+    stringsAsFactors = FALSE
+  )
+  ids <- function(query, lang) episodic_app_archive_filter(archive, query = query, lang = lang)$cluster_id
+  expect_equal(ids("mazelen", "nl"), 1L)
+  expect_equal(ids("measles", "nl"), 1L)
+  expect_equal(ids("respiratoir", "nl"), 2L)
+  expect_equal(length(ids("mazelen", "en")), 0)
+})
+
 test_that("the Archive's controls keep the search that was typed", {
   html <- as.character(episodic_ui_archive_controls(query = "noro", lang = "en"))
   expect_true(grepl('value="noro"', html, fixed = TRUE))
@@ -820,9 +835,9 @@ test_that("the run modal states each detector's tests and false-alarm rate, and 
     stringsAsFactors = FALSE
   )
   en <- as.character(episodic_app_run_detector_lines(rows, lang = "en"))
-  expect_true(grepl("<code>farrington</code>: 1,234 stream-weeks tested, 3 detections", en, fixed = TRUE))
+  expect_true(grepl(">Farrington</button>: 1,234 stream-weeks tested, 3 detections", en, fixed = TRUE))
   expect_true(grepl("61.70 false alarms", en, fixed = TRUE))
-  expect_true(grepl("<code>same_place</code>: 2 detections. Not a statistical test", en, fixed = TRUE))
+  expect_true(grepl(">Same Place</button>: 2 detections. Not a statistical test", en, fixed = TRUE))
   expect_false(grepl("NA", en, fixed = TRUE))
 
   nl <- as.character(episodic_app_run_detector_lines(rows, lang = "nl"))

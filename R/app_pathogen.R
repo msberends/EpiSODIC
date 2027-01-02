@@ -47,6 +47,10 @@
 #' Sorted in R rather than by the database's collation, which differs
 #' between SQLite and MariaDB.
 #'
+#' A combined pathogen (NDM-*Klebsiella pneumoniae*) is offered where the
+#' instance follows it; its cases are in the species' and the group's
+#' series either way.
+#'
 #' @return A data frame with `pathogen`, `n_cases`, `first_day`,
 #'   `last_day`, ordered by `pathogen`, case-insensitively.
 #' @keywords internal
@@ -54,8 +58,9 @@
 episodic_app_pathogen_options <- function(con) {
   out <- episodic_db_get_query(
     con,
-    "SELECT pathogen, COUNT(*) AS n_cases, MIN(sample_date) AS first_day, MAX(sample_date) AS last_day
-       FROM episodic_case GROUP BY pathogen"
+    "SELECT pathogen, pathogen_id, COUNT(*) AS n_cases,
+            MIN(sample_date) AS first_day, MAX(sample_date) AS last_day
+       FROM episodic_case GROUP BY pathogen, pathogen_id"
   )
   if (nrow(out) == 0) {
     return(data.frame(
@@ -66,11 +71,17 @@ episodic_app_pathogen_options <- function(con) {
       stringsAsFactors = FALSE
     ))
   }
+  out <- out[!episodic_is_combined(out$pathogen_id), names(out) != "pathogen_id", drop = FALSE]
   # A pathogen whose cases come partly or wholly from the pathogens that
-  # belong to it is counted as the run counts it.
+  # belong to it, or whose own are on file for the sake of one it belongs
+  # to, is counted as the run counts it.
   present <- episodic_db_get_query(con, "SELECT DISTINCT pathogen_id FROM episodic_case")$pathogen_id
   ancestry <- episodic_pathogen_ancestry(con)
-  above <- unique(ancestry$ancestor_id[ancestry$pathogen_id %in% present])
+  above <- unique(c(
+    ancestry$ancestor_id[ancestry$pathogen_id %in% present],
+    present[present %in% ancestry$pathogen_id & !episodic_is_combined(present)],
+    episodic_combined_followed(episodic_db_combined_followed(con))
+  ))
   for (id in above) {
     cases <- episodic_db_cases_of_pathogen(con, id, columns = "sample_date")
     if (nrow(cases) == 0) {
@@ -693,16 +704,10 @@ episodic_app_pathogen_overlay <- function(all_cases,
     # pathogen with years of history has tens of thousands of cases on a
     # few thousand days, and the assignment is a function call apiece.
     days <- unique(dates)
-    assigned <- lapply(seq_along(days), function(i) {
-      episodic_mem_season_week(days[i], anchor_week)
-    })
+    assigned <- episodic_mem_season_weeks(days, anchor_week)
     day_of <- match(dates, days)
-    group <- vapply(assigned, function(a) a$season, character(1))[day_of]
-    week_label <- vapply(
-      assigned,
-      function(a) a$week_label,
-      character(1)
-    )[day_of]
+    group <- assigned$season[day_of]
+    week_label <- assigned$week_label[day_of]
     week_order <- episodic_mem_week_order(anchor_week)
     keep <- rep(TRUE, length(dates))
     current <- episodic_season_containing(resolved$to, anchor_week)
@@ -997,7 +1002,7 @@ episodic_app_pathogen_denominator <- function(con,
 #'
 #' @param all_cases Every case of the pathogen.
 #' @param window_cases Those inside the period.
-#' @return A list with `bands` (for `episodic_ui_pyramid()`),
+#' @return A list with `bands`,
 #'   `median_age`, `baseline_median_age`, and `n_unknown_age`, or `NULL`.
 #' @keywords internal
 #' @noRd
@@ -1125,7 +1130,7 @@ episodic_app_pathogen_clusters <- function(con,
   clusters <- episodic_db_get_query(
     con,
     "SELECT c.cluster_id, c.stream_id, c.first_day, c.last_day, c.n_cases,
-            c.priority_score, c.changed_since_assessment
+            c.priority_score, c.changed_since_assessment, c.scale
        FROM episodic_cluster c
        JOIN episodic_stream s ON s.stream_id = c.stream_id
       WHERE s.pathogen = ? AND c.merged_into IS NULL
@@ -1137,6 +1142,7 @@ episodic_app_pathogen_clusters <- function(con,
       as.character(resolved$to)
     )
   )
+  clusters <- episodic_shown_clusters(clusters)
   if (nrow(clusters) == 0) {
     return(empty)
   }
@@ -1156,6 +1162,7 @@ episodic_app_pathogen_clusters <- function(con,
   events_all <- episodic_db_assessment_events_batch(con, clusters$cluster_id)
   states <- episodic_app_derive_states_batch(con, clusters)
   clusters <- episodic_db_attach_case_days(con, clusters)
+  clusters <- episodic_app_filed_cases(con, clusters)
 
   rows <- lapply(seq_len(nrow(clusters)), function(i) {
     row <- clusters[i, ]

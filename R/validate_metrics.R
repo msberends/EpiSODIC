@@ -441,8 +441,8 @@ episodic_validation_quartiles <- function(x) {
 #' or excess over its baseline, it becomes a curve, and a curve that
 #' falls off shows the edge a ceiling of 100 per cent hides.
 #'
-#' @param outbreaks Per-outbreak rows, with `detected`, `seed`,
-#'   `functional_check` and the axis column.
+#' @param outbreaks Per-outbreak rows, with `detected`, `seed` and the
+#'   axis column.
 #' @param axis The column to break down by: numeric (binned by `breaks`)
 #'   or character (one bin per value).
 #' @param breaks Bin edges for a numeric axis, closed on the left; the
@@ -451,9 +451,8 @@ episodic_validation_quartiles <- function(x) {
 #'   edges, `NA` for a character axis), `n_seeds`, `n`, `n_detected`,
 #'   `estimate`, `ci_low`, `ci_high` and `interval`. A bin holding no
 #'   outbreak is returned with `n = 0` and `NA` estimate, never a
-#'   sensitivity of zero. Functional checks are left out, and so is an
-#'   outbreak whose value on the axis is unknown (`NA`, such as the excess
-#'   of an organism with no baseline): it belongs in no bin.
+#'   sensitivity of zero. An outbreak whose value on the axis is unknown
+#'   (`NA`) is left out: it belongs in no bin.
 #' @keywords internal
 #' @noRd
 episodic_validation_sensitivity_curve <- function(outbreaks, axis, breaks = NULL) {
@@ -462,9 +461,6 @@ episodic_validation_sensitivity_curve <- function(outbreaks, axis, breaks = NULL
     c("detected", "seed", axis),
     "outbreaks"
   )
-  if (!is.null(outbreaks$functional_check)) {
-    outbreaks <- outbreaks[!(outbreaks$functional_check %in% TRUE), , drop = FALSE]
-  }
   value <- outbreaks[[axis]]
   outbreaks <- outbreaks[!is.na(value), , drop = FALSE]
   value <- value[!is.na(value)]

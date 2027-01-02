@@ -65,6 +65,13 @@ test_that("the bar says how many names wait and how many cases are not counted, 
   ))
 })
 
+test_that("a decision waiting for a run is announced without asking to decide again", {
+  pending <- list(n_names = 0L, n_cases = 0L, n_urgent = 0L, n_pending = 1L)
+  bar <- as.character(episodic_ui_pathogen_banner(pending, is_admin = TRUE, lang = "nl"))
+  expect_match(bar, "De volgende run past 1 besluit", fixed = TRUE)
+  expect_false(grepl("data-episodic-nav", bar, fixed = TRUE))
+})
+
 test_that("a name with a decision no run has applied yet no longer waits", {
   names <- data.frame(
     status = c("held", "held", "resolved", "resolved"),
@@ -123,6 +130,11 @@ test_that("an admin decides on a name, adds a pathogen and withdraws a decision 
     expect_match(screen, episodic_tr("pathogen_names.urgent", lang = "en"), fixed = TRUE)
     # Without run.command the screen says the next scheduled run applies it.
     expect_match(screen, "run.command", fixed = TRUE)
+    # The introduction links to the AMR package it names.
+    expect_match(screen, 'href="https://amr-for-r.org"', fixed = TRUE)
+    # The list shows a pathogen by the name the reader knows, and carries
+    # the stored name the decision is matched on.
+    expect_match(screen, '<option value="Measles virus" data-pathogen="Measles virus"></option>', fixed = TRUE)
 
     session$setInputs(pathogen_names_action = list(action = "assign", name = "Mazelenvirus IgM", pathogen = "Measles virus", nonce = 1))
     session$flushReact()
@@ -149,6 +161,39 @@ test_that("an admin decides on a name, adds a pathogen and withdraws a decision 
   expect_setequal(decisions$pathogen_id, c("V_MEV", "L_1"))
   expect_equal(unique(decisions$username), "admin1")
   expect_equal(episodic_pathogen_custom(con)$definition, "Seen only here")
+})
+
+test_that("an admin applies every box at once; a box that names no pathogen keeps its name waiting", {
+  skip_if_not_installed("sodium")
+  setup <- app_pathogen_names_setup()
+  server <- episodic_app_server_factory(setup$db_path, lang = "en")
+  shiny::testServer(server, {
+    app_pathogen_names_sign_in(session, "admin1", "adminpass1")
+    session$setInputs(nav_view = "pathogen_names")
+    session$flushReact()
+    screen <- paste(output$pathogen_names_screen, collapse = "")
+    # The per-row buttons stay; the one for all boxes comes beside them.
+    expect_match(screen, "episodic-pathogen-assign-all", fixed = TRUE)
+    expect_match(screen, episodic_tr("pathogen_names.action.assign", lang = "en"), fixed = TRUE)
+    expect_match(screen, "episodic-pathogen-held", fixed = TRUE)
+
+    session$setInputs(pathogen_names_action = list(
+      action = "assign_all",
+      names = list("Mazelenvirus IgM", "Some local bug"),
+      pathogens = list("Measles virus", "No such thing"),
+      nonce = 1
+    ))
+    session$flushReact()
+    screen <- paste(output$pathogen_names_screen, collapse = "")
+    expect_match(screen, "Decisions taken: 1.", fixed = TRUE)
+    expect_match(screen, "Some local bug (", fixed = TRUE)
+    DBI::dbDisconnect(con)
+  })
+  con <- episodic_db_connect(setup$db_path)
+  on.exit(DBI::dbDisconnect(con))
+  decisions <- episodic_pathogen_decisions(con)
+  expect_equal(decisions$reported, "Mazelenvirus IgM")
+  expect_equal(decisions$pathogen_id, "V_MEV")
 })
 
 test_that("the run command is a single string or absent", {

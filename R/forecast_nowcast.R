@@ -138,11 +138,16 @@ episodic_nowcast_settings <- function(config) {
 #' gets a full predictive distribution rather than a point estimate.
 #'
 #' The reporting date of a case is the `run_date` of the run that first
-#' saw it (`episodic_case.first_seen_run`), so its resolution is the
-#' schedule the cron runs on: under a daily schedule it is a day, under a
-#' weekly one a week, and a run that did not happen makes the cases it
-#' would have seen look later than they were. Both widen the estimated
-#' delay rather than narrow it.
+#' saw it (`episodic_case.first_seen_run`). Between two runs nothing is
+#' seen, so the case was reported on a day after the previous run and up
+#' to this one: with a daily schedule that is one day, and with a weekly
+#' schedule, a skipped weekend or an outage a range. Reading the range as
+#' the delay itself would count the wait for the next run as reporting
+#' delay, and the nowcast would then expect cases that never come. So
+#' where a case has a range, its day is drawn from it
+#' (`episodic_nowcast_impute_delays()`), `episodic_nowcast_imputations`
+#' times, and the predictive distributions of the nowcasts are averaged.
+#' No setting describes the schedule: the run dates themselves do.
 #'
 #' Only sample dates on or after `observation_start`, the first run on
 #' the database, carry a reporting delay that was observed. A case sampled
@@ -180,8 +185,10 @@ episodic_nowcast_settings <- function(config) {
 #' @param observation_start The `run_date` of the first run on the
 #'   database.
 #' @param settings `episodic_nowcast_settings()`'s output.
-#' @param seed Seed for the sampling inside `surveillance::nowcast()`, so
-#'   the same data and configuration give the same nowcast. The session's
+#' @param run_dates The dates of all runs that committed, this one
+#'   included, or `NULL` when there was one every day.
+#' @param seed Seed for the sampling, here and inside
+#'   `surveillance::nowcast()`, so the same data and configuration give the same nowcast. The session's
 #'   own random stream is restored afterwards.
 #' @return A list with `status` (`"computed"` or `"insufficient_data"`),
 #'   `detail` (`NA`, or the reason code for `"insufficient_data"`:
@@ -201,7 +208,8 @@ episodic_nowcast_stream <- function(cases,
                                     asof,
                                     observation_start,
                                     settings,
-                                    seed) {
+                                    seed,
+                                    run_dates = NULL) {
   asof <- as.Date(asof)
   observation_start <- as.Date(observation_start)
   sample_date <- as.Date(cases$sample_date)
@@ -219,6 +227,8 @@ episodic_nowcast_stream <- function(cases,
   impossible <- reported & report_date < sample_date
   in_window <- reported & !impossible & sample_date >= observation_start
   delay <- as.integer(report_date - sample_date)
+  delay_from <- episodic_nowcast_delay_from(sample_date, report_date, run_dates)
+  ranged <- in_window & delay_from < pmin(delay, max_delay)
   horizon <- asof - max_delay
   # The cases whose reporting has been watched for the full horizon,
   # inside the sliding window when there is one: what the delay
@@ -244,7 +254,8 @@ episodic_nowcast_stream <- function(cases,
     seed = seed,
     n_cases_delay_observed = n_delay_observed,
     n_cases_reported_before_sampled = sum(impossible),
-    n_cases_delay_beyond_max = sum(in_window & delay > max_delay)
+    n_cases_delay_beyond_max = sum(in_window & delay_from > max_delay),
+    n_cases_delay_ranged = sum(ranged)
   )
   empty <- episodic_forecast_values_empty()
   if (n_delay_observed < settings$min_reported_cases) {
@@ -293,62 +304,82 @@ episodic_nowcast_stream <- function(cases,
   on.exit(episodic_seed_restore(previous_seed), add = TRUE)
   set.seed(seed)
   warnings <- character(0)
-  fit <- NULL
-  # `nowcast()` narrates its progress with `cat()` and `message()`. Its
-  # one expected warning, delays beyond `D` being set to `D`, is already
-  # counted in `params`; any other is kept there too rather than dropped.
-  utils::capture.output(
-    fit <- withCallingHandlers(
-      suppressMessages(surveillance::nowcast(
-        now = asof,
-        when = when,
-        data = data.frame(
-          dEvent = sample_date[in_window],
-          dReport = report_date[in_window]
-        ),
-        dEventCol = "dEvent",
-        dReportCol = "dReport",
-        method = "bayes.trunc",
-        D = max_delay,
-        m = settings$delay_window_days,
-        control = list(
-          dRange = c(observation_start, asof),
-          alpha = 0.05,
-          nSamples = settings$n_samples,
-          N.tInf.prior = structure(
-            "poisgamma",
-            mean.lambda = mean_lambda,
-            var.lambda = mean_lambda^2
+  fit_with <- function(report_day) {
+    fit <- NULL
+    # `nowcast()` narrates its progress with `cat()` and `message()`. Its
+    # one expected warning, delays beyond `D` being set to `D`, is already
+    # counted in `params`; any other is kept there too rather than dropped.
+    utils::capture.output(
+      fit <- withCallingHandlers(
+        suppressMessages(surveillance::nowcast(
+          now = asof,
+          when = when,
+          data = data.frame(
+            dEvent = sample_date[in_window],
+            dReport = report_day
           ),
-          N.tInf.max = support,
-          gd.prior.kappa = episodic_nowcast_delay_prior_kappa,
-          predPMF = TRUE
-        )
-      )),
-      warning = function(w) {
-        message_text <- conditionMessage(w)
-        if (!grepl("forced to have a delay of D", message_text, fixed = TRUE)) {
-          warnings <<- c(warnings, message_text)
+          dEventCol = "dEvent",
+          dReportCol = "dReport",
+          method = "bayes.trunc",
+          D = max_delay,
+          m = settings$delay_window_days,
+          control = list(
+            dRange = c(observation_start, asof),
+            alpha = 0.05,
+            nSamples = settings$n_samples,
+            N.tInf.prior = structure(
+              "poisgamma",
+              mean.lambda = mean_lambda,
+              var.lambda = mean_lambda^2
+            ),
+            N.tInf.max = support,
+            gd.prior.kappa = episodic_nowcast_delay_prior_kappa,
+            predPMF = TRUE
+          )
+        )),
+        warning = function(w) {
+          message_text <- conditionMessage(w)
+          if (!grepl("forced to have a delay of D", message_text, fixed = TRUE)) {
+            warnings <<- c(warnings, message_text)
+          }
+          invokeRestart("muffleWarning")
         }
-        invokeRestart("muffleWarning")
-      }
+      )
     )
-  )
+    fit
+  }
+  report_days <- if (any(ranged)) {
+    lapply(
+      episodic_nowcast_impute_delays(
+        from = delay_from[in_window],
+        to = delay[in_window],
+        complete = delay_observed[in_window],
+        max_delay = max_delay,
+        n = episodic_nowcast_imputations
+      ),
+      function(days) sample_date[in_window] + days
+    )
+  } else {
+    list(report_date[in_window])
+  }
+  fits <- lapply(report_days, fit_with)
   if (length(warnings) > 0) {
-    params$warnings <- as.list(warnings)
+    params$warnings <- as.list(unique(warnings))
   }
 
-  delay_cdf <- fit@delayCDF[["bayes.trunc"]]
-  if (length(delay_cdf) != max_delay + 1L) {
+  delay_cdfs <- lapply(fits, function(fit) as.numeric(fit@delayCDF[["bayes.trunc"]]))
+  odd <- lengths(delay_cdfs) != max_delay + 1L
+  if (any(odd)) {
     stop(
       "`surveillance::nowcast()` returned a delay distribution over ",
-      length(delay_cdf),
+      length(delay_cdfs[[which(odd)[1]]]),
       " delays, not the ",
       max_delay + 1L,
       " asked for.",
       call. = FALSE
     )
   }
+  delay_cdf <- Reduce(`+`, delay_cdfs) / length(delay_cdfs)
   lag <- as.integer(asof - when)
   completeness <- delay_cdf[lag + 1L]
   retained <- completeness >= settings$min_completeness
@@ -363,8 +394,8 @@ episodic_nowcast_stream <- function(cases,
 
   pmfs <- vector("list", length(when))
   for (i in which(retained)) {
-    pmf <- fit@predPMF[[as.character(when[i])]][["bayes.trunc"]]
-    if (is.null(pmf)) {
+    of_day <- lapply(fits, function(fit) fit@predPMF[[as.character(when[i])]][["bayes.trunc"]])
+    if (any(vapply(of_day, is.null, logical(1)))) {
       stop(
         "`surveillance::nowcast()` returned no predictive distribution ",
         "for ",
@@ -373,7 +404,7 @@ episodic_nowcast_stream <- function(cases,
         call. = FALSE
       )
     }
-    pmf <- as.numeric(pmf)
+    pmf <- Reduce(`+`, lapply(of_day, as.numeric)) / length(of_day)
     # The support is sized above; a distribution that still has mass
     # near its edge has been cut off there, and its upper quantiles
     # would be the edge rather than an estimate.
@@ -434,6 +465,83 @@ episodic_nowcast_stream <- function(cases,
     values = do.call(rbind, c(day_rows, week_rows)),
     week_pmfs = week_pmfs
   )
+}
+
+#' How many times a delay known only as a range is drawn
+#' @keywords internal
+#' @noRd
+episodic_nowcast_imputations <- 5L
+
+#' The shortest delay a case can have had, given the runs
+#'
+#' @param sample_date,report_date Each case's sample date and the date of
+#'   the run that first saw it.
+#' @param run_dates The dates of all runs, or `NULL` for one every day.
+#' @return Days: one more than the previous run was after the sample, or
+#'   zero for a sample taken since.
+#' @keywords internal
+#' @noRd
+episodic_nowcast_delay_from <- function(sample_date, report_date, run_dates = NULL) {
+  delay <- as.integer(report_date - sample_date)
+  if (is.null(run_dates)) {
+    return(delay)
+  }
+  runs <- sort(unique(as.Date(run_dates)))
+  before <- findInterval(as.numeric(report_date) - 0.5, as.numeric(runs))
+  previous <- c(as.Date(NA), runs)[before + 1L]
+  from <- as.integer(previous - sample_date) + 1L
+  # Seen by the first run: nothing narrows the range from below.
+  from[is.na(from)] <- 0L
+  pmin(pmax(from, 0L), pmax(delay, 0L))
+}
+
+#' Draw the reporting delay of cases whose delay is known as a range
+#'
+#' Data augmentation for interval-censored delays (Tanner and Wong 1987):
+#' in turn, each case is given a day within its range in proportion to the
+#' current delay distribution, and the distribution is drawn anew from the
+#' days given. The distribution is learnt only from the cases whose
+#' reporting has been followed for the full horizon, so that recent
+#' samples, seen only when they were reported early, do not shorten it.
+#' Ranges of cases sampled on different days overlap, which is what tells
+#' the days within them apart.
+#'
+#' @param from,to The range of each case's delay, in days.
+#' @param complete Which cases the distribution is learnt from.
+#' @param max_delay The longest delay told apart; longer ones share its day.
+#' @param n How many sets of delays to return.
+#' @return A list of `n` integer vectors, a delay per case.
+#' @keywords internal
+#' @noRd
+episodic_nowcast_impute_delays <- function(from, to, complete, max_delay, n) {
+  from <- pmin(from, max_delay)
+  to <- pmin(to, max_delay)
+  range <- interaction(from, to, drop = TRUE)
+  of_range <- split(seq_along(from), range)
+  lower <- vapply(of_range, function(i) from[i[1]], integer(1))
+  upper <- vapply(of_range, function(i) to[i[1]], integer(1))
+  n_learnt <- vapply(of_range, function(i) sum(complete[i]), integer(1))
+
+  share <- rep(1 / (max_delay + 1), max_delay + 1L)
+  update <- function() {
+    given <- numeric(max_delay + 1L)
+    for (r in which(n_learnt > 0)) {
+      days <- lower[r]:upper[r] + 1L
+      given[days] <- given[days] + stats::rmultinom(1, n_learnt[r], share[days] + 1e-12)[, 1]
+    }
+    drawn <- stats::rgamma(max_delay + 1L, episodic_nowcast_delay_prior_kappa + given)
+    share <<- drawn / sum(drawn)
+  }
+  for (i in seq_len(200)) update()
+  lapply(seq_len(n), function(k) {
+    for (i in seq_len(25)) update()
+    out <- integer(length(from))
+    for (r in seq_along(of_range)) {
+      days <- lower[r]:upper[r]
+      out[of_range[[r]]] <- days[sample.int(length(days), length(of_range[[r]]), replace = TRUE, prob = share[days + 1L] + 1e-12)]
+    }
+    out
+  })
 }
 
 #' An empty forecast value table, with every column in place
@@ -595,7 +703,8 @@ episodic_nowcast_run <- function(con,
         asof = run_date,
         observation_start = observation_start,
         settings = settings,
-        seed = stream_id
+        seed = stream_id,
+        run_dates = runs$run_date
       ),
       error = function(e) {
         list(
@@ -648,12 +757,12 @@ episodic_nowcast_run <- function(con,
     "Nowcast: ",
     counts[["computed"]],
     " of ",
-    length(stream_ids),
-    " stream(s) with an open cluster nowcast, ",
-    counts[["insufficient_data"]],
-    " without enough reported yet to nowcast from, ",
-    counts[["failed"]],
-    " failed"
+    episodic_trace_n(length(stream_ids), "stream"),
+    " with an open cluster nowcast",
+    episodic_trace_rest(c(
+      "without enough reported yet to nowcast from" = counts[["insufficient_data"]],
+      "failed" = counts[["failed"]]
+    ))
   )
   invisible(list(counts = counts, week_pmfs = week_pmfs))
 }

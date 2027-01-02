@@ -344,7 +344,7 @@ test_that("a payload from a newer EpiSODIC is refused, and so is one with unknow
   types <- list(t = c(source_key = "character", age = "integer"))
   body <- episodic_import_export_payload_build(list(), list(t = import_export_test_table()), types)
   json <- rawToChar(memDecompress(body, type = "gzip"))
-  newer <- sub('"payload_version":1', '"payload_version":2', json, fixed = TRUE)
+  newer <- sub('"payload_version":2', '"payload_version":3', json, fixed = TRUE)
   expect_identical(
     import_export_reason(episodic_import_export_payload_read(memCompress(charToRaw(newer), type = "gzip"), types)),
     "unsupported_version"

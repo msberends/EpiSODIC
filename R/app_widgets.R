@@ -23,7 +23,6 @@
 # component library. Styling lives in inst/app/www/episodic.css; these
 # functions only assign class names and content.
 
-
 #' Format Text for Outbreak Reports and the Dashboard
 #'
 #' Small HTML formatting helpers used when building dossier text, both in
@@ -32,32 +31,187 @@
 #' the same formatting as the shipped one. Input text is always HTML-escaped
 #' first, so the result is safe to pass on to [shiny::HTML()].
 #'
-#' `episodic_ui_italicise_taxon()` italicises pathogen names that are a
-#' formal taxon name: a name in `AMR::microorganisms` (e.g. *Escherichia
-#' coli*), or a virus genus in EpiSODIC's catalogue (e.g. *Norovirus*),
-#' following microbiological and ICTV convention. A virus name (e.g.
-#' "Influenza A virus") is not a taxon name and is left as it is.
+#' `episodic_ui_italicise_taxon()` italicises every formal taxon name in a
+#' pathogen name, by [AMR::italicise_taxonomy()]: a family, genus, species
+#' or subspecies, abbreviated or inside a longer name
+#' ("Methicillin-resistant *Staphylococcus aureus*", *C. difficile*).
+#' A *Salmonella* serovar keeps its serovar upright (*Salmonella*
+#' Typhimurium), as AMR has it. Ranks above family stay upright
+#' (Enterobacterales). Resistance markers in front stay upright
+#' (NDM-*Klebsiella pneumoniae*). Virus names stay upright and are shown
+#' in sentence case as ICTV writes them, a proper noun keeping its capital
+#' (Ebola virus), and without "Human" (Norovirus, Influenza A virus,
+#' Respiratory syncytial virus, Adenovirus), except where the field keeps
+#' it (Human metapneumovirus, Human herpesvirus 6, Human immunodeficiency
+#' virus).
 #'
-#' `episodic_ui_code_join()` renders a vector of detector names (e.g.
-#' `"farrington"`, `"same_place"`) as inline `<code>`, joined into one
-#' string - useful when listing which detectors flagged a cluster.
+#' `episodic_ui_code_join()` renders technical identifiers (environment
+#' variables, package names) as inline `<code>`, joined into one string.
+#' For the detectors that flagged a cluster, use
+#' [episodic_ui_detector_names()], which names them in the reader's
+#' language.
 #'
-#' @param pathogen A character vector of pathogen display names.
+#' @param pathogen A character vector of pathogen names, as stored or
+#'   as already shown: a stored name is shown in the reader's language
+#'   first, a name already translated is left as it is.
+#' @param lang Language in which pathogen names are shown: `"en"`,
+#'   `"ar"`, `"nl"`, `"fr"`, `"de"`, `"hi"`, `"zh"`, or `"es"`. Defaults
+#'   to the `EPISODIC_LANGUAGE` environment variable.
 #' @return A character vector (or, for `episodic_ui_code_join()`, a single
 #'   string), safe to pass to [shiny::HTML()].
 #' @examples
 #' episodic_ui_italicise_taxon(c("Escherichia coli", "Norovirus", "Influenza A virus"))
-#' episodic_ui_code_join(c("farrington", "same_place"))
+#' episodic_ui_code_join(c("EPISODIC_CONFIG", "EPISODIC_LANGUAGE"))
 #' @export
-episodic_ui_italicise_taxon <- function(pathogen) {
+episodic_ui_italicise_taxon <- function(pathogen, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  pathogen <- episodic_pathogen_display_name(as.character(pathogen), lang = lang)
   escaped <- gsub("&", "&amp;", pathogen, fixed = TRUE)
   escaped <- gsub("<", "&lt;", escaped, fixed = TRUE)
   escaped <- gsub(">", "&gt;", escaped, fixed = TRUE)
-  catalogue <- episodic_pathogen_catalogue()$pathogens
-  genera <- catalogue$name[catalogue$rank == "genus" & catalogue$name %in% catalogue$ictv_genus]
-  is_taxon <- pathogen %in% c(AMR::microorganisms$fullname, genera)
-  escaped[is_taxon] <- paste0("<i>", escaped[is_taxon], "</i>")
-  escaped
+  ok <- !is.na(pathogen) & nzchar(pathogen)
+  if (!any(ok)) {
+    return(escaped)
+  }
+  # Markers in front ("NDM-", "VIM+NDM-") are no part of the taxon and
+  # would hide it from AMR, so they are set aside first.
+  labels <- paste(episodic_marker_catalogue()$markers$label, collapse = "|")
+  front <- character(length(pathogen))
+  marked <- ok & grepl(paste0("^(", labels, ")([+](", labels, "))*-."), pathogen)
+  front[marked] <- sub(paste0("^((", labels, ")([+](", labels, "))*-).*$"), "\\1", pathogen[marked])
+  rest <- substring(escaped, nchar(front) + 1L)
+  # AMR's matching is the slow part, so each distinct name goes once.
+  distinct <- unique(rest[ok])
+  rest[ok] <- AMR::italicise_taxonomy(distinct, type = "html")[match(rest[ok], distinct)]
+  out <- paste0(front, rest)
+  out[!ok] <- escaped[!ok]
+  out
+}
+
+#' A pathogen's name as the dashboard shows it, in the reader's language
+#'
+#' The stored name is not changed; it is what cases, streams and the
+#' pathogen configuration are matched on. What the reader sees is:
+#'
+#' * for a pathogen from EpiSODIC's catalogue, its translated name
+#'   (`pathogen.name.<id>` in `inst/i18n/`). The English names are the
+#'   catalogue's virus names in sentence case as ICTV writes them (a
+#'   proper noun keeps its capital: Ebola virus), without "Human" except
+#'   where the field keeps it (Respiratory syncytial virus, Adenovirus,
+#'   Human metapneumovirus, Human herpesvirus 6, Human immunodeficiency
+#'   virus, Human T-lymphotropic virus);
+#' * for a taxon of the AMR package, [AMR::mo_fullname()] in the reader's
+#'   language;
+#' * for a combined pathogen, its markers as they are ("NDM-") in front of
+#'   the translated name of its species;
+#' * any other name, such as a pathogen an admin added, as it was stored.
+#'
+#' Translation is for display only: no name shown here is ever matched on.
+#'
+#' @param pathogen A character vector of stored pathogen names.
+#' @param lang Session language.
+#' @return A character vector of the same length.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_display_name <- function(pathogen, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  episodic_pathogen_names_cached("name", pathogen, lang, episodic_pathogen_display_lookup)
+}
+
+#' The display names of pathogens not yet looked up
+#' @keywords internal
+#' @noRd
+episodic_pathogen_display_lookup <- function(pathogen, lang) {
+  out <- pathogen
+  id <- episodic_pathogen_catalogue_id(pathogen)
+  key <- paste0("pathogen.name.", id)
+  listed <- !is.na(id) & key %in% names(episodic_i18n_load(episodic_language_fallback))
+  out[listed] <- vapply(key[listed], episodic_tr, character(1), lang = lang, USE.NAMES = FALSE)
+  mo <- episodic_pathogen_amr_code(pathogen)
+  amr <- is.na(id) & !is.na(mo)
+  if (any(amr)) {
+    out[amr] <- suppressMessages(suppressWarnings(
+      AMR::mo_fullname(mo[amr], language = episodic_lang_base(lang), keep_synonyms = TRUE)
+    ))
+  }
+  # A combined pathogen: the markers stay, the species is translated.
+  rest <- is.na(id) & is.na(mo)
+  if (any(rest)) {
+    labels <- paste(episodic_marker_catalogue()$markers$label, collapse = "|")
+    front_pattern <- paste0("^((", labels, ")([+](", labels, "))*-)(.+)$")
+    marked <- rest & grepl(front_pattern, pathogen)
+    if (any(marked)) {
+      front <- sub(front_pattern, "\\1", pathogen[marked])
+      species <- sub(front_pattern, "\\5", pathogen[marked])
+      known <- !is.na(episodic_pathogen_amr_code(species)) | !is.na(episodic_pathogen_catalogue_id(species))
+      out[marked][known] <- paste0(front[known], episodic_pathogen_display_lookup(species[known], lang))
+    }
+  }
+  out
+}
+
+#' A screen's title for a pathogen: the abbreviation in front of the full name where
+#' the pathogen has one ("RSV \u00b7 Respiratory syncytial virus",
+#' "MRSA \u00b7 Methicillin-resistant *Staphylococcus aureus*"), the
+#' name alone otherwise. A shortened species ("C. difficile") is no
+#' abbreviation, nor is a short name the full name begins with
+#' ("Dengue"), and neither is repeated.
+#' @keywords internal
+#' @noRd
+episodic_ui_pathogen_title <- function(pathogen,
+                                       short = episodic_ov_short_name(pathogen, lang = lang),
+                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  name <- episodic_ui_italicise_taxon(pathogen, lang = lang)
+  shown <- tolower(episodic_pathogen_display_name(pathogen, lang = lang))
+  # A short name that is the start of the full name ("Influenza A",
+  # "甲型流感") is no abbreviation of it.
+  abbreviated <- !is.na(short) && !grepl(" ", short, fixed = TRUE) &&
+    !startsWith(shown, tolower(short))
+  if (!abbreviated) {
+    return(shiny::HTML(name))
+  }
+  shiny::HTML(paste0(
+    '<span class="episodic-pv-abbr">', htmltools::htmlEscape(short), "</span>",
+    '<span class="episodic-pv-sep" aria-hidden="true"> \u00b7 </span>',
+    '<span class="episodic-pv-full">', name, "</span>"
+  ))
+}
+
+#' A translated sentence with some placeholders filled with markup
+#'
+#' `episodic_tr_taxon()` for any placeholder: each name in `html` goes in
+#' as a marker, the sentence is escaped, and each marker is replaced by
+#' its markup (a tag, a tag list or [shiny::HTML()]), so that links to
+#' other outbreaks can sit inside a translated sentence.
+#'
+#' @param key Translation key.
+#' @param ... Placeholders filled with plain text, passed to `episodic_tr()`.
+#' @param html A named list of placeholders filled with markup.
+#' @param lang Session language.
+#' @return A [shiny::HTML()] value.
+#' @keywords internal
+#' @noRd
+episodic_tr_html <- function(key,
+                             ...,
+                             html = list(),
+                             lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  markers <- stats::setNames(paste0("\u0001", names(html), "\u0001"), names(html))
+  text <- do.call(episodic_tr, c(list(key), list(...), as.list(markers), list(lang = lang)))
+  text <- htmltools::htmlEscape(text)
+  for (name in names(html)) {
+    text <- gsub(markers[[name]], as.character(html[[name]]), text, fixed = TRUE)
+  }
+  shiny::HTML(text)
+}
+
+#' References to clusters as links, separated by commas
+#' @param ids Cluster ids.
+#' @param scale `"outbreak"` or `"epidemic"`, for all of them.
+#' @keywords internal
+#' @noRd
+episodic_ui_cluster_links <- function(ids, scale = "outbreak", lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  links <- lapply(ids, function(id) {
+    as.character(episodic_ui_cluster_link(episodic_object_ref(id, scale, lang = lang), id, scale = scale, lang = lang))
+  })
+  shiny::HTML(paste(unlist(links), collapse = ", "))
 }
 
 #' A translated sentence with its `{pathogen}` placeholder italicised
@@ -83,18 +237,18 @@ episodic_tr_taxon <- function(key,
   text <- episodic_tr(key, pathogen = marker, ..., lang = lang)
   shiny::HTML(gsub(
     marker,
-    episodic_ui_italicise_taxon(pathogen),
+    episodic_ui_italicise_taxon(pathogen, lang = lang),
     htmltools::htmlEscape(text),
     fixed = TRUE
   ))
 }
 
 #' @rdname episodic_ui_italicise_taxon
-#' @param detectors A character vector of detector names.
+#' @param identifiers A character vector of technical identifiers.
 #' @param sep Separator between entries.
 #' @export
-episodic_ui_code_join <- function(detectors, sep = ", ") {
-  escaped <- gsub("&", "&amp;", detectors, fixed = TRUE)
+episodic_ui_code_join <- function(identifiers, sep = ", ") {
+  escaped <- gsub("&", "&amp;", identifiers, fixed = TRUE)
   escaped <- gsub("<", "&lt;", escaped, fixed = TRUE)
   escaped <- gsub(">", "&gt;", escaped, fixed = TRUE)
   paste(sprintf("<code>%s</code>", escaped), collapse = sep)
@@ -172,64 +326,6 @@ episodic_ui_render_markdown <- function(text) {
   shiny::HTML(commonmark::markdown_html(htmltools::htmlEscape(text)))
 }
 
-#' A vertical list of colour-coded buttons standing in for a `<select>`
-#'
-#' Used for the classification and mute-reason pickers on the assessment
-#' form: a labelled, coloured button per option, filled once selected, so
-#' the option and its meaning are both visible at once.
-#'
-#' @param input_id The id of the hidden input the selected value is
-#'   written to.
-#' @param options A list of `list(value, label, colour, hint = NULL)`. A
-#'   selected button is filled with its `colour` and written in the text
-#'   colour that reads on it (`episodic_ui_text_on()`).
-#' @param selected The initially-selected value, or `NULL`/`""` for none.
-#' @return A `shiny::tags$div`.
-#' @keywords internal
-#' @noRd
-episodic_ui_picker <- function(input_id, options, selected = NULL) {
-  selected <- selected %||% ""
-  shiny::tags$div(
-    class = "episodic-picker",
-    shiny::tags$input(type = "hidden", id = input_id, value = selected),
-    lapply(options, function(opt) {
-      active <- identical(opt$value, selected) && nzchar(selected)
-      text_colour <- episodic_ui_text_on(opt$colour)
-      shiny::tags$button(
-        type = "button",
-        class = if (active) {
-          "episodic-picker-btn active"
-        } else {
-          "episodic-picker-btn"
-        },
-        style = if (active) {
-          sprintf(
-            "background:%s;border-color:%s;color:%s;",
-            opt$colour,
-            opt$colour,
-            text_colour
-          )
-        } else {
-          ""
-        },
-        `data-value` = opt$value,
-        `data-colour` = opt$colour,
-        `data-text-colour` = text_colour,
-        `data-input` = input_id,
-        onclick = sprintf(
-          "document.getElementById('%s').value=this.dataset.value; document.querySelectorAll('[data-input=\"%s\"]').forEach(function(b){b.classList.remove('active');b.style.background='';b.style.borderColor='';b.style.color='';}); this.classList.add('active'); this.style.background=this.dataset.colour; this.style.borderColor=this.dataset.colour; this.style.color=this.dataset.textColour;",
-          input_id,
-          input_id
-        ),
-        opt$label,
-        if (!is.null(opt$hint)) {
-          shiny::tags$div(class = "episodic-picker-hint", opt$hint)
-        }
-      )
-    })
-  )
-}
-
 #' The phone-tier pane switcher for a three-pane surveillance screen
 #'
 #' Below 768px the Outbreaks and Epidemics screens each show one of
@@ -244,17 +340,25 @@ episodic_ui_picker <- function(input_id, options, selected = NULL) {
 #' Hidden by CSS at 768px and above, where all three panes are on screen
 #' together and there is nothing to switch between.
 #'
-#' @param scale Which screen this switcher belongs to: `"outbreak"` or
-#'   `"epidemic"`. It decides the first segment's label and which
-#'   `uiOutput()` names the open object, since the two screens hold
-#'   separate selections and each has to name its own.
+#' @param scale Which screen this switcher belongs to: `"outbreak"`,
+#'   `"epidemic"`, `"institution"` or `"pathogen"`. It decides the first segment's
+#'   label, which `uiOutput()` names the open object, since the screens
+#'   hold separate selections and each has to name its own, and the labels
+#'   of the other two: the Pathogens screen shows a pathogen's trends and
+#'   properties, and nothing is assessed on it or on the Institutions
+#'   screen.
 #' @param lang Session language.
 #' @return A `shiny::tags$div`.
 #' @keywords internal
 #' @noRd
 episodic_ui_pane_switcher <- function(scale = "outbreak",
                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  is_epidemic <- identical(scale, "epidemic")
+  label_output <- c(outbreak = "pane_label", epidemic = "epidemic_pane_label", institution = "institution_pane_label", pathogen = "pathogen_pane_label")[[scale]]
+  rail_label <- if (scale == "institution") {
+    episodic_institutions_label(lang = lang)
+  } else {
+    episodic_tr(c(outbreak = "nav.outbreaks", epidemic = "nav.epidemics", pathogen = "nav.pathogens")[[scale]], lang = lang)
+  }
   shiny::tags$div(
     class = "episodic-pane-switcher",
     role = "group",
@@ -266,7 +370,7 @@ episodic_ui_pane_switcher <- function(scale = "outbreak",
     # and reading the label off a row that is not there leaves it blank -
     # which says "nothing is open" about a cluster that is.
     shiny::uiOutput(
-      if (is_epidemic) "epidemic_pane_label" else "pane_label",
+      label_output,
       container = shiny::tags$div,
       class = "episodic-pane-switcher-label"
     ),
@@ -274,18 +378,22 @@ episodic_ui_pane_switcher <- function(scale = "outbreak",
       class = "episodic-pane-switcher-tabs",
       episodic_ui_pane_tab(
         "rail",
-        episodic_tr(
-          if (is_epidemic) "nav.epidemics" else "nav.outbreaks",
-          lang = lang
-        )
+        rail_label
       ),
       episodic_ui_pane_tab(
         "dossier",
-        episodic_tr("pane.dossier", lang = lang)
+        episodic_tr(if (scale == "pathogen") "pane.trends" else "pane.dossier", lang = lang)
       ),
       episodic_ui_pane_tab(
         "assessment",
-        episodic_tr("assessment.verdict_label", lang = lang)
+        episodic_tr(
+          switch(scale,
+            institution = "in.side.outbreaks",
+            pathogen = "pane.properties",
+            "assessment.verdict_label"
+          ),
+          lang = lang
+        )
       )
     )
   )
@@ -329,13 +437,6 @@ episodic_ui_multi_picker <- function(input_id,
                                      options,
                                      selected = character(0),
                                      all_label) {
-  pal <- episodic_palette()
-  active_style <- sprintf(
-    "background:%s;border-color:%s;color:%s;",
-    pal$primary,
-    pal$primary,
-    pal$primary_on
-  )
   all_active <- length(selected) == 0
   chips <- c(
     list(shiny::tags$button(
@@ -345,7 +446,6 @@ episodic_ui_multi_picker <- function(input_id,
       } else {
         "episodic-picker-btn"
       },
-      style = if (all_active) active_style else "",
       onclick = sprintf(
         "Shiny.setInputValue('%s', '', {priority: 'event'});",
         input_id
@@ -366,7 +466,6 @@ episodic_ui_multi_picker <- function(input_id,
         } else {
           "episodic-picker-btn"
         },
-        style = if (active) active_style else "",
         onclick = sprintf(
           "Shiny.setInputValue('%s', '%s', {priority: 'event'});",
           input_id,
@@ -421,7 +520,7 @@ episodic_ui_text_on <- function(background) {
 
 #' A colour as text on the page
 #'
-#' The colour itself where it reads, otherwise darkened to 4.5:1 against
+#' The colour itself where it reads, otherwise darkened to 4:1 against
 #' both `surface` (panels) and `bg` (the page), since a chip or a number
 #' can sit on either. What lets an operator choose a pale brand colour
 #' for a component without making its label unreadable.
@@ -471,57 +570,6 @@ episodic_ui_chip <- function(text, colour, filled = FALSE) {
     if (filled) "episodic-chip-filled" else "episodic-chip-outline"
   )
   shiny::tags$span(class = class, style = style, text)
-}
-
-#' A chip that opens another cluster
-#'
-#' Same shape as `episodic_ui_chip()`, but it goes somewhere: used in the
-#' dossier header to say that these cases are also in another cluster, and
-#' to take the epidemiologist straight to it. Focusable and operable from the
-#' keyboard, like the cluster rows elsewhere - a chip that only responds
-#' to a mouse is a link a keyboard user cannot follow.
-#'
-#' @param text Chip label.
-#' @param colour Chip colour, from [episodic_palette()].
-#' @param cluster_id The cluster to open.
-#' @param lang Session language.
-#' @param scale Which screen the cluster opens on: `"outbreak"` or
-#'   `"epidemic"`. The two are separate screens holding separate
-#'   selections, so a chip has to say which of them it means.
-#' @return A `shiny::tags$span`.
-#' @keywords internal
-#' @noRd
-episodic_ui_chip_link <- function(text,
-                                  colour,
-                                  cluster_id,
-                                  lang = Sys.getenv("EPISODIC_LANGUAGE"),
-                                  scale = "outbreak") {
-  shiny::tags$span(
-    class = "episodic-chip episodic-chip-outline episodic-chip-link",
-    style = episodic_ui_outline_style(colour),
-    tabindex = "0",
-    role = "link",
-    title = episodic_tr(
-      if (identical(scale, "epidemic")) {
-        "epidemic.open_hint"
-      } else {
-        "cluster.open_hint"
-      },
-      lang = lang
-    ),
-    # Both the click and Enter/Space are picked up by
-    # `episodic-nav.js`'s delegated listeners, from one of these two
-    # attributes. The other is `NULL`, which htmltools drops, so the
-    # chip carries exactly one and no reader of the markup has to work
-    # out which screen it meant.
-    `data-episodic-outbreak` = if (!identical(scale, "epidemic")) {
-      as.integer(cluster_id)
-    },
-    `data-episodic-epidemic` = if (identical(scale, "epidemic")) {
-      as.integer(cluster_id)
-    },
-    text
-  )
 }
 
 #' Plain text that opens a cluster
@@ -592,30 +640,6 @@ episodic_ui_panel_empty <- function(title, message, aside = NULL) {
     title,
     aside = aside,
     shiny::tags$p(class = "episodic-panel-empty", message)
-  )
-}
-
-#' @param label Stat label (uppercase caption).
-#' @param value Stat value (large number/text).
-#' @param sub Optional sub-label, below the value: its context (a date, a
-#'   denominator, a threshold).
-#' @param colour Optional value colour.
-#' @param lead Optional line between the label and the value, saying what
-#'   the value measures, for a stat whose caption alone cannot: "chance it
-#'   is over" above a percentage that the caption "End of outbreak" does
-#'   not explain.
-#' @keywords internal
-#' @noRd
-episodic_ui_stat <- function(label, value, sub = NULL, colour = NULL, lead = NULL) {
-  shiny::tags$div(
-    shiny::tags$div(class = "episodic-stat-label", label),
-    if (!is.null(lead)) shiny::tags$div(class = "episodic-stat-lead", lead),
-    shiny::tags$div(
-      class = "episodic-stat-value",
-      style = if (!is.null(colour)) sprintf("color:%s;", episodic_ui_text_in(colour)),
-      value
-    ),
-    if (!is.null(sub)) shiny::tags$div(class = "episodic-stat-sub", sub)
   )
 }
 
@@ -693,67 +717,6 @@ episodic_ui_bars <- function(rows,
   )
 }
 
-#' @param demo A data frame with `band`, `m`, `v` (male/female counts), one
-#'   row per age band in ascending order (youngest first).
-#' @param lang Session language, for the axis labels.
-#' @keywords internal
-#' @noRd
-episodic_ui_pyramid <- function(demo, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  if (nrow(demo) == 0 || sum(demo$m, demo$v) == 0) {
-    return(shiny::tags$p(class = "episodic-panel-empty", "..."))
-  }
-  max_n <- max(c(demo$m, demo$v), 1)
-  # Rendered oldest-band-first (top) to youngest-band-last (bottom), the
-  # conventional age-sex pyramid orientation - `demo` itself stays
-  # youngest-first, since that is the natural order for the underlying data.
-  demo <- demo[rev(seq_len(nrow(demo))), ]
-  rows <- lapply(seq_len(nrow(demo)), function(i) {
-    shiny::tags$div(
-      class = "episodic-pyramid-row",
-      shiny::tags$div(
-        class = "episodic-pyramid-side-left",
-        shiny::tags$div(
-          class = "episodic-pyramid-bar-m",
-          style = sprintf(
-            "width:%s;",
-            episodic_css_pct(100 * demo$m[i] / max_n)
-          )
-        )
-      ),
-      shiny::tags$div(class = "episodic-pyramid-band", demo$band[i]),
-      shiny::tags$div(
-        class = "episodic-pyramid-side-right",
-        shiny::tags$div(
-          class = "episodic-pyramid-bar-f",
-          style = sprintf(
-            "width:%s;",
-            episodic_css_pct(100 * demo$v[i] / max_n)
-          )
-        )
-      )
-    )
-  })
-  shiny::tagList(
-    rows,
-    shiny::tags$div(
-      style = "display:flex;justify-content:space-between;font-size:11px;color:var(--episodic-muted);margin-top:4px;",
-      shiny::tags$span(episodic_tr("panel.demography.male", lang = lang)),
-      shiny::tags$span(episodic_tr("panel.demography.female", lang = lang))
-    )
-  )
-}
-
-#' @param state One of `episodic_derive_state()`'s state strings.
-#' @keywords internal
-#' @noRd
-episodic_ui_state_dot <- function(state) {
-  colour <- episodic_ui_state_colour(state)
-  shiny::tags$span(
-    class = "episodic-state-dot",
-    style = sprintf("background:%s;", colour)
-  )
-}
-
 #' @keywords internal
 #' @noRd
 episodic_ui_state_colour <- function(state) {
@@ -768,139 +731,12 @@ episodic_ui_state_colour <- function(state) {
   )
 }
 
-#' How the rail's care-line chip for one care line is drawn
-#'
-#' Each care line differs from the others in form as well as colour:
-#' first line filled, second tinted, third outlined, `"other"` outlined
-#' with a dashed border. The colours are the palette's `care_line`
-#' components, and nothing guarantees an operator's choices are far
-#' enough apart to tell apart at chip size, so colour alone would leave
-#' the chip carrying no information. `"unknown"` (and anything else)
-#' gets `NULL`: no chip, rather than a chip saying nothing was recorded.
-#'
-#' The text colour is derived for the background it actually sits on: on
-#' the fill for a filled chip, on the tint (the colour at 20% over
-#' `surface`) for a tinted one, and on the page for the outlined ones. A
-#' colour chosen for its hue therefore never has to be a readable text
-#' colour as well.
-#'
-#' @param care_line A stream `care_line` value, or `NA`.
-#' @return A list with `colour`, `background` (`NULL` for the outlined
-#'   forms), `text_colour` and `form` (`"filled"`, `"tinted"`,
-#'   `"outline"` or `"dashed"`), or `NULL`.
-#' @keywords internal
-#' @noRd
-episodic_ui_care_line_style <- function(care_line) {
-  if (length(care_line) != 1 || is.na(care_line)) {
-    return(NULL)
-  }
-  form <- switch(care_line,
-    first = "filled",
-    second = "tinted",
-    third = "outline",
-    other = "dashed",
-    NULL
-  )
-  if (is.null(form)) {
-    return(NULL)
-  }
-  pal <- episodic_palette()
-  colour <- pal[[paste0("care_line_", care_line)]]
-  background <- switch(form,
-    filled = colour,
-    tinted = episodic_colour_mix(pal$surface, colour, 0.2),
-    NULL
-  )
-  text_colour <- switch(form,
-    filled = episodic_ui_text_on(colour),
-    tinted = episodic_colour_readable(colour, background),
-    episodic_ui_text_in(colour)
-  )
-  list(colour = colour, background = background, text_colour = text_colour, form = form)
-}
-
-#' The rail's care-line chip
-#'
-#' @param care_line A stream `care_line` value, or `NA`.
-#' @param lang Session language.
-#' @return A chip tag, or `NULL` when the care line is unknown or missing.
-#' @keywords internal
-#' @noRd
-episodic_ui_care_line_chip <- function(care_line,
-                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  style <- episodic_ui_care_line_style(care_line)
-  if (is.null(style)) {
-    return(NULL)
-  }
-  css <- switch(style$form,
-    filled = sprintf("color:%s;background:%s;", style$text_colour, style$background),
-    tinted = sprintf("color:%s;background:%s;", style$text_colour, style$background),
-    outline = sprintf("color:%s;border:1px solid %s;", style$text_colour, style$colour),
-    dashed = sprintf("color:%s;border:1px dashed %s;", style$text_colour, style$colour)
-  )
-  shiny::tags$span(
-    class = paste0("episodic-chip episodic-chip-care-", style$form),
-    style = css,
-    episodic_tr(paste0("careline.short.", care_line), lang = lang)
-  )
-}
-
-#' "Part of the same rise as E-11", for an assessed cluster left in the list
-#'
-#' An assessed cluster is never suppressed, so when the lattice would
-#' file it under another - a province epidemic under the regional one it
-#' has become part of - both stay in their lists. This says so at the
-#' top of its assessment pane, with a link to the other, so the two are
-#' not read as two events. `NULL` when the cluster would be filed under
-#' nothing (`episodic_cluster.would_be_suppressed_by`, recomputed every
-#' run).
-#'
-#' @param con A [DBI::DBIConnection-class].
-#' @param cluster_id The cluster whose pane this is.
-#' @param lang Session language.
-#' @return A `shiny::tags$div`, or `NULL`.
-#' @keywords internal
-#' @noRd
-episodic_ui_part_of_note <- function(con,
-                                     cluster_id,
-                                     lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  target <- episodic_db_get_query(
-    con,
-    "SELECT t.cluster_id, t.scale
-       FROM episodic_cluster c
-       JOIN episodic_cluster t ON t.cluster_id = c.would_be_suppressed_by
-      WHERE c.cluster_id = ? AND t.merged_into IS NULL",
-    params = list(cluster_id)
-  )
-  if (nrow(target) == 0) {
-    return(NULL)
-  }
-  chip <- episodic_ui_chip_link(
-    episodic_object_ref(target$cluster_id[1], target$scale[1], lang = lang),
-    episodic_palette()$primary,
-    cluster_id = target$cluster_id[1],
-    lang = lang,
-    scale = target$scale[1]
-  )
-  shiny::tags$div(
-    class = "episodic-part-of",
-    shiny::HTML(episodic_tr(
-      "assessment.part_of",
-      ref = as.character(chip),
-      lang = lang
-    ))
-  )
-}
-
 #' The palette colour of one step on the severity scale
 #'
-#' One ordinal scale for everything EpiSODIC grades: an epidemiologist's
-#' verdict (`episodic_ui_verdict_severity()`) and MEM's intensity band
-#' (`episodic_mem_intensity_level()`) are both read onto it, so a colour
-#' is the same step wherever it appears. Anything that is not a step -
-#' no verdict yet, no intensity measured - is `muted`, never
-#' `severity_baseline`: an absent judgement or measurement drawn as the
-#' lowest step would read as a finding of baseline.
+#' For MEM's intensity band (`episodic_mem_intensity_level()`). Anything
+#' that is not a step - no intensity measured - is `muted`, never
+#' `severity_baseline`: an absent measurement drawn as the lowest step
+#' would read as a finding of baseline.
 #'
 #' @param step One of `episodic_severity_steps`, or anything else.
 #' @return A hex colour.
@@ -919,35 +755,11 @@ episodic_ui_severity_colour <- function(step) {
 #' @noRd
 episodic_severity_steps <- c("baseline", "low", "medium", "high", "very_high")
 
-#' Which severity step a verdict sits on
+#' The colour of a verdict, the same on every screen
 #'
-#' Terminal verdicts - nothing here, or nothing unusual - are the
-#' baseline; "not yet" is low, "possible" medium, and a confirmed or
-#' declared epidemic high. No verdict reaches `very_high`: that step is a
-#' measured intensity, not a judgement.
+#' Read from the palette's `verdict` components. Anything that is not a
+#' verdict is `muted`: an absent judgement drawn as one would read as one.
 #'
-#' @param verdict An `episodic_assessment_event.verdict` value.
-#' @return A step from `episodic_severity_steps`, or `NA_character_` for
-#'   anything that is not a verdict.
-#' @keywords internal
-#' @noRd
-episodic_ui_verdict_severity <- function(verdict) {
-  if (length(verdict) != 1 || is.na(verdict)) {
-    return(NA_character_)
-  }
-  switch(verdict,
-    artefact = "baseline",
-    expected_variation = "baseline",
-    season_ended = "baseline",
-    cluster_not_yet = "low",
-    season_not_yet = "low",
-    possible_epidemic = "medium",
-    confirmed_epidemic = "high",
-    season_started = "high",
-    NA_character_
-  )
-}
-
 #' @param verdict One of `episodic_ui_assessment_form()`'s verdict keys
 #'   (`"artefact"`, `"expected_variation"`, `"cluster_not_yet"`,
 #'   `"possible_epidemic"`, `"confirmed_epidemic"`) or an epidemic
@@ -956,7 +768,17 @@ episodic_ui_verdict_severity <- function(verdict) {
 #' @keywords internal
 #' @noRd
 episodic_ui_verdict_colour <- function(verdict) {
-  episodic_ui_severity_colour(episodic_ui_verdict_severity(verdict))
+  pal <- episodic_palette()
+  if (length(verdict) != 1 || is.na(verdict)) {
+    return(pal$muted)
+  }
+  verdict <- switch(verdict,
+    season_started = "confirmed_epidemic",
+    season_not_yet = "cluster_not_yet",
+    season_ended = "artefact",
+    verdict
+  )
+  pal[[paste0("verdict_", verdict)]] %||% pal$muted
 }
 
 #' The lattice levels that produce outbreaks rather than epidemics
@@ -1007,11 +829,11 @@ episodic_verdict_outbreak_levels <- function(config = episodic_config_resolve())
 #' level string (resolved via `episodic_scale_for_level()`), so callers
 #' with a level but no scale column can use it directly.
 #'
-#' @param id The cluster id (integer).
+#' @param id The cluster id (integer), or several of one scale.
 #' @param scale_or_level `"outbreak"`, `"epidemic"`, or a lattice level
 #'   string such as `"pathogen_ward"`.
 #' @param lang Session language.
-#' @return A single string, e.g. `"O-42"` or `"E-7"`.
+#' @return One string per id, e.g. `"O-42"` or `"E-7"`.
 #' @keywords internal
 #' @noRd
 episodic_object_ref <- function(id,
@@ -1026,6 +848,10 @@ episodic_object_ref <- function(id,
     "dossier.epidemic_ref"
   } else {
     "dossier.outbreak_ref"
+  }
+  if (length(id) != 1) {
+    # Many identifiers of one scale, the template read once.
+    return(episodic_in_tr_vec(key, id = as.character(id), lang = lang))
   }
   episodic_tr(key, id = id, lang = lang)
 }
@@ -1159,9 +985,38 @@ episodic_ui_pager <- function(input_id,
   )
 }
 
+#' The line naming what else a dossier's cases are counted as
+#'
+#' An event stands on one dossier, under the most specific name its cases
+#' have (`episodic_suppression_across_names()`); this is where the broader
+#' ones are read: a CPE dossier says that its cases are cases of
+#' *Klebsiella pneumoniae* too.
+#'
+#' @param pathogens Formal names, from `episodic_app_also_counted()`.
+#' @param lang Language.
+#' @param class The line's CSS class.
+#' @return A `div` tag, or `NULL` when there is none.
+#' @keywords internal
+#' @noRd
+episodic_ui_also_counted <- function(pathogens,
+                                     lang = episodic_lang(),
+                                     class = "episodic-dossier-formerly") {
+  if (length(pathogens) == 0) {
+    return(NULL)
+  }
+  shiny::tags$div(
+    class = class,
+    shiny::HTML(episodic_tr(
+      "pathogen.also_counted",
+      names = paste(episodic_ui_italicise_taxon(pathogens, lang = lang), collapse = ", "),
+      lang = lang
+    ))
+  )
+}
+
 #' The line naming a pathogen's former name, if it has one
 #'
-#' Shown under a pathogen's formal name where an epidemiologist reads it
+#' Shown under a pathogen's formal name where an assessor reads it
 #' first (the dossier header, the Pathogen names screen), so that a
 #' renamed species is recognised under the name colleagues and older
 #' reports still use. The former name is from
@@ -1184,7 +1039,7 @@ episodic_ui_pathogen_formerly <- function(pathogen,
     class = class,
     shiny::HTML(episodic_tr(
       "pathogen.formerly",
-      name = episodic_ui_italicise_taxon(former),
+      name = episodic_ui_italicise_taxon(former, lang = lang),
       lang = lang
     ))
   )

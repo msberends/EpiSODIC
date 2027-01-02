@@ -22,7 +22,7 @@ Point the `EPISODIC_CONFIG` environment variable at a YAML file with only the ke
 ```yaml
 # my_instance.yaml - only what differs from the defaults.
 farrington:
-  alpha: 0.01
+  alpha: 0.005
 ```
 
 Three guidelines before you start:
@@ -41,15 +41,15 @@ Three guidelines before you start:
 
 If Farrington fires on modest rises that are within normal variation for your catchment, widen the statistical bound or raise the effect-size floor that gates new clusters.
 
-`farrington.alpha` is the significance level for the upper bound. Lowering it from 0.05 to 0.01 widens the bound, so a run needs a larger exceedance before it reports one. This is a sensitivity-specificity trade-off: fewer false alarms, but genuine small outbreaks take longer to appear or are missed entirely.
+`farrington.alpha` is the significance level for the upper bound. Lowering it from the default of 0.01 to 0.005 widens the bound, so a run needs a larger exceedance before it reports one. This is a sensitivity-specificity trade-off: fewer false alarms, but genuine small outbreaks take longer to appear or are missed entirely.
 
-`effect_size_floor.min_excess_over_upperbound` (default: 3) requires at least this many cases above the bound before a *new* cluster is opened. Raising it filters out borderline exceedances. A match against an already-open cluster is always merged, regardless of this floor.
+`effect_size_floor.min_excess_over_upperbound` (default: 3) requires at least this many cases above the bound before a *new* cluster is opened. Raising it filters out borderline exceedances. A match against an already-open cluster is always merged, regardless of this floor. MEM is not held to it: a season starts when its threshold is crossed.
 
 `effect_size_floor.min_ratio_observed_expected` (default: 1.5) requires the observed/expected ratio to reach this level. Together with the excess floor, it means a signal must be both statistically and practically notable. Either can be set to `~` (null) to disable it.
 
 ```yaml
 farrington:
-  alpha: 0.01
+  alpha: 0.005
 effect_size_floor:
   min_excess_over_upperbound: 5
   min_ratio_observed_expected: 2.0
@@ -62,7 +62,7 @@ result_before <- episodic_validate_detection(history_years = 4)
 result_after <- episodic_validate_detection(
   history_years = 4,
   config = list(
-    farrington = list(alpha = 0.01),
+    farrington = list(alpha = 0.005),
     effect_size_floor = list(min_excess_over_upperbound = 5)
   )
 )
@@ -91,7 +91,7 @@ For a place whose size alone makes the fixed count ordinary (a large hospital wi
 
 If the same real outbreak appears as separate clusters at multiple lattice levels (a ward cluster and its parent institution cluster), suppression is not aggressive enough.
 
-`suppression.child_dominance_threshold` (default: 0.40) is the share of a parent's rise that a single child must account for to suppress the parent; the rise is the parent's excess over its expectation in its latest detection's window, or its cases where that detection has no expectation. Lowering it makes it easier for a child to absorb its parent. `suppression.parent_diffuse_threshold` (default: 0.50) and `suppression.parent_min_flagged_children` (default: 1) control the reverse: a parent absorbs its children when each holds less than that share of its rise and at least that many children lie inside it. The default of 1 lets a region absorb a single flagged province whose rise is mostly outside it; raise it to require the rise to be seen in several children first. Before either rule, a parent takes two or more children of its own scale that lie mostly inside it when they hold at least `suppression.children_min_coverage` (default: 0.50) of its cases between them: two wards inside their hospital's cluster are then one outbreak dossier rather than one per ward. Across the scale boundary this rule does not apply: two care homes inside a regional cluster stay two outbreaks, each with its own dossier, linked to the one epidemic. A cluster someone has already assessed is never suppressed, regardless of these thresholds.
+`suppression.child_dominance_threshold` (default: 0.40) is the share of a parent's rise that a single child must account for to suppress the parent; the rise is the parent's excess over its expectation in its latest detection's window, or its cases where that detection has no expectation. Lowering it makes it easier for a child to absorb its parent. `suppression.parent_diffuse_threshold` (default: 0.50) and `suppression.parent_min_flagged_children` (default: 1) control the reverse: a parent absorbs its children when each holds less than that share of its rise and at least that many children lie inside it. The default of 1 lets a region absorb a single flagged province whose rise is mostly outside it; raise it to require the rise to be seen in several children first. Before either rule, a parent takes two or more children of its own scale that lie mostly inside it when they hold at least `suppression.children_min_coverage` (default: 0.50) of its cases between them: two wards inside their hospital's cluster are then one outbreak dossier rather than one per ward. Across the scale boundary this rule does not apply: two care homes inside a regional cluster stay two outbreaks, each with its own dossier, linked to the one epidemic. A cluster someone has already assessed is never suppressed, regardless of these thresholds. Between a pathogen and a broader one its cases count towards as well (MRSA and *S. aureus*), `suppression.child_dominance_threshold` and `effect_size_floor` decide whether the broader one is explained; see "One event under several names" in `vignette("detection-reconciliation")`.
 
 ```yaml
 suppression:
@@ -154,7 +154,7 @@ reconciliation:
   close_after_runs: 21
 ```
 
-A cluster that has been confirmed by an epidemiologist is never auto-closed by `close_after_runs`, only by case-free days.
+A cluster that has been confirmed by an assessor is never auto-closed by `close_after_runs`, only by case-free days.
 
 ### Clusters stay open long after the last case
 
@@ -265,8 +265,8 @@ The columns and what they control:
 
 | Column                             | Effect                                                                                                         |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `pathogen`                         | Match key, raw lab-provided string                                                                             |
-| `episode_days`                     | Deduplication window for repeated isolates from the same patient (via `AMR::get_episode()`)                    |
+| `pathogen`                         | The pathogen, by any name that resolves to it. A species with a marker in front (`ESBL-Klebsiella pneumoniae`) is followed as a pathogen of its own because it is listed here. The settings of a genus or complex hold for its species too, and those of Norovirus for its genogroups, unless they are listed themselves |
+| `episode_days`                     | Deduplication window for repeated isolates from the same patient (via `AMR::get_episode()`). MRSA, VRE and the carbapenemase producers have 365 days, after how long carriage lasts (the sources are in `source_ref`); not for life, as EpiSODIC looks for spread and a carrier positive again after a year is counted again |
 | `incub_min_days`, `incub_max_days` | Incubation period bounds, shown on the dossier timeline                                                        |
 | `case_free_days`                   | Days without a new case before a cluster's episode boundary, overrides <code style="white-space: nowrap;">reconciliation:<br>&nbsp;&nbsp;case_free_days_default</code> |
 | `cooldown_days`                    | Cool-down window after closure during which new cases are absorbed rather than opening a new cluster           |
@@ -276,6 +276,7 @@ The columns and what they control:
 | `end_r`, `end_k`                   | Mean and dispersion of the negative binomial number of cases each outbreak case goes on to cause, for the probability that an outbreak is over; both or neither, `end_r` at least 0 and `end_k` above 0. Shipped empty for every pathogen |
 | `mem_mode`                         | MEM seasonal detection: `auto` (derive from data), `yes` (force on), `no` (force off)                          |
 | `severity_weight`                  | Clinical severity weight (0 to 1) feeding the priority score's severity component                              |
+| `source_ref`                       | The sources of the values in the row, shown in the pathogen's configuration on the Pathogens screen             |
 
 A common confusion point: the per-pathogen *detection* thresholds for `same_place` are in the YAML (under `same_place.overrides`), not in this CSV. The CSV holds per-pathogen *biology*, the YAML holds per-pathogen *detection rules*.
 
@@ -310,7 +311,7 @@ adjusted <- episodic_validate_detection(
   seeds = 1:10,
   history_years = 4,
   evaluation_weeks = 52,
-  config = list(farrington = list(alpha = 0.01))
+  config = list(farrington = list(alpha = 0.005))
 )
 
 # Compare
@@ -322,7 +323,7 @@ This measures the machinery against known truth: does the change improve sensiti
 
 ### Against your own board's verdicts
 
-The Performance screen measures the instance against its own epidemiologists' verdicts: what share of clusters the board classified as noise (positive predictive value), and how quickly real signals were detected (time-to-detection). This is not circular for the question "did this change reduce false alarms", which is exactly what PPV answers. It cannot measure sensitivity, because an outbreak the detectors miss never becomes a cluster for anyone to judge.
+The Performance screen measures the instance against its own assessors' verdicts: what share of clusters the board classified as noise (positive predictive value), and how quickly real signals were detected (time-to-detection). This is not circular for the question "did this change reduce false alarms", which is exactly what PPV answers. It cannot measure sensitivity, because an outbreak the detectors miss never becomes a cluster for anyone to judge.
 
 PPV is also computed only over clusters that received a terminal verdict, and that is a selected subset. An unassessed cluster, or one with only `cluster_not_yet`, is left out, and a cluster that closes on its own after `reconciliation.close_after_runs` without anyone assessing it never gets a verdict at all. If the board assesses the obvious signals first and lets marginal ones close by themselves, PPV describes the clusters someone chose to look at, not every cluster raised. Report the share of clusters assessed beside any PPV quoted from this screen.
 
@@ -355,7 +356,7 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 
 | Key                                             | Default | Effect                                                                            |
 | ----------------------------------------------- | ------: | --------------------------------------------------------------------------------- |
-| <code style="white-space: nowrap;">effect_size_floor:<br>&nbsp;&nbsp;min_excess_over_upperbound</code>  | 3       | Cases above Farrington's upper bound required to open a new cluster; `~` disables |
+| <code style="white-space: nowrap;">effect_size_floor:<br>&nbsp;&nbsp;min_excess_over_upperbound</code>  | 3       | Cases above Farrington's upper bound required to open a new cluster; not for MEM; `~` disables |
 | <code style="white-space: nowrap;">effect_size_floor:<br>&nbsp;&nbsp;min_ratio_observed_expected</code> | 1.5     | Observed/expected ratio required to open a new cluster; `~` disables              |
 
 ### same_place detector
@@ -374,6 +375,8 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 
 ### Farrington detector
 
+As shipped, the detector is the improved method (Noufaily and colleagues, 2013). The default configuration file holds, as comments, the settings that make it the improved or the original method (Farrington and colleagues, 1996), ready to copy into your own. The explanation behind the name Farrington on the dashboard says whether an instance is set up as the improved method, and which settings differ if it is not.
+
 | Key                               | Default | Effect                                                                              |
 | --------------------------------- | ------: | ----------------------------------------------------------------------------------- |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;enabled</code>              | `TRUE`  | Master switch; switching off stops the detector, not the Pathogen screen's baseline |
@@ -385,11 +388,11 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;trend</code>                | `TRUE`  | Allow a linear trend term                                                           |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;pastWeeksNotIncluded</code> | 26      | Trailing weeks excluded from the noise estimate                                     |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;limit54</code>              | [5, 4]  | Low-count safeguard                                                                 |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;alpha</code>                | 0.05    | Significance level; lower = wider bound = fewer alarms                              |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;alpha</code>                | 0.01    | Significance level; lower = wider bound = fewer alarms                              |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;max_weeks_tested</code>     | 8       | Cap on trailing weeks tested per run                                                |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;noPeriods</code>            | 1       | Seasonal periods per year; 1 is the original method, 10 the improved one (Noufaily and colleagues, 2013) |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;thresholdMethod</code>      | delta   | `delta` (original, normal approximation) or `nbPlugin` (improved, negative binomial) |
-| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;pThresholdTrend</code>      | 0.05    | Significance a trend needs to be kept; 1 keeps it always, as the improved method does |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;noPeriods</code>            | 10      | Seasonal periods per year; 10 is the improved method (Noufaily and colleagues, 2013), 1 the original one |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;thresholdMethod</code>      | nbPlugin | `nbPlugin` (improved, negative binomial) or `delta` (original, normal approximation) |
+| <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;pThresholdTrend</code>      | 1       | Significance a trend needs to be kept; 1 keeps it whatever its significance, as the improved method does, 0.05 is the original method |
 | <code style="white-space: nowrap;">farrington:<br>&nbsp;&nbsp;require_cusum_levels</code> | `[]` | Levels at which a Farrington alarm stands only where CUSUM alarms on the same stream over the same weeks; each must be a CUSUM level. Fewer false alarms at the price of the outbreaks only Farrington sees |
 
 ### MEM detector
@@ -428,13 +431,13 @@ Every tunable parameter across both the YAML configuration and the per-pathogen 
 | Key                          | Default     | Effect                                                          |
 | ---------------------------- | ----------: | --------------------------------------------------------------- |
 | <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;enabled</code>       | `TRUE`      | Master switch                                                   |
-| <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;pathogens</code>     | (4 shipped) | Curated list of pathogens, by any name that resolves to each; a single case fires |
+| <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;pathogens</code>     | (4 shipped) | Curated list of pathogens, by any name that resolves to each; a single case fires, whether the laboratory delivered it under that name or with a marker. A species with a marker in front (`NDM-Klebsiella pneumoniae`) is followed because it is listed here |
 | <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;min_cases</code>     | 1           | Cases in the window to fire                                     |
 | <code style="white-space: nowrap;">rare_trigger:<br>&nbsp;&nbsp;lookback_days</code> | 90          | How far back a run reports hits; `~` unbounds (not recommended) |
 
 ### Nowcast
 
-Every run nowcasts each stream that carries an open cluster: the expected final count of its most recent days and weeks, once reporting is complete, from the stream's own reporting delays (`surveillance::nowcast()`, method `bayes.trunc`). A case's reporting date is the date of the run that first loaded it, so the delay's resolution is the cron schedule. Only cases sampled on or after the first run on the database carry an observed delay; a backfilled archive does not. Each run's nowcast is stored, drawn on the dossier curves, and scored on the Performance screen once its targets are past `max_delay_days`.
+Every run nowcasts each stream that carries an open cluster: the expected final count of its most recent days and weeks, once reporting is complete, from the stream's own reporting delays (`surveillance::nowcast()`, method `bayes.trunc`). A case was reported between the previous run and the one that first loaded it, and the delays are estimated from those ranges, so the nowcast holds for any run schedule, skipped days included. The more often you run, the more precise it is. Only cases sampled on or after the first run on the database carry an observed delay; a backfilled archive does not. Each run's nowcast is stored, drawn on the case charts of the Outbreaks and Epidemics screens, and scored on the Performance screen once its targets are past `max_delay_days`.
 
 | Key                               | Default | Effect                                                                                          |
 | --------------------------------- | ------: | ----------------------------------------------------------------------------------------------- |
@@ -459,7 +462,7 @@ Every run gives each open outbreak of a transmissible pathogen (`rt_applicable` 
 
 ### Epidemic direction
 
-Every run estimates, for each open epidemic, its stream's weekly growth rate over the last `window_weeks` weeks: a log-linear Poisson regression on the weekly counts, its standard error scaled by the Pearson dispersion (never below Poisson). The weeks still inside the nowcast's reporting horizon (`forecast.nowcast.max_delay_days`) are taken from the nowcast, their uncertainty carried through by sampling; a week neither fully reported nor nowcast ends the window before it rather than being read as final, so without a nowcast the window ends some weeks back, and the dossier names the weeks it covers. Weeks that begin before the earliest sample date in the case data are left out, never counted as weeks without cases. The dossier shows the change in weekly cases the trend implies, the doubling or halving time when the 90% interval is on one side of zero, the chance the epidemic is growing, and the chance it is past its peak so far: declining, with its last week below its highest since its first week. That last says nothing about whether it will rise again. Each run's estimate is stored and scored on the Performance screen once its weeks have passed the reporting horizon, against the same trend fitted to their counts as then reported.
+Every run estimates, for each open epidemic, its stream's weekly growth rate over the last `window_weeks` weeks: a log-linear Poisson regression on the weekly counts, its standard error scaled by the Pearson dispersion (never below Poisson). The weeks still inside the nowcast's reporting horizon (`forecast.nowcast.max_delay_days`) are taken from the nowcast, their uncertainty carried through by sampling; a week neither fully reported nor nowcast ends the window before it rather than being read as final, so without a nowcast the window ends some weeks back, and the dossier names the weeks it covers. Weeks that begin before the earliest sample date in the case data are left out, never counted as weeks without cases. The Growth card on the Epidemics screen shows the change in weekly cases the trend implies, the weeks it covers, the chance the epidemic is growing, and the chance it is past its peak so far: declining, with its last week below its highest since its first week. That last says nothing about whether it will rise again. Each run's estimate is stored and scored on the Performance screen once its weeks have passed the reporting horizon, against the same trend fitted to their counts as then reported.
 
 | Key                                  | Default | Effect                                                          |
 | ------------------------------------ | ------: | --------------------------------------------------------------- |
@@ -476,7 +479,7 @@ The history model is `surveillance::hhh4()` with a negative binomial count: each
 
 Paths are simulated from the last fully reported week with parameters drawn from the fit's approximate sampling distribution, so the intervals carry the uncertainty of the estimates as well as the counts' noise. Weeks still being reported are taken from the nowcast, or, without one, drawn from the model but never below what has already been reported; the week in progress likewise.
 
-The trend is the log-linear trend the direction tile reports, fitted along each path over the last `forecast.epidemic_direction.window_weeks` weeks and extended to the target weeks with its parameter uncertainty and the counts' dispersion. It takes part only when every week of that window, up to the last complete week, is fully reported or nowcast: a trend is a short-range forecast, and one fitted to the history model's own draws, or extended from a window that ended weeks back, carries a growth rate far beyond where it was measured. Without it, which is the case until the nowcast has a reporting history, the outlook is the history model's alone, and the dossier says so.
+The trend is the log-linear trend the Growth card reports, fitted along each path over the last `forecast.epidemic_direction.window_weeks` weeks and extended to the target weeks with its parameter uncertainty and the counts' dispersion. It takes part only when every week of that window, up to the last complete week, is fully reported or nowcast: a trend is a short-range forecast, and one fitted to the history model's own draws, or extended from a window that ended weeks back, carries a growth rate far beyond where it was measured. Without it, which is the case until the nowcast has a reporting history, the outlook is the history model's alone, and the dossier says so.
 
 For a seasonal epidemic, each week ahead also gets the chance of reaching each MEM band it was opened against, read from the averaged quantiles, and each band the chance of being reached in any of the weeks, read from the averaged distribution of each path's highest week.
 
@@ -520,7 +523,10 @@ When MEM opens a seasonal epidemic, the fit that set its thresholds also gives t
 
 | Key                     | Default                              | Effect                                                      |
 | ----------------------- | ------------------------------------ | ----------------------------------------------------------- |
+| <code style="white-space: nowrap;">scale:<br>&nbsp;&nbsp;single_institution</code> | `FALSE` | Set to `true` where all cases come from one institution: leaves epidemics out of the dashboard and its messages |
 | <code style="white-space: nowrap;">scale:<br>&nbsp;&nbsp;epidemic_levels</code> | [pathogen_province, pathogen_region] | Lattice levels that produce epidemics rather than outbreaks |
+
+`single_institution` is for a single hospital, or a department that follows only its own wards. The dashboard then has no Epidemics screen and no links to epidemics, the Institutions screen is called Institution, and notifications and scheduled reports leave epidemics out. It changes nothing in detection and is left out of `config_hash`: epidemics are still found and stored, and are all there once you turn it off. An outbreak that is filed under an epidemic, rare within one institution, is not shown either.
 
 ### Geography
 

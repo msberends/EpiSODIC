@@ -118,7 +118,9 @@ episodic_geo_source_resolve <- function(path = Sys.getenv("EPISODIC_GEO_DATA", u
 
 #' The Netherlands PC4 geometry bundled with the package
 #'
-#' Shipped so that `episodic_demo()` has a map to draw, and so that the
+#' The postcodes 7000-9999 only, the part of the Netherlands the synthetic
+#' data cover (`data-raw/geo_postcodes4_nl.R`). Shipped so that
+#' `episodic_demo()` has a map to draw, and so that the
 #' package's own tests have a real `sf` object to exercise the map code
 #' against. Deliberately **not** a fallback for
 #' `episodic_geo_source_resolve()`: an instance that has not configured

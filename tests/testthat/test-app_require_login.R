@@ -102,7 +102,6 @@ require_login_screen_outputs <- c(
   "dossier_pane",
   "assessment_pane",
   "pane_label",
-  "pathogen_screen",
   "archive_controls",
   "archive_screen",
   "instance_screen",

@@ -1,6 +1,6 @@
 Package: EpiSODIC
-Version: 0.29.0
-Date: 2026-11-18
+Version: 0.30.0
+Date: 2026-12-25
 Type: Package
 Title: Epidemiological Signal Observation, Detection, Identification,
     and Classification
@@ -9,33 +9,34 @@ Authors@R: c(
            family = "Berends",
            role = c("aut", "cre"),
            comment = c(ORCID = "0000-0001-7620-1800"),
-           email = "m.berends@umcg.nl"),
+           email = "m.s.berends@umcg.nl"),
     person(given = c("T.", "Maarten"),
            family = "Homburg",
            comment = c(ORCID = "0000-0002-3295-4656"),
            role = "aut"))
-Description: An automated surveillance system for infectious disease
-    epidemiologists that detects aberrations in laboratory-confirmed
-    infections, records epidemiologist's formal assessment with a full
-    audit trail, and produces outbreak reports for clinical colleagues
-    and infection prevention nurses. Applies evidence-based statistical
-    methods such as Improved Farrington (2013)
-    <doi:10.1002/sim.5595> and 'EpiEstim' (Cori et al. 2013)
-    <doi:10.1093/aje/kwt133>. Ships with a synthetic demo data set
-    requiring no external data or infrastructure.
+Description: Detects outbreaks and epidemics in laboratory-confirmed cases,
+    from hospital ward to region, and supports their assessment by
+    infectious disease epidemiologists. Combines statistical methods such as
+    Improved Farrington (Noufaily et al. 2013) <doi:10.1002/sim.5595> with
+    rule-based ones, and estimates transmission with 'EpiEstim' (Cori et al.
+    2013) <doi:10.1093/aje/kwt133>. Includes a 'shiny' app for daily use,
+    with a full audit trail and outbreak reports, and a generator of
+    laboratory data with known outbreaks, to test detection methods without
+    patient data.
 License: GPL-2
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.1.0)
 Imports:
-    AMR (>= 3.1.0.9057),
+    AMR (>= 3.1.1),
     DBI,
     digest,
     ggplot2 (>= 3.5.0),
     mem,
     rlang,
     RSQLite,
+    scales,
     shiny (>= 1.14.0),
     sodium,
     surveillance,
@@ -56,8 +57,12 @@ Suggests:
     httr2,
     jsonlite,
     knitr,
+    later,
     Microsoft365R,
+    mirai,
+    openxlsx2,
     pkgdown,
+    pkgload,
     processx,
     quarto,
     RMariaDB,
@@ -67,10 +72,8 @@ Suggests:
     testthat (>= 3.0.0),
     withr,
     zip
-Remotes:
-    msberends/AMR
 Config/testthat/edition: 3
 VignetteBuilder: knitr
 URL: https://msberends.github.io/EpiSODIC, https://github.com/msberends/EpiSODIC
 BugReports: https://github.com/msberends/EpiSODIC/issues
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

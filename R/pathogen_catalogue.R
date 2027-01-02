@@ -201,8 +201,12 @@ episodic_pathogen_properties <- function(pathogen_id,
   if (n == 0) {
     return(out)
   }
+  # A species with a marker in front is described by the species.
+  species <- vapply(pathogen_id, function(id) {
+    if (episodic_is_combined(id)) episodic_combined_parse(id)$taxon else id
+  }, character(1), USE.NAMES = FALSE)
   mo <- AMR::microorganisms
-  at <- match(pathogen_id, as.character(mo$mo))
+  at <- match(species, as.character(mo$mo))
   found <- which(!is.na(at))
   if (length(found) == 0) {
     return(out)
@@ -300,6 +304,17 @@ episodic_pathogen_literal <- function(con = NULL) {
   catalogue <- episodic_pathogen_catalogue()
   custom <- episodic_pathogen_custom(con)
   amr <- episodic_pathogen_amr_keys()
+  # Every run asks several times, and only an admin's own pathogens can
+  # differ between two calls of one session.
+  made_from <- list(
+    amr = as.character(utils::packageVersion("AMR")),
+    name = custom$name,
+    pathogen_id = custom$pathogen_id
+  )
+  cached <- episodic_pathogen_cache$literal
+  if (!is.null(cached) && identical(cached$made_from, made_from)) {
+    return(cached$literal)
+  }
   out <- rbind(
     data.frame(
       key = episodic_pathogen_key(custom$name),
@@ -320,7 +335,9 @@ episodic_pathogen_literal <- function(con = NULL) {
       stringsAsFactors = FALSE
     )
   )
-  out[!duplicated(out$key), , drop = FALSE]
+  out <- out[!duplicated(out$key), , drop = FALSE]
+  episodic_pathogen_cache$literal <- list(made_from = made_from, literal = out)
+  out
 }
 
 #' The pathogen an id is counted under, and its formal name
@@ -329,7 +346,8 @@ episodic_pathogen_literal <- function(con = NULL) {
 #' former name of a species is counted under the one it has now (an AMR
 #' record and its code never change; a renamed species has a new record,
 #' and the old one is marked a synonym). A catalogue id and an admin's own
-#' pathogen are their own.
+#' pathogen are their own; a combined pathogen follows its species
+#' (`episodic_combined_canonical()`).
 #'
 #' @param ids A character vector of pathogen ids.
 #' @param con A [DBI::DBIConnection-class], or `NULL`; needed for `L_` ids.
@@ -363,7 +381,13 @@ episodic_pathogen_canonical <- function(ids, con = NULL) {
     out$pathogen[local] <- custom$name[at]
   }
 
-  amr <- !hit & !local & !is.na(ids)
+  combined <- episodic_is_combined(ids) & !hit
+  if (any(combined)) {
+    out[combined, c("pathogen_id", "pathogen")] <-
+      episodic_combined_canonical(ids[combined], con = con)
+  }
+
+  amr <- !hit & !local & !combined & !is.na(ids)
   if (any(amr)) {
     mo <- AMR::microorganisms
     known <- ids[amr] %in% as.character(mo$mo)
@@ -383,8 +407,10 @@ episodic_pathogen_canonical <- function(ids, con = NULL) {
 
 #' What the matcher would suggest for a name it will not resolve
 #'
-#' Never applied: a suggestion is shown to an admin, who decides. The
-#' catalogue is asked first, by its names and aliases occurring as whole
+#' Never applied: a suggestion is shown to an admin, who decides. A name
+#' that ends in a marker (`"K. pneumoniae NDM"`) suggests what it would be
+#' read as with the marker in front. Then the
+#' catalogue is asked, by its names and aliases occurring as whole
 #' words inside the name (a laboratory writes `"Mazelenvirus IgM (CLIA)"`,
 #' not `"Mazelenvirus"`), or else opening a word; the longest such name
 #' wins. AMR is asked
@@ -425,8 +451,9 @@ episodic_pathogen_suggest <- function(names, con = NULL) {
   candidates <- candidates[nzchar(candidates$key) & !duplicated(candidates$key), ]
   candidates <- candidates[order(-nchar(candidates$key)), ]
   padded <- paste0(" ", strip(keys), " ")
+  out$suggestion_id <- episodic_combined_suggest(names, con = con)
   for (i in seq_along(keys)) {
-    if (is.na(keys[i])) {
+    if (is.na(keys[i]) || !is.na(out$suggestion_id[i])) {
       next
     }
     found <- which(vapply(
@@ -469,5 +496,116 @@ episodic_pathogen_suggest <- function(names, con = NULL) {
       out$suggestion_score[rows] <- score
     }
   }
+  out
+}
+
+#' A pathogen's taxonomy, from domain to subspecies
+#'
+#' A bacterium or fungus is described by `AMR::microorganisms`, a virus by
+#' EpiSODIC's catalogue (from the ICTV Virus Metadata Resource). A group
+#' defined by a resistance mechanism or pathotype, and a species with a
+#' marker, take the taxonomy of the taxon they belong to. A rank the source
+#' leaves empty is left out, and so is a domain that only repeats the
+#' kingdom (AMR gives fungi the domain "Fungi").
+#'
+#' @param pathogen_id One pathogen id.
+#' @param lang Session language.
+#' @return A data frame, with attribute `source` (`"AMR"` or the ICTV
+#'   release), with `rank` (`domain`, `realm`, `kingdom`, `phylum`,
+#'   `class`, `order`, `family`, `genus`, `species`, `subspecies` or
+#'   a virus's `subphylum`, `suborder`, `subfamily` or `subgenus`, or
+#'   `serovar` (a Salmonella serovar, its genus alone in italics), then
+#'   `gramstain`, `oxygen`, `yeast` or `genome`), `value` and `italic`
+#'   (set in italics: a virus's every rank, otherwise family and lower). No rows when
+#'   neither source knows the pathogen.
+#' @keywords internal
+#' @noRd
+episodic_pathogen_taxonomy <- function(pathogen_id,
+                                       lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  out <- data.frame(rank = character(0), value = character(0), italic = logical(0), stringsAsFactors = FALSE)
+  if (length(pathogen_id) != 1 || is.na(pathogen_id) || !nzchar(pathogen_id)) {
+    return(out)
+  }
+  id <- as.character(pathogen_id)
+  if (episodic_is_combined(id)) {
+    id <- episodic_combined_parse(id)$taxon
+  }
+  catalogue <- episodic_pathogen_catalogue()$pathogens
+  entry <- catalogue[catalogue$id == id, , drop = FALSE]
+  if (nrow(entry) == 1 && identical(entry$kind, "group") && !is.na(entry$parent)) {
+    id <- entry$parent
+    entry <- catalogue[catalogue$id == id, , drop = FALSE]
+  }
+  add <- function(out, rank, value, italic = FALSE) {
+    value <- as.character(value)
+    if (length(value) != 1 || is.na(value) || !nzchar(trimws(value))) {
+      return(out)
+    }
+    rbind(out, data.frame(rank = rank, value = value, italic = italic, stringsAsFactors = FALSE))
+  }
+
+  if (nrow(entry) == 1 && identical(entry$kind, "virus")) {
+    for (rank in c("realm", "kingdom", "phylum", "subphylum", "class", "order", "suborder", "family", "subfamily")) {
+      # ICTV sets every taxon name in italics (Code, rules 3.25 and 3.26) and
+      # never abbreviates one.
+      out <- add(out, rank, entry[[paste0("ictv_", rank)]], italic = TRUE)
+    }
+    single <- function(x) if (is.na(x) || grepl("|", x, fixed = TRUE)) NA_character_ else x
+    species <- single(entry$ictv_species)
+    # An ICTV species name begins with its genus.
+    genus <- if (!is.na(single(entry$ictv_genus))) single(entry$ictv_genus) else sub(" .*$", "", species)
+    out <- add(out, "genus", genus, italic = TRUE)
+    out <- add(out, "subgenus", entry$ictv_subgenus, italic = TRUE)
+    out <- add(out, "species", species, italic = TRUE)
+    out <- add(out, "genome", entry$ictv_genome)
+    attr(out, "source") <- entry$taxonomy_source
+    return(out)
+  }
+
+  mo <- AMR::microorganisms
+  at <- match(id, as.character(mo$mo))
+  if (is.na(at)) {
+    return(out)
+  }
+  row <- mo[at, , drop = FALSE]
+  text <- function(x) as.character(x)[1]
+  if (!identical(text(row$domain), text(row$kingdom))) {
+    out <- add(out, "domain", text(row$domain))
+  }
+  for (rank in c("kingdom", "phylum", "class", "order", "family")) {
+    out <- add(out, rank, text(row[[rank]]), italic = rank == "family")
+  }
+  out <- add(out, "genus", text(row$genus), italic = TRUE)
+  # Below the genus row the genus is abbreviated, as a lineage writes it:
+  # E. coli, S. enterica subsp. enterica.
+  initial <- paste0(substr(text(row$genus), 1, 1), ".")
+  if (nzchar(text(row$species))) {
+    out <- add(out, "species", paste(initial, text(row$species)), italic = TRUE)
+  }
+  if (nzchar(text(row$subspecies))) {
+    # A Salmonella serovar is capitalised and, by convention, named without
+    # its species: Salmonella Kentucky, set with only the genus in italics.
+    serovar <- identical(text(row$genus), "Salmonella") && grepl("^[[:upper:]]", text(row$subspecies))
+    out <- if (serovar) {
+      add(out, "serovar", paste(text(row$genus), text(row$subspecies)))
+    } else {
+      add(out, "subspecies", paste(initial, text(row$species), "subsp.", text(row$subspecies)), italic = TRUE)
+    }
+  }
+  code <- text(row$mo)
+  language <- sub("[-_].*$", "", episodic_lang(lang))
+  if (identical(text(row$kingdom), "Fungi")) {
+    yeast <- AMR::mo_is_yeast(code, keep_synonyms = TRUE)
+    if (!is.na(yeast)) {
+      out <- add(out, "yeast", episodic_tr(if (yeast) "misc.yes" else "misc.no", lang = lang))
+    }
+  } else {
+    out <- add(out, "gramstain", AMR::mo_gramstain(code, add_morphology = TRUE, language = language, keep_synonyms = TRUE))
+  }
+  oxygen <- text(row$oxygen_tolerance)
+  if (!is.na(oxygen) && nzchar(oxygen)) {
+    out <- add(out, "oxygen", episodic_tr(paste0("pv.tax.oxygen.", gsub("[^a-z]+", "_", oxygen)), lang = lang))
+  }
+  attr(out, "source") <- "AMR"
   out
 }

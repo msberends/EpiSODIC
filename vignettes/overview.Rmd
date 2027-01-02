@@ -9,9 +9,21 @@ vignette: >
 
 ```{r, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+# Screenshots of the Instance screen are kept on the website only
+# (pkgdown/assets/screens/), to keep the package small: shown when
+# pkgdown builds this article, left out of the vignette in the package.
+web_screenshot <- function(file, alt) {
+  if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
+    cat(sprintf('<p align="center">\n  <img src="../screens/%s" alt="%s" width="800">\n</p>\n', file, alt))
+  }
+}
 ```
 
-EpiSODIC is an automated outbreak and epidemic detection and assessment system for infectious disease epidemiologists. It runs in R, reads laboratory-confirmed infections, detects statistical and rule-based aberrations, reconciles them into persistent outbreaks (localised, at ward through area level) and epidemics (regional, at province and catchment level), and gives epidemiologists a dossier to assess each one, with a full audit trail and outbreak reports for clinical colleagues (e.g. clinical microbiologists) and infection prevention nurses.
+<p><img src="../man/figures/episodic_app.svg" alt="The EpiSODIC App" style="height: 130px;"></p>
+
+EpiSODIC is an automated outbreak and epidemic detection and assessment system for infectious disease epidemiologists. It runs in R, reads laboratory-confirmed infections, detects statistical and rule-based aberrations, reconciles them into persistent outbreaks (localised, at ward through area level) and epidemics (regional, at province and catchment level), and gives assessors a dossier to assess each one, with a full audit trail and outbreak reports for clinical colleagues (e.g. clinical microbiologists) and infection prevention nurses.
+
+EpiSODIC is three-fold: the EpiSODIC Generator simulates cases with known outbreaks, the EpiSODIC Detector finds outbreaks in cases, and the EpiSODIC App is where assessors, typically infectious disease epidemiologists, assess them. This page describes the App. The Detector and the Generator also work without it: see [**Detecting without the app**](https://msberends.github.io/EpiSODIC/articles/detecting-without-the-app.html) and [**Simulating outbreaks**](https://msberends.github.io/EpiSODIC/articles/outbreak-simulation.html).
 
 The dashboard and its outbreak reports are available in English, (Modern Standard) Arabic, Dutch, French, German, Hindi, Mandarin Chinese, and Spanish.
 
@@ -19,109 +31,116 @@ The dashboard and its outbreak reports are available in English, (Modern Standar
 
 EpiSODIC never queries a laboratory information system, data warehouse, or any other data source itself - extracting and transforming your data into its expected shape is deliberately your own step, run before EpiSODIC. See [**Getting your data in**](https://msberends.github.io/EpiSODIC/articles/data-format.html) for exactly what that shape is. This keeps the detection engine reusable by any laboratory: every dependency is a CRAN-hosted package (`surveillance` for Farrington; no private, organisation-specific package is required or even referenced).
 
-House colours and typography (`episodic_palette()`) come from a shipped, organisation-neutral default, overridable per instance by pointing `EPISODIC_STYLE` at a YAML file with an organisation's own colours and font - the same mechanism used for detection configuration, a custom report template, and geographic reference data (see [**Deployment**](https://msberends.github.io/EpiSODIC/articles/deployment.html) and [**Environment variables**](https://msberends.github.io/EpiSODIC/articles/environment-variables.html)). Geography (the choropleth panel) is not tied to any one organisation or country either.
+House colours and typography (`episodic_palette()`) come from a shipped, organisation-neutral default, overridable per instance by pointing `EPISODIC_STYLE` at a YAML file with an organisation's own colours and font - the same mechanism used for detection configuration, a custom report template, and geographic reference data (see [**Styling**](https://msberends.github.io/EpiSODIC/articles/styling.html), [**Deployment**](https://msberends.github.io/EpiSODIC/articles/deployment.html) and [**Environment variables**](https://msberends.github.io/EpiSODIC/articles/environment-variables.html)). Geography (the choropleth panel) is not tied to any one organisation or country either.
 
 Detection thresholds and priority score weights are configurable per instance (`r EpiSODIC:::doc_system_file("inst/config/episodic_default_config.yaml")`, `EPISODIC_CONFIG`), so an organisation can tune them against its own signal volume as its evidence base grows - see [**Detection and reconciliation**](https://msberends.github.io/EpiSODIC/articles/detection-reconciliation.html) for how the detectors themselves work, and the FAQ for how to change the configuration.
 
-## Three altitudes
+## The dashboard
 
-EpiSODIC gives you three different views of the same detected signals, because "should we act on this outbreak", "has the epidemic season started" and "is this pathogen unusual this season" are different questions that need different units of analysis.
+The dashboard has four screens for the work itself, each a view of the same detected signals at a different altitude, and an **Instance** screen for how the instance itself is run. "Should we act on this outbreak", "has the epidemic season started", "is this pathogen unusual this season" and "what is going on in this hospital" are different questions that need different units of analysis.
 
-### The Outbreaks screen: one outbreak at a time
+The four screens share one layout: a rail on the left to choose from, the dossier in the middle, and a pane on the right. On a narrow screen the three become panes to switch between.
 
-The **Outbreaks** screen is operational: a ranked queue of discrete outbreaks (L1 through L3), each one something a person has to make and record a decision about. That is the right unit for triage and the wrong unit for surveillance, just as a single outbreak dossier cannot tell you whether the influenza season has started.
+<!-- The four screenshots below live in man/figures/. The PNGs are left out of the package tarball (.Rbuildignore), as the rendered vignette embeds them. The Instance screenshots are on the website only (pkgdown/assets/screens/, see web_screenshot() above), to keep the package small. -->
 
-Every outbreak opens into a dossier: case statistics, its status trajectory, an automatically generated plain-language interpretation of the evidence, the epidemic curve, similar past outbreaks and their verdicts as precedent, and the classification panel where an epidemiologist records their assessment.
+### Outbreaks: one outbreak at a time
 
-<!-- Screenshots below live in man/figures/ (ships with the package, so they also render on the CRAN page), regenerated against episodic_demo(). -->
-<p align="center">
-  <img src="../man/figures/main_screen.png" alt="An outbreak dossier: case stats, status trajectory, an automatically generated plain-language interpretation, the epidemic curve, and the classification panel" width="800">
-</p>
+The **Outbreaks** screen is operational: the open outbreaks (L1 through L3), each one something a person has to make and record a decision about. The rail groups them per pathogen, the group with the highest priority score on top, or alphabetically; it can be searched and narrowed to the unassessed, the changed and the snoozed outbreaks, and outbreaks can be selected there to close several at once.
 
-### The Epidemics screen: regional and seasonal
+Every outbreak opens into a dossier. Its headline says in one or two sentences what was found and where it stands now, followed by the cases, age, duration, the days without a new case against the threshold for closing, and the priority score. The epidemic curve shows one box per case, in the ward, the institution or the area, over a window that can be widened, coloured by sex or by a concurrent regional signal. Below it the person and place of the cases, and the dossiers related to it: a concurrent epidemic of the same pathogen, outbreaks that share cases, and earlier outbreaks of the pathogen in the same place. Further tabs hold the outbreak in the context of five years of positives at the same place, the line list, the map, the outbreak report and the detection settings that applied. The line list can be downloaded for Excel or as CSV, with empty columns for what a laboratory does not know, such as the day of onset, symptoms and exposures.
 
-The **Epidemics** screen shows epidemics, the regional-scale signals at province (L4) and catchment (L5) level. An epidemic's dossier opens with where the epidemic stands: its latest complete week against the week before, the peak so far, the MEM intensity now and at the peak, and the latest Rt. The current intensity band is also a chip in the dossier's header ("Intensity: high"), coloured on the same five-step severity scale as an epidemiologist's verdicts, so a band and a verdict of the same weight share a colour on every screen. Below that come the weekly case curve with the MEM thresholds drawn on it (the weeks before the epidemic began included), the epidemic's season against earlier seasons, Rt on a log2 axis, tests and positivity, a choropleth of its cases, age and sex against the area's own baseline, the care lines cases were found in, the contributing institutions, and the outbreaks recorded as occurring during it. Each of those outbreaks carries a "During E-123" chip on its own dossier, so the relation reads from either end.
-
-The screen is laid out exactly like the Outbreaks screen, and an epidemic is assessed on the same form: it can be an artefact or expected variation like any other signal. Where the epidemic is seasonal, that form additionally offers the **declaration** - whether the season has started, has not yet started, or has ended. That is an act with policy consequences across multiple hospitals, which the system raises but never performs automatically, and it is offered only where there is a season to declare.
-
-### The Pathogen screen: one pathogen over a period
-
-Pick a pathogen and a period, the last three months, the last twelve months, the last five years, or an exact date range, and it describes that pathogen across the whole catchment over that period:
-
-- weekly incidence, with the Moving Epidemic Method's pre- and
-  post-epidemic thresholds and its medium/high/very high intensity bands
-  drawn on it, fitted only on the seasons *before* the one being looked
-  at;
-- the same period laid over earlier seasons (or, for a non-seasonal
-  pathogen, earlier calendar years) on a shared week-within-period axis,
-  so "earlier", "later", "bigger", "smaller" can be read directly;
-- Rt for the pathogen as a whole rather than per outbreak, which is the
-  population the renewal model assumes it is seeing, conditioned on case
-  history from before the selected period;
-- testing volume and positivity, age and sex against the pathogen's own
-  long-run distribution, geography, and care-line and institution
-  breakdowns;
-- and the outbreaks that were raised during the period, with the verdict
-  each one received, as the way back to the operational view.
+The pane on the right is the assessment: which detectors flagged the outbreak and when, the classification (keys 1 to 5), the rationale, a follow-up, and the history of assessments and notes. Every assessment is stored as an event with its author and time, so the record of who decided what, and why, is complete.
 
 <p align="center">
-  <img src="../man/figures/pathogen_screen.png" alt="The Pathogen screen" width="800">
+  <img src="../man/figures/outbreaks_screen.png" alt="The Outbreaks screen: the rail of open outbreaks grouped per pathogen, an outbreak dossier with its headline, key figures and epidemic curve, and the assessment pane" width="800">
 </p>
 
-## Beyond the three altitudes
+### Epidemics: regional and seasonal
 
-The rest of the dashboard, Performance, Archive, Streams, Activity, and Info, rounds out these three, each answering a narrower question than "should we act on this outbreak" or "has the epidemic season started":
+The **Epidemics** screen shows epidemics, the regional-scale signals at province (L4) and catchment (L5) level, laid out like the Outbreaks screen. An epidemic's dossier opens with where it stands: the latest complete week, the MEM intensity, the latest Rt, the weekly growth, the week of the epidemic against the typical length of a season, and how many of the region's cases it counts. Below that come the weekly case curve with the MEM thresholds and intensity bands drawn on it (the weeks before the epidemic began included), the contributing institutions, age and sex, the areas, and the outbreaks recorded during the epidemic; each of those carries a link back on its own dossier. Further tabs hold the season against earlier seasons, Rt, the map, the epidemic report and the detection settings.
 
-### The Performance screen: is detection itself working
+An epidemic is assessed on the same form as an outbreak: it can be an artefact or expected variation like any other signal. Where the epidemic is seasonal, the pane additionally offers the **season declaration**: whether the season has started, has not yet started, or has ended. That is an act with policy consequences across hospitals, which the system raises but never performs itself, and it is recorded apart from the classification.
+
+<p align="center">
+  <img src="../man/figures/epidemics_screen.png" alt="The Epidemics screen: an epidemic dossier with its intensity, key figures and the weekly case curve with the MEM intensity bands, and the assessment pane with the season declaration" width="800">
+</p>
+
+### Pathogens: one pathogen over a period
+
+The **Pathogens** screen describes one pathogen across the whole catchment over a period: this season or the previous one (for a seasonal pathogen), the last twelve months, the last five years, or an exact date range. Nothing is assessed here; it is where a signal is put into proportion. The rail lists every pathogen with its cases in the last eight weeks, its open outbreaks and epidemics and, for a seasonal pathogen, its MEM intensity band and the change against the same weeks a year earlier.
+
+The headline states what the period shows, in rules agreed on beforehand: the latest or the peak week, the comparison with the same weeks of the year before, where the pathogen stands against the MEM thresholds and the typical onset, whether a season was declared, and which signals are open and how many of them are not yet assessed. Below it:
+
+- weekly incidence, with the Moving Epidemic Method's start threshold and its medium, high and very high intensity bands drawn on it and its start and end thresholds given below it, fitted only on the seasons *before* the one being looked at;
+- the season laid over earlier seasons on a shared week-of-season axis, with the typical season beside it, so "earlier", "later", "bigger" and "smaller" can be read directly;
+- the cases per institution, by age and sex against earlier weeks, and by area;
+- the outbreaks and epidemics of the period, each with its verdict, as the way back to the operational screens;
+- Rt for the pathogen as a whole rather than per outbreak, testing volume and positivity where denominators are loaded, the map, and the detection settings for the pathogen.
+
+<p align="center">
+  <img src="../man/figures/pathogens_screen.png" alt="The Pathogens screen: the rail of pathogens with their last eight weeks, and one pathogen's season with its headline, key figures and the weekly cases against the MEM thresholds" width="800">
+</p>
+
+### Institutions: one hospital or practice
+
+The **Institutions** screen turns the same signals around: one hospital, general practice or other institution, with every outbreak found there. Its headline names the outbreaks open now and how the past twelve months compare with institutions of the same type. Below it every outbreak of the institution is a dot on a timeline per pathogen, sized by its number of cases; then the positives per pathogen, the institution against others of its type (per bed where bed numbers are known), and outbreaks of the same pathogens open elsewhere. The rail lists hospitals and practices apart, with the open outbreaks first.
+
+<p align="center">
+  <img src="../man/figures/institutions_screen.png" alt="The Institutions screen: one hospital with its open outbreaks, every outbreak there on a timeline per pathogen, and the outbreaks found there in the pane on the right" width="800">
+</p>
+
+## The Instance screen
+
+The **Instance** screen holds what concerns the running instance rather than its signals. Screenshots of it are on the [website](https://msberends.github.io/EpiSODIC/articles/overview.html#the-instance-screen).
+
+```{r, echo = FALSE, eval = TRUE, results = "asis"}
+web_screenshot("instance_screen.png", "The Instance screen")
+```
+
+### Performance: is detection itself working
 
 Detection timeliness and positive predictive value per detector and pathogen, computed from stored verdicts on outbreaks (L1-L3). Both fill in as outbreaks get assessed, so tuning `EPISODIC_CONFIG` against your own signal volume is an evidence-based exercise rather than a guess, once your board has classified enough outbreaks to have a baseline.
 
-Every assessment is stored as an event with its author and time, so the verdicts together form a labelled dataset of detections. Two limits apply to what it can show. It says nothing about sensitivity, because a missed outbreak never becomes a cluster to judge; that is measured against synthetic ground truth instead (`vignette("detection-validation")`). And only assessed clusters carry a label: clusters that close unassessed are absent from it, so PPV describes the clusters the board chose to look at (`vignette("tuning-detection")`, "Against your own board's verdicts"). Thresholds are not calibrated from these verdicts automatically.
+The verdicts together form a labelled dataset of detections. Two limits apply to what it can show. It says nothing about sensitivity, because a missed outbreak never becomes a cluster to judge; that is measured against synthetic ground truth instead (`vignette("detection-validation")`). And only assessed clusters carry a label: clusters that close unassessed are absent from it, so PPV describes the clusters the board chose to look at (`vignette("tuning-detection")`, "Against your own board's verdicts"). Thresholds are not calibrated from these verdicts automatically.
 
-<p align="center">
-  <img src="../man/figures/performance_screen.png" alt="The Performance screen" width="800">
-</p>
+```{r, echo = FALSE, eval = TRUE, results = "asis"}
+web_screenshot("performance_screen.png", "The Performance screen")
+```
 
-### The Archive screen: last winter's precedent
+### Archive: last winter's precedent
 
-Every closed outbreak and epidemic, searchable by pathogen and place, sorted by period. A closed dossier is not filed away, it stays reachable and reasoned exactly the way an open one is, since last winter's assessment is often the best prior evidence for judging this winter's outbreak.
+Every closed outbreak and epidemic, searchable by pathogen and place, sorted by period. A closed dossier is not filed away: it stays reachable and reasoned exactly the way an open one is, since last winter's assessment is often the best prior evidence for judging this winter's outbreak.
 
-<p align="center">
-  <img src="../man/figures/archive_screen.png" alt="The Archive screen: previously detected outbreaks and epidemics" width="800">
-</p>
+```{r, echo = FALSE, eval = TRUE, results = "asis"}
+web_screenshot("archive_screen.png", "The Archive screen: previously detected outbreaks and epidemics")
+```
 
 ### Streams and Activity: how the machinery is behaving
 
-**Streams** lists every stream the lattice is currently watching (pathogen x level x institution/area/ward/region) alongside the detection configuration resolved for it at the latest run - the place to look when "why didn't this fire" needs a concrete answer rather than a guess.
+**Streams** lists every stream the lattice is watching (pathogen, level and place) alongside the detection configuration resolved for it at the latest run: the place to look when "why didn't this fire" needs a concrete answer rather than a guess.
 
-<p align="center">
-  <img src="../man/figures/streams_screen.png" alt="The Streams screen" width="800">
-</p>
+```{r, echo = FALSE, eval = TRUE, results = "asis"}
+web_screenshot("streams_screen.png", "The Streams screen")
+```
 
-**Activity** is the audit log: every assessment, closure, mute, sign-in, and scheduled run, with a system action visually distinct from a person's. Between the two, nothing the system did (or did not do) is ever only inferable from its effects.
+**Activity** is the audit log: every assessment, closure, mute, sign-in and scheduled run, with a system action visually distinct from a person's. Between the two, nothing the system did (or did not do) is ever only inferable from its effects.
 
-<p align="center">
-  <img src="../man/figures/activity_screen.png" alt="The Activity screen" width="800">
-</p>
+```{r, echo = FALSE, eval = TRUE, results = "asis"}
+web_screenshot("activity_screen.png", "The Activity screen")
+```
 
-### The Info screen
+### Info, Settings and the rest
 
-The running instance's own version, licence, and configuration, read live from the package itself - useful when reporting an issue, or simply confirming which build is deployed.
+**Info** shows the running instance's own version, licence and configuration, read live from the package itself: useful when reporting an issue, or simply confirming which build is deployed. **Settings** holds account management, the notification options and the detection settings. **Import and export** exchanges data with partner instances (`vignette("import-export")`), **Plugins** installs and enables plugins (`vignette("plugins")`), and **Pathogen names** decides what the pathogen names in the data are counted as (`vignette("pathogen-names")`).
 
-<p align="center">
-  <img src="../man/figures/info_screen.png" alt="The Info screen" width="800">
-</p>
+```{r, echo = FALSE, eval = TRUE, results = "asis"}
+web_screenshot("info_screen.png", "The Info screen")
+```
 
-### The Settings screen
-
-The configurations set for EpiSODIC, including account management, the various notifications options, and all specific detection algorithm settings.
-
-<p align="center">
-  <img src="../man/figures/settings_screen.png" alt="The Settings screen" width="800">
-</p>
 
 ## Where to go next
 
+- [**Detecting without the app**](https://msberends.github.io/EpiSODIC/articles/detecting-without-the-app.html) - the EpiSODIC Detector on a data frame of your own cases, in R.
 - [**Getting your data in**](https://msberends.github.io/EpiSODIC/articles/data-format.html) - the case data requirements: what columns to send, what each means, and how to check your extract before you schedule anything.
 - [**Deployment**](https://msberends.github.io/EpiSODIC/articles/deployment.html) - standing up a real instance: accounts, the database backend, and where configuration lives.
 - [**Environment variables**](https://msberends.github.io/EpiSODIC/articles/environment-variables.html) - the full `EPISODIC_*` reference table.

@@ -61,7 +61,10 @@ per-cluster case-level detail) is supplied for that cluster, in
 which case it defaults to that detail's own length; required
 otherwise, since there is then nothing else to derive it from.}
 
-\item{care_line, region_code, institution_id, ward}{The remaining
+\item{care_line}{The care line a stream opened for this cluster is
+described by. A stream that already has a known care line keeps it.}
+
+\item{region_code, institution_id, ward}{The remaining
 \code{episodic_stream} identity fields, exactly as
 \code{episodic_stream_key()} expects them. \code{institution_id} must already
 exist in \code{episodic_institution} (e.g. resolved earlier via
@@ -114,8 +117,8 @@ filtering, sorting and geography panels, exactly like a detected
 cluster), but its case-level detail, if you supply any, is stored
 separately in \code{episodic_cluster_manual_case} and never touches
 \code{episodic_case}. It is therefore also never picked up by
-\code{\link[=episodic_run_cron]{episodic_run_cron()}}'s reconciliation or automatic closure - a manual
-cluster only closes when an epidemiologist records that verdict.
+\code{\link[=episodic_cron]{episodic_cron()}}'s reconciliation or automatic closure - a manual
+cluster only closes when an assessor records that verdict.
 }
 \details{
 Every argument is vectorised: pass a single value to add one cluster,

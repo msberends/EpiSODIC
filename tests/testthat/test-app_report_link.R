@@ -96,6 +96,36 @@ test_that("a report version links to its report in a new tab only for a signed-i
   expect_false(grepl("<a ", no_route, fixed = TRUE))
 })
 
+test_that("the latest report, while its file exists, has a share button that fetches it through the report route", {
+  env <- app_read_setup()
+  on.exit(DBI::dbDisconnect(env$con))
+  older <- report_link_fixture(env$con, env$cluster_id, 1L, "<html>v1</html>")
+  latest <- report_link_fixture(env$con, env$cluster_id, 2L, "<html>v2</html>")
+  on.exit(unlink(c(older$path, latest$path)), add = TRUE)
+  user <- report_link_user(env$con)
+  href <- function(report_id) paste0("dataobj/report?report_id=", report_id)
+
+  html <- as.character(episodic_ui_report_panel(
+    env$con,
+    env$cluster_id,
+    user,
+    lang = "nl",
+    report_href = href
+  ))
+  expect_true(grepl("episodic-share-file", html, fixed = TRUE))
+  expect_true(grepl(sprintf('data-share-url="%s"', href(latest$report_id)), html, fixed = TRUE))
+  expect_false(grepl(sprintf('data-share-url="%s"', href(older$report_id)), html, fixed = TRUE))
+  expect_true(grepl("EpiSODIC-rapport U-[0-9]+ versie 2[^\"]*\\.html", html))
+  expect_true(grepl(episodic_tr("panel.report.share_button", lang = "nl"), html, fixed = TRUE))
+
+  # Signed out, or the latest file gone: nothing to share.
+  anon <- as.character(episodic_ui_report_panel(env$con, env$cluster_id, NULL, lang = "nl", report_href = href))
+  expect_false(grepl("episodic-share-file", anon, fixed = TRUE))
+  unlink(latest$path)
+  gone <- as.character(episodic_ui_report_panel(env$con, env$cluster_id, user, lang = "nl", report_href = href))
+  expect_false(grepl("episodic-share-file", gone, fixed = TRUE))
+})
+
 test_that("episodic_app_report_response() serves an unchanged report to an active signed-in account and refuses everything else", {
   env <- app_read_setup()
   on.exit(DBI::dbDisconnect(env$con))

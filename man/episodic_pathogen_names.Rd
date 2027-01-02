@@ -66,8 +66,10 @@ it matches literally (letter case, spaces, hyphens and underscores
 aside): a name in \link[AMR:microorganisms]{AMR::microorganisms}, former names included and
 counted under the current one; a name or alias in EpiSODIC's own
 catalogue of viruses and of groups defined by a resistance mechanism
-or pathotype (\code{\link[=episodic_pathogen_catalogue_table]{episodic_pathogen_catalogue_table()}}); or a pathogen an
-admin added. Any other name is \strong{held}: its cases are kept aside,
+or pathotype (\code{\link[=episodic_pathogen_catalogue_table]{episodic_pathogen_catalogue_table()}}); a pathogen an
+admin added; or a marker followed by a species it has a meaning for,
+such as \code{"NDM-K. pneumoniae"} (\code{\link[=episodic_pathogen_marker_table]{episodic_pathogen_marker_table()}}).
+Any other name is \strong{held}: its cases are kept aside,
 counted by no detector, until an admin decides what it is. The run that
 follows the decision takes them in. Nothing is matched approximately,
 because an approximate match of \code{"S. aureus MRSA"} is \emph{S. aureus},

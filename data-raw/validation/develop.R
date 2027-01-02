@@ -20,7 +20,7 @@
 # The development harness: where changes to detection are tried, on
 # seeds the study never uses.
 #
-# run_study.R measures on seeds 1 to 34. Tuning detection against those
+# run_study.R measures on seeds up to 1000. Tuning detection against its
 # seeds until the result improves would fit the method to the benchmark,
 # and the study would then measure the tuning rather than the method. So
 # every candidate change is tried here, on development seeds from 1001
@@ -34,8 +34,8 @@
 #   Rscript data-raw/validation/develop.R
 #
 # Each (variant, seed) replicate is cached under develop/raw/<code>/,
-# where <code> is a digest of every file under R/, inst/config and
-# inst/sql, so a change to the package's code or shipped configuration
+# where <code> is a digest of every file under R/, inst/config,
+# inst/pathogens and inst/sql and of the outbreak parameters, so a change to the package's code or shipped configuration
 # is never answered from a replay of the state before it.
 
 suppressMessages(pkgload::load_all(quiet = TRUE))
@@ -48,7 +48,7 @@ develop <- list(
   )[[1]]),
   history_years = 4,
   evaluation_weeks = 26,
-  generated_outbreaks = 6,
+  n_outbreaks = 6,
   min_recall = 0.5,
   min_precision = 0.5
 )
@@ -105,11 +105,21 @@ variants <- list(
   farrington_improved = list(config = list(farrington = list(
     noPeriods = 10, thresholdMethod = "nbPlugin", pThresholdTrend = 1
   ))),
+  # From 0.30.0 on `shipped` is the improved Farrington method, so
+  # `farrington_improved` is the same configuration as `shipped`, and
+  # this is what it replaced.
+  farrington_original = list(config = list(farrington = list(
+    noPeriods = 1, thresholdMethod = "delta", pThresholdTrend = 0.05
+  ))),
   season_medium = list(config = list(mem = list(in_season_expectation = "medium"))),
   season_high = list(config = list(mem = list(in_season_expectation = "high"))),
   season_very_high = list(config = list(mem = list(in_season_expectation = "very_high"))),
   sp_share = list(config = list(same_place = list(expected = list(method = "catchment_share")))),
   sp_share_001 = list(config = list(same_place = list(expected = list(method = "catchment_share", alpha = 0.001)))),
+  farrington_alpha_0375 = list(config = list(farrington = list(alpha = 0.0375))),
+  farrington_alpha_025 = list(config = list(farrington = list(alpha = 0.025))),
+  farrington_alpha_010 = list(config = list(farrington = list(alpha = 0.01))),
+  without_farrington = list(detectors = setdiff(episodic_validation_detectors(), "farrington")),
   farr_needs_cusum = list(config = list(farrington = list(require_cusum_levels = list("pathogen_region")))),
   farrington_improved_season_high = list(config = list(
     farrington = list(noPeriods = 10, thresholdMethod = "nbPlugin", pThresholdTrend = 1),
@@ -177,10 +187,12 @@ say <- function(...) {
 }
 
 # Everything a replay reads: the package code, and the shipped
-# configuration and schema it is resolved and built from.
+# configuration, pathogen and marker tables, and schema it is resolved
+# and built from.
 r_files <- sort(c(
   list.files("R", pattern = "[.]R$", full.names = TRUE),
-  list.files(file.path("inst", c("config", "sql")), full.names = TRUE)
+  list.files(file.path("inst", c("config", "pathogens", "sql")), full.names = TRUE),
+  file.path("inst", "extdata", "outbreak_parameters.csv")
 ))
 listing <- tempfile()
 writeLines(unname(tools::md5sum(r_files)), listing)
@@ -199,7 +211,8 @@ raw_dir <- file.path(develop_dir, "raw", code)
 # cases: its replicates are kept under a digest of those alone, so they
 # survive a change to detection and never one to how they are measured.
 harness_files <- sort(c(
-  list.files("R", pattern = "^(validate_|cases_synthetic).*[.]R$", full.names = TRUE)
+  list.files("R", pattern = "^(validate_|cases_synthetic|simulate_outbreaks).*[.]R$", full.names = TRUE),
+  file.path("inst", "extdata", "outbreak_parameters.csv")
 ))
 listing <- tempfile()
 writeLines(unname(tools::md5sum(harness_files)), listing)
@@ -243,8 +256,7 @@ run_unit <- function(u) {
     evaluation_weeks = develop$evaluation_weeks,
     min_recall = develop$min_recall,
     min_precision = develop$min_precision,
-    outbreaks = FALSE,
-    generated_outbreaks = develop$generated_outbreaks
+    n_outbreaks = develop$n_outbreaks
   )
   fun <- if (isTRUE(spec$comparator)) episodic_validate_comparator else episodic_validate_detection
   spec$comparator <- NULL

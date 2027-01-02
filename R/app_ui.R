@@ -32,11 +32,12 @@
 #' @return A character vector of view ids.
 #' @keywords internal
 #' @noRd
-episodic_app_views <- function() {
+episodic_app_views <- function(single = episodic_single_institution()) {
   c(
     "outbreaks",
-    "epidemics",
+    if (!single) "epidemics",
     "pathogens",
+    "institutions",
     "instance",
     "archive",
     "streams",
@@ -52,7 +53,7 @@ episodic_app_views <- function() {
 
 #' The navigation link a screen lights up
 #'
-#' Four links carry thirteen screens. The three surveillance screens are
+#' Five links carry fourteen screens. The four surveillance screens are
 #' their own group; the Instance screen and the nine it opens describe the
 #' instance rather than a cluster, and all light its link, so a
 #' reader on the Performance screen can still see where they are.
@@ -67,7 +68,7 @@ episodic_app_views <- function() {
 #' @keywords internal
 #' @noRd
 episodic_app_nav_group <- function(view) {
-  if (view %in% c("outbreaks", "epidemics", "pathogens")) {
+  if (view %in% c("outbreaks", "epidemics", "pathogens", "institutions")) {
     return(view)
   }
   "instance"
@@ -178,7 +179,7 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
           ),
           shiny::tags$link(
             rel = "stylesheet",
-            href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+            href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600;1,700&family=IBM+Plex+Mono:wght@500&display=swap"
           )
         )
       },
@@ -197,8 +198,39 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
       shiny::tags$script(src = paste0(
         "www/episodic-nav.js?v=",
         episodic_app_asset_version("episodic-nav.js")
+      )),
+      # The Outbreaks screen's charts, controls and keys.
+      shiny::tags$script(src = paste0(
+        "www/episodic-outbreak.js?v=",
+        episodic_app_asset_version("episodic-outbreak.js")
+      )),
+      # The Epidemics screen's charts.
+      shiny::tags$script(src = paste0(
+        "www/episodic-epidemic.js?v=",
+        episodic_app_asset_version("episodic-epidemic.js")
+      )),
+      # The Rt, positivity and trend charts every screen shares.
+      shiny::tags$script(src = paste0(
+        "www/episodic-charts.js?v=",
+        episodic_app_asset_version("episodic-charts.js")
+      )),
+      # The Institutions screen's rail, tabs and period.
+      shiny::tags$script(src = paste0(
+        "www/episodic-institution.js?v=",
+        episodic_app_asset_version("episodic-institution.js")
+      )),
+      # The Pathogens screen's rail, tabs and period.
+      shiny::tags$script(src = paste0(
+        "www/episodic-pathogen.js?v=",
+        episodic_app_asset_version("episodic-pathogen.js")
+      )),
+      # The button on every chart that shares it as a picture.
+      shiny::tags$script(src = paste0(
+        "www/episodic-share.js?v=",
+        episodic_app_asset_version("episodic-share.js")
       ))
     ),
+    episodic_ui_share_template(lang = lang),
     shiny::tags$div(
       class = "episodic-shell",
       # The whole of the dashboard's navigation state, and the only
@@ -294,7 +326,7 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
             shiny::uiOutput(
               "rail_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-rail",
+              class = "episodic-ov-pane episodic-pane episodic-pane-rail",
               # Which rail this is. Both surveillance screens carry one,
               # each holding its own selection, and `episodic-nav.js`
               # marks the current row within one of them rather than
@@ -304,12 +336,12 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
             shiny::uiOutput(
               "dossier_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-dossier"
+              class = "episodic-ov-pane episodic-pane episodic-pane-dossier"
             ),
             shiny::uiOutput(
               "assessment_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-assessment"
+              class = "episodic-ov-pane episodic-pane episodic-pane-assessment"
             ),
             episodic_ui_pane_switcher(lang = lang)
           )
@@ -337,23 +369,92 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
             shiny::uiOutput(
               "epidemic_rail_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-rail",
+              class = "episodic-ov-pane episodic-pane episodic-pane-rail",
               `data-episodic-rail` = "epidemics"
             ),
             shiny::uiOutput(
               "epidemic_dossier_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-dossier"
+              class = "episodic-ov-pane episodic-pane episodic-pane-dossier"
             ),
             shiny::uiOutput(
               "epidemic_assessment_pane",
               container = shiny::tags$div,
-              class = "episodic-pane episodic-pane-assessment"
+              class = "episodic-ov-pane episodic-pane episodic-pane-assessment"
             ),
             episodic_ui_pane_switcher(scale = "epidemic", lang = lang)
           )
         ),
-        episodic_ui_screen("pathogens", shiny::uiOutput("pathogen_screen")),
+        # One pathogen across the whole catchment, in the same three panes.
+        # Before the first run has summarised the pathogens the main pane
+        # holds the earlier Pathogen screen instead, read from the cases.
+        episodic_ui_screen(
+          "pathogens",
+          shiny::tags$div(
+            class = "episodic-body episodic-body-pathogens",
+            shiny::tags$button(
+              type = "button",
+              class = "episodic-rail-toggle",
+              `data-episodic-pane` = "rail",
+              episodic_tr("nav.pathogens", lang = lang)
+            ),
+            shiny::tags$div(
+              class = "episodic-pane-backdrop",
+              `data-episodic-pane` = "dossier"
+            ),
+            shiny::uiOutput(
+              "pathogen_rail_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-rail",
+              `data-episodic-rail` = "pathogens"
+            ),
+            shiny::uiOutput(
+              "pathogen_main_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-dossier"
+            ),
+            shiny::uiOutput(
+              "pathogen_side_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-assessment"
+            ),
+            episodic_ui_pane_switcher(scale = "pathogen", lang = lang)
+          )
+        ),
+        # The same three panes again, for one institution at a time.
+        episodic_ui_screen(
+          "institutions",
+          shiny::tags$div(
+            class = "episodic-body episodic-body-institutions",
+            shiny::tags$button(
+              type = "button",
+              class = "episodic-rail-toggle",
+              `data-episodic-pane` = "rail",
+              episodic_institutions_label(lang = lang)
+            ),
+            shiny::tags$div(
+              class = "episodic-pane-backdrop",
+              `data-episodic-pane` = "dossier"
+            ),
+            shiny::uiOutput(
+              "institution_rail_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-rail",
+              `data-episodic-rail` = "institutions"
+            ),
+            shiny::uiOutput(
+              "institution_main_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-dossier"
+            ),
+            shiny::uiOutput(
+              "institution_side_pane",
+              container = shiny::tags$div,
+              class = "episodic-ov-pane episodic-pane episodic-pane-assessment"
+            ),
+            episodic_ui_pane_switcher(scale = "institution", lang = lang)
+          )
+        ),
         episodic_ui_screen("instance", shiny::uiOutput("instance_screen")),
         # Controls and table in outputs of their own: a search redraws
         # the rows, never the box being typed into.
@@ -381,6 +482,40 @@ episodic_app_ui <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   )
 }
 
+#' The button that shares a chart as a picture
+#'
+#' A `<template>` that `www/episodic-share.js` copies into every card
+#' holding a chart the browser draws, so that the button's text is in the
+#' session language and its markup is written here rather than in the
+#' script.
+#'
+#' @param lang Session language.
+#' @return A `shiny::tags` element.
+#' @keywords internal
+#' @noRd
+episodic_ui_share_template <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  label <- episodic_tr("share.chart", lang = lang)
+  shiny::tags$template(
+    id = "episodic-share-template",
+    shiny::tags$button(
+      type = "button",
+      class = "episodic-share",
+      title = label,
+      `aria-label` = label,
+      `data-share-failed` = episodic_tr("share.failed", lang = lang),
+      # A box open at the top with an arrow rising out of it, on a
+      # 24-unit grid: the platforms' own sign for sharing.
+      shiny::HTML(paste0(
+        '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">',
+        '<path d="M8.75 10.25H7.5A2.25 2.25 0 0 0 5.25 12.5v6A2.25 2.25 0 0 0 7.5 20.75h9',
+        'a2.25 2.25 0 0 0 2.25-2.25v-6a2.25 2.25 0 0 0-2.25-2.25h-1.25"/>',
+        '<path d="M12 14.25V3.5M8.5 7 12 3.5 15.5 7"/>',
+        "</svg>"
+      ))
+    )
+  )
+}
+
 #' One screen of the dashboard
 #'
 #' A plain container carrying the view id it belongs to. The stylesheet
@@ -398,21 +533,43 @@ episodic_ui_screen <- function(view, ...) {
 
 #' The top navigation links
 #'
-#' Four links, the same for every reader. Which one is lit is not in this
+#' Five links, the same for every reader. Which one is lit is not in this
 #' markup at all - see `episodic_ui_nav_link()` - so this renders once
 #' per access state and never on a navigation.
 #'
 #' @param lang Session language.
+#' @param counts Number of open outbreaks and epidemics, by view.
+#' @param single Whether this instance is of one institution: it then has
+#'   no Epidemics link (`episodic_single_institution()`).
 #' @return A `shiny::tagList` of links.
 #' @keywords internal
 #' @noRd
-episodic_ui_nav_links <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+episodic_ui_nav_links <- function(lang = Sys.getenv("EPISODIC_LANGUAGE"),
+                                  counts = list(),
+                                  single = episodic_single_institution()) {
   shiny::tagList(lapply(
-    c("outbreaks", "epidemics", "pathogens", "instance"),
+    c("outbreaks", if (!single) "epidemics", "pathogens", "institutions", "instance"),
     function(v) {
-      episodic_ui_nav_link(v, episodic_tr(paste0("nav.", v), lang = lang))
+      episodic_ui_nav_link(
+        v,
+        if (v == "institutions") {
+          episodic_institutions_label(lang = lang, single = single)
+        } else {
+          episodic_tr(paste0("nav.", v), lang = lang)
+        },
+        count = counts[[v]],
+        lang = lang
+      )
     }
   ))
+}
+
+#' What the Institutions screen is called: Institution where there is one
+#' @keywords internal
+#' @noRd
+episodic_institutions_label <- function(lang = Sys.getenv("EPISODIC_LANGUAGE"),
+                                        single = episodic_single_institution()) {
+  episodic_tr(if (single) "nav.institution" else "nav.institutions", lang = lang)
 }
 
 #' One top-navigation link
@@ -427,16 +584,26 @@ episodic_ui_nav_links <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 #'
 #' @param view The view id this link switches to.
 #' @param label The link's visible text.
+#' @param count The number open on that screen, or `NULL` for none shown.
 #' @keywords internal
 #' @noRd
-episodic_ui_nav_link <- function(view, label) {
+episodic_ui_nav_link <- function(view, label, count = NULL,
+                                 lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   shiny::tags$a(
     href = "#",
     class = "episodic-nav-link",
     `data-view` = view,
     `data-episodic-nav` = view,
     `data-nav` = episodic_app_nav_group(view),
-    label
+    label,
+    # How many are open on that screen: the same number as its rail's
+    # "All", so the bar says where the work is before a screen is opened.
+    if (!is.null(count)) {
+      shiny::tags$span(
+        class = "episodic-nav-count",
+        episodic_format_number(count, lang = lang)
+      )
+    }
   )
 }
 
@@ -470,7 +637,7 @@ episodic_app_palette_css <- function(pal) {
 #' installed version left exactly where it was - so the key here is the
 #' file's own content hash instead (`tools::md5sum()`, a base-R
 #' recommended package rather than an added dependency), read from
-#' wherever `episodic_run_app()`'s `addResourcePath()` call points
+#' wherever `episodic_app()`'s `addResourcePath()` call points
 #' `www/` at: the installed copy normally, or the source tree itself
 #' under `devtools::load_all()`. Either way, this is the same file whose
 #' bytes a browser would actually fetch, so the key changes exactly when

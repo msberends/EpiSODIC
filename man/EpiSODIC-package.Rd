@@ -8,7 +8,7 @@
 \description{
 \if{html}{\figure{logo.svg}{options: style='float: right' alt='logo' width='120'}}
 
-An automated surveillance system for infectious disease epidemiologists that detects aberrations in laboratory-confirmed infections, records epidemiologist's formal assessment with a full audit trail, and produces outbreak reports for clinical colleagues and infection prevention nurses. Applies evidence-based statistical methods such as Improved Farrington (2013) \doi{10.1002/sim.5595} and 'EpiEstim' (Cori et al. 2013) \doi{10.1093/aje/kwt133}. Ships with a synthetic demo data set requiring no external data or infrastructure.
+Detects outbreaks and epidemics in laboratory-confirmed cases, from hospital ward to region, and supports their assessment by infectious disease epidemiologists. Combines statistical methods such as Improved Farrington (Noufaily et al. 2013) \doi{10.1002/sim.5595} with rule-based ones, and estimates transmission with 'EpiEstim' (Cori et al. 2013) \doi{10.1093/aje/kwt133}. Includes a 'shiny' app for daily use, with a full audit trail and outbreak reports, and a generator of laboratory data with known outbreaks, to test detection methods without patient data.
 }
 \seealso{
 Useful links:
@@ -20,11 +20,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Matthijs S. Berends \email{m.berends@umcg.nl} (\href{https://orcid.org/0000-0001-7620-1800}{ORCID})
+\strong{Maintainer}: Matthijs S. Berends \email{m.s.berends@umcg.nl} (\href{https://orcid.org/0000-0001-7620-1800}{ORCID})
 
 Authors:
 \itemize{
-  \item Matthijs S. Berends \email{m.berends@umcg.nl} (\href{https://orcid.org/0000-0001-7620-1800}{ORCID})
+  \item Matthijs S. Berends \email{m.s.berends@umcg.nl} (\href{https://orcid.org/0000-0001-7620-1800}{ORCID})
   \item T. Maarten Homburg (\href{https://orcid.org/0000-0002-3295-4656}{ORCID})
 }
 

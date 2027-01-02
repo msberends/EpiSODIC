@@ -457,7 +457,7 @@ test_that("assess_submit is a no-op for a signed-in viewer, even bypassing the c
     dossier <- paste(output$dossier_pane, collapse = "\n")
     expect_false(grepl("assess_submit", dossier, fixed = TRUE))
     expect_false(grepl("report_render_submit", dossier, fixed = TRUE))
-    # a viewer sees patient-level detail (the line list) same as an epidemiologist -
+    # a viewer sees patient-level detail (the line list) same as an assessor -
     # the locked panel is only for a signed-out visitor
     expect_true(grepl(
       episodic_tr("panel.linelist.title", lang = "nl"),
@@ -514,60 +514,6 @@ test_that("the header nav renders once and does not wait behind the screen being
   })
 })
 
-test_that("the rail's open-by-number box opens a real cluster and answers a number that names none", {
-  db_path <- tempfile(fileext = ".sqlite")
-  con <- episodic_db_create(db_path)
-  institution_id <- episodic_test_institution(con, "hosp-server-open")
-  stream_id <- episodic_db_stream_upsert(
-    con,
-    stream_key = episodic_stream_key(
-      "pathogen_institution",
-      "Norovirus",
-      institution_id = institution_id
-    ),
-    level = "pathogen_institution",
-    pathogen = "Norovirus",
-    institution_id = institution_id,
-    observed_date = "2025-01-01",
-    pathogen_id = test_pathogen_id("Norovirus")
-  )
-  run_id <- episodic_db_run_start(con, "h", "a")
-  cluster_id <- episodic_db_cluster_insert(
-    con,
-    stream_id = stream_id,
-    first_day = "2025-01-01",
-    last_day = "2025-01-02",
-    n_cases = 3,
-    priority_score = 50,
-    detector_agreement = 1,
-    run_id = run_id
-  )
-  DBI::dbDisconnect(con)
-
-  server <- episodic_app_server_factory(db_path, lang = "en")
-  shiny::testServer(server, {
-    session$setInputs(nav_view = "archive")
-    session$flushReact()
-
-    session$setInputs(rail_open_cluster = cluster_id)
-    session$flushReact()
-    # A number that resolves opens that cluster, from wherever the
-    # reader happened to be.
-    expect_equal(selected_cluster_id(), as.integer(cluster_id))
-    expect_equal(view(), "outbreaks")
-
-    # A number that resolves to nothing leaves the selection alone
-    # rather than blanking the dossier - and, unlike every other way a
-    # cluster is opened, this one was typed by a person, so it is
-    # answered rather than ignored.
-    session$setInputs(rail_open_cluster = cluster_id + 999L)
-    session$flushReact()
-    expect_equal(selected_cluster_id(), as.integer(cluster_id))
-
-    DBI::dbDisconnect(con)
-  })
-})
-
 test_that("output$info_screen actually renders the info screen when nav_view is set to 'info'", {
   db_path <- episodic_test_db_path()
 
@@ -576,7 +522,7 @@ test_that("output$info_screen actually renders the info screen when nav_view is 
     session$setInputs(nav_view = "info")
     session$flushReact()
     rendered <- paste(output$info_screen, collapse = "\n")
-    expect_true(grepl("<code>same_place</code>", rendered, fixed = TRUE))
+    expect_true(grepl(episodic_tr("info.states.title", lang = "nl"), rendered, fixed = TRUE))
 
     # The factory opened this connection; the mock session does not
     # run onSessionEnded, so close it here. Safe either way - the
@@ -650,8 +596,10 @@ test_that("input$open_cluster jumps to the Clusters screen on that very cluster"
     session$flushReact()
     # Matched as a text node (">#2<"), never as a bare "#2": the palette
     # ships #20C997 and #1A1A1A, so a loose needle matches any dossier.
+    # The dossier's own title: other outbreaks are named, as links,
+    # elsewhere in it.
     ref <- function(id) {
-      paste0(">", episodic_tr("dossier.outbreak_ref", id = id, lang = "en"), "<")
+      paste0('class="episodic-ov-ref">', episodic_tr("dossier.outbreak_ref", id = id, lang = "en"), "<")
     }
     # the rail auto-selects the cluster with the newest last case day on load
     expect_true(grepl(
@@ -735,8 +683,10 @@ test_that("a deep link to a closed cluster is not redirected to the top of the r
     session$setInputs(open_cluster = closed)
     session$flushReact()
 
+    # The dossier's own title: other outbreaks are named, as links,
+    # elsewhere in it.
     ref <- function(id) {
-      paste0(">", episodic_tr("dossier.outbreak_ref", id = id, lang = "en"), "<")
+      paste0('class="episodic-ov-ref">', episodic_tr("dossier.outbreak_ref", id = id, lang = "en"), "<")
     }
     dossier <- paste(output$dossier_pane, collapse = "\n")
     expect_true(grepl(ref(closed), dossier, fixed = TRUE))
@@ -844,7 +794,7 @@ test_that("the navigation highlight follows a deep link, not just its own clicks
   shiny::testServer(server, {
     session$flushReact()
     before <- links(paste(output$nav_links, collapse = "\n"))
-    expect_length(before, 4)
+    expect_length(before, 5)
 
     # Which screen is current is held on the shell and derived from
     # there by the stylesheet; what this test holds is the server-side
@@ -1009,7 +959,7 @@ test_that("opening an object from the other scale moves the screen as well as th
   })
 })
 
-test_that("an epidemiologist can record an assessment and a note against an epidemic", {
+test_that("an assessor can record an assessment and a note against an epidemic", {
   skip_if_not_installed("sodium")
 
   db_path <- tempfile(fileext = ".sqlite")
@@ -1020,7 +970,7 @@ test_that("an epidemiologist can record an assessment and a note against an epid
     "Jane Doe",
     "j@x.nl",
     sodium::password_store("initial123"),
-    role = "epidemiologist"
+    role = "assessor"
   )
   DBI::dbExecute(
     con,
@@ -1066,7 +1016,7 @@ test_that("an epidemiologist can record an assessment and a note against an epid
     # The assessment pane offers the form, and the form's own input is
     # what the server listens on.
     expect_true(grepl(
-      "epidemic_assess_verdict",
+      'data-ov-input="epidemic_assess_submit"',
       paste(output$epidemic_assessment_pane, collapse = "\n"),
       fixed = TRUE
     ))
@@ -1099,7 +1049,7 @@ test_that("an epidemiologist can record an assessment and a note against an epid
     expect_true(grepl("Screening policy", note$note_text[1], fixed = TRUE))
     expect_true(grepl(
       "Screening policy",
-      paste(output$epidemic_notes_pane, collapse = "\n"),
+      paste(output$epidemic_assessment_pane, collapse = "\n"),
       fixed = TRUE
     ))
 

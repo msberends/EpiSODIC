@@ -55,10 +55,10 @@ episodic_app_package_meta <- function() {
 
 #' The "Info" screen
 #'
-#' Reference material - what the detection algorithms actually do, what
-#' the cluster states mean, who can see and do what - so an
-#' epidemiologist reading "gedetecteerd door `same_place`" on a dossier
-#' has somewhere in the app itself to look the term up.
+#' Reference material - what the cluster states mean, who can see and do
+#' what - in one place. The detectors are explained in a modal that a
+#' detector's name anywhere in the app opens
+#' (`episodic_ui_detectors_modal()`).
 #'
 #' It also answers the question no other screen does: what the
 #' instance's own `EPISODIC_*` reference files actually delivered. An
@@ -89,7 +89,10 @@ episodic_ui_info_screen <- function(con = NULL,
       class = "episodic-info-about",
       shiny::tags$div(
         class = "episodic-info-about-img",
-        shiny::img(src = "www/logo.svg"),
+        shiny::img(
+          src = "www/episodic_parts.svg",
+          alt = "EpiSODIC: Generator, Detector, App"
+        )
       ),
       shiny::tags$div(
         shiny::tags$div(
@@ -118,7 +121,7 @@ episodic_ui_info_screen <- function(con = NULL,
         },
         shiny::tags$div(
           class = "episodic-info-about-links",
-          shiny::tags$p("Developed by Matthijs Berends et al, 2026.")
+          shiny::tags$span(episodic_tr("info.about.developed_by", lang = lang))
         ),
         episodic_ui_info_instance(con, lang = lang),
         if (!is.null(meta)) {
@@ -154,11 +157,6 @@ episodic_ui_info_screen <- function(con = NULL,
       episodic_tr("info.intro", lang = lang)
     ),
     episodic_ui_panel(
-      episodic_tr("info.algorithms.title", lang = lang),
-      note = shiny::HTML(episodic_tr("info.algorithms.note", lang = lang)),
-      episodic_ui_info_algorithms_table(lang = lang)
-    ),
-    episodic_ui_panel(
       episodic_tr("info.states.title", lang = lang),
       episodic_ui_info_states_table(lang = lang)
     ),
@@ -171,7 +169,9 @@ episodic_ui_info_screen <- function(con = NULL,
       episodic_tr("info.access.title", lang = lang),
       shiny::tags$p(
         class = "episodic-panel-note",
-        episodic_tr("info.access.body", lang = lang)
+        episodic_tr(if (episodic_app_require_login()) "info.access.closed" else "info.access.open", lang = lang),
+        " ",
+        episodic_tr("info.access.roles", lang = lang)
       )
     )
   )
@@ -212,59 +212,6 @@ episodic_ui_info_instance <- function(con, lang = Sys.getenv("EPISODIC_LANGUAGE"
         shiny::tags$code(id)
       )
     }
-  )
-}
-
-#' @keywords internal
-#' @noRd
-episodic_ui_info_algorithms_table <- function(lang = Sys.getenv("EPISODIC_LANGUAGE")) {
-  rows <- list(
-    list(
-      name = "farringtonFlexible",
-      type = episodic_tr("info.algorithms.type.baseline", lang = lang),
-      key = "info.algorithms.farrington"
-    ),
-    list(
-      name = "cusum",
-      type = episodic_tr("info.algorithms.type.baseline", lang = lang),
-      key = "info.algorithms.cusum"
-    ),
-    list(
-      name = "same_place",
-      type = episodic_tr("info.algorithms.type.rule", lang = lang),
-      key = "info.algorithms.same_place"
-    ),
-    list(
-      name = "rare_trigger",
-      type = episodic_tr("info.algorithms.type.rule", lang = lang),
-      key = "info.algorithms.rare_trigger"
-    ),
-    # `mem` has been firing detections all along without appearing here,
-    # so an epidemiologist reading "detected by mem" on a dossier had nowhere
-    # in the app to look the term up - the exact gap this screen exists
-    # to close.
-    list(
-      name = "mem",
-      type = episodic_tr("info.algorithms.type.seasonal", lang = lang),
-      key = "info.algorithms.mem"
-    )
-  )
-  shiny::tags$table(
-    class = "episodic-table",
-    shiny::tags$thead(shiny::tags$tr(
-      shiny::tags$th(episodic_tr("info.algorithms.col.name", lang = lang)),
-      shiny::tags$th(episodic_tr("info.algorithms.col.type", lang = lang)),
-      shiny::tags$th(episodic_tr("info.algorithms.col.how", lang = lang))
-    )),
-    shiny::tags$tbody(
-      lapply(rows, function(r) {
-        shiny::tags$tr(
-          shiny::tags$td(shiny::HTML(episodic_ui_code_join(r$name))),
-          shiny::tags$td(r$type),
-          shiny::tags$td(shiny::HTML(episodic_tr(r$key, lang = lang)))
-        )
-      })
-    )
   )
 }
 

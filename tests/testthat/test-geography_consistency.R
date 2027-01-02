@@ -19,7 +19,7 @@
 
 # One run, one geography.
 #
-# `episodic_run_cron(episodic_config_path = ...)` is a documented way to
+# `episodic_cron(episodic_config_path = ...)` is a documented way to
 # run under a configuration other than EPISODIC_CONFIG's, and the
 # geography is part of what it configures. Resolved separately at each
 # site, half the lattice reads that setting from the run's own
@@ -78,7 +78,7 @@ test_that("the whole lattice is named from the run's own configuration", {
   # is the whole point of the test.
   expect_false(identical(episodic_test_region_code(), "OTHER_REGION"))
 
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     cases = small_cases(),
     db_path = db_path,
     episodic_config_path = config_path,
@@ -131,7 +131,7 @@ test_that("an area stream sees its own cases once the database has narrowed them
     unlink(dirname(config_path), recursive = TRUE)
     unlink(db_path)
   })
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     cases = small_cases(),
     db_path = db_path,
     episodic_config_path = config_path,
@@ -171,7 +171,7 @@ test_that("a geographic stream sees its own cases under that configuration", {
     unlink(dirname(config_path), recursive = TRUE)
     unlink(db_path)
   })
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     cases = small_cases(),
     db_path = db_path,
     episodic_config_path = config_path,
@@ -220,7 +220,7 @@ test_that("a cluster on a geographic stream gets its cases linked", {
     unlink(dirname(config_path), recursive = TRUE)
     unlink(db_path)
   })
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     cases = small_cases(),
     db_path = db_path,
     episodic_config_path = config_path,

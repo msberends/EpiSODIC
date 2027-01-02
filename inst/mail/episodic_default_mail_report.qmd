@@ -1,20 +1,26 @@
 ---
 # A starting point for EPISODIC_MAIL_TEMPLATE_REPORT: the body of the email
-# a scheduled outbreak report is attached to. Copy it, adapt it, and point
-# the environment variable at your copy; preview it with
+# a scheduled report is attached to. Copy it, adapt it, and point the
+# environment variable at your copy; preview it with
 # episodic_mail_template_preview("report", template_path = "...").
 #
-# This one keeps EpiSODIC's own message (d$default_content: the subject as
-# a heading, what the report is about, how many cases are new, and when
-# the next one follows) and places it inside a letterhead and signature of
-# your own. Every style is inline and taken from d$mail_style, built from
-# the instance palette; see the new-clusters template for why an email
-# needs `minimal: true` and carries no images.
+# What this file renders is the inside of the email's <body>; EpiSODIC
+# puts it in the document every one of its emails has (see the
+# new-clusters template, which says more about what an email allows).
+#
+# d holds the message EpiSODIC would send, in blocks ready to paste
+# (d$blocks: header, heading, changes, signal, attachment, footer; each a
+# table row for the message column between d$frame_open and
+# d$frame_close), the signal as the notification of new signals gives it
+# (d$signal; d$blocks$signal is its card), what changed (d$diff, NULL for
+# a first report), and what to build your own blocks with: d$card_open,
+# d$card_close and d$attr. See vignette("scheduled-reports").
 pagetitle: "EpiSODIC"
 format:
   html:
     minimal: true
     embed-resources: true
+    html-table-processing: none
 params:
   data_path: "mail_data.rds"
 ---
@@ -22,22 +28,51 @@ params:
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
 d <- readRDS(params$data_path)
-s <- d$mail_style
-esc <- function(x) EpiSODIC:::episodic_html_escape(x)
-at <- function(css) EpiSODIC:::episodic_mail_style_attr(css)
+esc <- function(x) htmltools::htmlEscape(x, attribute = TRUE)
 ```
 
 ```{r body, results='asis'}
+# Your organisation, under EpiSODIC's navigation bar and brand stripe.
+letterhead <- paste0(
+  "<tr><td style='padding:10px 2px 0'>",
+  "<p", d$attr$small, ">Your organisation &middot; Department of infection prevention</p>",
+  "</td></tr>"
+)
+
+# A block of your own, in a card. Here: who to contact, and, on the last
+# report of a schedule, what happens next.
+own <- paste0(
+  d$card_open,
+  "<p", d$attr$caption, ">Infection prevention</p>",
+  "<p", d$attr$text, ">Questions about ", esc(d$signal$ref),
+  "? Call the infection prevention team on extension 1234.</p>",
+  if (d$final) {
+    paste0("<p", d$attr$muted, ">The outbreak team files this last report with the outbreak's closing evaluation.</p>")
+  },
+  d$card_close
+)
+
+signature <- paste0(
+  "<tr><td style='padding:6px 4px 0'>",
+  "<p", d$attr$small, ">", esc(d$attachment_name), " &middot; EpiSODIC ", esc(d$package_version), "</p>",
+  "</td></tr>"
+)
+
 cat(
   "```{=html}\n",
-  "<div", at(s$body), ">",
-  # Your organisation's letterhead goes here.
-  d$default_content,
-  # And your signature here. d$attachment_name is the attached file's name.
-  "<p", at(s$muted), ">", esc(d$attachment_name), " &middot; EpiSODIC ",
-  esc(d$package_version), "</p>",
-  "</div>\n",
-  "```\n",
+  d$preheader_html,
+  d$frame_open,
+  d$blocks$header,
+  letterhead,
+  d$blocks$heading,
+  d$blocks$changes,
+  d$blocks$signal,
+  own,
+  d$blocks$attachment,
+  d$blocks$footer,
+  signature,
+  d$frame_close,
+  "\n```\n",
   sep = ""
 )
 ```

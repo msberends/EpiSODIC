@@ -2,7 +2,7 @@
 % Please edit documentation in R/demo.R
 \name{episodic_demo}
 \alias{episodic_demo}
-\title{Try EpiSODIC With Synthetic Outbreak Data}
+\title{Try the EpiSODIC App with Synthetic Outbreak Data}
 \usage{
 episodic_demo(
   db_path = tempfile(fileext = ".sqlite"),
@@ -12,7 +12,7 @@ episodic_demo(
   password = "demo",
   launch = TRUE,
   run_date = NULL,
-  replay_days = 14L,
+  replay_days = 3L,
   lang = Sys.getenv("EPISODIC_LANGUAGE"),
   cases = NULL,
   denominators = NULL,
@@ -29,28 +29,28 @@ generates synthetic cases and runs detection over them, which is
 contamination anywhere but a throwaway database.}
 
 \item{username, full_name, email, password}{Credentials for the demo
-epidemiologist account this creates, so you can sign in and classify a
+assessor account this creates, so you can sign in and classify a
 cluster right away. These are placeholder values - change them for
 anything beyond a local demo.}
 
 \item{launch}{If \code{TRUE} (default), opens the dashboard afterwards (see
-\code{\link[=episodic_run_app]{episodic_run_app()}}); this call blocks until you close it. Set to
+\code{\link[=episodic_app]{episodic_app()}}); this call blocks until you close it. Set to
 \code{FALSE} to only build the demo database and return its path, e.g. for
 scripting or screenshots.}
 
 \item{run_date}{The date to run detection as of. Left \code{NULL} (the
 default) it is chosen for you, and which way depends on whose data
-this is: for the bundled synthetic data, the end of the last
-complete week, so the week the statistical detectors test is a full
-one however far into the week you happen to run the demo; for a
-\code{cases} extract you supply yourself, the last day that extract
-covers, and the demo says so when it does it.
+this is: for the bundled synthetic data, the fixed date they were
+built to end on, in an influenza season, so that every demo shows
+the same epidemic and outbreaks; for a \code{cases} extract you supply
+yourself, the last day that extract covers, and the demo says so
+when it does it.
 
-That second rule is the demo's alone. Detection is bounded to a
+Neither rule is that of a scheduled run. Detection is bounded to a
 lookback window around \code{run_date}, so a run dated today against an
 extract from last year correctly finds nothing - which is right for
 a scheduled run and useless for someone trying the system out on a
-historical export. \code{\link[=episodic_run_cron]{episodic_run_cron()}} therefore keeps dating its
+historical export. \code{\link[=episodic_cron]{episodic_cron()}} therefore keeps dating its
 runs from the system date, as a real surveillance run must.}
 
 \item{replay_days}{For the bundled synthetic data, how many of its
@@ -60,11 +60,13 @@ A scheduled instance learns its reporting delays this way, one run
 at a time, and the delays are what the reporting completeness, the
 nowcast and the end-of-outbreak probability are computed from: with
 a single run there are none to learn from. Each replayed day adds a
-few seconds; \code{0} builds the demo in one run, without them. A \code{cases}
+few seconds; the default, 3, is enough for the end-of-outbreak
+probability, and \code{0} builds the demo in one run, without them. A \code{cases}
 extract you supply is always run once, as of \code{run_date}: its receipt
 dates are not necessarily the dates its cases were reported.}
 
-\item{lang}{Dashboard language when \code{launch = TRUE}: \code{"en"}, \code{"ar"},
+\item{lang}{Language of the dashboard and of the pathogen names in the
+console: \code{"en"}, \code{"ar"},
 \code{"nl"}, \code{"fr"}, \code{"de"}, \code{"hi"}, \code{"zh"}, or \code{"es"}, or a regional variant of
 one (\code{"en-US"}, \code{"es-419"}). Defaults to the
 \code{EPISODIC_LANGUAGE} environment variable, falling back to \code{"en"} if
@@ -72,10 +74,13 @@ that is unset.}
 
 \item{cases, denominators}{The data to generate the demo
 from - normally data frames (or tibbles), passed on unchanged to
-\code{\link[=episodic_run_cron]{episodic_run_cron()}}. Default to several years of synthetic data;
-generate a narrower date range yourself (see
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}) and pass it here for a quicker
-demo. Trying the demo with your own extract is a good way to see
+\code{\link[=episodic_cron]{episodic_cron()}}. Default to four years of synthetic data from
+the EpiSODIC Generator, \code{\link[=episodic_generator]{episodic_generator()}}, whose outbreaks
+are sized, timed and spread after published outbreak studies, with
+Influenza A as its one seasonal pathogen. They ship with the
+package rather than being generated on the spot, so the demo is
+the same every time; generate data of your own with
+\code{\link[=episodic_generator]{episodic_generator()}} and pass them here to see another picture. Trying the demo with your own extract is a good way to see
 EpiSODIC work end to end: \code{cases} is checked against the
 \link{episodic_case_data} requirements first, so data it cannot use stops here
 with an explanation of what to fix, rather than opening a dashboard
@@ -88,15 +93,17 @@ the three configuration files beside it are deleted and rebuilt.
 that path, so it is deliberately not something the demo decides for
 you.}
 
-\item{...}{Arguments passed on to \code{\link[=episodic_run_app]{episodic_run_app()}}.}
+\item{...}{Arguments passed on to \code{\link[=episodic_app]{episodic_app()}}.}
 }
 \value{
-Invisibly, \code{db_path}.
+Invisibly, \code{db_path}, with an attribute \code{files} naming every
+other file the demo leaves beside it, so that
+\code{unlink(c(db_path, attr(db_path, "files")))} removes the demo.
 }
 \description{
 The fastest way to see what EpiSODIC does: this single call creates a
-fresh database, generates several years of synthetic laboratory data,
-runs detection over it, creates a demo epidemiologist account, and opens the
+fresh database, loads four years of synthetic laboratory data that
+ship with the package, runs detection over it, creates a demo assessor account, and opens the
 dashboard - all without needing access to any real laboratory system or
 an instance configuration file. It needs nothing but the package: the
 shipped defaults, plus the few files it writes beside the database
@@ -109,19 +116,31 @@ rule for turning a postcode into a province - because a default for
 either would be a default for one country. The demo therefore
 configures its own, exactly the way a real deployment does: two files
 named after \code{db_path} (\verb{<name>-config.yaml} and
-\verb{<name>-pc-province.csv}), plus the Netherlands postcode geometry
-bundled with the package. A third, \verb{<name>-pathogens.csv}, gives the
+\verb{<name>-pc-province.csv}), plus the postcode geometry of the northern
+and eastern Netherlands (7000-9999) bundled with the package. A third, \verb{<name>-pathogens.csv}, gives the
 transmissible pathogens in the synthetic data an offspring
 distribution (\code{end_r}, \code{end_k}), which ships empty, so the outbreak
 dossier can show its end-of-outbreak probability. Its values are
 illustrative, chosen for the demo, not estimates for any setting.
+A fourth, \verb{<name>-detection.log}, holds the detection runs' full
+progress trace, which the console summarises in one line per step.
+
+The console names the three parts of EpiSODIC in turn: the EpiSODIC
+Generator and the cases it made (or your own, when \code{cases} is given),
+the EpiSODIC Detector and the outbreaks and epidemics it leaves open,
+as the App counts them, and the EpiSODIC App with the account to sign
+in with.
 
 They are left in place, so a database built with \code{launch = FALSE} can
 be re-opened later with the same geography by setting \code{EPISODIC_DB},
 \code{EPISODIC_CONFIG}, \code{EPISODIC_PC_PROVINCE_MAP},
 \code{EPISODIC_PATHOGEN_CONFIG} and \code{EPISODIC_GEO_DATA} back to them - the paths are printed when the demo finishes. Without
 them the database still opens; it simply shows no map and no
-provinces.
+provinces. The value returned names them in its \code{files} attribute.
+
+Nothing else of the session changes: the environment variables the
+demo sets while it runs are set back afterwards, or unset where they
+were not set, and so is the state of the random number generator.
 }
 
 \section{Check your data before you run anything}{
@@ -138,10 +157,11 @@ episodic_check_cases(cases)
 
 It also reports what is merely worth a look: one pathogen spelled two
 ways (two streams instead of one), no \code{ward} on any hospital row (no
-ward-level detection), a \code{patient_key} that never repeats (no
+ward-level detection), a \code{marker} that cannot be read (the case
+counts towards its species only), a \code{patient_key} that never repeats (no
 deduplication), postcodes the map cannot place, sample dates in the
 future. \code{episodic_check_cases(..., stop_on_problem = TRUE)} runs the same checks but throws an error,
-for use in a script. \code{\link[=episodic_run_cron]{episodic_run_cron()}} runs that before every
+for use in a script. \code{\link[=episodic_cron]{episodic_cron()}} runs that before every
 run, and refuses to start on data it cannot use, naming what to fix.
 }
 
@@ -154,11 +174,13 @@ episodic_demo()
 
 \donttest{
 # non-interactive: populate a database and stop there, e.g. for scripting
-cases <- episodic_synthetic_cases(
+cases <- episodic_generator(
+  n_rows = 250, n_outbreaks = 2,
   start_date = as.Date("2025-01-01"), end_date = as.Date("2025-03-31")
 )
+cases$outbreak_id <- NULL # the answer, which no detector may see
 db_path <- episodic_demo(launch = FALSE, cases = cases, denominators = NULL)
-file.remove(db_path)
+unlink(c(db_path, attr(db_path, "files")))
 }
 }
 \seealso{

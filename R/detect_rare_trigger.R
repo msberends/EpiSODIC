@@ -122,13 +122,18 @@ episodic_detect_rare_trigger <- function(con,
     institution_id <- grp$institution_id[1]
 
     # rare_trigger streams are institution-level (or regional, when the case
-    # has no institution); it reuses episodic_db_stream_upsert() exactly as
-    # same_place does, so it reconciles into the same tables as every other
-    # detector.
+    # has no institution), and are the very streams every other detector
+    # watches at that institution: a rare case and a same-place or CUSUM
+    # alarm on it reconcile into one cluster, and count as two detectors
+    # agreeing.
+    care_line <- if ("care_line" %in% names(grp)) {
+      episodic_stream_care_line(grp$care_line)
+    } else {
+      NA
+    }
     stream_key <- episodic_stream_key(
       level = "pathogen_institution",
       pathogen_id = grp$pathogen_id[1],
-      care_line = NA,
       region_code = NA,
       institution_id = institution_id
     )
@@ -137,7 +142,7 @@ episodic_detect_rare_trigger <- function(con,
       stream_key = stream_key,
       level = "pathogen_institution",
       pathogen = pathogen,
-      care_line = NA,
+      care_line = care_line,
       region_code = NA,
       institution_id = institution_id,
       denominator = "none",

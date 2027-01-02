@@ -20,7 +20,7 @@
 #' Wire the dossier's report-render-on-demand button
 #'
 #' Re-resolves `current_user()` with `episodic_auth_refresh_user()` and
-#' re-checks `episodic_user_is_epidemiologist()` server-side before
+#' re-checks `episodic_user_is_assessor()` server-side before
 #' rendering, same as every other write action (the DOM/onclick is not a
 #' trust boundary, and an account deactivated or demoted mid-session must
 #' not keep writing on its already-open session). The report is written
@@ -35,8 +35,8 @@
 #' @param lang Session language.
 #' @param current_user A `shiny::reactiveVal` holding the signed-in user's
 #'   account row, or `NULL`.
-#' @param selected_cluster_id A `shiny::reactiveVal`, re-triggered after a
-#'   successful render so the dossier redraws with the new version listed.
+#' @param db_touch Called after a successful render, so that the report
+#'   tab redraws with the new version listed.
 #' @return Invisible `NULL`; called for its side effects.
 #' @keywords internal
 #' @noRd
@@ -47,7 +47,7 @@ episodic_app_server_report <- function(input,
                                        db_path,
                                        lang = Sys.getenv("EPISODIC_LANGUAGE"),
                                        current_user,
-                                       selected_cluster_id) {
+                                       db_touch) {
   render_error <- shiny::reactiveVal(NULL)
 
   output$report_render_error <- shiny::renderUI({
@@ -58,9 +58,8 @@ episodic_app_server_report <- function(input,
     shiny::tagList(
       shiny::tags$div(class = "episodic-form-error", msg),
       # The render button is disabled and the "generating" text shown
-      # client-side, at click time (episodic_ui_report_panel()) - a
-      # synchronous server-side render blocks the whole session, so
-      # nothing pushed from an observer can appear before it finishes.
+      # client-side, at click time (episodic_ui_report_panel()), which
+      # also covers a render without workers, where the session waits.
       # On success the dossier pane re-renders wholesale, which already
       # clears both; on error it does not, so reset them here instead.
       shiny::tags$script(shiny::HTML(paste0(
@@ -70,36 +69,44 @@ episodic_app_server_report <- function(input,
     )
   })
 
+  # The render runs as a background task (episodic_app_task()), so the
+  # other sessions are served meanwhile; it opens its own connection.
+  render <- episodic_app_task("episodic_app_task_report", function(result) {
+    if (isTRUE(result$ok)) {
+      db_touch()
+    } else if ("episodic_error_no_quarto" %in% result$class) {
+      render_error(episodic_tr("panel.report.no_quarto", lang = lang))
+    } else {
+      render_error(result$message)
+    }
+  })
+
   shiny::observeEvent(input$report_render_submit, {
     user <- episodic_auth_refresh_user(con, current_user())
-    shiny::req(episodic_user_is_epidemiologist(user))
+    shiny::req(episodic_user_is_assessor(user))
     render_error(NULL)
+    # Checked before the task too, so that no worker is started for a
+    # render that cannot happen.
+    if (!episodic_quarto_available()) {
+      render_error(episodic_tr("panel.report.no_quarto", lang = lang))
+      return()
+    }
 
-    result <- tryCatch(
-      {
-        output_dir <- episodic_report_output_dir(
-          episodic_config_resolve(),
-          db_path,
-          "reports"
-        )
-        episodic_report_render(
-          con,
-          cluster_id = input$report_render_submit,
-          output_dir = output_dir,
-          user_id = user$user_id,
-          lang = lang
-        )
-      },
+    output_dir <- tryCatch(
+      episodic_report_output_dir(episodic_config_resolve(), db_path, "reports"),
       error = function(e) e
     )
-
-    if (inherits(result, "error")) {
-      render_error(rlang::cnd_message(result, inherit = TRUE))
-    } else {
-      id <- selected_cluster_id()
-      selected_cluster_id(NULL)
-      selected_cluster_id(id)
+    if (inherits(output_dir, "error")) {
+      render_error(rlang::cnd_message(output_dir, inherit = TRUE))
+      return()
     }
+    render(list(
+      db_path = db_path,
+      cluster_id = input$report_render_submit,
+      output_dir = output_dir,
+      user_id = user$user_id,
+      lang = lang
+    ))
   })
 
   invisible(NULL)

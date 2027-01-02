@@ -17,10 +17,17 @@
 #  useful, but it comes WITHOUT ANY WARRANTY OR LIABILITY.              #
 # ===================================================================== #
 
-#' Open the EpiSODIC Dashboard
+#' The EpiSODIC App: Open the Dashboard
+#'
+#' @description
+#' \if{html}{\figure{episodic_app.svg}{options: style="height: 130px;" alt="The EpiSODIC App"}}
+#'
+#' The EpiSODIC App is one of the three parts of EpiSODIC, beside the
+#' EpiSODIC Generator ([episodic_generator()]) and the EpiSODIC
+#' Detector ([episodic_detector()]).
 #'
 #' Launches the Shiny dashboard against a database already populated by
-#' [episodic_run_cron()]: an overview of monitored surveillance streams and
+#' [episodic_cron()]: an overview of monitored surveillance streams and
 #' each cluster's dossier, with charts, its narrative interpretation, and
 #' an assessment form. Anyone can browse the dashboard; signing in is only
 #' required to record an assessment or classify a cluster.
@@ -37,6 +44,12 @@
 #'   `"de"`, `"hi"`, `"zh"`, or `"es"`, or a regional variant of
 #'   one (`"en-US"`, `"es-419"`). Defaults to the `EPISODIC_LANGUAGE`
 #'   environment variable, falling back to `"en"` if that is unset.
+#' @param workers Number of worker processes for the work that takes
+#'   seconds: rendering an outbreak report and running a plugin from its
+#'   button. Each runs in a worker while the dashboard keeps serving every
+#'   session. Workers need the suggested package mirai; without it, or with
+#'   `workers = 0`, that work runs in the dashboard's own process, and
+#'   other sessions wait until it is done.
 #' @param ... Passed on to [shiny::runApp()], e.g. `port` or `host`.
 #' @return Invisible; called for its side effect of starting the app. This
 #'   call blocks until the app is stopped.
@@ -44,11 +57,12 @@
 #' \dontrun{
 #' # opens a blocking, interactive dashboard session; see episodic_demo()
 #' # for a one-call version that also creates a populated demo database
-#' episodic_run_app("/path/to/episodic.sqlite")
+#' episodic_app("/path/to/episodic.sqlite")
 #' }
 #' @export
-episodic_run_app <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
+episodic_app <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
                              lang = Sys.getenv("EPISODIC_LANGUAGE"),
+                             workers = 2L,
                              ...) {
   rlang::check_installed(c("shiny", "bslib"))
   if (is.na(db_path) || !nzchar(db_path)) {
@@ -66,5 +80,8 @@ episodic_run_app <- function(db_path = Sys.getenv("EPISODIC_DB", unset = NA),
     ui = episodic_app_ui(lang = lang),
     server = episodic_app_server_factory(db_path, lang = lang)
   )
+  if (episodic_app_workers_start(workers)) {
+    on.exit(episodic_app_workers_stop(), add = TRUE)
+  }
   shiny::runApp(app, ...)
 }

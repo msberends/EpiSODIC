@@ -27,7 +27,7 @@ pathogen_run_case <- function(source_key,
   )
 }
 pathogen_run <- function(path, cases, run_date, ...) {
-  suppressMessages(episodic_run_cron(
+  suppressMessages(episodic_cron(
     cases = cases,
     db_path = path,
     run_date = as.Date(run_date),

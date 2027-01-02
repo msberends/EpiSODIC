@@ -258,9 +258,9 @@ test_that("rare_trigger says how many matching cases its lookback kept out", {
   expect_equal(attr(reported, "episodic_lookback")$dropped, 2L)
 })
 
-test_that("the lookback trace is silent unless something was kept out", {
+test_that("the lookback clause is empty unless something was kept out", {
   empty <- episodic_detection_none()
-  expect_silent(episodic_detector_trace_lookback(empty, "same_place"))
+  expect_identical(episodic_detector_lookback_clause(empty, "same_place"), "")
 
   quiet <- episodic_detector_lookback_note(
     empty,
@@ -268,7 +268,7 @@ test_that("the lookback trace is silent unless something was kept out", {
     cutoff = as.Date("2025-04-01"),
     lookback_days = 90
   )
-  expect_silent(episodic_detector_trace_lookback(quiet, "same_place"))
+  expect_identical(episodic_detector_lookback_clause(quiet, "same_place"), "")
 
   withheld <- episodic_detector_lookback_note(
     empty,
@@ -276,9 +276,14 @@ test_that("the lookback trace is silent unless something was kept out", {
     cutoff = as.Date("2025-04-01"),
     lookback_days = 90
   )
+  expect_match(
+    episodic_detector_lookback_clause(withheld, "same_place"),
+    "7 older hits, whose last case fell before 2025-04-01, left out by `same_place.lookback_days` (90)",
+    fixed = TRUE
+  )
   expect_message(
-    episodic_detector_trace_lookback(withheld, "same_place"),
-    "7 further hit\\(s\\)"
+    episodic_detector_trace_found(withheld, "same_place"),
+    "Same place: 0 detections; 7 older hits"
   )
 })
 
@@ -308,7 +313,7 @@ test_that("a run says where its case history ends relative to its own run_date",
   # it, which is progress: a marked line no longer opens with its
   # timestamp.
   expect_false(any(grepl("^[0-9]", stale[grepl("can report nothing", stale)])))
-  spans <- stale[grepl("history on file spans", stale)]
+  spans <- stale[grepl("Case history: ", stale, fixed = TRUE)]
   expect_true(any(grepl("^[0-9]", spans)))
 
   # Inside the window, there is nothing to say beyond the span itself.
@@ -350,7 +355,7 @@ test_that("the recency notice is about a bound, so a backfill run does not give 
       backfill = TRUE
     )
   )
-  expect_true(any(grepl("Case history on file spans", backfilled)))
+  expect_true(any(grepl("Case history: ", backfilled, fixed = TRUE)))
   expect_false(any(grepl("can report nothing", backfilled)))
 })
 

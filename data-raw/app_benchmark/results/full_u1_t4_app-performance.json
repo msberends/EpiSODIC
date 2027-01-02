@@ -1,0 +1,27 @@
+{
+ "users": 1,
+ "throttle": 4,
+ "load_ms_median": 752,
+ "switch_ms_median": 114,
+ "switch_ms_p95": 258,
+ "per_user": [
+  {
+   "user": 0,
+   "load_ms": 752,
+   "switch_ms": [
+    9,
+    258,
+    97,
+    149,
+    117,
+    96,
+    114,
+    107,
+    92,
+    161,
+    110,
+    153
+   ]
+  }
+ ]
+}

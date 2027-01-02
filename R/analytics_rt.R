@@ -55,6 +55,20 @@
 #' serial interval of the series start is the standard remedy, and costs
 #' only estimates that were not trustworthy anyway.
 #'
+#' A window with too few cases to inform the estimate keeps its row
+#' with `mean`, `lower` and `upper` set to `NA`, so that a chart breaks
+#' its line there and the latest reading is not taken from an earlier
+#' window. With few cases the posterior is close to `EpiEstim`'s prior
+#' (mean 5, standard deviation 5): a window without any case reads as Rt
+#' 5 with an interval spanning the whole axis, an assumption drawn as an
+#' estimate. The minimum is `EpiEstim`'s own: the number of cases in a
+#' window for the posterior coefficient of variation to reach its
+#' `cv_posterior` (0.3), `ceiling(1 / 0.3^2 - a)` with prior shape
+#' `a = (5 / 5)^2 = 1`, which is 11. `EpiEstim` checks only the first
+#' window, and only with a warning. Windows before the first that holds
+#' enough cases are dropped. Rt is computed for display only: no
+#' detector, score or stored result reads it.
+#'
 #' `si_dist` (`gamma`/`lognormal`) from `episodic_pathogen_config` is
 #' recorded but not yet used to pick `EpiEstim`'s distribution family:
 #' `estimate_R(method = "parametric_si")` only ever fits a Gamma-shaped
@@ -76,8 +90,8 @@
 #' @param window_days Sliding window width, days. Fixed at 7 (weekly),
 #'   matching every other panel's own aggregation.
 #' @return A data frame with `window_end` (`Date`), `mean`, `lower`,
-#'   `upper` (2.5%/97.5% credible interval), or `NULL` if Rt cannot or
-#'   should not be computed.
+#'   `upper` (2.5%/97.5% credible interval; `NA` in a window with too
+#'   few cases), or `NULL` if Rt cannot or should not be computed.
 #' @references
 #' Cori A, Ferguson NM, Fraser C, Cauchemez S (2013). "A New Framework and
 #' Software to Estimate Time-Varying Reproduction Numbers During
@@ -158,10 +172,17 @@ episodic_compute_rt <- function(cases,
     upper = r$`Quantile.0.975(R)`,
     stringsAsFactors = FALSE
   )
+  cases_needed <- ceiling(1 / cfg$cv_posterior^2 - (cfg$mean_prior / cfg$std_prior)^2)
+  window_cases <- vapply(seq_len(nrow(r)), function(i) sum(daily_incidence[r$t_start[i]:r$t_end[i]]), numeric(1))
+  thin <- window_cases < cases_needed
+  out[thin, c("mean", "lower", "upper")] <- NA_real_
   cutoff <- as.Date(asof) - as.integer(incomplete_days)
   out <- out[out$window_end <= cutoff, ]
-  if (nrow(out) == 0) {
+  informed <- which(!is.na(out$mean))
+  if (length(informed) == 0) {
     return(NULL)
   }
+  out <- out[seq(min(informed), nrow(out)), , drop = FALSE]
+  rownames(out) <- NULL
   out
 }

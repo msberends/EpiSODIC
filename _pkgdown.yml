@@ -26,40 +26,105 @@ template:
   bslib:
     # Match the app's own typeface (--episodic-font in
     # inst/app/www/episodic.css, loaded the same way in R/app_ui.R).
-    base_font: {google: "IBM Plex Sans"}
+    base_font: {google: {family: "IBM Plex Sans", wght: [400, 600]}}
 
 navbar:
   type: dark
+  structure:
+    left: [info, reference, news]
+    right: [search, github]
+  components:
+    info:
+      text: Info
+      icon: fa-circle-info
+      menu:
+      - text: Overview
+        icon: fa-map
+        href: articles/overview.html
+      - text: Frequently asked questions
+        icon: fa-circle-question
+        href: articles/faq.html
+      - text: ---------
+      - text: The Detector and the Generator
+      - text: Detecting without the app
+        icon: fa-magnifying-glass-chart
+        href: articles/detecting-without-the-app.html
+      - text: Simulating outbreaks
+        icon: fa-dice
+        href: articles/outbreak-simulation.html
+      - text: ---------
+      - text: The EpiSODIC App
+      - text: Getting your data in
+        icon: fa-file-import
+        href: articles/data-format.html
+      - text: Deployment
+        icon: fa-server
+        href: articles/deployment.html
+      - text: Styling
+        icon: fa-palette
+        href: articles/styling.html
+      - text: Pathogen names
+        icon: fa-bacterium
+        href: articles/pathogen-names.html
+      - text: Notifications
+        icon: fa-bell
+        href: articles/notifications.html
+      - text: Scheduled reports
+        icon: fa-calendar-check
+        href: articles/scheduled-reports.html
+      - text: Importing and exporting data
+        icon: fa-right-left
+        href: articles/import-export.html
+      - text: Plugins
+        icon: fa-plug
+        href: articles/plugins.html
+      - text: Environment variables
+        icon: fa-gear
+        href: articles/environment-variables.html
+      - text: ---------
+      - text: How detection works
+      - text: Detection and reconciliation
+        icon: fa-diagram-project
+        href: articles/detection-reconciliation.html
+      - text: Tuning detection
+        icon: fa-sliders
+        href: articles/tuning-detection.html
+      - text: Measuring detection against known truth
+        icon: fa-bullseye
+        href: articles/detection-validation.html
+      - text: Validating EpiSODIC at a site
+        icon: fa-clipboard-check
+        href: articles/external-validation.html
 
 articles:
 - title: Get started
-  desc: >
-    What EpiSODIC does, and the fastest path from nothing to a working
-    instance.
   contents:
   - overview
+  - faq
+
+- title: The EpiSODIC Detector and the EpiSODIC Generator
+  contents:
+  - detecting-without-the-app
+  - outbreak-simulation
+
+- title: The EpiSODIC App
+  contents:
   - data-format
   - deployment
-
-- title: Configure
-  desc: >
-    Tune detection behaviour and set up notifications.
-  contents:
-  - tuning-detection
+  - styling
+  - pathogen-names
   - notifications
   - scheduled-reports
-  - pathogen-names
   - import-export
   - plugins
-
-- title: Reference
-  desc: >
-    Look these up as needed rather than reading start to finish.
-  contents:
   - environment-variables
+
+- title: How detection works
+  contents:
   - detection-reconciliation
+  - tuning-detection
   - detection-validation
-  - faq
+  - external-validation
 
 reference:
 - title: Try it out
@@ -69,13 +134,63 @@ reference:
   contents:
   - episodic_demo
 
-- title: Run EpiSODIC
-  desc: >
-    The two calls that run a real instance: detect on a schedule, and
-    open the dashboard for your board to review the results.
+- title: The EpiSODIC Generator
+  desc: |
+    <p><img src="figures/episodic_generator.svg" alt="The EpiSODIC Generator"></p>
+
+    **Outbreaks of which everything is known, in data you can share.**
+
+    Built on 27 published sources: 22 scientific studies and 5 publications by public health agencies such as <a href="https://www.ecdc.europa.eu/en" target="_blank" rel="noopener">ECDC</a>, <a href="https://www.rivm.nl/en" target="_blank" rel="noopener">RIVM</a> and <a href="https://www.gov.uk/government/organisations/uk-health-security-agency" target="_blank" rel="noopener">UKHSA</a>.
+
+    - **One call** returns a data frame of laboratory cases, and says of each which outbreak it belongs to.
+    - **Grounded in the literature.** The size, duration, season and spread of an outbreak follow its pathogen and setting, after registries, surveillance reports, genomic studies and a database of 1,430 published hospital outbreaks. Where no source gives a figure, the choice made is stated as such.
+    - **Fair to every method.** No outbreak is written with a detector in mind.
+    - **Without any patient data**, to test detection methods, train models and teach.
+
+    [Simulating outbreaks](../articles/outbreak-simulation.html) shows how.
   contents:
-  - episodic_run_cron
-  - episodic_run_app
+  - episodic_generator
+  - episodic_generator_outbreaks
+  - episodic_generator_parameters
+
+- title: The EpiSODIC Detector
+  desc: |
+    <p><img src="figures/episodic_detector.svg" alt="The EpiSODIC Detector"></p>
+
+    **The highest F1 and F2 score of all methods measured.**
+
+    Tested against eight other methods at 30 settings, on 355 simulated outbreaks of three or more cases. EpiSODIC found 83.1% of them at a precision of 78%, with 5 false alarms per 100 weekly runs: about 3 a year for a whole region. No method with a workable number of false alarms finds more outbreaks.
+
+    - **Five detectors in one**: Improved Farrington, a same-place rule, a trigger for rare pathogens, the Moving Epidemic Method and CUSUM.
+    - **Every level at once**: ward, institution, area, province and the region as a whole.
+    - **One event is one outbreak**, also when it shows in several weeks or at several levels.
+    - **Ready for the investigation**: a line list of any outbreak, by person, place and time, with columns for what is still to be asked.
+    - **Your own data frame is enough**: a date, a pathogen and a place. No database, dashboard or configuration needed.
+
+    [Detecting without the app](../articles/detecting-without-the-app.html) shows how, and [Measuring detection against known truth](../articles/detection-validation.html) gives all results, also where other methods do better.
+  contents:
+  - episodic_detector
+  - episodic_line_list
+
+- title: The EpiSODIC App
+  desc: |
+    <p><img src="figures/episodic_app.svg" alt="The EpiSODIC App"></p>
+
+    **From a signal to a documented decision, every day.**
+
+    The App runs detection on a schedule and puts every outbreak and epidemic before the assessors, typically infectious disease epidemiologists.
+
+    <p><img src="figures/outbreaks_screen.png" alt="An outbreak dossier in the EpiSODIC App" width="100%"></p>
+
+    - **Assess.** Each outbreak has a dossier with an automatically written summary. Every classification is stored with its author, time and rationale, and is never overwritten.
+    - **Report.** An assessed outbreak becomes a report for clinical microbiologists and infection prevention, on request or on a schedule.
+    - **Notify.** New outbreaks reach your team by email, Microsoft Teams, Slack or ntfy.
+    - **Adapt.** It works with any laboratory information system, coding system and geography, in eight languages.
+
+    The [Overview](../articles/overview.html) shows it screen by screen.
+  contents:
+  - episodic_cron
+  - episodic_app
 
 - title: Connect your own data
   desc: >
@@ -87,11 +202,8 @@ reference:
   - episodic_check_cases
   - episodic_check_denominators
   - episodic_check_institution_activity
-  - episodic_synthetic_cases
-  - episodic_synthetic_cases_calibration
   - episodic_synthetic_denominators
   - episodic_synthetic_institution_activity
-  - episodic_synthetic_ground_truth
 
 - title: Decide what pathogen names mean
   desc: >
@@ -101,6 +213,7 @@ reference:
   contents:
   - episodic_pathogen_names
   - episodic_pathogen_catalogue_table
+  - episodic_pathogen_marker_table
 
 - title: Measure how well detection works
   desc: >
@@ -194,6 +307,7 @@ reference:
   - episodic_geo_source_resolve
   - episodic_charts
   - episodic_ui_code_join
+  - episodic_ui_detector_names
   - episodic_ui_epi_curve_chart
   - episodic_ui_rt_chart
   - episodic_ui_trend_chart

@@ -15,9 +15,7 @@ episodic_validate_comparator(
   warmup_weeks = 13,
   min_recall = 0.5,
   min_precision = 0.5,
-  outbreaks = TRUE,
-  outbreak_offsets = NULL,
-  generated_outbreaks = 0L,
+  n_outbreaks = 6,
   baseline = list(),
   geography = "northern",
   n_cases = 3,
@@ -63,25 +61,24 @@ raising at once what would have been raised, and dealt with, over
 the weeks before. The default, 13 weeks, covers the longest lookback
 the shipped configuration uses (90 days). A cluster opened during
 the warm-up is not counted as an alarm
-(\code{episodic_validation_cluster_rows()}); no seeded or generated
-outbreak begins in it. Weekly whatever \code{run_interval_days} is: the
+(\code{episodic_validation_cluster_rows()}); no seeded outbreak begins in
+it. Weekly whatever \code{run_interval_days} is: the
 warm-up exists to bring the state up to date, not to be measured.
 The generated history is the same whatever the warm-up.}
 
 \item{min_recall, min_precision}{The matching thresholds described
 above.}
 
-\item{outbreaks, outbreak_offsets}{Passed to
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}. \code{outbreaks = FALSE} generates history
-with nothing seeded in it, which is the negative control: every
-alarm raised on it is a false one.}
+\item{n_outbreaks}{How many outbreaks to seed in each history. 0
+generates history with nothing seeded in it, which is the negative
+control: every alarm raised on it is a false one. A seed has the same
+endemic history whatever the number, and the first outbreaks of a
+larger number are those of a smaller one.}
 
-\item{generated_outbreaks, baseline, geography}{Passed to
-\code{\link[=episodic_synthetic_cases]{episodic_synthetic_cases()}}: how many outbreaks to draw from the
-generative model that encodes no detector's trigger condition, the
-baseline's departures from a seasonal Poisson process, and the
-synthetic region. Generated outbreaks begin inside the evaluation
-window and at least four weeks before its last run.}
+\item{baseline, geography}{Passed to \code{\link[=episodic_generator]{episodic_generator()}}: the
+background's departures from a seasonal Poisson process, and the
+synthetic region. A seed has the same outbreaks (pathogen, size and
+days) under every value of either.}
 
 \item{n_cases, k_days, case_free_days}{The \code{"same_place"} rule's
 parameters: how many cases, within how many days, and how long a
@@ -106,7 +103,7 @@ Carlo replicates. The smallest p-value \code{scan_mcsim} replicates can
 give is 1 / (\code{scan_mcsim} + 1), so it must leave room below \code{alpha}.}
 
 \item{quiet}{If \code{TRUE} (the default), the per-run progress
-\code{\link[=episodic_run_cron]{episodic_run_cron()}} writes is suppressed; a replay is hundreds of
+\code{\link[=episodic_cron]{episodic_cron()}} writes is suppressed; a replay is hundreds of
 lines of it. Warnings and errors are not suppressed.}
 }
 \value{

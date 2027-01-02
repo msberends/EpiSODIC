@@ -48,7 +48,7 @@ episodic_app_instance <- function(con, lang = Sys.getenv("EPISODIC_LANGUAGE")) {
 
 #' The screens that describe the instance rather than a cluster
 #'
-#' The navigation bar carries the three screens an epidemiologist moves
+#' The navigation bar carries the three screens an assessor moves
 #' between while assessing a signal. These are about the system: what it
 #' watches, what it did, how well it detects, what it is, how it is
 #' configured, and what it counts each pathogen name as. They are read occasionally rather than daily, and a
@@ -76,25 +76,30 @@ episodic_ui_instance_screen <- function(instance,
                                         current_user = NULL,
                                         lang = Sys.getenv("EPISODIC_LANGUAGE")) {
   counts <- instance$counts
+  archived_outbreaks <- episodic_count_phrase(
+    instance$archive_outbreaks,
+    episodic_tr("unit.outbreak", lang = lang),
+    episodic_tr("unit.outbreaks", lang = lang),
+    lang = lang
+  )
   cards <- list(
     list(
       view = "archive",
-      meta = episodic_tr(
-        "instance.card.archive.meta",
-        outbreaks = episodic_count_phrase(
-          instance$archive_outbreaks,
-          episodic_tr("unit.outbreak", lang = lang),
-          episodic_tr("unit.outbreaks", lang = lang),
+      meta = if (episodic_single_institution()) {
+        archived_outbreaks
+      } else {
+        episodic_tr(
+          "instance.card.archive.meta",
+          outbreaks = archived_outbreaks,
+          epidemics = episodic_count_phrase(
+            instance$archive_epidemics,
+            episodic_tr("unit.epidemic", lang = lang),
+            episodic_tr("unit.epidemics", lang = lang),
+            lang = lang
+          ),
           lang = lang
-        ),
-        epidemics = episodic_count_phrase(
-          instance$archive_epidemics,
-          episodic_tr("unit.epidemic", lang = lang),
-          episodic_tr("unit.epidemics", lang = lang),
-          lang = lang
-        ),
-        lang = lang
-      )
+        )
+      }
     ),
     list(
       view = "streams",
@@ -207,7 +212,7 @@ episodic_ui_instance_screen <- function(instance,
           card$view,
           title = episodic_tr(paste0("nav.", card$view), lang = lang),
           description = episodic_tr(
-            paste0("instance.card.", card$view),
+            paste0("instance.card.", card$view, if (card$view == "archive" && episodic_single_institution()) "_single"),
             lang = lang
           ),
           meta = card$meta
@@ -268,8 +273,10 @@ episodic_ui_pane_label <- function(con,
   if (is.null(label)) {
     return(NULL)
   }
-  shiny::tagList(
-    shiny::HTML(episodic_ui_italicise_taxon(label$pathogen[1])),
+  # One element: Shiny gives an output of several `display: contents`,
+  # which would make the name and the reference two rows of the bar.
+  shiny::tags$span(
+    shiny::HTML(episodic_ui_italicise_taxon(label$pathogen[1], lang = lang)),
     " ",
     shiny::tags$span(
       class = "episodic-rail-id",

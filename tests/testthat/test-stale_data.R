@@ -18,7 +18,7 @@
 # ===================================================================== #
 
 stale_data_cases <- function() {
-  episodic_synthetic_cases(
+  episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-06-30"),
     seed = 9
@@ -134,19 +134,19 @@ test_that("a scheduled run warns in its log once the feed has been quiet for too
   path <- tempfile(fileext = ".sqlite")
   on.exit(unlink(path))
   run <- function(date) {
-    testthat::capture_messages(episodic_run_cron(
+    testthat::capture_messages(episodic_cron(
       db_path = path,
       cases = stale_data_cases,
       run_date = date
     ))
   }
   log <- run(as.Date("2024-06-30"))
-  expect_true(any(grepl("new cases last arrived in the run of 2024-06-30 \\(0 day", log)))
+  expect_true(any(grepl("new cases last arrived in the run of 2024-06-30 (this run; ", log, fixed = TRUE)))
   log <- run(as.Date("2024-07-02"))
   expect_false(any(grepl("No new cases of this instance's own", log)))
   log <- run(as.Date("2024-07-03"))
   expect_true(any(grepl(
-    "No new cases of this instance's own for 3 day\\(s\\).*run of 2024-06-30",
+    "No new cases of this instance's own for 3 days.*run of 2024-06-30",
     log
   )))
 })
@@ -173,7 +173,7 @@ test_that("a stale feed is notified through the configured channels on every run
     }
   )
   run <- function(date) {
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       db_path = path,
       cases = stale_data_cases,
       episodic_config_path = config_path,

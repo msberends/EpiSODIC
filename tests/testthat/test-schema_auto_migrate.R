@@ -68,7 +68,7 @@ auto_migrate_config <- function(auto_migrate) {
 }
 
 auto_migrate_cases <- function() {
-  episodic_synthetic_cases(
+  episodic_test_cases(
     start_date = as.Date("2024-06-01"),
     end_date = as.Date("2024-08-31"),
     seed = 3
@@ -95,7 +95,7 @@ test_that("a run migrates a database one schema version behind, then runs", {
   on.exit(unlink(c(path, Sys.glob(paste0(path, ".schema-*.bak")))))
   auto_migrate_expect_next()
 
-  log <- testthat::capture_messages(episodic_run_cron(
+  log <- testthat::capture_messages(episodic_cron(
     cases = auto_migrate_cases(),
     db_path = path,
     run_date = as.Date("2024-08-31")
@@ -135,7 +135,7 @@ test_that("with auto_migrate off, a run refuses a database behind it and records
   auto_migrate_expect_next()
 
   expect_error(
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       cases = auto_migrate_cases(),
       db_path = path,
       episodic_config_path = config,
@@ -163,7 +163,7 @@ test_that("a run refuses a database newer than the installed package, and record
   DBI::dbDisconnect(con)
 
   expect_error(
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       cases = auto_migrate_cases(),
       db_path = path,
       run_date = as.Date("2024-08-31")
@@ -287,7 +287,7 @@ test_that("the dashboard's refusal of a database behind it says the next run fix
   auto_migrate_expect_next()
   expect_error(
     episodic_db_connect(path),
-    "next episodic_run_cron\\(\\) brings it up to date"
+    "next episodic_cron\\(\\) brings it up to date"
   )
 })
 
@@ -325,7 +325,7 @@ test_that("a run refused by its database sends the run_failure notification", {
   )
 
   expect_error(
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       cases = auto_migrate_cases(),
       db_path = path,
       episodic_config_path = config,
@@ -352,7 +352,7 @@ test_that("a run stopped by its pre-run data checks sends the run_failure notifi
   cases$pathogen <- NULL
 
   expect_error(
-    suppressMessages(episodic_run_cron(
+    suppressMessages(episodic_cron(
       cases = cases,
       db_path = path,
       episodic_config_path = config,
@@ -539,7 +539,7 @@ test_that("a detector CHECK is widened to the schema file's list, keeping every 
   on.exit(DBI::dbDisconnect(con))
   stream_id <- episodic_db_stream_upsert(
     con,
-    stream_key = episodic_stream_key("pathogen_region", "X", NA, "R1", NA, NA),
+    stream_key = episodic_stream_key("pathogen_region", "X", "R1", NA, NA),
     level = "pathogen_region",
     pathogen = "X",
     care_line = NA,

@@ -348,10 +348,7 @@ episodic_validation_outbreak_rows <- function(overlap,
     }
     data.frame(
       outbreak_id = id,
-      label = ob$label,
       pathogen = ob$pathogen,
-      expected_channel = ob$expected_channel,
-      expected_level = ob$expected_level,
       n_cases = nrow(own),
       first_day = ob$first_day,
       third_case_day = if (length(own_dates) >= 3) own_dates[3] else as.Date(NA),
@@ -398,8 +395,6 @@ episodic_validation_outbreak_rows <- function(overlap,
       },
       n_clusters_attributable = length(attributable),
       n_clusters_touching = length(touching),
-      design = episodic_validation_truth_value(ob, "design", NA_character_),
-      functional_check = episodic_validation_truth_value(ob, "functional_check", FALSE),
       setting = episodic_validation_truth_value(ob, "setting", NA_character_),
       n_places = episodic_validation_truth_value(ob, "n_places", NA_integer_),
       n_institutions = episodic_validation_truth_value(ob, "n_institutions", NA_integer_),
@@ -452,10 +447,7 @@ episodic_validation_first_run <- function(overlap_for_outbreak,
 episodic_validation_outbreak_rows_empty <- function() {
   data.frame(
     outbreak_id = character(0),
-    label = character(0),
     pathogen = character(0),
-    expected_channel = character(0),
-    expected_level = character(0),
     n_cases = integer(0),
     first_day = as.Date(character(0)),
     third_case_day = as.Date(character(0)),
@@ -483,8 +475,6 @@ episodic_validation_outbreak_rows_empty <- function() {
     share_remaining = numeric(0),
     n_clusters_attributable = integer(0),
     n_clusters_touching = integer(0),
-    design = character(0),
-    functional_check = logical(0),
     setting = character(0),
     n_places = integer(0),
     n_institutions = integer(0),
@@ -498,10 +488,8 @@ episodic_validation_outbreak_rows_empty <- function() {
 #' One descriptive column of a truth row, or what stands for it
 #'
 #' A truth table written by hand, as the matching tests write them, need
-#' not carry the generator's descriptive columns. `functional_check`
-#' falls back to `FALSE`, since an outbreak nobody marked as a functional
-#' check is an ordinary one; every other column to `NA`, since its value
-#' is unknown, not zero.
+#' not carry the generator's descriptive columns: their value is then `NA`,
+#' since it is unknown, not zero.
 #' @keywords internal
 #' @noRd
 episodic_validation_truth_value <- function(ob, column, missing) {

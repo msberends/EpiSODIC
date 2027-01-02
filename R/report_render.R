@@ -92,13 +92,17 @@ episodic_report_render <- function(con,
                                    lang = Sys.getenv("EPISODIC_LANGUAGE"),
                                    qmd_path = Sys.getenv("EPISODIC_QUARTO_REPORT", unset = NA)) {
   if (!episodic_quarto_available()) {
-    stop(
-      "Rendering a report needs both the 'quarto' R package and the Quarto ",
-      "CLI (https://quarto.org) installed - neither the report Rmd/HTML ",
-      "content nor its self-contained-HTML packaging can happen without ",
-      "the CLI, which the R package only wraps.",
-      call. = FALSE
-    )
+    # Classed, so that the app can say it in the session language.
+    stop(errorCondition(
+      paste0(
+        "Rendering a report needs Quarto (https://quarto.org) and the ",
+        "'quarto' R package, and at least one was not found. Install ",
+        "Quarto, or RStudio or Positron, which both include it; if it is ",
+        "installed somewhere unusual, set QUARTO_PATH to its full path."
+      ),
+      class = "episodic_error_no_quarto",
+      call = NULL
+    ))
   }
 
   config <- episodic_config_resolve(episodic_config_path)
@@ -160,6 +164,7 @@ episodic_report_render <- function(con,
     small_count_threshold = threshold,
     rendered_at = episodic_now(),
     lang = lang,
+    epidemic_levels = unlist(config$scale$epidemic_levels),
     palette = palette,
     package_version = as.character(utils::packageVersion("EpiSODIC"))
   )
@@ -190,6 +195,14 @@ episodic_report_render <- function(con,
       quarto::quarto_render(
         input = file.path(work_dir, "episodic_default_report.qmd"),
         execute_params = list(data_path = "report_data.rds"),
+        metadata = episodic_report_quarto_metadata(
+          lang,
+          scale = episodic_scale_for_level(obj$level, config),
+          shipped = identical(
+            normalizePath(qmd_path, mustWork = FALSE),
+            normalizePath(episodic_report_qmd_path(NA), mustWork = FALSE)
+          )
+        ),
         # quiet = FALSE (not TRUE): the quarto R package always captures the
         # CLI's stderr into the condition it raises on failure, but only
         # embeds it in the error *message* when the CLI itself was not told
@@ -273,19 +286,159 @@ episodic_report_render <- function(con,
   ))
 }
 
+#' The Quarto metadata that puts a report in the session language
+#'
+#' Quarto writes a few texts of its own into the page: the link that
+#' skips to the content, the titles of callouts, and labels for screen
+#' readers. It translates them only for a document that declares its
+#' language, and not at all for Hindi and Arabic, so they are given here
+#' from EpiSODIC's own translations, together with the language and, for
+#' Arabic, the right-to-left direction. The title is the shipped
+#' template's only: an operator's own template keeps its own.
+#' @param lang Report language.
+#' @param scale `"outbreak"` or `"epidemic"`, for the title.
+#' @param shipped Whether the shipped template is rendered.
+#' @return A list for [quarto::quarto_render()]'s `metadata`.
+#' @keywords internal
+#' @noRd
+episodic_report_quarto_metadata <- function(lang, scale = "outbreak", shipped = TRUE) {
+  tr <- function(key) episodic_tr(key, lang = lang)
+  meta <- list(
+    lang = episodic_lang(lang),
+    language = list(
+      "skip-to-content" = tr("report.quarto.skip_to_content"),
+      "callout-note-title" = tr("report.quarto.note"),
+      "callout-tip-title" = tr("report.quarto.tip"),
+      "callout-important-title" = tr("report.quarto.important"),
+      "scrollable-output-label" = tr("report.quarto.scrollable_output")
+    )
+  )
+  if (episodic_lang_is_rtl(lang)) {
+    meta$dir <- "rtl"
+  }
+  if (isTRUE(shipped)) {
+    meta$title <- tr(if (identical(scale, "epidemic")) "report.document_title_epidemic" else "report.document_title")
+  }
+  meta
+}
+
 #' Whether report rendering is actually possible in this R session
 #'
 #' Both the `quarto` R package (Suggests) and the separate Quarto CLI
 #' (https://quarto.org, not an R package at all) are required - the R
 #' package is only a thin wrapper that shells out to the CLI binary, so
 #' `requireNamespace("quarto")` alone is not sufficient.
-#' [quarto::quarto_path()] returns `NULL` (not an error) when the CLI is
-#' not found, which is what this checks.
+#' [quarto::quarto_path()] looks only at `QUARTO_PATH` and the `PATH`. A
+#' CLI that came with RStudio (Desktop or Server) or Positron is on
+#' neither outside an R session those started, as under `Rscript`, a
+#' service or Shiny Server, so `episodic_quarto_find()` looks there too
+#' and, when it finds one, sets `QUARTO_PATH` for this R session, which
+#' is where the quarto package looks first.
 #' @return A single logical.
 #' @keywords internal
 #' @noRd
 episodic_quarto_available <- function() {
-  requireNamespace("quarto", quietly = TRUE) && !is.null(quarto::quarto_path())
+  requireNamespace("quarto", quietly = TRUE) && !is.na(episodic_quarto_find())
+}
+
+#' Find the Quarto CLI, and make the quarto package use it
+#'
+#' `QUARTO_PATH` and the `PATH` first, as the quarto package itself
+#' looks; then the places a Quarto installer, RStudio Desktop, RStudio
+#' Server and Positron put the CLI, on Linux, macOS and Windows. A CLI
+#' found in one of those places is written into `QUARTO_PATH` for this R
+#' session (and the processes it starts later, such as background
+#' workers), so that [quarto::quarto_render()] runs that same binary. A
+#' `QUARTO_PATH` already set is never changed.
+#' @return The CLI's path, or `NA_character_`.
+#' @keywords internal
+#' @noRd
+episodic_quarto_find <- function() {
+  set <- Sys.getenv("QUARTO_PATH", unset = "")
+  if (nzchar(set)) {
+    return(if (file.exists(set)) set else NA_character_)
+  }
+  on_path <- unname(Sys.which("quarto"))
+  if (nzchar(on_path)) {
+    return(on_path)
+  }
+  candidates <- episodic_quarto_candidates()
+  found <- candidates[file.exists(candidates) & !dir.exists(candidates)]
+  if (length(found) == 0) {
+    return(NA_character_)
+  }
+  path <- normalizePath(found[[1]], winslash = "/", mustWork = FALSE)
+  Sys.setenv(QUARTO_PATH = path)
+  path
+}
+
+#' Where the Quarto CLI is installed when it is not on the PATH
+#'
+#' RStudio Desktop, RStudio Server and Positron each ship a Quarto CLI of
+#' their own, so an instance that has any of them can render reports
+#' without installing Quarto separately. Per operating system: a Quarto
+#' installed on its own first (it is the one an administrator chose),
+#' then the one inside RStudio Desktop, RStudio Server (Linux only, the
+#' only system it exists for) and Positron, each for both a system-wide
+#' and a per-user install. RStudio also names its own pandoc in
+#' `RSTUDIO_PANDOC`, which sits inside its Quarto, wherever RStudio was
+#' installed; that is tried first.
+#' @param sysname The operating system, as `Sys.info()[["sysname"]]`.
+#' @return A character vector of candidate paths, most likely first.
+#' @keywords internal
+#' @noRd
+episodic_quarto_candidates <- function(sysname = Sys.info()[["sysname"]]) {
+  env <- function(name) Sys.getenv(name, unset = "")
+  home <- path.expand("~")
+  exe <- if (identical(sysname, "Windows")) "quarto.exe" else "quarto"
+
+  # <quarto>/bin/tools/<arch>/pandoc or <quarto>/bin/tools/pandoc
+  pandoc <- env("RSTUDIO_PANDOC")
+  from_rstudio <- if (nzchar(pandoc)) {
+    file.path(c(dirname(dirname(pandoc)), dirname(dirname(dirname(pandoc)))), exe)
+  }
+
+  by_os <- switch(sysname,
+    Windows = {
+      roots <- unique(Filter(nzchar, c(
+        env("ProgramFiles"), env("ProgramW6432"), env("ProgramFiles(x86)")
+      )))
+      user <- Filter(nzchar, file.path(env("LOCALAPPDATA"), "Programs"))
+      c(
+        file.path(c(roots, user), "Quarto", "bin", exe),
+        file.path(c(roots, user), "RStudio", "resources", "app", "bin", "quarto", "bin", exe),
+        file.path(c(roots, user), "RStudio", "bin", "quarto", "bin", exe),
+        file.path(c(roots, user), "Positron", "resources", "app", "quarto", "bin", exe)
+      )
+    },
+    Darwin = {
+      apps <- c("/Applications", file.path(home, "Applications"))
+      c(
+        file.path(apps, "quarto", "bin", exe),
+        "/opt/homebrew/bin/quarto",
+        "/usr/local/bin/quarto",
+        file.path(apps, "RStudio.app", "Contents", "Resources", "app", "quarto", "bin", exe),
+        file.path(apps, "RStudio.app", "Contents", "Resources", "app", "bin", "quarto", "bin", exe),
+        file.path(apps, "RStudio.app", "Contents", "MacOS", "quarto", "bin", exe),
+        file.path(apps, "Positron.app", "Contents", "Resources", "app", "quarto", "bin", exe)
+      )
+    },
+    # Linux and other Unix-likes
+    c(
+      "/opt/quarto/bin/quarto",
+      "/usr/local/bin/quarto",
+      "/usr/bin/quarto",
+      file.path(home, "opt", "quarto", "bin", exe),
+      "/usr/lib/rstudio/resources/app/bin/quarto/bin/quarto",
+      "/usr/lib/rstudio/bin/quarto/bin/quarto",
+      "/opt/rstudio/resources/app/bin/quarto/bin/quarto",
+      "/usr/lib/rstudio-server/bin/quarto/bin/quarto",
+      "/opt/rstudio-server/bin/quarto/bin/quarto",
+      "/usr/share/positron/resources/app/quarto/bin/quarto",
+      "/opt/positron/resources/app/quarto/bin/quarto"
+    )
+  )
+  unique(c(from_rstudio, by_os))
 }
 
 #' Resolve the directory reports or config exports are written to
@@ -373,17 +526,17 @@ episodic_report_scss <- function(palette) {
     `body-color` = palette$ink,
     `body-bg` = palette$surface,
     `primary` = palette$primary,
-    `secondary` = palette$secondary,
+    `secondary` = palette$quinary,
     `success` = palette$success,
-    `info` = palette$tertiary,
+    `info` = palette$primary_soft,
     `warning` = palette$warning,
     `danger` = palette$danger,
     `light` = palette$bg,
-    `dark` = palette$primary_strong,
+    `dark` = palette$primary,
     `border-color` = palette$border,
     `table-border-color` = palette$border,
     `link-color` = palette$primary_text,
-    `headings-color` = palette$primary_strong_text,
+    `headings-color` = palette$primary_text,
     `text-muted` = palette$muted,
     `callout-color-note` = palette$primary,
     `callout-color-tip` = palette$success,

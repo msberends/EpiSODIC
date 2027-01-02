@@ -27,7 +27,8 @@
 # altogether, as a season signal does. Clusters that are no outbreak stay
 # false alarms whatever the threshold. At `min_cases = 2` (every
 # generated outbreak) this reproduces the study's own precision with each
-# outbreak counted once, and the caller checks that it does.
+# outbreak counted once, and the caller checks that it does. A strategy
+# that raised no alarm has no precision: NA, not zero.
 #
 # Outbreak sizes come from the study's cached replicate of `main`
 # (results/raw/main.rds), the only file holding each outbreak with its
@@ -49,7 +50,6 @@ study_precision <- function(clusters, sizes, scenario, on_board, min_cases) {
   # EpiSODIC as its board shows it, after lattice suppression; the
   # comparators have no lattice to suppress.
   if (on_board) board <- board[!board$suppressed, , drop = FALSE]
-  if (nrow(board) == 0) stop("no counted cluster for ", scenario, call. = FALSE)
   real <- board[board$true_positive, , drop = FALSE]
   if (anyNA(real$outbreak_id)) stop("a real cluster of ", scenario, " carries no outbreak", call. = FALSE)
   key <- function(seed, id) paste(seed, id, sep = "\r")

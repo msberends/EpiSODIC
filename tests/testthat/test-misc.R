@@ -368,13 +368,21 @@ test_that("episodic_growth_slope() is positive while climbing, zero once flat or
   )
   expect_lt(episodic_growth_slope(falling, last_day = as.Date("2025-01-26")), 0)
 
-  expect_equal(
-    episodic_growth_slope(
-      data.frame(sample_date = as.Date(character(0))),
-      last_day = as.Date("2025-01-26")
-    ),
-    0
+  # Three weeks without cases, in a stream that has them, are measured.
+  expect_equal(episodic_growth_slope(flat, last_day = as.Date("2025-06-29")), 0)
+})
+
+test_that("episodic_growth_slope() is NA, not flat, when there is nothing to measure it on", {
+  day <- as.Date("2025-01-26")
+  cases <- data.frame(sample_date = "2025-01-20")
+  expect_identical(episodic_growth_slope(NULL, last_day = day), NA_real_)
+  expect_identical(episodic_growth_slope(cases[0, , drop = FALSE], last_day = day), NA_real_)
+  expect_identical(
+    episodic_growth_slope(data.frame(sample_date = NA_character_), last_day = day),
+    NA_real_
   )
+  expect_identical(episodic_growth_slope(cases, last_day = NA), NA_real_)
+  expect_identical(episodic_growth_slope(cases, last_day = day, n_periods = 1L), NA_real_)
 })
 
 test_that("episodic_spatial_concentration() ignores cases with no postcode entirely", {
@@ -392,7 +400,39 @@ test_that("episodic_spatial_concentration() ignores cases with no postcode entir
   )
   expect_equal(episodic_spatial_concentration(mixed), 0.5)
 
-  expect_equal(episodic_spatial_concentration(data.frame(pc = c(NA, NA))), 0)
+  expect_identical(episodic_spatial_concentration(data.frame(pc = c(NA, NA))), NA_real_)
+  expect_identical(episodic_spatial_concentration(data.frame(pc = character(0))), NA_real_)
+  expect_identical(episodic_spatial_concentration(NULL), NA_real_)
+})
+
+test_that("a cluster is not ranked lower for postcodes or a growth nobody measured", {
+  weights <- episodic_config_resolve(NA)$priority_score$weights
+  score <- function(growth_slope, spatial_concentration) {
+    episodic_priority_score(
+      excess = 4,
+      ratio = 3,
+      severity_weight = 0.8,
+      growth_slope = growth_slope,
+      detector_agreement = 2,
+      n_detectors = episodic_n_detectors,
+      spatial_concentration = spatial_concentration,
+      weights = weights
+    )
+  }
+  expect_gt(score(1, NA), score(1, 0))
+  expect_gt(score(NA, 0.5), score(0, 0.5))
+  # The weights of what is known are all that counts.
+  known <- c("excess_component", "ratio_component", "severity_component", "agreement_component")
+  only <- weights
+  only[setdiff(names(weights), known)] <- 0
+  expect_equal(
+    score(NA, NA),
+    episodic_priority_score(
+      excess = 4, ratio = 3, severity_weight = 0.8, growth_slope = 1,
+      detector_agreement = 2, n_detectors = episodic_n_detectors,
+      density_ratio = 2, spatial_concentration = 1, weights = only
+    )
+  )
 })
 
 test_that("episodic_cases_in_window() keeps only the candidate episode's own cases", {

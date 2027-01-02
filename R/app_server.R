@@ -29,6 +29,10 @@
 #' @noRd
 episodic_app_server_factory <- function(db_path,
                                         lang = Sys.getenv("EPISODIC_LANGUAGE")) {
+  # The taxonomy the rail reads its short names from, and the AMR
+  # package's first lookup, done once as the app starts rather than by
+  # whoever opens the first page.
+  episodic_ov_short_name("Escherichia coli")
   function(input, output, session) {
     con <- episodic_db_connect(db_path)
 
@@ -106,6 +110,12 @@ episodic_app_server_factory <- function(db_path,
     })
 
     selected_cluster_id <- shiny::reactiveVal(NULL)
+    # The cluster the server chose itself because nothing was selected,
+    # as opposed to one a reader or a `?cluster=` link opened. On a phone
+    # only an opened cluster brings its dossier forward; a chosen one
+    # leaves the reader on the list. Not reactive: it only qualifies the
+    # next `episodic_outbreak` message.
+    auto_cluster_id <- NULL
     # Bumped by `episodic_app_server_notes()` on a successful save, purely
     # to invalidate `output$notes_pane` below - the rest of the dossier
     # (several panels of which are plots) has no reason to redraw just
@@ -141,12 +151,14 @@ episodic_app_server_factory <- function(db_path,
         session$onFlushed(
           function() {
             if (is.null(shiny::isolate(selected_cluster_id()))) {
+              auto_cluster_id <<- ids[1]
               selected_cluster_id(ids[1])
             }
           },
           once = TRUE
         )
       } else if (!episodic_app_cluster_viewable(con, current)) {
+        auto_cluster_id <<- ids[1]
         selected_cluster_id(ids[1])
       }
     })
@@ -162,39 +174,6 @@ episodic_app_server_factory <- function(db_path,
     shiny::observeEvent(input$open_cluster, {
       requested <- as.integer(input$open_cluster)
       if (!episodic_app_cluster_viewable(con, requested)) {
-        return(invisible(NULL))
-      }
-      cluster_scale <- episodic_app_cluster_scale(con, requested)
-      if (identical(cluster_scale, "epidemic")) {
-        selected_epidemic_id(requested)
-        view("epidemics")
-      } else {
-        selected_cluster_id(requested)
-        view("outbreaks")
-      }
-    })
-
-    # The rail header's open-by-number box. Unlike every other way a
-    # cluster is opened, this one is a number a person typed, so an id
-    # that resolves to nothing is answered rather than ignored - they
-    # are owed the difference between "no such cluster" and a dashboard
-    # that did nothing when they pressed a button.
-    shiny::observeEvent(input$rail_open_cluster, {
-      shiny::req(access_granted())
-      requested <- suppressWarnings(as.integer(input$rail_open_cluster))
-      if (is.na(requested) || !episodic_app_cluster_viewable(con, requested)) {
-        shiny::showNotification(
-          episodic_tr(
-            "rail.open_not_found",
-            ref = episodic_object_ref(
-              input$rail_open_cluster,
-              "outbreak",
-              lang = lang
-            ),
-            lang = lang
-          ),
-          type = "warning"
-        )
         return(invisible(NULL))
       }
       cluster_scale <- episodic_app_cluster_scale(con, requested)
@@ -234,10 +213,21 @@ episodic_app_server_factory <- function(db_path,
           return()
         }
         cluster_scale <- episodic_app_cluster_scale(con, requested)
+        # A link opens its cluster even when the server has already
+        # selected that same one by itself: the selection then does not
+        # change and sends nothing, so the phone is told here.
         if (identical(cluster_scale, "epidemic")) {
+          auto_epidemic_id <<- NULL
+          if (identical(shiny::isolate(selected_epidemic_id()), requested)) {
+            session$sendCustomMessage("episodic_epidemic", list(epidemic = requested, open = TRUE))
+          }
           selected_epidemic_id(requested)
           view("epidemics")
         } else {
+          auto_cluster_id <<- NULL
+          if (identical(shiny::isolate(selected_cluster_id()), requested)) {
+            session$sendCustomMessage("episodic_outbreak", list(outbreak = requested, open = TRUE))
+          }
           selected_cluster_id(requested)
           view("outbreaks")
         }
@@ -262,44 +252,6 @@ episodic_app_server_factory <- function(db_path,
       )
     })
 
-    # Pathogen screen selection. Held here rather than derived from the
-    # inputs at render time so that switching away to a cluster dossier
-    # and back does not silently reset the pathogen and period an
-    # epidemiologist was part-way through reading.
-    pathogen_selected <- shiny::reactiveVal(NULL)
-    pathogen_period <- shiny::reactiveVal("year_current")
-    pathogen_range <- shiny::reactiveVal(list(from = NULL, to = NULL))
-    pathogen_curve_scale <- shiny::reactiveVal("linear")
-    shiny::observeEvent(input$pathogen_curve_scale, {
-      # The value comes from the browser: anything but a known scale is
-      # refused here rather than handed to the chart to fail on.
-      shiny::req(
-        is.character(input$pathogen_curve_scale),
-        length(input$pathogen_curve_scale) == 1,
-        input$pathogen_curve_scale %in% episodic_chart_y_scales
-      )
-      pathogen_curve_scale(input$pathogen_curve_scale)
-    })
-    shiny::observeEvent(
-      input$pathogen_select,
-      pathogen_selected(input$pathogen_select)
-    )
-    shiny::observeEvent(input$pathogen_period, {
-      pathogen_period(input$pathogen_period)
-      if (!identical(input$pathogen_period, "custom")) {
-        pathogen_range(list(from = NULL, to = NULL))
-      }
-    })
-    shiny::observeEvent(input$pathogen_custom_range, {
-      # Picking dates *is* the request to use them, so this selects the
-      # custom period rather than requiring a separate click on it.
-      pathogen_range(list(
-        from = input$pathogen_custom_range$from,
-        to = input$pathogen_custom_range$to
-      ))
-      pathogen_period("custom")
-    })
-
     output$auth_control <- shiny::renderUI({
       episodic_ui_auth_control(current_user(), lang = lang)
     })
@@ -308,16 +260,23 @@ episodic_app_server_factory <- function(db_path,
     # strip carries the last run's outcome and completeness. Neither is a
     # cluster, and both are withheld from a visitor who may see nothing.
     #
-    # It depends on nothing else. The four links are the same for every
-    # reader (the admin-only Settings screen is reached from the Instance
-    # screen, which gates it there), and which one is lit is not in this
-    # markup at all - so this renders once per access state, and a
-    # navigation never touches it.
+    # The five links are the same for every reader (the admin-only
+    # Settings screen is reached from the Instance screen, which gates it
+    # there), and which one is lit is not in this markup at all, so a
+    # navigation never touches it. It renders again only when the open
+    # outbreaks or epidemics change, for the counts beside their links:
+    # the same two lists the rails are drawn from, so no extra read.
     output$nav_links <- shiny::renderUI({
       if (!access_granted()) {
         return(NULL)
       }
-      episodic_ui_nav_links(lang = lang)
+      episodic_ui_nav_links(
+        lang = lang,
+        counts = list(
+          outbreaks = nrow(open_clusters()),
+          epidemics = nrow(open_epidemics())
+        )
+      )
     })
 
     # The authoritative half of the navigation state. The click has
@@ -341,10 +300,15 @@ episodic_app_server_factory <- function(db_path,
     # the Pathogen screen - `output$pane_label` is what names it.
     shiny::observeEvent(
       selected_cluster_id(),
-      session$sendCustomMessage(
-        "episodic_outbreak",
-        list(outbreak = selected_cluster_id())
-      ),
+      {
+        id <- selected_cluster_id()
+        opened <- !is.null(id) && !identical(id, auto_cluster_id)
+        auto_cluster_id <<- NULL
+        session$sendCustomMessage(
+          "episodic_outbreak",
+          list(outbreak = id, open = opened)
+        )
+      },
       ignoreNULL = FALSE
     )
 
@@ -406,7 +370,7 @@ episodic_app_server_factory <- function(db_path,
         return(NULL)
       }
       episodic_ui_streams_screen(
-        episodic_app_streams_screen(con, page = streams_page()),
+        episodic_app_streams_screen(con, page = streams_page(), lang = lang),
         lang = lang
       )
     })
@@ -427,28 +391,135 @@ episodic_app_server_factory <- function(db_path,
       )
     })
 
-    # Computed apart from the rendering, so switching the curve's y axis
-    # redraws the screen without reading the pathogen's cases again.
-    pathogen_screen_data <- shiny::reactive({
-      range <- pathogen_range()
-      episodic_app_pathogen_screen(
-        con,
-        pathogen = pathogen_selected(),
-        period = pathogen_period(),
-        from = range$from,
-        to = range$to,
-        lang = lang
-      )
+    # -- Pathogens screen ---------------------------------------------------
+
+    # Every pathogen the last run summarised, read once per database
+    # change; `NULL` until a run has written the summaries, or when they
+    # were written under another geography.
+    pv_config <- tryCatch(episodic_config_resolve(), error = function(e) NULL)
+    pathogens_data <- shiny::reactive({
+      db_version()
+      shiny::req(access_granted())
+      episodic_app_pathogens(con, geography = episodic_geography_config(pv_config), lang = lang)
     })
 
-    output$pathogen_screen <- shiny::renderUI({
+    selected_pathogen_id <- shiny::reactiveVal(NULL)
+    pathogen_view_period <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(pathogens_data(), {
+      ids <- pathogens_data()$pathogens$stream_id
+      if (!isTRUE(selected_pathogen_id() %in% ids)) {
+        selected_pathogen_id(episodic_pv_default(pathogens_data()))
+        pathogen_view_period(NULL)
+      }
+    })
+    shiny::observeEvent(input$pathogen_view_select, {
+      requested <- suppressWarnings(as.integer(input$pathogen_view_select))
+      # Any client can send any value: only a summarised pathogen is
+      # opened, and it opens on its own default period.
+      if (isTRUE(requested %in% pathogens_data()$pathogens$stream_id) &&
+        !identical(requested, selected_pathogen_id())) {
+        selected_pathogen_id(requested)
+        pathogen_view_period(NULL)
+      }
+    })
+    shiny::observeEvent(
+      selected_pathogen_id(),
+      session$sendCustomMessage(
+        "episodic_pathogen_view",
+        list(pathogen = selected_pathogen_id())
+      ),
+      ignoreNULL = FALSE
+    )
+    shiny::observeEvent(input$pathogen_view_period, {
+      p <- input$pathogen_view_period
+      if (isTRUE(p$kind %in% names(episodic_pv_periods))) {
+        pathogen_view_period(p)
+      }
+    })
+
+    pv_model <- shiny::reactive({
+      shiny::req(access_granted())
+      id <- selected_pathogen_id()
+      shiny::req(!is.null(id))
+      episodic_pv_model(con, id, pathogens_data(), pathogen_view_period(), lang = lang, config = pv_config %||% episodic_config_resolve())
+    })
+
+    output$pathogen_rail_pane <- shiny::renderUI({
       if (!access_granted()) {
         return(NULL)
       }
-      episodic_ui_pathogen_screen(
-        pathogen_screen_data(),
-        lang = lang,
-        curve_scale = pathogen_curve_scale()
+      data <- pathogens_data()
+      if (is.null(data)) {
+        return(NULL)
+      }
+      episodic_ui_pv_rail(data, lang = lang)
+    })
+
+    output$pathogen_main_pane <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      if (is.null(pathogens_data())) {
+        return(shiny::tags$p(class = "episodic-panel-empty", episodic_tr("status.no_run", lang = lang)))
+      }
+      m <- pv_model()
+      if (is.null(m)) {
+        return(shiny::tags$p(class = "episodic-panel-empty", episodic_tr("pv.rail.empty", lang = lang)))
+      }
+      episodic_ui_pv_main(m, lang = lang)
+    })
+
+    output$pathogen_side_pane <- shiny::renderUI({
+      if (!access_granted() || is.null(pathogens_data())) {
+        return(NULL)
+      }
+      m <- pv_model()
+      if (is.null(m)) {
+        return(NULL)
+      }
+      episodic_ui_pv_side(m, lang = lang)
+    })
+
+    output$pathogen_pane_label <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      p <- pathogens_data()$pathogens
+      if (is.null(p)) {
+        return(NULL)
+      }
+      episodic_pv_name_html(p$short[match(selected_pathogen_id(), p$stream_id)], lang = lang)
+    })
+
+    # Rt, the map, the tests and the detection settings are the earlier
+    # screen's panels, read from the cases, so only when one is opened.
+    pathogen_tab <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$pathogen_tab, {
+      if (isTRUE(input$pathogen_tab %in% c("rt", "map", "tests", "settings"))) {
+        pathogen_tab(input$pathogen_tab)
+      }
+    })
+    pv_legacy <- shiny::reactive({
+      m <- pv_model()
+      shiny::req(!is.null(m))
+      episodic_app_pathogen_screen(
+        con,
+        pathogen = m$pathogen$pathogen,
+        period = m$period$id,
+        from = m$period$from,
+        to = m$period$to,
+        lang = lang
+      )
+    })
+    output$pathogen_tab_panel <- shiny::renderUI({
+      tab <- pathogen_tab()
+      shiny::req(!is.null(tab))
+      screen <- pv_legacy()
+      switch(tab,
+        rt = episodic_ui_pathogen_rt_panel(screen, lang = lang),
+        map = episodic_ui_pathogen_geo_panel(screen, lang = lang),
+        tests = episodic_ui_pathogen_denominator_panel(screen, lang = lang),
+        settings = episodic_ui_pathogen_config_panel(screen, lang = lang)
       )
     })
 
@@ -504,9 +575,8 @@ episodic_app_server_factory <- function(db_path,
       # being signed in, so they need to appear/disappear immediately on
       # sign-in/out, matching dossier_pane's own choice below for the same
       # reason.
-      episodic_ui_rail(
-        open_clusters(),
-        shiny::isolate(selected_cluster_id()),
+      episodic_ui_ov_rail(
+        episodic_ov_rail_data(con, open_clusters(), lang = lang),
         lang = lang,
         current_user = current_user()
       )
@@ -528,6 +598,24 @@ episodic_app_server_factory <- function(db_path,
       episodic_cluster_object(con, cluster_id, lang = lang)
     })
 
+    # What the Outbreaks screen shows of the selected outbreak, read in
+    # one pass and shared by the main pane and the assessment pane. Not
+    # `cluster_object()` above, which the panels in the other tabs still
+    # need, and which is only built when one of those tabs is opened.
+    ov_model <- shiny::reactive({
+      shiny::req(access_granted())
+      cluster_id <- selected_cluster_id()
+      shiny::req(!is.null(cluster_id))
+      db_version()
+      episodic_ov_model(con, cluster_id, open = open_clusters(), lang = lang)
+    })
+
+    # The tab the main pane shows, beyond the two it draws itself. Back
+    # to the overview for every outbreak opened.
+    ov_tab <- shiny::reactiveVal("overview")
+    shiny::observeEvent(selected_cluster_id(), ov_tab("overview"))
+    shiny::observeEvent(input$ov_tab, ov_tab(input$ov_tab$tab))
+
     report_href <- episodic_app_report_href(
       session,
       con,
@@ -544,13 +632,101 @@ episodic_app_server_factory <- function(db_path,
       if (is.null(cluster_id)) {
         return(shiny::tags$p(episodic_tr("rail.empty", lang = lang)))
       }
-      episodic_ui_dossier(
-        con,
-        cluster_id,
-        lang = lang,
-        current_user = current_user(),
-        obj = cluster_object(),
-        report_href = report_href
+      episodic_ui_ov_main(ov_model(), lang = lang)
+    })
+
+    # The line list as a file: for whoever may see it on the screen.
+    linelist_download <- function(extension, type, write) {
+      shiny::downloadHandler(
+        filename = function() {
+          paste0("line-list-", episodic_object_ref(selected_cluster_id(), "outbreak", lang = lang), ".", extension)
+        },
+        contentType = type,
+        content = function(file) {
+          cluster_id <- selected_cluster_id()
+          if (!access_granted() || is.null(current_user()) || is.null(cluster_id)) {
+            stop("Sign in to download a line list.", call. = FALSE)
+          }
+          write(episodic_app_line_list_table(con, cluster_id), file)
+        }
+      )
+    }
+    output$linelist_xlsx <- linelist_download(
+      "xlsx",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      function(line_list, file) {
+        if (!episodic_excel_available()) {
+          stop(episodic_tr("panel.linelist.download_no_excel", lang = lang), call. = FALSE)
+        }
+        episodic_line_list_xlsx(line_list, file, lang = lang)
+      }
+    )
+    output$linelist_csv <- linelist_download("csv", "text/csv", function(line_list, file) {
+      utils::write.csv(line_list, file, row.names = FALSE, na = "", fileEncoding = "UTF-8")
+    })
+
+    # The tabs that hold the dossier's earlier panels, each built only
+    # once it is opened: the panels need `cluster_object()`, which is
+    # what made opening an outbreak slow.
+    output$ov_tab_panel <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      cluster_id <- selected_cluster_id()
+      tab <- ov_tab()
+      if (is.null(cluster_id) || tab %in% c("overview", "context")) {
+        return(NULL)
+      }
+      user <- current_user()
+      # A finished report render touches the database version: the
+      # report tab then redraws with the new version listed.
+      if (identical(tab, "report")) db_version()
+      switch(tab,
+        linelist = if (is.null(user)) {
+          episodic_ui_linelist_locked_panel(lang = lang)
+        } else {
+          episodic_ui_linelist_panel(con, cluster_id, cluster_object(), lang = lang)
+        },
+        places = shiny::tagList(
+          episodic_ui_geo_panel(cluster_object(), lang = lang),
+          episodic_ui_places_panel(con, cluster_id, cluster_object(), lang = lang),
+          episodic_ui_related_panel(con, cluster_id, lang = lang),
+          episodic_ui_similar_clusters_panel(con, cluster_id, lang = lang)
+        ),
+        report = episodic_ui_report_panel(
+          con,
+          cluster_id,
+          user,
+          lang = lang,
+          report_href = report_href
+        ),
+        settings = episodic_ui_settings_panel(con, cluster_id, lang = lang, obj = cluster_object()),
+        NULL
+      )
+    })
+
+    # The trend, Rt and positivity panels, at the end of the overview and
+    # only once asked for, for the same reason.
+    ov_more_open <- shiny::reactiveVal(FALSE)
+    shiny::observeEvent(selected_cluster_id(), ov_more_open(FALSE))
+    shiny::observeEvent(input$ov_more, ov_more_open(TRUE))
+    output$ov_more <- shiny::renderUI({
+      if (!access_granted() || is.null(selected_cluster_id())) {
+        return(NULL)
+      }
+      if (!ov_more_open()) {
+        return(shiny::tags$button(
+          type = "button",
+          class = "episodic-ov-add-note",
+          onclick = "Shiny.setInputValue('ov_more', Date.now(), {priority: 'event'})",
+          episodic_tr("ov.more.show", lang = lang)
+        ))
+      }
+      obj <- cluster_object()
+      shiny::tagList(
+        episodic_ui_trend_panel(con, obj, lang = lang),
+        episodic_ui_rt_panel(obj, lang = lang),
+        episodic_ui_denominator_panel(obj, lang = lang)
       )
     })
 
@@ -576,12 +752,27 @@ episodic_app_server_factory <- function(db_path,
       if (is.null(cluster_id)) {
         return(NULL)
       }
-      episodic_ui_assessment_rail(
-        con,
-        cluster_id,
-        lang = lang,
-        current_user = user,
-        obj = cluster_object()
+      notes_version()
+      plugins_version()
+      m <- ov_model()
+      can_assess <- episodic_user_is_assessor(user)
+      plugins <- if (can_assess) {
+        tryCatch(
+          episodic_plugins_runnable(
+            episodic_plugins(episodic_config_resolve(), episodic_plugin_dir()),
+            "button",
+            "outbreak"
+          ),
+          error = function(e) list()
+        )
+      } else {
+        list()
+      }
+      episodic_ui_ov_assessment(
+        m,
+        episodic_ov_record(con, m, plugins = plugins, lang = lang),
+        can_assess = can_assess,
+        lang = lang
       )
     })
 
@@ -594,12 +785,15 @@ episodic_app_server_factory <- function(db_path,
     })
 
     selected_epidemic_id <- shiny::reactiveVal(NULL)
+    # The epidemic the server chose itself, as `auto_cluster_id` above.
+    auto_epidemic_id <- NULL
     shiny::observeEvent(open_epidemics(), {
       ids <- open_epidemics()$cluster_id
       if (length(ids) == 0) {
         return()
       }
       if (!isTRUE(selected_epidemic_id() %in% ids)) {
+        auto_epidemic_id <<- ids[1]
         selected_epidemic_id(ids[1])
       }
     })
@@ -627,10 +821,15 @@ episodic_app_server_factory <- function(db_path,
     # own: both screens hold a selection at once.
     shiny::observeEvent(
       selected_epidemic_id(),
-      session$sendCustomMessage(
-        "episodic_epidemic",
-        list(epidemic = selected_epidemic_id())
-      ),
+      {
+        id <- selected_epidemic_id()
+        opened <- !is.null(id) && !identical(id, auto_epidemic_id)
+        auto_epidemic_id <<- NULL
+        session$sendCustomMessage(
+          "episodic_epidemic",
+          list(epidemic = id, open = opened)
+        )
+      },
       ignoreNULL = FALSE
     )
 
@@ -645,12 +844,15 @@ episodic_app_server_factory <- function(db_path,
       episodic_ui_pane_label(con, eid, lang = lang)
     })
 
-    epidemic_object <- shiny::reactive({
+    # What the Epidemics screen shows of the selected epidemic, read in
+    # one pass and shared by the main pane, its tabs and the assessment
+    # pane.
+    ev_model <- shiny::reactive({
       shiny::req(access_granted())
       eid <- selected_epidemic_id()
       shiny::req(!is.null(eid))
       db_version()
-      episodic_epidemic_object(con, eid, lang = lang)
+      episodic_ev_model(con, eid, open = open_epidemics(), lang = lang)
     })
 
     # Deliberately not dependent on selected_epidemic_id(), for the
@@ -662,10 +864,11 @@ episodic_app_server_factory <- function(db_path,
       if (!access_granted()) {
         return(NULL)
       }
-      episodic_ui_epidemic_rail(
-        open_epidemics(),
-        shiny::isolate(selected_epidemic_id()),
-        lang = lang
+      episodic_ui_ov_rail(
+        episodic_ev_rail_data(con, open_epidemics(), lang = lang),
+        lang = lang,
+        current_user = current_user(),
+        kind = "epidemic"
       )
     })
 
@@ -680,27 +883,54 @@ episodic_app_server_factory <- function(db_path,
           episodic_tr("epidemics.rail_empty", lang = lang)
         ))
       }
-      episodic_ui_epidemic_dossier(con, obj = epidemic_object(), lang = lang)
+      episodic_ui_ev_main(ev_model(), lang = lang)
     })
 
-    # The epidemic's own notes panel. Its own output, like the
-    # Outbreaks dossier's, so that saving a note redraws the panel and
-    # not the seasonal curve beside it.
-    output$epidemic_notes_pane <- shiny::renderUI({
+    # The tab the main pane shows beyond the two it draws itself, back
+    # to the overview for every epidemic opened; each is built only once
+    # it is opened.
+    ev_tab <- shiny::reactiveVal("overview")
+    shiny::observeEvent(selected_epidemic_id(), ev_tab("overview"))
+    shiny::observeEvent(input$ev_tab, ev_tab(input$ev_tab$tab))
+    output$ev_tab_panel <- shiny::renderUI({
       if (!access_granted()) {
         return(NULL)
       }
       eid <- selected_epidemic_id()
-      if (is.null(eid)) {
+      tab <- ev_tab()
+      if (is.null(eid) || tab %in% c("overview", "seasons")) {
         return(NULL)
       }
-      notes_version()
-      episodic_ui_notes_panel(
-        con,
-        eid,
-        current_user(),
-        lang = lang,
-        prefix = "epidemic-notes"
+      m <- ev_model()
+      if (identical(tab, "report")) db_version()
+      switch(tab,
+        rt = shiny::tagList(
+          episodic_ui_epidemic_rt_panel(m, lang = lang),
+          episodic_ui_epidemic_outlook_panel(m, lang = lang),
+          episodic_ui_epidemic_denominator_panel(m, lang = lang)
+        ),
+        map = shiny::tagList(
+          episodic_ui_epidemic_geo_panel(m, lang = lang),
+          episodic_ui_epidemic_care_line_panel(m, lang = lang),
+          episodic_ui_epidemic_institutions_panel(m, lang = lang),
+          episodic_ui_epidemic_during_panel(m, lang = lang)
+        ),
+        report = episodic_ui_report_panel(
+          con,
+          eid,
+          current_user(),
+          lang = lang,
+          report_href = report_href,
+          scale = "epidemic"
+        ),
+        settings = episodic_ui_settings_panel(
+          con,
+          eid,
+          lang = lang,
+          obj = m,
+          scale = "epidemic"
+        ),
+        NULL
       )
     })
 
@@ -709,15 +939,31 @@ episodic_app_server_factory <- function(db_path,
         return(NULL)
       }
       eid <- selected_epidemic_id()
+      user <- current_user()
       if (is.null(eid)) {
         return(NULL)
       }
-      episodic_ui_epidemic_assessment_rail(
-        con,
-        eid,
-        lang = lang,
-        current_user = current_user(),
-        obj = epidemic_object()
+      notes_version()
+      plugins_version()
+      m <- ev_model()
+      can_assess <- episodic_user_is_assessor(user)
+      plugins <- if (can_assess) {
+        tryCatch(
+          episodic_plugins_runnable(
+            episodic_plugins(episodic_config_resolve(), episodic_plugin_dir()),
+            "button",
+            "epidemic"
+          ),
+          error = function(e) list()
+        )
+      } else {
+        list()
+      }
+      episodic_ui_ov_assessment(
+        m,
+        episodic_ov_record(con, m, plugins = plugins, lang = lang),
+        can_assess = can_assess,
+        lang = lang
       )
     })
 
@@ -727,30 +973,139 @@ episodic_app_server_factory <- function(db_path,
     # itself goes through the same `episodic_app_submit_assessment()`,
     # and is re-checked server-side here for the same reason every other
     # write handler re-checks it - the DOM is not a trust boundary.
+    #
+    # A season declaration is an event of its own. Written before the
+    # classification, so that the classification stays the epidemic's
+    # latest verdict, which is what the baseline feedback reads.
     shiny::observeEvent(input$epidemic_assess_submit, {
       user <- episodic_auth_refresh_user(con, current_user())
-      shiny::req(episodic_user_is_epidemiologist(user))
+      shiny::req(episodic_user_is_assessor(user))
       payload <- input$epidemic_assess_submit
-      episodic_app_submit_assessment(
-        con,
-        cluster_id = payload$cluster_id,
-        user_id = user$user_id,
-        verdict = if (nzchar(payload$verdict %||% "")) payload$verdict else NA,
-        rationale = trimws(payload$rationale %||% ""),
-        snooze_until = if (nzchar(payload$snooze %||% "")) {
-          payload$snooze
-        } else {
-          NA
-        },
-        close = isTRUE(payload$close)
-      )
-      # Reselecting the same epidemic re-triggers the dossier and
-      # assessment renderers, which read from the database rather than
-      # from this value's identity.
-      eid <- selected_epidemic_id()
-      selected_epidemic_id(NULL)
-      selected_epidemic_id(eid)
+      declaration <- payload$declaration %||% ""
+      verdict <- payload$verdict %||% ""
+      shiny::req(nzchar(declaration) || nzchar(verdict))
+      if (nzchar(declaration)) {
+        shiny::req(declaration %in% episodic_ev_declarations)
+        episodic_app_submit_assessment(
+          con,
+          cluster_id = payload$cluster_id,
+          user_id = user$user_id,
+          verdict = declaration,
+          rationale = if (nzchar(verdict)) "" else trimws(payload$rationale %||% ""),
+          snooze_until = NA,
+          close = !nzchar(verdict) && isTRUE(payload$close)
+        )
+      }
+      if (nzchar(verdict)) {
+        episodic_app_submit_assessment(
+          con,
+          cluster_id = payload$cluster_id,
+          user_id = user$user_id,
+          verdict = verdict,
+          rationale = trimws(payload$rationale %||% ""),
+          snooze_until = if (nzchar(payload$snooze %||% "")) payload$snooze else NA,
+          close = isTRUE(payload$close)
+        )
+      }
       db_touch()
+    })
+
+    # -- Institutions screen -----------------------------------------------
+
+    # Every institution with its counts, read once per database change;
+    # the rail and the selected institution's panes both draw from it.
+    institutions_data <- shiny::reactive({
+      db_version()
+      shiny::req(access_granted())
+      episodic_app_institutions(con)
+    })
+
+    selected_institution_id <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(institutions_data(), {
+      ids <- institutions_data()$institutions$institution_id
+      if (!isTRUE(selected_institution_id() %in% ids)) {
+        selected_institution_id(episodic_in_default(institutions_data()))
+      }
+    })
+    shiny::observeEvent(input$institution_select, {
+      requested <- suppressWarnings(as.integer(input$institution_select))
+      # Any client can send any value: only an active institution is
+      # opened, and anything else leaves the screen as it is.
+      if (isTRUE(requested %in% institutions_data()$institutions$institution_id)) {
+        selected_institution_id(requested)
+      }
+    })
+    shiny::observeEvent(
+      selected_institution_id(),
+      session$sendCustomMessage(
+        "episodic_institution",
+        list(institution = selected_institution_id())
+      ),
+      ignoreNULL = FALSE
+    )
+
+    institution_period <- shiny::reactiveVal(list(kind = "all"))
+    shiny::observeEvent(input$institution_period, {
+      p <- input$institution_period
+      if (isTRUE(p$kind %in% c("12m", "all", "custom"))) {
+        institution_period(p)
+      }
+    })
+
+    in_model <- shiny::reactive({
+      shiny::req(access_granted())
+      id <- selected_institution_id()
+      shiny::req(!is.null(id))
+      data <- institutions_data()
+      p <- institution_period()
+      episodic_in_model(
+        con,
+        id,
+        data,
+        episodic_in_period(p$kind, p, data),
+        lang = lang
+      )
+    })
+
+    # Not dependent on the selection, for the reason the other rails are
+    # not: the browser marks the current row, and re-rendering the rail on
+    # every click would replace it and its scroll position.
+    output$institution_rail_pane <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      episodic_ui_in_rail(institutions_data(), lang = lang)
+    })
+
+    output$institution_main_pane <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      m <- in_model()
+      if (is.null(m)) {
+        return(shiny::tags$p(class = "episodic-panel-empty", episodic_tr("in.rail.empty", lang = lang)))
+      }
+      episodic_ui_in_main(m, lang = lang)
+    })
+
+    output$institution_side_pane <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      m <- in_model()
+      if (is.null(m)) {
+        return(NULL)
+      }
+      episodic_ui_in_side(m, lang = lang)
+    })
+
+    output$institution_pane_label <- shiny::renderUI({
+      if (!access_granted()) {
+        return(NULL)
+      }
+      id <- selected_institution_id()
+      inst <- institutions_data()$institutions
+      inst$display_name[match(id, inst$institution_id)]
     })
 
     # -- Archive -----------------------------------------------------------
@@ -808,7 +1163,8 @@ episodic_app_server_factory <- function(db_path,
         episodic_app_archive_filter(
           archive_rows(),
           query = archive_query(),
-          level = archive_levels()
+          level = archive_levels(),
+          lang = lang
         ),
         page = archive_page(),
         lang = lang
@@ -816,7 +1172,7 @@ episodic_app_server_factory <- function(db_path,
     })
 
     # The Activity screen's per-run detail. Everything shown here is
-    # already in the database; the point is that an epidemiologist reading
+    # already in the database; the point is that an assessor reading
     # the log can see why a run failed without asking whoever schedules
     # them - and read the whole message, not the line the table had room
     # for.
@@ -831,6 +1187,19 @@ episodic_app_server_factory <- function(db_path,
         return(NULL)
       }
       shiny::showModal(episodic_ui_run_modal(con, run, lang = lang))
+    })
+
+    # A detector's name, clicked anywhere. Behind the same gate as the
+    # screens the names are on: the modal states this instance's settings.
+    shiny::observeEvent(input$detector_info, {
+      shiny::req(access_granted())
+      run_id <- suppressWarnings(as.integer(input$detector_info$run))
+      shiny::showModal(episodic_ui_detectors_modal(
+        tryCatch(episodic_config_resolve(), error = function(e) e),
+        selected = input$detector_info$detector,
+        run_id = if (length(run_id) == 1 && !is.na(run_id)) run_id,
+        lang = lang
+      ))
     })
 
     episodic_app_server_assessment_actions(
@@ -850,7 +1219,7 @@ episodic_app_server_factory <- function(db_path,
       db_path = db_path,
       lang = lang,
       current_user = current_user,
-      selected_cluster_id = selected_cluster_id
+      db_touch = db_touch
     )
     episodic_app_server_notes(
       input,
@@ -888,7 +1257,7 @@ episodic_app_server_factory <- function(db_path,
       lang = lang,
       current_user = current_user
     )
-    episodic_app_server_plugins(
+    plugins_version <- episodic_app_server_plugins(
       input,
       output,
       session,
@@ -896,6 +1265,7 @@ episodic_app_server_factory <- function(db_path,
       lang = lang,
       current_user = current_user,
       access_granted = access_granted,
+      db_path = db_path,
       selected_cluster_id = selected_cluster_id,
       selected_epidemic_id = selected_epidemic_id
     )
@@ -1131,278 +1501,3 @@ episodic_app_url_cluster_id <- function(search) {
   id
 }
 
-#' The open-cluster rail, with an optional bulk-assessment bar
-#'
-#' "Often they are artefacts": a signed-in user can check several
-#' clusters and classify all of them in one submit, rather than opening
-#' each dossier in turn for what is frequently the same verdict
-#' (`artefact`) and a shared rationale. Selection itself is tracked
-#' entirely client-side - a checkbox's own `checked` state, counted by
-#' `episodic-nav.js` and read from the DOM when Apply is pressed -
-#' rather than in a Shiny reactive, because the rail's own render is
-#' deliberately decoupled from `selected_cluster_id()` so a click does
-#' not replace the whole list and lose scroll position (see
-#' `output$rail_pane`'s own comment); round-tripping every checkbox
-#' toggle through the server would recreate exactly that problem.
-#' `episodic_app_server_assessment_actions()`'s `bulk_assess_submit`
-#' observer is the write side.
-#'
-#' @param open A data frame from `episodic_app_open_clusters()`.
-#' @param selected_id The rail's current single-cluster selection (for
-#'   the "active" highlight), or `NULL`.
-#' @param lang Session language.
-#' @param current_user The session's signed-in user row, or `NULL` -
-#'   bulk selection is a write action, so checkboxes and the action bar
-#'   only render for a signed-in epidemiologist, same gate as the single-cluster
-#'   assessment form. A signed-in viewer sees the rail exactly as a
-#'   signed-out visitor does.
-#' @return A `shiny::tagList` of the rail's contents. The rail's own box
-#'   is `output$rail_pane`'s container - see `episodic_app_ui()`.
-#' @keywords internal
-#' @noRd
-episodic_ui_rail <- function(open,
-                             selected_id,
-                             lang = Sys.getenv("EPISODIC_LANGUAGE"),
-                             current_user = NULL) {
-  pal <- episodic_palette()
-  verdicts <- c(
-    "artefact",
-    "expected_variation",
-    "cluster_not_yet",
-    "possible_epidemic",
-    "confirmed_epidemic"
-  )
-  verdict_options <- c(
-    list(list(
-      value = "",
-      label = episodic_tr("assessment.verdict_none", lang = lang),
-      colour = pal$muted
-    )),
-    lapply(verdicts, function(v) {
-      list(
-        value = v,
-        # No `level`: this one dropdown applies to whatever mix of
-        # clusters is checked in the rail, which can span several
-        # levels at once - so it deliberately keeps the general
-        # "epidemic" wording rather than guessing one.
-        label = episodic_verdict_label(v, lang = lang),
-        colour = episodic_ui_verdict_colour(v)
-      )
-    })
-  )
-
-  bulk_bar <- if (episodic_user_is_epidemiologist(current_user)) {
-    shiny::tags$div(
-      id = "episodic-bulk-bar",
-      # `hidden`, not an inline display style: `episodic-nav.js` toggles
-      # the property rather than writing a style string, and a media
-      # query can still reach the class without fighting an inline rule.
-      hidden = NA,
-      class = "episodic-panel-body",
-      shiny::tags$div(
-        style = "font-size:12.5px;font-weight:600;margin-bottom:6px;",
-        shiny::tags$span(id = "episodic-bulk-count"),
-        " ",
-        episodic_tr("rail.bulk_selected", lang = lang)
-      ),
-      shiny::tags$div(
-        class = "episodic-form-group",
-        shiny::tags$label(
-          class = "episodic-form-label",
-          episodic_tr("assessment.verdict_label", lang = lang)
-        ),
-        episodic_ui_picker("bulk_assess_verdict", verdict_options)
-      ),
-      shiny::tags$div(
-        class = "episodic-form-group",
-        shiny::tags$label(
-          class = "episodic-form-label",
-          episodic_tr("assessment.rationale_label", lang = lang)
-        ),
-        shiny::tags$textarea(
-          id = "bulk_assess_rationale",
-          rows = 2,
-          placeholder = episodic_tr(
-            "assessment.rationale_placeholder",
-            lang = lang
-          )
-        )
-      ),
-      shiny::tags$div(
-        style = "display:flex;gap:8px;",
-        shiny::tags$button(
-          class = "episodic-btn",
-          type = "button",
-          `data-episodic-action` = "bulk-apply",
-          episodic_tr("rail.bulk_apply", lang = lang)
-        ),
-        shiny::tags$button(
-          class = "episodic-btn",
-          type = "button",
-          `data-episodic-action` = "bulk-clear",
-          episodic_tr("rail.bulk_clear", lang = lang)
-        )
-      )
-    )
-  }
-
-  # A tagList rather than a div of its own: the rail's geometry is on
-  # `output$rail_pane`'s own container (see `episodic_app_ui()`), which is
-  # the element `.episodic-body` actually lays out.
-  shiny::tagList(
-    shiny::tags$div(
-      class = "episodic-rail-header",
-      shiny::tags$div(
-        class = "episodic-rail-title",
-        episodic_tr("rail.title", lang = lang)
-      ),
-      shiny::tags$div(
-        class = "episodic-rail-count",
-        episodic_count_phrase(
-          nrow(open),
-          episodic_tr("unit.cluster", lang = lang),
-          episodic_tr("unit.clusters", lang = lang),
-          lang = lang
-        ),
-        " ",
-        episodic_tr("rail.count_suffix", lang = lang)
-      ),
-      # An epidemiologist who has a cluster number - from a
-      # notification, a report, a colleague's email - can open it here
-      # rather than searching the archive for a cluster they can already
-      # name. Any cluster the instance will show, not only the ones in
-      # the list below it: a number that resolves to a closed or
-      # archived cluster is exactly the case this exists for. The server
-      # decides whether it resolves at all (`rail_open_cluster` in
-      # app_server.R), since a number nobody typed a cluster for has to
-      # say so rather than blank the dossier.
-      shiny::tags$div(
-        class = "episodic-rail-open",
-        # No `id`, deliberately: Shiny binds every `input[type=number]`
-        # that carries one, which would make this a reactive input
-        # sending a round trip on each keystroke of a number nothing
-        # reads until Open is pressed. Found by class instead, by
-        # `episodic-nav.js`.
-        shiny::tags$input(
-          type = "number",
-          min = "1",
-          step = "1",
-          class = "episodic-rail-open-input",
-          `aria-label` = episodic_tr("rail.open_label", lang = lang),
-          placeholder = episodic_tr("rail.open_placeholder", lang = lang)
-        ),
-        shiny::tags$button(
-          type = "button",
-          class = "episodic-btn episodic-rail-open-btn",
-          `data-episodic-action` = "rail-open",
-          episodic_tr("rail.open_button", lang = lang)
-        )
-      )
-    ),
-    bulk_bar,
-    if (nrow(open) == 0) {
-      shiny::tags$div(
-        style = "padding:14px;font-size:12.5px;color:var(--episodic-muted);",
-        episodic_tr("rail.empty", lang = lang)
-      )
-    } else {
-      lapply(seq_len(nrow(open)), function(i) {
-        row <- open[i, ]
-        # `care_line`/`priority_score` are absent from some older test
-        # fixtures that predate them; a bare `row$care_line` on such a
-        # frame returns NULL rather than NA, and `is.na(NULL)` errors
-        # ("argument is of length zero") rather than returning FALSE.
-        row$care_line <- row$care_line %||% NA_character_
-        row$priority_score <- row$priority_score %||% NA_real_
-        active <- identical(row$cluster_id, selected_id)
-        selectable <- episodic_user_is_epidemiologist(current_user)
-        # The row is a container; what opens the cluster is a real
-        # <button> inside it, covering everything but the bulk-select
-        # checkbox. The checkbox is the reason for the split: a form
-        # control nested inside a button is invalid, and browsers differ
-        # on whether it can be ticked at all. As siblings, each is
-        # exactly what it is - one opens a dossier, the other selects a
-        # cluster for a bulk verdict - and neither has to stop the
-        # other's event to say so.
-        shiny::tags$div(
-          class = if (selectable) {
-            "episodic-rail-item episodic-rail-item-selectable"
-          } else {
-            "episodic-rail-item"
-          },
-          # Which row is marked is `aria-current`, written only by
-          # `episodic-nav.js` (from a click here, and from the server's
-          # own selection whichever route it came by) and read by the
-          # stylesheet. One attribute is both the accessible state and
-          # the styling hook, so there is no class beside it saying the
-          # same thing and no way for the two to disagree.
-          `aria-current` = if (active) "true",
-          # The id every other place that opens a cluster - a table row,
-          # a linked-cluster chip - reads back to find and mark this row.
-          `data-cluster-id` = row$cluster_id,
-          if (selectable) {
-            shiny::tags$input(
-              type = "checkbox",
-              class = "episodic-rail-select",
-              `aria-label` = episodic_tr("rail.bulk_select", lang = lang),
-              value = row$cluster_id
-            )
-          },
-          shiny::tags$button(
-            type = "button",
-            class = "episodic-rail-item-open",
-            `data-episodic-outbreak` = row$cluster_id,
-            shiny::tags$div(
-              class = "episodic-rail-pathogen",
-              shiny::HTML(episodic_ui_italicise_taxon(row$pathogen)),
-              shiny::tags$span(
-                class = "episodic-rail-id",
-                episodic_object_ref(row$cluster_id, "outbreak", lang = lang)
-              ),
-              episodic_ui_care_line_chip(row$care_line, lang = lang)
-            ),
-            shiny::tags$div(class = "episodic-rail-meta", row$level_label),
-            shiny::tags$div(
-              class = "episodic-rail-meta",
-              episodic_format_date_range(
-                row$first_day,
-                row$last_day,
-                lang = lang
-              )
-            ),
-            shiny::tags$div(
-              class = "episodic-rail-meta",
-              paste(
-                c(
-                  episodic_count_phrase(
-                    row$n_cases,
-                    episodic_tr("unit.case", lang = lang),
-                    episodic_tr("unit.cases", lang = lang),
-                    lang = lang
-                  ),
-                  if (!is.na(row$priority_score)) {
-                    episodic_tr(
-                      "rail.priority",
-                      score = episodic_format_number(
-                        row$priority_score,
-                        digits = 0,
-                        lang = lang
-                      ),
-                      lang = lang
-                    )
-                  }
-                ),
-                collapse = " \u00b7 "
-              )
-            ),
-            shiny::tags$div(
-              class = "episodic-rail-state",
-              episodic_ui_state_dot(row$state),
-              row$state_label
-            )
-          )
-        )
-      })
-    }
-  )
-}

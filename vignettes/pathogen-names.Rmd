@@ -19,6 +19,7 @@ A name resolves on its own only when it matches a known pathogen **literally**. 
 
 - a name in the [AMR package](https://amr-for-r.org)'s list of microorganisms, a former name included (see "Renamed species" below);
 - a name or alias in EpiSODIC's own catalogue of viruses and of groups defined by a resistance mechanism or pathotype, such as `MRSA`, `VRE`, `ESBL` or `STEC` (see `episodic_pathogen_catalogue_table()`);
+- a species with a resistance or toxin marker in front of it, such as `NDM-Klebsiella pneumoniae`, `ESBL E. coli` or `NDM+ESBL-K. pneumoniae` (see "A species with its marker" below); the genus may be shortened to its first letter where only one species with that marker fits;
 - a pathogen an admin added (see "Pathogens of your own" below);
 - a name an admin already decided on.
 
@@ -86,9 +87,39 @@ A pathogen of your own exists only in your instance. An exported case carries it
 
 ## Pathogens that belong to another
 
-A case of Norovirus genogroup II is a case of Norovirus as well. Every case counts towards its own pathogen and towards each pathogen it belongs to: genogroup II towards Norovirus, MRSA towards *Staphylococcus aureus*, STEC towards *Escherichia coli*, ESBL- and carbapenemase-producing Enterobacterales towards Enterobacterales. These links are the catalogue's, plus the parent you give a pathogen of your own, followed along the whole chain. A species in the AMR package does not count towards its genus: counting every *Klebsiella pneumoniae* under *Klebsiella* would be a choice about surveillance, not a fact of taxonomy.
+A case of Norovirus genogroup II is a case of Norovirus as well. Every case counts towards its own pathogen and towards each pathogen it belongs to: genogroup II towards Norovirus, MRSA towards *Staphylococcus aureus*, STEC towards *Escherichia coli*, ESBL- and carbapenemase-producing Enterobacterales towards Enterobacterales. These links are the catalogue's, plus the parent you give a pathogen of your own, followed along the whole chain. A pathogen can belong to several others: a case of NDM-*Klebsiella pneumoniae* is one of *Klebsiella pneumoniae* and one of carbapenemase-producing Enterobacterales, whose cases of other species it is counted with. A species in the AMR package does not count towards its genus: counting every *Klebsiella pneumoniae* under *Klebsiella* would be a choice about surveillance, not a fact of taxonomy.
 
-Each pathogen counted this way has streams, detection and clusters of its own. At the pathogen above, a patient's cases are taken again as episodes, under that pathogen's own episode length: a patient with a genogroup I and a genogroup II positive in one week is one Norovirus case. A cluster of genogroup II and the Norovirus cluster it raises are one rise seen twice, and are weighed against each other as the levels of one pathogen are: the one that describes the rise best stays in the queue, and the other is shown on its dossier. The dashboard reads a pathogen's cases by the same rule as the run, so a Norovirus stream shows the cases the run counted in it.
+Each pathogen counted this way has streams, detection and clusters of its own. At the pathogen above, a patient's cases are taken again as episodes, under that pathogen's own episode length: a patient with a genogroup I and a genogroup II positive in one week is one Norovirus case. A cluster of genogroup II and the Norovirus cluster it raises are one rise seen twice, so they are one dossier, under the most specific name; that dossier names what else its cases are counted as. The broader pathogen has a dossier of its own only when it rises beyond that event. `vignette("detection-reconciliation")` gives the rule. The dashboard reads a pathogen's cases by the same rule as the run, so a Norovirus stream shows the cases the run counted in it.
+
+## A species with its marker
+
+A laboratory reports a resistance or toxin marker beside the species, in the `marker` column or in the name; `vignette("data-format")` describes both, and the table that says which marker puts which species in which group. The case then counts towards the species and the group.
+
+### Following a species with its marker
+
+By default nothing is detected under a name such as NDM-*Klebsiella pneumoniae* itself, because every pathogen that is followed adds streams, and with them false alarms. An instance follows such a combination as a pathogen of its own when its configuration names it, in either file:
+
+```yaml
+# In the detection configuration: a single case is an alarm. The list
+# replaces the shipped one, so repeat what you want to keep.
+rare_trigger:
+  pathogens:
+    - Neisseria meningitidis
+    - Corynebacterium diphtheriae
+    - Candida auris
+    - CPE
+    - NDM-Klebsiella pneumoniae
+```
+
+```
+pathogen,severity_weight
+ESBL-Klebsiella pneumoniae,
+CPE-Klebsiella pneumoniae,
+```
+
+The second is the pathogen configuration file (`EPISODIC_PATHOGEN_CONFIG`), where a line with nothing but the name is enough. A combination named in `same_place.overrides` is followed too. What a line leaves empty is taken from the settings of the group its marker stands for, and what that has not either, from those of the species.
+
+A group can stand in front as well as a marker: CPE-*Klebsiella pneumoniae* holds the cases of every carbapenemase in that species, those of NDM-*Klebsiella pneumoniae* among them. It does not matter how the laboratory delivered the case. A combination that is taken off again is no longer followed from the next run on; its cases keep counting towards the species and the group, and its earlier clusters stay on file.
 
 ## Renamed species
 

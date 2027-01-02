@@ -202,11 +202,134 @@ test_that("the shipped pathogen configuration and rare-trigger list resolve in f
   expect_false(anyNA(applied$config$rare_trigger$pathogens))
 })
 
-test_that("a virus genus is italicised as a taxon, and a virus name is not", {
+test_that("the settings of a genus, complex or virus reach what lies within it, unless it has its own", {
+  config <- episodic_config_resolve(NA)
+  pathogen_config <- episodic_pathogen_config_resolve(NA)
+  present <- episodic_pathogen_resolve(c(
+    "Legionella pneumophila", "Mycobacterium tuberculosis", "Norovirus GII",
+    "Klebsiella pneumoniae", "MRSA", "Some bug"
+  ))
+  applied <- episodic_pathogen_config_apply(config, pathogen_config, present = present)
+  settings <- applied$pathogen_config
+  rules <- applied$config$same_place$overrides
+  row <- function(name) {
+    out <- settings[settings$pathogen == name, setdiff(names(settings), "pathogen")]
+    rownames(out) <- NULL
+    out
+  }
+  expect_equal(row("Legionella pneumophila"), row("Legionella"))
+  expect_equal(row("Mycobacterium tuberculosis"), row("Mycobacterium tuberculosis complex"))
+  expect_equal(row("Norovirus genogroup II"), row("Norovirus"))
+  expect_equal(rules[["Legionella pneumophila"]], rules[["Legionella"]])
+  expect_equal(rules[["Norovirus genogroup II"]], rules[["Norovirus"]])
+  # One that lies within nothing listed gets no settings, one listed keeps its own.
+  expect_equal(nrow(settings), nrow(pathogen_config) + 3)
+  expect_false("Klebsiella pneumoniae" %in% names(rules))
+
+  own <- pathogen_config[pathogen_config$pathogen == "Legionella", ]
+  own$pathogen <- "Legionella pneumophila"
+  own$episode_days <- 99
+  applied <- episodic_pathogen_config_apply(
+    config, rbind(pathogen_config, own),
+    present = present
+  )
+  settings <- applied$pathogen_config
+  expect_equal(settings$episode_days[settings$pathogen == "Legionella pneumophila"], 99)
+})
+
+test_that("a virus name stays upright, a bacterial species not", {
   expect_equal(
     episodic_ui_italicise_taxon(c("Norovirus", "Influenza A virus", "Escherichia coli")),
-    c("<i>Norovirus</i>", "Influenza A virus", "<i>Escherichia coli</i>")
+    c("Norovirus", "Influenza A virus", "<i>Escherichia coli</i>")
   )
+})
+
+test_that("a virus is shown in title case, without Human but where the field keeps it", {
+  expect_equal(
+    episodic_pathogen_display_name(c(
+      "Human respiratory syncytial virus", "Human metapneumovirus", "Human parainfluenza virus 3",
+      "Human immunodeficiency virus 1", "Varicella-zoster virus", "Rhinovirus/enterovirus",
+      "Human adenovirus", "Seasonal human coronavirus", "Human coronavirus 229E",
+      "Human herpesvirus 6", "Human T-lymphotropic virus 1", "Human cytomegalovirus",
+      "Methicillin-resistant Staphylococcus aureus", "Escherichia coli", NA
+    )),
+    c(
+      "Respiratory syncytial virus", "Human metapneumovirus", "Parainfluenza virus 3",
+      "Human immunodeficiency virus 1", "Varicella-zoster virus", "Rhinovirus/enterovirus",
+      "Adenovirus", "Seasonal coronavirus", "Coronavirus 229E",
+      "Human herpesvirus 6", "Human T-lymphotropic virus 1", "Cytomegalovirus",
+      "Methicillin-resistant Staphylococcus aureus", "Escherichia coli", NA
+    )
+  )
+})
+
+test_that("every pathogen in EpiSODIC's catalogue has a name in every language, and a short name where English has one", {
+  ids <- episodic_pathogen_catalogue()$pathogens$id
+  for (lang in c("en", "ar", "nl", "fr", "de", "hi", "zh", "es")) {
+    table <- episodic_i18n_load(lang)
+    expect_true(all(paste0("pathogen.name.", ids) %in% names(table)), info = lang)
+    shorts <- grep("^pathogen[.]short[.]", names(table), value = TRUE)
+    expect_true(all(sub("^pathogen[.]short[.]", "", shorts) %in% ids), info = lang)
+    expect_setequal(shorts, grep("^pathogen[.]short[.]", names(episodic_i18n_load("en")), value = TRUE))
+  }
+})
+
+test_that("a pathogen is shown in the reader's language: the catalogue by its translation, AMR's taxa by AMR", {
+  stored <- c(
+    "Human respiratory syncytial virus", "Measles virus", "Methicillin-resistant Staphylococcus aureus",
+    "Streptococcus Group A", "Escherichia coli"
+  )
+  expect_equal(
+    episodic_pathogen_display_name(stored, lang = "nl"),
+    c(
+      "Respiratoir syncytieel virus", "Mazelenvirus", "Meticilline-resistente Staphylococcus aureus",
+      AMR::mo_fullname("B_STRPT_GRPA", language = "nl"), "Escherichia coli"
+    )
+  )
+  expect_equal(
+    episodic_ov_short_name(stored, lang = "fr"),
+    c(
+      "VRS", "Virus de la rougeole", "SARM",
+      AMR::mo_shortname("B_STRPT_GRPA", language = "fr"), "E. coli"
+    )
+  )
+  expect_equal(episodic_ov_short_name("Coagulase-negative Staphylococcus (CoNS)", lang = "de"), "KNS")
+  # A marker stays as it is, the species behind it is translated; a name
+  # EpiSODIC does not know, such as one an admin added, is shown as stored.
+  expect_equal(
+    episodic_pathogen_display_name(c("NDM-Escherichia coli", "Our own pathogen", NA), lang = "zh"),
+    c("NDM-Escherichia coli", "Our own pathogen", NA)
+  )
+  # A former name stays itself, and so does a name already translated, so
+  # that it can pass twice.
+  expect_equal(episodic_pathogen_display_name("Mycoplasma pneumoniae", lang = "nl"), "Mycoplasma pneumoniae")
+  expect_equal(episodic_ov_short_name("Clostridium difficile", lang = "nl"), "C. difficile")
+  expect_equal(episodic_pathogen_display_name("Mazelenvirus", lang = "nl"), "Mazelenvirus")
+  expect_equal(
+    episodic_ui_italicise_taxon("Methicillin-resistant Staphylococcus aureus", lang = "es"),
+    "<i>Staphylococcus aureus</i> resistente a la meticilina"
+  )
+})
+
+test_that("a pathogen's title puts its abbreviation in front only where it is one, in the reader's language", {
+  title <- function(pathogen, lang) as.character(episodic_ui_pathogen_title(pathogen, lang = lang))
+  expect_match(title("Human respiratory syncytial virus", "fr"), "VRS</span>.*Virus respiratoire syncytial")
+  expect_match(title("Methicillin-resistant Staphylococcus aureus", "en"), "MRSA</span>")
+  # A short name the full name begins with is not repeated in front of it.
+  expect_false(grepl("episodic-pv-abbr", title("Influenza A virus", "zh"), fixed = TRUE))
+  expect_false(grepl("episodic-pv-abbr", title("Dengue virus", "en"), fixed = TRUE))
+})
+
+test_that("the translated names are for display only: resolution matches none of them", {
+  sources <- unlist(lapply(
+    list.files(file.path(testthat::test_path(), "..", "..", "R"), "^(pathogen|detect|cases|cron)_.*[.]R$", full.names = TRUE),
+    readLines,
+    warn = FALSE
+  ))
+  skip_if(length(sources) == 0, "package sources not available")
+  expect_false(any(grepl("pathogen[.](name|short)[.]|episodic_pathogen_display_name|episodic_ov_short_name", sources)))
+  translated <- episodic_tr("pathogen.name.V_HRSV", lang = "zh")
+  expect_equal(episodic_pathogen_resolve(translated)$status, "held")
 })
 
 test_that("a former name is the latest synonym older than the accepted name, never a later one folded into it", {
@@ -229,4 +352,24 @@ test_that("the former-name line is shown only for a pathogen that has one, in th
   expect_match(html, "episodic-dossier-formerly", fixed = TRUE)
   expect_null(episodic_ui_pathogen_formerly("Staphylococcus aureus", lang = "en"))
   expect_null(episodic_ui_pathogen_formerly("Influenza A virus", lang = "en"))
+})
+
+test_that("a chart's y axis ends on a round number at most a quarter above its highest week", {
+  for (max in c(1, 5, 9, 20, 63, 77, 106, 146, 1000)) {
+    b <- episodic_ui_axis_breaks(max)
+    expect_equal(b[1], 0L)
+    expect_gte(b[length(b)], max)
+    expect_lte(b[length(b)], max(max * 1.25, 5))
+    expect_true(length(unique(diff(b))) == 1)
+  }
+  expect_equal(episodic_ui_axis_breaks(106), c(0L, 40L, 80L, 120L))
+  expect_equal(episodic_ui_axis_breaks(63), c(0L, 25L, 50L, 75L))
+  expect_equal(episodic_ui_axis_breaks(0), 0:4)
+})
+
+test_that("where no axis top is within a quarter, the axis still has four to seven breaks", {
+  expect_equal(episodic_ui_axis_breaks(19), c(0L, 5L, 10L, 15L, 20L, 25L))
+  for (max in 0:500) {
+    expect_lte(length(episodic_ui_axis_breaks(max)), 7)
+  }
 })

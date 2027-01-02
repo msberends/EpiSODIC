@@ -21,7 +21,7 @@
 #
 # An import never writes to the database. The case tables are cron-owned,
 # so imported cases reach them the way every other case does: through
-# episodic_run_cron(), as its `imports`, with the same validation,
+# episodic_cron(), as its `imports`, with the same validation,
 # deduplication and audit trail. What this file adds is what only an
 # import knows - whose cases these are, so that their keys can never be
 # taken for this instance's own, and that their institution key is
@@ -142,7 +142,7 @@ episodic_import_export_geography_warnings <- function(cases,
 #' Opens a file written by [episodic_cases_export()] at another
 #' instance, verifies it in full, and returns its cases as a validated
 #' data frame in the case data format. It does **not** write to the
-#' database: hand the result to [episodic_run_cron()] as `imports`, and
+#' database: hand the result to [episodic_cron()] as `imports`, and
 #' the cases are loaded, deduplicated, detected on and recorded like
 #' every other case, with the import itself recorded against that run.
 #'
@@ -151,7 +151,7 @@ episodic_import_export_geography_warnings <- function(cases,
 #'   "partner.episodic",
 #'   trusted_senders = "keys/partner_signing.pub"
 #' )
-#' episodic_run_cron(cases = my_cases, imports = partner)
+#' episodic_cron(cases = my_cases, imports = partner)
 #' ```
 #'
 #' Nothing in the file is returned unless all of it holds: it must open
@@ -202,7 +202,7 @@ episodic_import_export_geography_warnings <- function(cases,
 #'   environment variable.
 #' @return A data frame of class `episodic_imported_cases`, with exactly
 #'   the case data columns, and the `"import"` attribute.
-#' @seealso [episodic_cases_export()], [episodic_run_cron()],
+#' @seealso [episodic_cases_export()], [episodic_cron()],
 #'   `vignette("import-export")`
 #' @examples
 #' \dontrun{
@@ -211,7 +211,7 @@ episodic_import_export_geography_warnings <- function(cases,
 #'   trusted_senders = "keys/partner_signing.pub"
 #' )
 #' attr(partner, "import")$omitted_fields
-#' episodic_run_cron(cases = my_cases, imports = partner)
+#' episodic_cron(cases = my_cases, imports = partner)
 #' }
 #' @export
 episodic_cases_import <- function(file,
@@ -327,7 +327,8 @@ episodic_cases_import_bytes <- function(bytes, secret_key, passphrase, trusted, 
   carried <- names(cases)
   omitted <- unlist(manifest$omitted_fields) %||% character(0)
   absent <- setdiff(episodic_case_columns, carried)
-  if (!setequal(absent, omitted)) {
+  undeclared <- episodic_import_export_columns_after(as.integer(manifest$payload_version))
+  if (!setequal(setdiff(absent, undeclared), omitted)) {
     episodic_import_export_fail(
       "bad_payload",
       "This export file's manifest says it left out ",

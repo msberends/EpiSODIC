@@ -79,7 +79,7 @@ import_export_test_admin <- function(con) {
     full_name = "Import Export Admin",
     email = "admin@example.org",
     password_hash = "x",
-    role = "epidemiologist"
+    role = "assessor"
   )
 }
 

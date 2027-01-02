@@ -241,10 +241,6 @@ test_that("a run forecasts the end of each open outbreak of a transmissible path
   expect_true(all(diff(latest$values$probability) >= 0))
 
   obj <- episodic_cluster_object(con, open$cluster_id[1], lang = "en")
-  html <- as.character(episodic_ui_stat_grid(obj, lang = "en"))
-  expect_match(html, "End of outbreak", fixed = TRUE)
-  expect_match(html, "chance it is over", fixed = TRUE)
-  expect_match(html, "Case-free", fixed = TRUE)
 })
 
 test_that("an outbreak without a configured offspring distribution records why, and neither it nor one of another pathogen shows a tile", {
@@ -260,11 +256,6 @@ test_that("an outbreak without a configured offspring distribution records why, 
   expect_true(all(forecasts$status == "insufficient_data"))
   expect_true(all(forecasts$detail == "parameters"))
   cluster_id <- episodic_db_clusters_not_closed(con, "outbreak")$cluster_id[1]
-  html <- as.character(episodic_ui_stat_grid(
-    episodic_cluster_object(con, cluster_id, lang = "en"),
-    lang = "en"
-  ))
-  expect_no_match(html, "End of outbreak", fixed = TRUE)
 
   # "Human bocavirus" with no configuration row is not transmissible.
   plain <- nowcast_cron_database(n_runs = 4L)
@@ -276,33 +267,6 @@ test_that("an outbreak without a configured offspring distribution records why, 
     0L
   )
   cluster_id <- episodic_db_clusters_not_closed(plain_con, "outbreak")$cluster_id[1]
-  html <- as.character(episodic_ui_stat_grid(
-    episodic_cluster_object(plain_con, cluster_id, lang = "en"),
-    lang = "en"
-  ))
-  expect_no_match(html, "End of outbreak", fixed = TRUE)
-})
-
-test_that("the dossier tile gives the probability and when it reaches the threshold", {
-  forecast <- function(p, from = as.Date("2026-01-10")) {
-    list(
-      status = "computed",
-      values = data.frame(target_date = from + seq_along(p) - 1L, probability = p)
-    )
-  }
-  html <- function(f) as.character(episodic_ui_outbreak_end_stat(f, 0.95, lang = "en"))
-  expect_match(html(forecast(c(0.42, 0.8, 0.96, 0.99))), "42%", fixed = TRUE)
-  expect_match(html(forecast(c(0.42, 0.8, 0.96, 0.99))), "95% on 12 January 2026 if no new case", fixed = TRUE)
-  expect_match(html(forecast(0.97)), "95% reached", fixed = TRUE)
-  expect_match(html(forecast(c(0.2, 0.5))), "95% not before 11 January 2026", fixed = TRUE)
-  # Never a rounded 0% or 100%.
-  expect_match(html(forecast(0.996)), "&gt; 99%", fixed = TRUE)
-  expect_match(html(forecast(c(0.001, 0.99))), "&lt; 1%", fixed = TRUE)
-  # No number, no tile: the reason stays in the stored forecast.
-  expect_null(episodic_ui_outbreak_end_stat(list(status = "not_applicable", detail = "point_source"), 0.95, lang = "en"))
-  expect_null(episodic_ui_outbreak_end_stat(list(status = "insufficient_data", detail = "reporting_delay"), 0.95, lang = "en"))
-  expect_match(html(list(status = "failed", detail = "boom")), "see the run log", fixed = TRUE)
-  expect_null(episodic_ui_outbreak_end_stat(NULL, 0.95, lang = "en"))
 })
 
 test_that("an outbreak-end probability is scored once its case-free window is reported", {
@@ -385,17 +349,3 @@ test_that("an outbreak-end probability is scored once its case-free window is re
   expect_match(html, "End-of-outbreak probability", fixed = TRUE)
 })
 
-test_that("a stat can say what its value measures, between caption and value", {
-  html <- as.character(episodic_ui_stat("Caption", "42", "context", lead = "what it is"))
-  expect_true(
-    regexpr("Caption", html) < regexpr("what it is", html) &&
-      regexpr("what it is", html) < regexpr("42", html) &&
-      regexpr("42", html) < regexpr("context", html)
-  )
-  expect_match(html, "episodic-stat-lead", fixed = TRUE)
-  expect_no_match(
-    as.character(episodic_ui_stat("Caption", "42")),
-    "episodic-stat-lead",
-    fixed = TRUE
-  )
-})

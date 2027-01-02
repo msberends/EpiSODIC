@@ -65,15 +65,31 @@ place_of <- function(cases, level) {
   )
 }
 
+# A cluster carries its pathogen's formal name, and holds the cases of
+# every pathogen that belongs to it (MRSA towards *S. aureus*). Generated
+# cases carry the name a laboratory delivers. Returns, per pathogen of the
+# board, the delivered names whose cases count towards it.
+delivered_names <- function(delivered, on_board) {
+  resolved <- episodic_pathogen_resolve(delivered)
+  at <- match(episodic_pathogen_key(delivered), resolved$name_key)
+  if (anyNA(at) || any(resolved$status[at] != "resolved")) {
+    stop("a generated pathogen name does not resolve", call. = FALSE)
+  }
+  ancestry <- episodic_pathogen_ancestry()
+  lapply(stats::setNames(nm = on_board), function(pathogen) {
+    below <- ancestry$pathogen_id[ancestry$ancestor == pathogen]
+    delivered[resolved$pathogen[at] == pathogen | resolved$pathogen_id[at] %in% below]
+  })
+}
+
 one_seed <- function(seed) {
-  cases <- episodic_synthetic_cases(
+  # The very history the study replayed for this seed.
+  cases <- episodic_validation_history(
+    seed = seed,
     start_date = meta$generated_from,
     end_date = meta$generated_to,
-    seed = seed,
-    outbreaks = meta$outbreaks_injected,
-    outbreak_offsets = meta$outbreak_offsets,
-    generated_outbreaks = meta$generated_outbreaks,
-    generated_window = meta$generated_window,
+    n_outbreaks = meta$outbreaks_per_history,
+    onset_window = meta$onset_window,
     baseline = meta$baseline,
     geography = meta$geography
   )
@@ -84,6 +100,7 @@ one_seed <- function(seed) {
   owner <- stats::setNames(truth$cases$outbreak_id, truth$cases$source_key)
   outbreak_size <- table(truth$cases$outbreak_id)
   mine <- board[board$seed == seed, , drop = FALSE]
+  names_of <- delivered_names(unique(cases$pathogen), unique(mine$pathogen))
   places <- lapply(
     stats::setNames(nm = unique(mine$level)),
     function(level) place_of(cases, level)
@@ -95,11 +112,12 @@ one_seed <- function(seed) {
     true_alarms <- 0L
     for (i in seq_len(nrow(mine))) {
       level <- mine$level[i]
+      of_pathogen <- cases$pathogen %in% names_of[[mine$pathogen[i]]]
       # The run weeks at which this level holds any case of the pathogen:
       # a detector raises nothing where there is nothing.
       candidates <- Filter(function(d) {
         any(
-          cases$pathogen == mine$pathogen[i] & cases$sample_date > d - window_days &
+          of_pathogen & cases$sample_date > d - window_days &
             cases$sample_date <= d & !is.na(places[[level]])
         )
       }, as.list(run_dates))
@@ -111,7 +129,7 @@ one_seed <- function(seed) {
       }
       run_date <- candidates[[sample.int(length(candidates), 1)]]
       inside <- which(
-        cases$pathogen == mine$pathogen[i] &
+        of_pathogen &
           cases$sample_date > run_date - window_days &
           cases$sample_date <= run_date &
           !is.na(places[[level]])

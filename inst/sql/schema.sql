@@ -94,7 +94,7 @@ CREATE TABLE episodic_detection_run (
   host              TEXT NOT NULL,
   account           TEXT NOT NULL,
   started_at        TEXT NOT NULL,
-  -- The run's own business date, as passed to episodic_run_cron(). Nearly
+  -- The run's own business date, as passed to episodic_cron(). Nearly
   -- always the date part of started_at, but not by construction: a
   -- backfill or a replay names the date it is standing in for, and the
   -- reporting-delay calculation reads this, not the wall clock.
@@ -192,7 +192,10 @@ CREATE TABLE episodic_pathogen_config (
   end_k           REAL CHECK (end_k IS NULL OR end_k > 0),
   mem_mode        TEXT NOT NULL DEFAULT 'auto' CHECK (mem_mode IN ('auto', 'yes', 'no')),
   severity_weight REAL NOT NULL DEFAULT 1.00,
-  source_ref      TEXT
+  source_ref      TEXT,
+  -- The id (M_<markers>_<species>) of a combined pathogen this instance
+  -- follows as a pathogen of its own, NULL for every other row.
+  combined_id     TEXT
 );
 
 -- ---------------------------------------------------------------------
@@ -207,13 +210,19 @@ CREATE TABLE episodic_case (
   receipt_date   TEXT,
   pathogen       TEXT NOT NULL,  -- formal name of pathogen_id, written by the run
   -- The pathogen this case is counted under: an AMR::microorganisms code,
-  -- an id from inst/pathogens/episodic_pathogens.csv (V_..., G_...), or
-  -- an admin's own pathogen (L_<custom_id>). Always the currently accepted
-  -- name, so a renamed species carries its history with it.
+  -- an id from inst/pathogens/episodic_pathogens.csv (V_..., G_...), an
+  -- admin's own pathogen (L_<custom_id>), or a species with its markers
+  -- (M_<markers>_<species>), which is counted towards the species and the
+  -- groups those markers put it in. Always the currently accepted name, so
+  -- a renamed species carries its history with it.
   pathogen_id    TEXT NOT NULL,
   -- The name exactly as the laboratory delivered it. Provenance only:
   -- nothing groups or detects on it.
   pathogen_reported TEXT NOT NULL,
+  -- What the laboratory delivered with it in the marker column, as
+  -- delivered, several separated by semicolons; NULL for none. What was
+  -- read from it is in pathogen_id; what could not be read is only here.
+  marker         TEXT,
   care_line      TEXT NOT NULL DEFAULT 'unknown' CHECK (care_line IN ('first', 'second', 'third', 'other', 'unknown')),
   institution_id INTEGER REFERENCES episodic_institution(institution_id),
   ward           TEXT,
@@ -272,7 +281,7 @@ CREATE TABLE episodic_pathogen_name (
   reported         TEXT NOT NULL,  -- one spelling as delivered, for display
   status           TEXT NOT NULL CHECK (status IN ('resolved', 'held', 'excluded')),
   method           TEXT NOT NULL CHECK (method IN (
-                     'decision', 'catalogue', 'amr', 'custom', 'not_pathogen', 'uncertain')),
+                     'decision', 'catalogue', 'amr', 'custom', 'marker', 'not_pathogen', 'uncertain')),
   pathogen_id      TEXT,
   pathogen         TEXT,
   -- What the matcher would suggest for a held name, never applied without
@@ -569,7 +578,7 @@ CREATE INDEX idx_episodic_assessment_event_cluster ON episodic_assessment_event(
 -- 5.6.1 Cluster notes (app, append-only)
 --
 -- A free-text scratchpad per cluster, open to any signed-in role (not
--- gated on epidemiologist, unlike the assessment form) - distinct from
+-- gated on assessor, unlike the assessment form) - distinct from
 -- episodic_assessment_event, which is a formal verdict trail, not a
 -- place for informal working notes. Event-sourced like every other
 -- app-authored table: "current" is the most recent row per cluster_id.
@@ -847,8 +856,8 @@ CREATE TABLE episodic_app_user (
   full_name     TEXT NOT NULL,
   email         TEXT NOT NULL,
   password_hash TEXT NOT NULL,
-  role          TEXT NOT NULL CHECK (role IN ('epidemiologist', 'viewer')),
-  -- Additive to `role`: an admin is still either an epidemiologist or a
+  role          TEXT NOT NULL CHECK (role IN ('assessor', 'viewer')),
+  -- Additive to `role`: an admin is still either an assessor or a
   -- viewer for read/write purposes, and separately may see the Settings
   -- screen (episodic_user_is_admin()). Mutated the same insert-only way as
   -- role/is_active below, never via UPDATE.
@@ -877,7 +886,7 @@ CREATE TABLE episodic_app_user_event (
                   'admin_change', 'active_change')),
   actor_user_id INTEGER REFERENCES episodic_app_user(user_id),  -- who made the change; NULL for login/password_change (self-service)
   password_hash TEXT,                                            -- set only for password_change events
-  new_role      TEXT CHECK (new_role IS NULL OR new_role IN ('epidemiologist', 'viewer')), -- set only for role_change events
+  new_role      TEXT CHECK (new_role IS NULL OR new_role IN ('assessor', 'viewer')), -- set only for role_change events
   new_is_admin  INTEGER CHECK (new_is_admin IS NULL OR new_is_admin IN (0, 1)),  -- set only for admin_change events
   new_is_active INTEGER CHECK (new_is_active IS NULL OR new_is_active IN (0, 1)) -- set only for active_change events
 );
@@ -912,7 +921,7 @@ CREATE UNIQUE INDEX idx_episodic_report_render_version ON episodic_report_render
 -- Quarto render rather than after it.
 --
 -- A render takes seconds to tens of seconds, and two of them overlap
--- routinely: two epidemiologists on the same dossier, or a scheduled
+-- routinely: two assessors on the same dossier, or a scheduled
 -- dispatch while somebody has that dossier open. Reading the highest
 -- version_no in episodic_report_render and inserting a row with the
 -- next one after the render finishes gives both renders the same
@@ -940,7 +949,7 @@ CREATE TABLE episodic_report_version_claim (
 );
 
 -- app. Event-sourced, same shape as episodic_cluster_note: an
--- epidemiologist "sets" a schedule (an every-N-days cadence plus a
+-- assessor "sets" a schedule (an every-N-days cadence plus a
 -- recipient list, for colleagues with no EpiSODIC account and no need
 -- for one - see episodic_scheduled_reports_dispatch()) or "cancels" one;
 -- the current schedule for a cluster is always the latest row for that
@@ -966,7 +975,7 @@ CREATE INDEX idx_episodic_report_subscription_event_cluster ON episodic_report_s
 
 -- cron. One row per attempted send of a scheduled report - "attempted"
 -- because a failed send (channel misconfigured, SMTP unreachable) is
--- still logged, never silently dropped, so an epidemiologist can see why
+-- still logged, never silently dropped, so an assessor can see why
 -- a colleague never received an update. subscription_event_id pins the
 -- send to the exact schedule settings in effect at the time (recipients
 -- may since have changed); recipients is a snapshot of who it actually
@@ -1141,7 +1150,7 @@ CREATE TABLE episodic_import_event (
   import_id               INTEGER PRIMARY KEY AUTOINCREMENT,
   run_id                  INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
   imported_at             TEXT NOT NULL,
-  -- The registered source, NULL for a file handed to episodic_run_cron()
+  -- The registered source, NULL for a file handed to episodic_cron()
   -- through `imports`.
   source_name             TEXT,
   location                TEXT,
@@ -1224,6 +1233,169 @@ CREATE TABLE episodic_plugin_run_event (
   step           TEXT,
   detail         TEXT
 );
+
+-- ---------------------------------------------------------------------
+-- 5.11d Dashboard summaries (cron, overwritten by every run)
+--
+-- What each run precomputes for its open outbreaks, so the dashboard
+-- reads a few hundred rows instead of a pathogen's whole history every
+-- time a dossier opens. Written by episodic_view_cache_run() at the end
+-- of the run's own transaction: every row is deleted and rewritten, so
+-- the tables always describe the run that wrote them, and a run that
+-- rolls back leaves the previous run's in place. A summary, never a
+-- record: nothing decides or detects on them, and everything in them
+-- can be recomputed from the tables above. Keys are integers only, so
+-- the MariaDB adapter needs no bounded VARCHAR for them.
+--
+-- episodic_cache_stream_age: the age profile of a stream's pathogen,
+-- counted over the cases of that pathogen in no cluster of the stream
+-- (the endemic background a dossier compares its outbreak's ages
+-- against). `age_from` is the band's lower bound: 0, 20, 40, 60 or 80.
+-- episodic_cache_cluster_scope: per open outbreak, the window and the
+-- area its scope cases were collected for; `area_code` is the area most
+-- of its cases live in (by postcode, as the lattice assigns areas).
+-- episodic_cache_cluster_scope_case: every case of the outbreak's
+-- pathogen in that window on its ward, in its institution or in its
+-- area, flagged per scope.
+-- episodic_cache_cluster_place_month: per open outbreak, the cases at
+-- its place (its institution, or its area for an area outbreak) per
+-- month over the preceding five years, of its own pathogen and of all
+-- others.
+-- episodic_cache_stream_day: per stream with an open epidemic, and per
+-- pathogen's region (L5) stream, its cases per day and per run that
+-- first saw them, over its whole history: the only part of that history
+-- an epidemic's panels and the Pathogens screen read (the curve, MEM
+-- seasons, Rt and how complete the last days are).
+-- `sample_day` is the day as a number, days since 1970-01-01, so the key
+-- stays an integer.
+-- episodic_cache_epidemic: per open epidemic, the geography its stream's
+-- cases were selected under, so the dashboard uses the day counts only
+-- under the same one, and how many of its own cases that selection did
+-- not hold.
+-- episodic_cache_institution_month: per institution, its positives per
+-- pathogen and month over the five years before the run, for the
+-- Institutions screen. A month with none has no row. `month_start` is
+-- the month as 'YYYY-MM'.
+-- episodic_cache_pathogen: per pathogen's region (L5) stream, its case
+-- count and dates, and its MEM status as of the run's last complete
+-- week: whether it is seasonal, its thresholds, intensity band and
+-- typical season, or why MEM has none (mem_unavailable), and the
+-- geography its cases were selected under, so the dashboard uses these
+-- summaries only under the same one. The fit is the one the run's own
+-- MEM detector stored when its input is unchanged.
+-- episodic_cache_pathogen_week: per pathogen's region stream, its cases
+-- per ISO week over the six years before the run, broken down one way
+-- per row: by care line, by age band and sex ('60:F'), by area and by
+-- institution. `week_day` is the week's Monday as a number, as
+-- `sample_day` above. A week without cases of a kind has no row.
+-- ---------------------------------------------------------------------
+CREATE TABLE episodic_cache_stream_age (
+  stream_id INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
+  run_id    INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  age_from  INTEGER NOT NULL CHECK (age_from IN (0, 20, 40, 60, 80)),
+  n_cases   INTEGER NOT NULL CHECK (n_cases >= 0),
+  PRIMARY KEY (stream_id, age_from)
+);
+
+CREATE TABLE episodic_cache_cluster_scope (
+  cluster_id  INTEGER PRIMARY KEY REFERENCES episodic_cluster(cluster_id),
+  run_id      INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  window_from TEXT NOT NULL,
+  window_to   TEXT NOT NULL,
+  area_code   TEXT
+);
+
+CREATE TABLE episodic_cache_cluster_scope_case (
+  cluster_id     INTEGER NOT NULL REFERENCES episodic_cluster(cluster_id),
+  case_id        INTEGER NOT NULL REFERENCES episodic_case(case_id),
+  in_ward        INTEGER NOT NULL CHECK (in_ward IN (0, 1)),
+  in_institution INTEGER NOT NULL CHECK (in_institution IN (0, 1)),
+  in_area        INTEGER NOT NULL CHECK (in_area IN (0, 1)),
+  PRIMARY KEY (cluster_id, case_id)
+);
+
+CREATE TABLE episodic_cache_cluster_place_month (
+  cluster_id   INTEGER NOT NULL REFERENCES episodic_cluster(cluster_id),
+  month_start  TEXT NOT NULL,
+  n_pathogen   INTEGER NOT NULL CHECK (n_pathogen >= 0),
+  n_other      INTEGER NOT NULL CHECK (n_other >= 0)
+);
+
+CREATE INDEX idx_episodic_cache_cluster_place_month_cluster ON episodic_cache_cluster_place_month(cluster_id);
+
+CREATE TABLE episodic_cache_stream_day (
+  stream_id      INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
+  run_id         INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  sample_day     INTEGER NOT NULL,
+  first_seen_run INTEGER NOT NULL,
+  n_cases        INTEGER NOT NULL CHECK (n_cases > 0),
+  PRIMARY KEY (stream_id, sample_day, first_seen_run)
+);
+
+CREATE TABLE episodic_cache_epidemic (
+  cluster_id         INTEGER PRIMARY KEY REFERENCES episodic_cluster(cluster_id),
+  run_id             INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  stream_id          INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
+  region_code        TEXT NOT NULL,
+  area_code_prefix   TEXT NOT NULL,
+  area_pc_characters INTEGER NOT NULL,
+  n_missing          INTEGER NOT NULL CHECK (n_missing >= 0)
+);
+
+CREATE TABLE episodic_cache_institution_month (
+  institution_id INTEGER NOT NULL REFERENCES episodic_institution(institution_id),
+  run_id         INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  pathogen_id    TEXT NOT NULL,
+  pathogen       TEXT NOT NULL,
+  month_start    TEXT NOT NULL,
+  n_cases        INTEGER NOT NULL CHECK (n_cases > 0)
+);
+
+CREATE INDEX idx_episodic_cache_institution_month_institution ON episodic_cache_institution_month(institution_id);
+
+CREATE TABLE episodic_cache_pathogen (
+  stream_id               INTEGER PRIMARY KEY REFERENCES episodic_stream(stream_id),
+  run_id                  INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  pathogen_id             TEXT NOT NULL,
+  pathogen                TEXT NOT NULL,
+  region_code             TEXT NOT NULL,
+  area_code_prefix        TEXT NOT NULL,
+  area_pc_characters      INTEGER NOT NULL,
+  n_cases                 INTEGER NOT NULL CHECK (n_cases >= 0),
+  first_day               TEXT,
+  last_day                TEXT,
+  seasonal                INTEGER NOT NULL CHECK (seasonal IN (0, 1)),
+  anchor_week             INTEGER CHECK (anchor_week IS NULL OR (anchor_week >= 1 AND anchor_week <= 53)),
+  season_label            TEXT,
+  week_start              TEXT,
+  week_count              INTEGER,
+  pre_epidemic_threshold  REAL,
+  post_epidemic_threshold REAL,
+  intensity_medium        REAL,
+  intensity_high          REAL,
+  intensity_very_high     REAL,
+  intensity_level         TEXT CHECK (intensity_level IS NULL OR intensity_level IN (
+                            'baseline', 'low', 'medium', 'high', 'very_high')),
+  typical_onset_week      INTEGER,
+  typical_length_weeks    REAL,
+  typical_length_lower    REAL,
+  typical_length_upper    REAL,
+  seasons_used            TEXT,
+  mem_unavailable         TEXT CHECK (mem_unavailable IS NULL OR mem_unavailable IN (
+                            'mem_off', 'mode_no', 'no_package', 'short_history',
+                            'not_seasonal', 'too_few_seasons'))
+);
+
+CREATE TABLE episodic_cache_pathogen_week (
+  stream_id INTEGER NOT NULL REFERENCES episodic_stream(stream_id),
+  run_id    INTEGER NOT NULL REFERENCES episodic_detection_run(run_id),
+  week_day  INTEGER NOT NULL,
+  part      TEXT NOT NULL CHECK (part IN ('care_line', 'age_sex', 'area', 'institution')),
+  part_key  TEXT NOT NULL,
+  n_cases   INTEGER NOT NULL CHECK (n_cases > 0)
+);
+
+CREATE INDEX idx_episodic_cache_pathogen_week_stream ON episodic_cache_pathogen_week(stream_id);
 
 -- ---------------------------------------------------------------------
 -- 5.12 Schema version (created by episodic_db_create(), advanced by

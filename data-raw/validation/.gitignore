@@ -3,3 +3,5 @@
 # results/raw/, is committed; the whole folder, cache included, is
 # attached to the GitHub release of each study version.
 results/raw/units/
+# What run_study.R said while it ran.
+results/run_study.log
