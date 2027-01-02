@@ -262,6 +262,14 @@
     });
   }) : null;
 
+  /* Drawn again at once, at the width the host has now: asked for by
+     episodic-share.js, which draws a chart at a desktop's width for its
+     picture and then back. */
+  document.addEventListener("episodic:redraw", function (ev) {
+    var host = ev.target;
+    if (host && host.matches && host.matches("[data-episodic-chart]")) { draw(host); }
+  });
+
   function scan() {
     Array.prototype.forEach.call(document.querySelectorAll("[data-episodic-chart]"), function (host) {
       if (host.episodicSeen) { return; }

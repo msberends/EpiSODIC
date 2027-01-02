@@ -805,6 +805,25 @@
     drawTrack();
   }
 
+  /* Drawn again at once, at the width the chart has now: asked for by
+     episodic-share.js, as in episodic-charts.js. */
+  document.addEventListener("episodic:redraw", function (ev) {
+    var host = ev.target;
+    var screen = host && host.closest && host.closest('.episodic-screen[data-screen="outbreaks"]');
+    if (!screen || !host.matches("[data-ov-chart]")) { return; }
+    var was = forced;
+    forced = "outbreaks";
+    try {
+      if (!load()) { return; }
+      var which = host.getAttribute("data-ov-chart");
+      if (which === "curve") { drawCurve(); }
+      if (which === "lanes") { drawLanes(); }
+      if (which === "history") { drawHistory(); }
+    } finally {
+      forced = was;
+    }
+  });
+
   /* ------------------------------------------------------------ *
    * The rail                                                      *
    * ------------------------------------------------------------ */

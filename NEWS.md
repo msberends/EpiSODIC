@@ -38,7 +38,7 @@
 - An outbreak added by hand says so, without a patient count or a detection it never had
 - `notifications.min_patients_for_demography` (default 5, also on the Settings screen) shows age, sex and postcode in a notification only for outbreaks of at least that many patients
 - An email notification carries its message in Markdown as a plain-text part beside the HTML, and ntfy receives Markdown
-- Pointing at or touching a chart in the App shows a share button that opens the device's share sheet with the chart as a PNG, or downloads it where the browser cannot share files
+- Pointing at or touching a chart in the App shows a share button that opens the device's share sheet with the chart as a PNG, drawn at desktop width also on a phone, or downloads it where the browser cannot share files
 - Vignettes `detecting-without-the-app`, `outbreak-simulation` and `external-validation`, the last with scripts in `inst/validation` for a laboratory validating EpiSODIC on its own data
 
 ## Changed

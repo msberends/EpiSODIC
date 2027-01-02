@@ -409,6 +409,15 @@
     }
   });
 
+  /* Drawn again at once, at the width the chart has now: asked for by
+     episodic-share.js, as in episodic-charts.js. */
+  document.addEventListener("episodic:redraw", function (ev) {
+    var host = ev.target;
+    if (!data || !host || !host.matches || !inside(host)) { return; }
+    if (host.matches('[data-ev-chart="weekly"]')) { drawWeekly(); }
+    if (host.matches('[data-ev-chart="overlay"]')) { drawOverlay(); }
+  });
+
   var pending = null;
   window.addEventListener("resize", function () {
     clearTimeout(pending);

@@ -444,11 +444,45 @@
     return h;
   }
 
+  /* A chart narrower than this, on a phone, is drawn at this width for
+     its picture, as a desktop shows it, and then back at its own. Both
+     draws and the copy between them happen in one go, before the page
+     is painted again, so the reader never sees the wide one. */
+  var DESKTOP_WIDTH = 720;
+
+  function redraw(chart) {
+    chart.dispatchEvent(new CustomEvent("episodic:redraw", { bubbles: true }));
+  }
+
+  function copyAtDesktopWidth(chart) {
+    var narrow = chart.getBoundingClientRect().width < DESKTOP_WIDTH;
+    var saved = chart.getAttribute("style");
+    if (narrow) {
+      chart.style.setProperty("inline-size", DESKTOP_WIDTH + "px", "important");
+      chart.style.setProperty("max-inline-size", "none", "important");
+      chart.style.setProperty("min-inline-size", DESKTOP_WIDTH + "px", "important");
+      chart.style.setProperty("flex", "none", "important");
+      redraw(chart);
+    }
+    try {
+      var rect = chart.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) { throw new Error("the chart is not shown"); }
+      var copy = new Copy();
+      return { rect: rect, copy: copy, root: copy.node(chart, true) };
+    } finally {
+      if (narrow) {
+        if (saved === null) { chart.removeAttribute("style"); } else { chart.setAttribute("style", saved); }
+        redraw(chart);
+      }
+    }
+  }
+
   function picture(chart) {
-    var rect = chart.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) { return Promise.reject(new Error("the chart is not shown")); }
-    var copy = new Copy();
-    var root = copy.node(chart, true);
+    var taken;
+    try { taken = copyAtDesktopWidth(chart); } catch (e) { return Promise.reject(e); }
+    var rect = taken.rect;
+    var copy = taken.copy;
+    var root = taken.root;
     root.style.margin = "0";
 
     return Promise.all([
